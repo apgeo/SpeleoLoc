@@ -178,7 +178,7 @@ salvare?”.
 
 | Câmp | Observații |
 |---|---|
-| **Titlu** | Obligatoriu — salvarea fără el avertizează „Titlul este obligatoriu”. Dialogul de adăugare rapidă refuză un titlu care există deja în peșteră; formularul complet nu verifică, așa că păstrați dumneavoastră titlurile distincte. Titlul este ceea ce vedeți în liste, pe etichetele printate și în jurnalele de tură. |
+| **Titlu** | Obligatoriu — salvarea fără el avertizează „Titlul este obligatoriu”. Dialogul de adăugare rapidă refuză un titlu care există deja în peșteră. Formularul complet refuză un titlu pe care îl are deja alt punct din aceeași zonă sau, când punctul nu este în nicio zonă, alt punct aflat tot în afara zonelor; același titlu poate exista în două zone diferite. Titlul este ceea ce vedeți în liste, pe etichetele printate și în jurnalele de tură. |
 | **Descriere** | Text liber, pe mai multe rânduri. |
 | **Depth '+/-'** (adâncimea; în formular eticheta apare netradusă) | Număr cu semn, opțional, până la patru cifre întregi și o zecimală. Valorile negative (de exemplu `-45`) sunt obișnuite pentru puncte de sub intrare, cele pozitive pentru cele de deasupra. Și virgula, și punctul funcționează ca separator zecimal. Peste ±5000 aplicația refuză să salveze („Adâncimea trebuie să fie între -5000 și +5000”); peste ±1800 vă cere să confirmați că valoarea nu este o greșeală de tastare. Lăsați-l gol dacă nu știți. |
 | **Titlul ariei (opțional)** | Leagă locul de o [zonă a peșterii](caves-and-areas.md). Alegerea **Niciuna** pentru un loc care avea deja o arie întreabă întâi „Șterge aria atribuită acestui loc?”. |

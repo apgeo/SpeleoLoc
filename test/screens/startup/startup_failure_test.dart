@@ -181,6 +181,61 @@ void main() {
       StartupFailureKind.unknown,
     );
   });
+
+  // The whole upgrade runs in one transaction, whose journal can take as much
+  // room again as the tables it rebuilds; SQLite reports the full disk itself
+  // rather than as a file-system error. The data is intact then, and opens
+  // once there is room.
+  testWidgets('a full disk reported by SQLite says so and offers no reset', (
+    tester,
+  ) async {
+    await boot(tester, [
+      SqliteException(extendedResultCode: 13, message: 'invented: disk full'),
+    ]);
+
+    expect(find.text(t('startup_failed_storage')), findsOneWidget);
+    expect(find.text(t('startup_export_database')), findsOneWidget);
+    expect(find.text(t('startup_retry')), findsOneWidget);
+    expect(find.text(t('startup_reset_app_data')), findsNothing);
+  });
+
+  testWidgets('a database that fails to update offers no reset', (
+    tester,
+  ) async {
+    // A constraint failure inside an upgrade step: the file is intact and
+    // unchanged, and a later build can mend the step.
+    await boot(tester, [
+      SqliteException(
+        extendedResultCode: 2067,
+        message: 'invented: UNIQUE constraint failed',
+      ),
+    ]);
+
+    expect(find.text(t('startup_failed_database_error')), findsOneWidget);
+    expect(find.text(t('startup_export_database')), findsOneWidget);
+    expect(find.text(t('startup_retry')), findsOneWidget);
+    expect(find.text(t('startup_reset_app_data')), findsNothing);
+  });
+
+  test('only a damaged file counts as unreadable', () {
+    StartupFailureKind kindOf(int code) => classifyStartupFailure(
+      SqliteException(extendedResultCode: code, message: 'invented'),
+    );
+
+    // SQLITE_CORRUPT and its extended codes, SQLITE_NOTADB.
+    expect(kindOf(11), StartupFailureKind.databaseUnreadable);
+    expect(kindOf(779), StartupFailureKind.databaseUnreadable);
+    expect(kindOf(26), StartupFailureKind.databaseUnreadable);
+    // SQLITE_FULL, SQLITE_IOERR_WRITE, SQLITE_CANTOPEN, SQLITE_READONLY.
+    expect(kindOf(13), StartupFailureKind.storage);
+    expect(kindOf(778), StartupFailureKind.storage);
+    expect(kindOf(14), StartupFailureKind.storage);
+    expect(kindOf(8), StartupFailureKind.storage);
+    // SQLITE_BUSY, SQLITE_CONSTRAINT, a missing table (SQLITE_ERROR).
+    expect(kindOf(5), StartupFailureKind.databaseError);
+    expect(kindOf(19), StartupFailureKind.databaseError);
+    expect(kindOf(1), StartupFailureKind.databaseError);
+  });
 }
 
 class _FakeRecovery implements StartupRecovery {

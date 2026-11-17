@@ -55,13 +55,12 @@ class DatabaseRestoreHelper {
       );
       await swap.replaceWith(
         seed,
-        afterOpen: (db) async {
+        beforeInstall: (db) async {
           logMigrationIfAny(
             source: populateTestData
                 ? 'test-database-restore'
                 : 'empty-database-reinitialize',
           );
-          if (populateTestData) await copyTestResources(db);
           if (deviceUuid != null && deviceUuid.isNotEmpty) {
             await ConfigurationRepository(
               db,
@@ -69,6 +68,9 @@ class DatabaseRestoreHelper {
           }
           await UserHandoverStore(db).handOver(userHandover);
           await devicePreferences.applyTo(db);
+        },
+        afterOpen: (db) async {
+          if (populateTestData) await copyTestResources(db);
         },
       );
     } finally {

@@ -131,6 +131,15 @@ class CavePlaceSaveCommand {
     if (form.alt.text.trim().isNotEmpty && alt == null) {
       return const SaveValidationFailed('altitude_invalid');
     }
+    final titleHolder = await repository.findTitleHolder(
+      caveUuid,
+      title,
+      caveAreaUuid: form.selectedCaveAreaId,
+      excludeUuid: currentCavePlaceId,
+    );
+    if (titleHolder != null) {
+      return const SaveValidationFailed('title_already_exists');
+    }
 
     // --- 2. Extreme-depth confirmation.
     if (depth != null && (depth < -1800 || depth > 1800)) {

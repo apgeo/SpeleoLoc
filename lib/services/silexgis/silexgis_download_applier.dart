@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/data/source/database/sqlite_failure.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/services/silexgis/model/sync_download_page.dart';
@@ -725,14 +726,24 @@ class SilexgisDownloadApplier {
 
   // ---------------------------------------------------------------- plumbing
 
+  /// Every write states its own conflict clause, ABORT. Several unique keys
+  /// of these tables say ON CONFLICT ROLLBACK in the schema, which would end
+  /// the page's transaction on a collision: the rows written before it would
+  /// be lost while the rest of the page, and its position, were written
+  /// outside it, so the lost rows would never be read again. A statement's
+  /// own clause overrides the table's and undoes that statement alone.
+  ///
+  /// Only a collision is the row's own business. Any other refusal fails the
+  /// page, which then stores nothing and is read again.
   Future<_Outcome> _insert<T extends Table, D>(
     TableInfo<T, D> table,
     Insertable<D> row,
   ) async {
     try {
-      await _db.into(table).insert(row);
+      await _db.into(table).insert(row, mode: InsertMode.insertOrAbort);
       return _Outcome.inserted;
     } on Exception catch (e) {
+      if (!isUniqueKeyCollision(e)) rethrow;
       // A different local row already holds this one's unique key — two
       // devices that named the same chamber before they ever met. Keep the
       // local row: one collision must never sink a page.
@@ -744,18 +755,32 @@ class SilexgisDownloadApplier {
     }
   }
 
+  /// Written as [_insert] explains; drift's own update statement takes no
+  /// conflict clause, hence the SQL.
   Future<_Outcome> _update<T extends Table, D>(
     TableInfo<T, D> table,
     Insertable<D> row,
   ) async {
+    final columns = row.toColumns(false);
+    final key = columns.remove('uuid')!;
     try {
       // By primary key, never insert-or-replace: SQLite's REPLACE deletes
       // every row conflicting on any unique index before re-inserting, so an
       // incoming edit whose new key collided with an unrelated local row would
       // silently destroy that row and orphan its children.
-      await _db.update(table).replace(row);
+      await _db.customUpdate(
+        'UPDATE OR ABORT ${table.actualTableName} SET '
+        '${columns.keys.map((c) => '$c = ?').join(', ')} WHERE uuid = ?',
+        variables: <Variable<Object>>[
+          for (final value in columns.values) value as Variable<Object>,
+          key as Variable<Object>,
+        ],
+        updates: <TableInfo<T, D>>{table},
+        updateKind: UpdateKind.update,
+      );
       return _Outcome.updated;
     } on Exception catch (e) {
+      if (!isUniqueKeyCollision(e)) rethrow;
       _log.warning(
         'unique-constraint collision updating ${table.actualTableName}; '
         'keeping the local row: $e',

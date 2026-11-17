@@ -171,7 +171,7 @@ unsaved edits asks "Discard changes and leave without saving?".
 
 | Field | Notes |
 |---|---|
-| **Title** | Required — saving without one warns "Title is required". The quick add dialog refuses a title that already exists in the cave; the full form does not check, so keep titles distinct yourself. The title is what you see in lists, on printed labels and in trip logs. |
+| **Title** | Required — saving without one warns "Title is required". The quick add dialog refuses a title that already exists in the cave. The full form refuses a title another place already has in the same area, or outside any area when this place is in none; the same title may stand in two different areas. The title is what you see in lists, on printed labels and in trip logs. |
 | **Description** | Free-form text, several lines. |
 | **Depth '+/-'** | Optional signed number, up to four whole digits and one decimal. Negative values (for example `-45`) are usual for points below the entrance, positive for above. Comma and dot both work as the decimal separator. Beyond ±5000 the app refuses to save ("Depth must be between -5000 and +5000"); beyond ±1800 it asks you to confirm the value is not a typo. Leave it empty if you do not know. |
 | **Area title (optional)** | Links the place to a [cave area](caves-and-areas.md). Choosing **None** on a place that already had an area asks "Clear assigned area for this place?" first. |
