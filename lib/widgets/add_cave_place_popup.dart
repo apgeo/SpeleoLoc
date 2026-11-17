@@ -68,10 +68,9 @@ class _AddCavePlacePopupState extends ConsumerState<AddCavePlacePopup> {
     final existing = await ref
         .read(cavePlaceRepositoryProvider)
         .findCavePlaceByTitle(widget.caveUuid, title);
+    if (!mounted) return false;
     if (existing != null) {
-      if (mounted) {
-        setState(() => _titleError = LocServ.inst.t('title_already_exists'));
-      }
+      setState(() => _titleError = LocServ.inst.t('title_already_exists'));
       return false;
     }
     setState(() => _titleError = null);
@@ -88,16 +87,15 @@ class _AddCavePlacePopupState extends ConsumerState<AddCavePlacePopup> {
     final matches = await ref
         .read(cavePlaceRepositoryProvider)
         .findByPlaceCodeIdentifier(qrText, caveUuid: widget.caveUuid);
+    if (!mounted) return false;
     final existing = matches.firstOrNull;
     if (existing != null) {
-      if (mounted) {
-        setState(
-          () => _qrError = LocServ.inst
-              .t('qr_already_exists')
-              .replaceAll('{qr}', qrText)
-              .replaceAll('{title}', existing.title),
-        );
-      }
+      setState(
+        () => _qrError = LocServ.inst
+            .t('qr_already_exists')
+            .replaceAll('{qr}', qrText)
+            .replaceAll('{title}', existing.title),
+      );
       return false;
     }
     setState(() => _qrError = null);
@@ -108,8 +106,16 @@ class _AddCavePlacePopupState extends ConsumerState<AddCavePlacePopup> {
     if (_isSaving) return;
     setState(() => _isSaving = true);
 
-    final titleOk = await _validateTitle();
-    final qrOk = await _validateQr();
+    final bool titleOk;
+    final bool qrOk;
+    try {
+      titleOk = await _validateTitle();
+      qrOk = await _validateQr();
+    } catch (e) {
+      _showSaveError(e);
+      return;
+    }
+    if (!mounted) return;
     if (!titleOk || !qrOk) {
       setState(() => _isSaving = false);
       return;
@@ -160,13 +166,16 @@ class _AddCavePlacePopupState extends ConsumerState<AddCavePlacePopup> {
         Navigator.pop(context, newUuid);
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${LocServ.inst.t('error')}: $e')),
-        );
-        setState(() => _isSaving = false);
-      }
+      _showSaveError(e);
     }
+  }
+
+  void _showSaveError(Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${LocServ.inst.t('error')}: $error')),
+    );
+    setState(() => _isSaving = false);
   }
 
   Future<void> _openScanner() async {

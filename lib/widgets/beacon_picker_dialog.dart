@@ -105,14 +105,21 @@ class _BeaconPickerDialogState extends State<BeaconPickerDialog> {
   }
 
   Future<void> _start() async {
+    final List<String> uuids;
     try {
       await BeaconScanHelper.initializeScanning(checkPermissions: true);
+      uuids = await BeaconScanHelper.loadRegionUuids();
     } on PlatformException catch (e, st) {
       _log.warning('Beacon picker init failed', e, st);
       if (mounted) setState(() => _error = e.message ?? e.code);
       return;
+    } on Exception catch (e, st) {
+      // Any other failure (no plugin, no stored settings) would otherwise
+      // leave the dialog searching forever.
+      _log.warning('Beacon picker init failed', e, st);
+      if (mounted) setState(() => _error = e.toString());
+      return;
     }
-    final uuids = await BeaconScanHelper.loadRegionUuids();
     // Dialog dismissed during init: subscribing now would outlive dispose.
     if (!mounted) return;
     // Shared with detection, which must keep ranging after the picker
@@ -156,11 +163,12 @@ class _BeaconPickerDialogState extends State<BeaconPickerDialog> {
       title: Row(
         children: [
           Expanded(child: Text(LocServ.inst.t('beacon_picker_title'))),
-          const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
+          if (_error == null)
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
         ],
       ),
       content: SizedBox(
@@ -205,6 +213,7 @@ class _BeaconPickerDialogState extends State<BeaconPickerDialog> {
         if (adv.batteryMv != null) '${adv.batteryMv} mV',
       ].join(' · ');
       return ListTile(
+        key: ValueKey(key),
         dense: true,
         enabled: !registered,
         leading: Icon(
@@ -235,6 +244,7 @@ class _BeaconPickerDialogState extends State<BeaconPickerDialog> {
     }
     final b = seen.beacon!;
     return ListTile(
+      key: ValueKey(key),
       dense: true,
       enabled: !registered,
       leading: Icon(

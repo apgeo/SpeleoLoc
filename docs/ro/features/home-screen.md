@@ -39,7 +39,7 @@ implicit și ține, de la stânga la dreapta:
 | **Import peșteri din CSV** | Creează în masă peșteri dintr-un fișier CSV. Vezi [Import CSV](csv-import.md). |
 | **Importă documente în peșteri** | Atașează un dosar de fișiere mai multor peșteri deodată. |
 | **Setări** | Deschide [Setări](settings.md). |
-| **Sinc. man.** | Deschide [panoul de sincronizare](sync-and-change-log.md). |
+| **Sincronizare manuală** | Deschide [panoul de sincronizare](sync-and-change-log.md). |
 | **Sincronizare FTP / SFTP** | Pornește pe loc o sincronizare și deschide [pagina de progres](ftp-sync.md). |
 
 Butoanele sunt numai pictograme; țineți apăsat pe unul ca să-i vedeți
@@ -227,7 +227,7 @@ există butoane de bară pentru el. Vezi
 ### Navigația și cardurile comune
 
 Sub linia despărțitoare sertarul arată un rând de pictograme de navigație —
-**Peșteri**, **Sinc. man.** ([panoul de
+**Peșteri**, **Sincronizare manuală** ([panoul de
 sincronizare](sync-and-change-log.md)), **Documente**, **Setări** și
 **Scanează** — urmate de:
 
@@ -253,8 +253,10 @@ sincronizare](sync-and-change-log.md)), **Documente**, **Setări** și
 
 Chiar la bază stau un buton **Tur de ghidare** (?), un buton **Despre** (i)
 și versiunea instalată, tipărită ca ceva de felul „v0.2.1+328” — citați-o
-când raportați o problemă. Dialogul Despre în sine nu face decât să trimită
-către situl SpeoSilex și către pagina proiectului de pe GitHub.
+când raportați o problemă. Dialogul Despre în sine trimite
+către situl SpeoSilex și către pagina proiectului de pe GitHub, iar butonul
+**Licențe** deschide lista licențelor open-source ale tuturor componentelor
+din care este construită aplicația.
 
 Meniul se deschide de obicei ca acest sertar. Dacă se deschide vreodată ca o
 listă compactă în schimb, butonul de la baza acelei liste îl face la loc

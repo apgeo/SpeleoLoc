@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -11,12 +13,12 @@ import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/about_app_dialog.dart';
 import 'package:speleoloc/widgets/beacon_detection_drawer_toggle.dart';
 import 'package:speleoloc/widgets/end_trip_dialog.dart';
 import 'package:speleoloc/widgets/ftp_sync_drawer_card.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:speleoloc/utils/build_config.dart';
 
 /// Configuration key for the persisted menu mode preference.
@@ -131,7 +133,7 @@ mixin AppBarMenuMixin<T extends StatefulWidget> on State<T> {
     }
     return IconButton(
       icon: const Icon(Icons.more_vert),
-      tooltip: LocServ.inst.t('more'),
+      tooltip: LocServ.inst.t('menu_more'),
       onPressed: () => appMenuScaffoldKey.currentState?.openEndDrawer(),
     );
   }
@@ -161,7 +163,7 @@ mixin AppBarMenuMixin<T extends StatefulWidget> on State<T> {
   Widget _buildPopupMenuButton() {
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert),
-      tooltip: LocServ.inst.t('more'),
+      tooltip: LocServ.inst.t('menu_more'),
       onSelected: (value) {
         if (value == '_toggle_menu_mode') {
           _setMenuMode(AppMenuMode.drawer);
@@ -527,7 +529,7 @@ class _AppMenuDrawer extends StatelessWidget {
                     IconButton(
                       icon: const Icon(Icons.info_outline),
                       tooltip: LocServ.inst.t('about'),
-                      onPressed: () => _showAboutDialog(context),
+                      onPressed: () => unawaited(showAboutAppDialog(context)),
                     ),
                     if (_appVersion.isNotEmpty)
                       Padding(
@@ -582,59 +584,6 @@ class _AppMenuDrawer extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  void _showAboutDialog(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('about')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Text('A project by '),
-                GestureDetector(
-                  onTap: () => launchUrl(
-                    Uri.parse('https://speosilex.ro'),
-                    mode: LaunchMode.externalApplication,
-                  ),
-                  child: const Text(
-                    'SpeoSilex',
-                    style: TextStyle(
-                      color: Colors.blue,
-                      decoration: TextDecoration.underline,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            GestureDetector(
-              onTap: () => launchUrl(
-                Uri.parse('https://github.com/apgeo/SpeleoLoc'),
-                mode: LaunchMode.externalApplication,
-              ),
-              child: const Text(
-                'SpeoLoc on GitHub',
-                style: TextStyle(
-                  color: Colors.blue,
-                  decoration: TextDecoration.underline,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('OK'),
-          ),
-        ],
       ),
     );
   }
@@ -778,7 +727,7 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
                   style: TextStyle(fontSize: 10, color: Colors.grey[600]),
                 ),
               Text(
-                '${_formatDuration(trip.tripStartedAt)} · $_totalPoints pts',
+                '${_formatDuration(trip.tripStartedAt)} · ${LocServ.inst.t('trip_points_short', {'count': '$_totalPoints'})}',
                 style: const TextStyle(fontSize: 10),
               ),
               if (_points.isNotEmpty) ...[

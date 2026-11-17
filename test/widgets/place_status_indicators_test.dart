@@ -91,6 +91,11 @@ void main() {
       );
       expect(label(), isNot(contains('1 maps')));
       expect(label(), isNot(contains('all 1')));
+      expect(find.byIcon(Icons.where_to_vote), findsOneWidget);
+      expect(
+        label(),
+        LocServ.inst.plural('place_status_maps_all', 1, {'count': '1'}),
+      );
 
       await LocServ.inst.setLocale('ro');
       await show(

@@ -208,10 +208,12 @@ class _SurfaceAreasPageState extends ConsumerState<SurfaceAreasPage>
                   IconButton(
                     onPressed: () => _showAddEditDialog(existing: area),
                     icon: const Icon(Icons.edit),
+                    tooltip: LocServ.inst.t('edit'),
                   ),
                   IconButton(
                     onPressed: () => _confirmDelete(area),
                     icon: const Icon(Icons.delete),
+                    tooltip: LocServ.inst.t('delete'),
                   ),
                 ],
               ),

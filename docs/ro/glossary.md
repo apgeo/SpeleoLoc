@@ -285,7 +285,7 @@ de a pregăti un dispozitiv nou de la zero.
 Vedeți [Export, import și backup al bazei de date](features/database-export-import.md).
 
 ### Arhivă de sincronizare
-Fișierul `.zip` produs de **Sinc. man. → Exportă arhivă de sincronizare**,
+Fișierul `.zip` produs de **Sincronizare manuală → Exportă arhivă de sincronizare**,
 care ține câte o linie pentru fiecare înregistrare, cu momentul ultimei
 modificări. Dispozitivul care o primește o *îmbină* cu ce are deja, în loc să
 înlocuiască ceva, așa că doi speologi care fac schimb de arhive ajung fiecare
@@ -304,7 +304,7 @@ Vedeți [Sincronizare manuală și istoricul modificărilor](features/sync-and-c
 Evidența curentă a fiecărei adăugări, modificări și ștergeri făcute pe acest
 dispozitiv, cu ora și utilizatorul care a făcut-o. Ea este cea care permite
 unei îmbinări să reia ștergerile altcuiva. O citiți în fila **Istoric
-modificări** din **Sinc. man.** sau, în timpul unei rulări, pe ecranul de
+modificări** din **Sincronizare manuală** sau, în timpul unei rulări, pe ecranul de
 sincronizare FTP. Călătorește întotdeauna într-o arhivă de sincronizare.
 Vedeți [Sincronizare manuală și istoricul modificărilor](features/sync-and-change-log.md).
 

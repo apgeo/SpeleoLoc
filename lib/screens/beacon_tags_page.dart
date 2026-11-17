@@ -99,16 +99,32 @@ class _BeaconTagsPageState extends ConsumerState<BeaconTagsPage> {
 }
 
 /// Photo thumbnail with the tag-kind icon as fallback.
-class _TagThumbnail extends StatelessWidget {
+class _TagThumbnail extends StatefulWidget {
   const _TagThumbnail({required this.item});
 
   final BeaconWithPlace item;
 
   @override
+  State<_TagThumbnail> createState() => _TagThumbnailState();
+}
+
+class _TagThumbnailState extends State<_TagThumbnail> {
+  // Looked up once per tag, not on every rebuild of the list.
+  late Future<File?> _photo = BeaconPhotoStore.find(widget.item.beacon.uuid);
+
+  @override
+  void didUpdateWidget(_TagThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.beacon.uuid != widget.item.beacon.uuid) {
+      _photo = BeaconPhotoStore.find(widget.item.beacon.uuid);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final isRuuvi = item.beacon.beaconType == BeaconTypes.ruuvi;
+    final isRuuvi = widget.item.beacon.beaconType == BeaconTypes.ruuvi;
     return FutureBuilder<File?>(
-      future: BeaconPhotoStore.find(item.beacon.uuid),
+      future: _photo,
       builder: (context, snapshot) {
         final photo = snapshot.data;
         if (photo == null) {

@@ -8,6 +8,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/trip_report_export_service.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/text_prompt_dialog.dart';
 
 /// Screen for managing trip report document templates.
 ///
@@ -67,40 +68,22 @@ class _TripReportTemplatesPageState
     }
 
     // Ask for a title
-    final titleController = TextEditingController(
-      text: pickedFile.uri.pathSegments.last.replaceAll(
+    if (!mounted) return;
+    final title = await showTextPromptDialog(
+      context,
+      title: LocServ.inst.t('template_add_title'),
+      label: LocServ.inst.t('template_name'),
+      confirmLabel: LocServ.inst.t('ok'),
+      initialText: pickedFile.uri.pathSegments.last.replaceAll(
         RegExp(r'\.(odt|docx)$'),
         '',
       ),
     );
-    if (!mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('template_add_title')),
-        content: TextField(
-          controller: titleController,
-          decoration: InputDecoration(
-            labelText: LocServ.inst.t('template_name'),
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(LocServ.inst.t('ok')),
-          ),
-        ],
-      ),
-    );
-    final title = titleController.text.trim();
-    titleController.dispose();
-    if (confirmed != true || !mounted) return;
-    if (title.isEmpty) return;
+    if (title == null || !mounted) return;
+    if (title.isEmpty) {
+      SnackBarService.showWarning(LocServ.inst.t('title_required'));
+      return;
+    }
 
     try {
       final storedFileName = await service.storeTemplateFile(pickedFile);
@@ -141,15 +124,17 @@ class _TripReportTemplatesPageState
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
     try {
-      await TripReportExportService.instance.deleteTemplateFile(
-        template.fileName,
-      );
+      // The row goes first: a file that outlives it is a stray, while a row
+      // whose file is gone would fail every export that picks it.
       await ref
           .read(caveTripRepositoryProvider)
           .deleteTripReportTemplate(template.uuid);
+      await TripReportExportService.instance.deleteTemplateFile(
+        template.fileName,
+      );
       await _load();
       if (mounted) {
         SnackBarService.showSuccess(LocServ.inst.t('template_deleted'));

@@ -61,7 +61,7 @@ class _SettingsGeneralPageState extends State<SettingsGeneralPage>
     );
     final allowBulkDeletes = await SettingsHelper.loadStringConfig(
       allowMainObjectBulkDeletesKey,
-      'true',
+      allowMainObjectBulkDeletesDefault,
     );
     final qrScanAmbiguity = await SettingsHelper.loadStringConfig(
       qrScanAmbiguityPolicyKey,
@@ -121,8 +121,10 @@ class _SettingsGeneralPageState extends State<SettingsGeneralPage>
                 items: LocServ.inst
                     .supportedLocales()
                     .map(
-                      (code) =>
-                          DropdownMenuItem(value: code, child: Text(code)),
+                      (code) => DropdownMenuItem(
+                        value: code,
+                        child: Text(LocServ.inst.languageName(code)),
+                      ),
                     )
                     .toList(),
                 onChanged: (v) async {

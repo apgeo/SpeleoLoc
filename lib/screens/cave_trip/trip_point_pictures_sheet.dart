@@ -112,7 +112,7 @@ class TripPointPicturesSheet extends StatelessWidget {
   }
 }
 
-class _Tile extends StatelessWidget {
+class _Tile extends StatefulWidget {
   const _Tile({required this.doc, required this.isImage, required this.onTap});
 
   final DocumentationFile doc;
@@ -120,7 +120,24 @@ class _Tile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_Tile> createState() => _TileState();
+}
+
+class _TileState extends State<_Tile> {
+  // Resolved once per document, not on every rebuild of the grid.
+  late Future<File?> _file = getDocumentsFile(widget.doc.fileName);
+
+  @override
+  void didUpdateWidget(_Tile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.doc.fileName != widget.doc.fileName) {
+      _file = getDocumentsFile(widget.doc.fileName);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final doc = widget.doc;
     final handler = DocumentFormatRegistry.instance.handlerForDoc(doc);
     final icon = DocumentThumbnailWidgets.iconTile(
       context: context,
@@ -131,13 +148,13 @@ class _Tile extends StatelessWidget {
       button: true,
       label: doc.title,
       child: InkWell(
-        onTap: onTap,
+        onTap: widget.onTap,
         borderRadius: BorderRadius.circular(8),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: isImage
+          child: widget.isImage
               ? FutureBuilder<File?>(
-                  future: getDocumentsFile(doc.fileName),
+                  future: _file,
                   builder: (context, snap) {
                     final file = snap.data;
                     if (file == null) return icon;

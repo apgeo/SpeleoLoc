@@ -13,7 +13,7 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 /// what to do about it: regenerate it (after a warning that hand-typed text
 /// is replaced), keep it as written, or change the setting that left it
 /// behind. Shown on the trip screen and on the log page alike.
-class TripLogStaleBanner extends ConsumerWidget {
+class TripLogStaleBanner extends ConsumerStatefulWidget {
   const TripLogStaleBanner({
     super.key,
     required this.trip,
@@ -31,9 +31,30 @@ class TripLogStaleBanner extends ConsumerWidget {
   /// holding unsaved edits to it must not reload it.
   final VoidCallback onKept;
 
+  @override
+  ConsumerState<TripLogStaleBanner> createState() => _TripLogStaleBannerState();
+}
+
+class _TripLogStaleBannerState extends ConsumerState<TripLogStaleBanner> {
   static final _dateFmt = DateFormat('yyyy/MM/dd HH:mm');
 
-  Future<void> _regenerate(BuildContext context, WidgetRef ref) async {
+  /// Set while a regeneration or keep is under way: a second tap would run
+  /// it, and report it, twice.
+  bool _busy = false;
+
+  Future<void> _guarded(Future<void> Function() action) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      await action();
+    } on Exception catch (e) {
+      SnackBarService.showError(e);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> _regenerate() async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -51,21 +72,21 @@ class TripLogStaleBanner extends ConsumerWidget {
         ],
       ),
     );
-    if (ok != true) return;
-    await ref.read(caveTripServiceProvider).regenerateLog(trip.uuid);
+    if (ok != true || !mounted) return;
+    await ref.read(caveTripServiceProvider).regenerateLog(widget.trip.uuid);
     SnackBarService.showSuccess(LocServ.inst.t('trip_log_regenerated'));
-    onRegenerated();
+    widget.onRegenerated();
   }
 
-  Future<void> _keep(WidgetRef ref) async {
-    await ref.read(caveTripServiceProvider).keepLogAsWritten(trip.uuid);
+  Future<void> _keep() async {
+    await ref.read(caveTripServiceProvider).keepLogAsWritten(widget.trip.uuid);
     SnackBarService.showInfo(LocServ.inst.t('trip_log_kept'));
-    onKept();
+    widget.onKept();
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final since = trip.logStaleSince;
+  Widget build(BuildContext context) {
+    final since = widget.trip.logStaleSince;
     if (since == null) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     return Card(
@@ -125,11 +146,11 @@ class TripLogStaleBanner extends ConsumerWidget {
                   onPressed: () => AppRoutes.pushTripLogSettings(context),
                 ),
                 TextButton(
-                  onPressed: () => unawaited(_keep(ref)),
+                  onPressed: () => unawaited(_guarded(_keep)),
                   child: Text(LocServ.inst.t('trip_log_keep_as_written')),
                 ),
                 FilledButton.tonal(
-                  onPressed: () => unawaited(_regenerate(context, ref)),
+                  onPressed: () => unawaited(_guarded(_regenerate)),
                   child: Text(LocServ.inst.t('trip_log_regenerate')),
                 ),
               ],

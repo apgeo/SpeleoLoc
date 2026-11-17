@@ -163,4 +163,31 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(tester.widget<TextButton>(save()).onPressed, isNotNull);
   });
+
+  testWidgets('cave area: the row buttons say what they do', (tester) async {
+    final cave = await tester.runAsync(
+      () => container.read(caveRepositoryProvider).addCave('Invented cave'),
+    );
+    await tester.runAsync(
+      () => container
+          .read(caveRepositoryProvider)
+          .addCaveArea(cave!, 'Invented gallery'),
+    );
+    await open(tester, CaveAreasPage(caveUuid: cave!));
+
+    expect(find.byTooltip('edit'), findsOneWidget);
+    expect(find.byTooltip('delete'), findsOneWidget);
+  });
+
+  testWidgets('surface area: the row buttons say what they do', (tester) async {
+    await tester.runAsync(
+      () => container
+          .read(caveRepositoryProvider)
+          .addSurfaceArea(title: 'Invented plateau'),
+    );
+    await open(tester, const SurfaceAreasPage());
+
+    expect(find.byTooltip('edit'), findsOneWidget);
+    expect(find.byTooltip('delete'), findsOneWidget);
+  });
 }

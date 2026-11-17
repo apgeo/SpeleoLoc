@@ -172,7 +172,7 @@ cele două ați folosit-o ultima dată.
 
 În oricare dintre forme, meniul conține acțiunile ecranului pe care vă
 aflați, apoi cinci pictograme de navigare care funcționează de oriunde —
-**Peșteri**, **Sinc. man.**, **Documente**, **Setări** și **Scanează** —
+**Peșteri**, **Sincronizare manuală**, **Documente**, **Setări** și **Scanează** —
 și **Tur de ghidare**. Forma de sertar adaugă un comutator rapid pentru
 detectarea automată a beaconurilor, un card de sincronizare cu ultimul
 rezultat FTP/SFTP și un buton de sincronizare imediată, un card pentru

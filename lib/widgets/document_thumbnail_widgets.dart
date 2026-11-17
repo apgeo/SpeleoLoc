@@ -89,22 +89,10 @@ class DocumentThumbnailWidgets {
     final isSmall = size == DocumentThumbnailSize.small;
     final radius = isSmall ? 4.0 : 8.0;
 
-    Widget content = FutureBuilder<String>(
-      future: _readPreviewText(file, fileName),
-      builder: (context, snapshot) {
-        final text = (snapshot.data ?? '').trim();
-        final lines = text.isEmpty ? '...' : text;
-        return Text(
-          lines,
-          maxLines: isSmall ? 4 : 7,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: isSmall ? 7.5 : 10.5,
-            height: 1.15,
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
-        );
-      },
+    Widget content = _TextPreview(
+      file: file,
+      fileName: fileName,
+      isSmall: isSmall,
     );
 
     if (isSmall) {
@@ -198,4 +186,55 @@ class DocumentThumbnailWidgets {
     text = text.replaceAll(RegExp(r'[{}]'), '');
     return text;
   }
+}
+
+/// The beginning of a text document, read once per file rather than on every
+/// rebuild of the list that shows it.
+class _TextPreview extends StatefulWidget {
+  const _TextPreview({
+    required this.file,
+    required this.fileName,
+    required this.isSmall,
+  });
+
+  final File? file;
+  final String fileName;
+  final bool isSmall;
+
+  @override
+  State<_TextPreview> createState() => _TextPreviewState();
+}
+
+class _TextPreviewState extends State<_TextPreview> {
+  late Future<String> _text = _read();
+
+  Future<String> _read() =>
+      DocumentThumbnailWidgets._readPreviewText(widget.file, widget.fileName);
+
+  @override
+  void didUpdateWidget(_TextPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.file?.path != widget.file?.path ||
+        oldWidget.fileName != widget.fileName) {
+      _text = _read();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String>(
+    future: _text,
+    builder: (context, snapshot) {
+      final text = (snapshot.data ?? '').trim();
+      return Text(
+        text.isEmpty ? '...' : text,
+        maxLines: widget.isSmall ? 4 : 7,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: widget.isSmall ? 7.5 : 10.5,
+          height: 1.15,
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
+      );
+    },
+  );
 }

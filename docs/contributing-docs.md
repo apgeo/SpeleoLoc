@@ -95,6 +95,11 @@ anchor and the file name stay put, so no link breaks.
 headings, the same anchors, so a link translates by swapping the path prefix.
 Only the prose is translated.
 
+The one exception is the developer workflows in `workflows/`
+(`android-emulator-and-ui-testing`, `local-test-archive`,
+`seeded-sync-profile`, `silexgis-test-instance`). They are for the people who
+build the app, not for cavers, and they exist in English only.
+
 Romanian pages must use the **exact wording the app shows**, taken from the
 app's Romanian translation file — a caver reading the page has the Romanian
 interface in front of them, so an invented translation of a button name is

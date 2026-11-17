@@ -93,6 +93,17 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
     }
   }
 
+  /// Error text for a number field, or null when [text] is a number in
+  /// [min]..[max]. Only valid values are saved, so a half-typed or absurd
+  /// size never reaches the generator.
+  String? _rangeError(String? text, num min, num max, {bool whole = true}) {
+    final value = whole
+        ? int.tryParse(text ?? '')
+        : double.tryParse(text ?? '');
+    if (value != null && value >= min && value <= max) return null;
+    return LocServ.inst.t('value_between', {'min': '$min', 'max': '$max'});
+  }
+
   Future<void> _saveConfig(Map<String, dynamic> cfg) async {
     await SettingsHelper.saveJsonConfig(qrGenerationConfigKey, cfg);
   }
@@ -109,6 +120,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
       urlStripDelimiters: newDelimiters,
     );
     await SettingsHelper.saveJsonConfig(qrScanConfigKey, config.toJson());
+    if (!mounted) return;
     setState(() {
       _scanStripUrl = newStrip;
     });
@@ -393,8 +405,11 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
                     labelText: LocServ.inst.t('qr_size_px'),
                   ),
                   keyboardType: TextInputType.number,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  validator: (v) => _rangeError(v, 32, 4000),
                   onChanged: (v) async {
-                    cfg['qrSizePx'] = int.tryParse(v) ?? cfg['qrSizePx'];
+                    if (_rangeError(v, 32, 4000) != null) return;
+                    cfg['qrSizePx'] = int.parse(v);
                     await _saveConfig(cfg);
                   },
                 ),
@@ -407,9 +422,11 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
                     labelText: LocServ.inst.t('qr_image_padding_px'),
                   ),
                   keyboardType: TextInputType.number,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  validator: (v) => _rangeError(v, 0, 500),
                   onChanged: (v) async {
-                    cfg['imagePaddingPx'] =
-                        int.tryParse(v) ?? cfg['imagePaddingPx'];
+                    if (_rangeError(v, 0, 500) != null) return;
+                    cfg['imagePaddingPx'] = int.parse(v);
                     await _saveConfig(cfg);
                   },
                 ),
@@ -428,9 +445,11 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  validator: (v) => _rangeError(v, 4, 120, whole: false),
                   onChanged: (v) async {
-                    cfg['labelFontSize'] =
-                        double.tryParse(v) ?? cfg['labelFontSize'];
+                    if (_rangeError(v, 4, 120, whole: false) != null) return;
+                    cfg['labelFontSize'] = double.parse(v);
                     await _saveConfig(cfg);
                   },
                 ),
@@ -486,8 +505,11 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
                     labelText: LocServ.inst.t('dpi_quality'),
                   ),
                   keyboardType: TextInputType.number,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  validator: (v) => _rangeError(v, 72, 1200),
                   onChanged: (v) async {
-                    cfg['dpi'] = int.tryParse(v) ?? cfg['dpi'];
+                    if (_rangeError(v, 72, 1200) != null) return;
+                    cfg['dpi'] = int.parse(v);
                     await _saveConfig(cfg);
                   },
                 ),

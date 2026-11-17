@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/build_config.dart';
@@ -34,6 +35,9 @@ class LocServ extends ChangeNotifier {
       final Map<String, dynamic> map =
           jsonDecode(jsonStr) as Map<String, dynamic>;
       _strings[locale] = map.map((k, v) => MapEntry(k, v.toString()));
+      // Month and weekday names for the language; intl ships them but loads
+      // none until asked.
+      await initializeDateFormatting(locale);
     } catch (e, st) {
       // locale file not found or parse error – leave empty
       AppLogger.of('LocServ').warning(
@@ -88,8 +92,17 @@ class LocServ extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The active language as a locale intl has date symbols for, so a
+  /// `DateFormat` built with it never throws for a language intl lacks.
+  String get dateLocale =>
+      DateFormat.localeExists(_locale) ? _locale : _defaultLocale;
+
   /// Return list of supported locale codes.
   List<String> supportedLocales() => _strings.keys.toList();
+
+  /// The name a language calls itself (each bundle's `language_name`), for the
+  /// language picker; the bare [code] when that bundle has none.
+  String languageName(String code) => _strings[code]?['language_name'] ?? code;
 
   /// Makes [strings] available as [locale] without an asset behind it.
   ///

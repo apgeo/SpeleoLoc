@@ -16,7 +16,7 @@ Etichetele folosite mai jos sunt cele în limba română. Aplicația pornește
 Aplicația are două moduri destul de diferite de a muta datele, iar ele nu
 sunt interschimbabile.
 
-| | **Export / Import Date** | **Sinc. man.** |
+| | **Export / Import Date** | **Sincronizare manuală** |
 |---|---|---|
 | Arhiva conține | o copie a întregii baze de date, plus fișierele media | câte o linie pentru fiecare înregistrare, plus istoricul modificărilor |
 | Reconstruirea unui dispozitiv de la zero | da — **Înlocuire totală** | nu |
@@ -242,7 +242,7 @@ dumneavoastră este păstrată.
 O înregistrare nouă al cărei nume îl are deja o înregistrare *diferită*
 de-a dumneavoastră — același titlu de loc în aceeași peșteră, creat separat
 pe două telefoane — nu este nici adăugată, nici pierdută: este reținută, cu
-tot ce atârnă de ea, până decideți în **Sinc. man. → Arhivă sincronizare →
+tot ce atârnă de ea, până decideți în **Sincronizare manuală → Arhivă sincronizare →
 Necesită o decizie** (vedeți [Când o înregistrare de aici are deja
 numele](sync-and-change-log.md#când-o-înregistrare-de-aici-are-deja-numele)).
 Restul arhivei este îmbinat.
@@ -294,7 +294,7 @@ Când o îmbinare se termină, un dialog **Import Complet** raportează patru
 numere: **Înregistrări importate** (adăugate), **Înregistrări omise**
 (neschimbate, păstrate local sau neaduse pentru că ce le conține a
 dispărut), **Înregistrări suprascrise** (actualizate) și **Fișiere
-copiate** — plus un al cincilea, **Așteaptă o decizie (Sinc. man.)**, când
+copiate** — plus un al cincilea, **Așteaptă o decizie (Sincronizare manuală)**, când
 există înregistrări reținute pentru dumneavoastră. Dacă ceva a mers prost
 pe parcurs — un fișier care nu s-a putut copia, un utilizator potrivit cu
 unul de-al dumneavoastră după numele de utilizator — dedesubt sunt listate

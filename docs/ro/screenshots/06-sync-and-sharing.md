@@ -20,7 +20,7 @@ de la profil până la rularea încheiată.
 *Fila Arhivă sincronizare: setările de export, rezolvarea conflictelor și
 acțiunea de import.*
 
-Fila Arhivă sincronizare din panoul Sinc. man., unde se produce sau se citește
+Fila Arhivă sincronizare din panoul Sincronizare manuală, unde se produce sau se citește
 înapoi o arhivă de sincronizare între dispozitive. Sub Setări export,
 comutatoarele Include fișiere documentație și Include imagini hărți decid ce
 intră în zip, iar Exportă arhivă de sincronizare o scrie pe disc. Rezolvarea
@@ -32,7 +32,7 @@ regula aleasă.
 
 <details><summary>Textul de pe ecran (română → engleză)</summary>
 
-- Sinc. man. — Man. sync (titlu în bara de aplicație)
+- Sincronizare manuală — Manual sync (titlu în bara de aplicație)
 - Arhivă sincronizare — Archive sync (fila selectată)
 - Istoric modificări — Change log (filă)
 - Setări export — Export Settings (titlu de secțiune)
@@ -45,7 +45,7 @@ regula aleasă.
 - Manual (revizuiește fiecare conflict) — Manual (review each conflict) (buton radio)
 - Cere confirmare pentru fiecare rând ale cărui câmpuri diferă de cel local. — Prompt for each row whose fields differ from the local copy. (subtitlu de buton radio)
 - Importă arhivă de sincronizare — Import sync archive (buton)
-- Paragraful introductiv (sync_description) care explică regula „ultima modificare câștigă” după câmpul updated_at
+- Paragraful introductiv (sync_description) care explică că modificarea mai nouă câștigă dacă nu alegi revizuirea manuală și că ștergerile și numele care se ciocnesc așteaptă o decizie
 
 </details>
 
@@ -62,7 +62,7 @@ regula aleasă.
 *Fila Istoric modificări, cu modificările recente ale înregistrărilor, autorul
 și momentul lor.*
 
-Fila Istoric modificări din panoul Sinc. man., o urmă de audit doar pentru
+Fila Istoric modificări din panoul Sincronizare manuală, o urmă de audit doar pentru
 citire a fiecărei modificări de înregistrare consemnate pe acest dispozitiv.
 Fiecare rând numește operația — Adăugat, cu o pictogramă plus verde, Modificat,
 cu un creion albastru — urmată de tabelul și înregistrarea afectate, apoi
@@ -71,7 +71,7 @@ desfășurare care deschide câmpurile schimbate, cu valorile lor vechi și noi.
 
 <details><summary>Textul de pe ecran (română → engleză)</summary>
 
-- Sinc. man. — Man. sync (titlu în bara de aplicație)
+- Sincronizare manuală — Manual sync (titlu în bara de aplicație)
 - Istoric modificări — Change log (fila selectată)
 - Arhivă sincronizare — Archive sync (filă)
 - Adăugat — Added (etichetă de rând, pictogramă plus verde)

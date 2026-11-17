@@ -292,6 +292,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   Future<void> _onModelShown() async {
     _pushMarks();
     await _pushMedia();
+    if (!mounted) return;
     _showWhereIAm();
     if (widget.replayTripUuid case final trip?) await _startReplay(trip);
     final focus = widget.focusPlaceUuid;
@@ -329,15 +330,21 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     _send(command);
   }
 
+  /// Counts the media pushes: the mapping can change while a push is still
+  /// reading photos place by place, and only the latest may reach the viewer.
+  int _mediaGeneration = 0;
+
   /// The photos of each mapped place, shown on its station.
   Future<void> _pushMedia() async {
     final mapping = _mapping;
     final server = _server;
     if (_phase != _Phase.shown || mapping == null || server == null) return;
+    final generation = ++_mediaGeneration;
     final documents = ref.read(documentationRepositoryProvider);
     final media = <String, List<ModelStationPhoto>>{};
     if (_mappingOn) {
       for (final place in mapping.mappedPlaces) {
+        if (!mounted || generation != _mediaGeneration) return;
         final station = mapping.mappingOf(place.uuid)?.station;
         if (station == null) continue;
         final photos = (await documents.getDocumentationFiles(
@@ -356,7 +363,9 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
         }
       }
     }
-    if (mounted) _send(SetModelStationMedia(media));
+    if (mounted && generation == _mediaGeneration) {
+      _send(SetModelStationMedia(media));
+    }
   }
 
   void _showWhereIAm() {
@@ -495,7 +504,32 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   }
 
   Future<void> _unmap(CavePlace place) async {
-    await _mapping!.unmap(place);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(LocServ.inst.t('confirm')),
+        content: Text(
+          LocServ.inst.t('model_unmap_confirm', {'place': place.title}),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(LocServ.inst.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(LocServ.inst.t('yes')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _mapping!.unmap(place);
+    } on Exception catch (e) {
+      SnackBarService.showError(e);
+      return;
+    }
     SnackBarService.showInfo(
       LocServ.inst.t('model_unmapped_done', {'place': place.title}),
     );

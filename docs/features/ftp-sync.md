@@ -144,7 +144,7 @@ Start a run from any of these:
 - the **cloud icon** in the home toolbar (it moves up into the top bar
   when the toolbar is hidden). Beware the plain circular-arrows **sync
   icon** next to it — that one opens
-  [Man. sync](sync-and-change-log.md) instead;
+  [Manual sync](sync-and-change-log.md) instead;
 - the sync card near the bottom of the app menu, opened with the ⋮
   button at the top right of most screens. Before a profile exists it
   reads **Configure FTP to enable sync** and takes you to the settings;
@@ -185,7 +185,7 @@ What happens then:
 |---|---|
 | **Progress** | The phase header, the overall bar and the current file, as above. On a failure, a red banner with the error text. |
 | **Log** | A timestamped account of everything the run did, newest first, with blue-grey information lines, orange warnings and red errors, and a badge counting the lines. Runs are separated by a `─── new sync. session ───` divider. The last 200 lines are kept. |
-| **Change log** | The local change log — the same view as the **Change log** tab of Man. sync, so you can watch what your device is about to send. |
+| **Change log** | The local change log — the same view as the **Change log** tab of Manual sync, so you can watch what your device is about to send. |
 
 The **Log** tab is where a sync explains itself: how many new archives
 were found, each file downloaded with its size, each checksum verified,
@@ -250,7 +250,7 @@ as normal — when:
 The upload is a **complete snapshot of this device**: every synced table,
 the whole change log, and *all* of your documentation files and raster
 map images. Nothing can be left out — the **Include documentation files**
-and **Include raster map images** switches live on the Man. sync screen
+and **Include raster map images** switches live on the Manual sync screen
 and the data export screen, and apply only to archives you export by
 hand there. A large photo or map library therefore makes every upload
 large.
@@ -366,13 +366,13 @@ collects it.
 ## Conflicts are resolved silently
 
 FTP sync always merges with **last writer wins** and never asks, whatever
-you picked on the Man. sync screen. That automatic/manual choice applies
+you picked on the Manual sync screen. That automatic/manual choice applies
 only to archives you import by hand there, and it resets to automatic
 every time you open the screen.
 
 If you need to see what an incoming change overwrote, look at the
 [change log](sync-and-change-log.md#change-log), or exchange the archive
-by hand and import it on the Man. sync screen with manual conflict
+by hand and import it on the Manual sync screen with manual conflict
 resolution turned on.
 
 The one thing a run leaves to you is a record another phone created under
@@ -380,7 +380,7 @@ a name a different record of yours already has — cave area "Hall" added to
 the same cave on both phones. It is neither overwritten nor dropped: it is
 held, with whatever hangs on it, and everything else is merged. The run
 carries on, and the Log tab adds an orange line, *N record(s) from other
-devices wait for a decision*. Decide on **Man. sync → Archive sync → Needs
+devices wait for a decision*. Decide on **Manual sync → Archive sync → Needs
 a decision**; see [When a record here already has the
 name](sync-and-change-log.md#when-a-record-here-already-has-the-name).
 
@@ -413,7 +413,7 @@ Nothing from that archive has been imported yet.
   leaves it aside the same way. A question waiting for nobody would keep
   the run open, and with it hold off a restore and every later sync.
 
-The question is the same on the Man. sync screen, so an archive is never
+The question is the same on the Manual sync screen, so an archive is never
 imported with its deletions on one route without asking while the other
 asks. If you are unsure, check with the team-mate first: you can look at
 what was deleted in the [change log](sync-and-change-log.md#change-log)

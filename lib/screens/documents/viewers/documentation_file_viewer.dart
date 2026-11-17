@@ -1,7 +1,8 @@
+import 'dart:async';
 import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:pdfx/pdfx.dart';
@@ -106,13 +107,7 @@ class _DocumentationFileViewerState extends State<DocumentationFileViewer>
             Text(ext.isEmpty ? LocServ.inst.t('none') : ext.toUpperCase()),
             const SizedBox(height: 12),
             ElevatedButton(
-              onPressed: () async {
-                final tmp = await _writeTempFile(
-                  name,
-                  await widget.file.readAsBytes(),
-                );
-                if (mounted) SnackBarService.showSuccess('Saved to: $tmp');
-              },
+              onPressed: () => unawaited(_saveCopy(name)),
               child: Text(LocServ.inst.t('save')),
             ),
           ],
@@ -133,10 +128,28 @@ class _DocumentationFileViewerState extends State<DocumentationFileViewer>
     );
   }
 
-  Future<String> _writeTempFile(String name, List<int> bytes) async {
-    final dir = await getTemporaryDirectory();
-    final out = File('${dir.path}/$name');
-    await out.writeAsBytes(bytes, flush: true);
-    return out.path;
+  /// Offers a copy of a file this viewer cannot show to wherever the caver
+  /// chooses: the app's own temporary folder is not somewhere to look for it.
+  Future<void> _saveCopy(String name) async {
+    try {
+      final bytes = await widget.file.readAsBytes();
+      // The system dialog on a phone writes the bytes itself; on a desktop
+      // it only returns the chosen path.
+      final writesItself = Platform.isAndroid || Platform.isIOS;
+      final output = await FilePicker.platform.saveFile(
+        dialogTitle: LocServ.inst.t('save'),
+        fileName: name,
+        bytes: writesItself ? bytes : null,
+      );
+      if (output == null) return;
+      if (!writesItself) await File(output).writeAsBytes(bytes, flush: true);
+      if (mounted) {
+        SnackBarService.showSuccess(
+          '${LocServ.inst.t('files_saved')}: $output',
+        );
+      }
+    } on Exception catch (e) {
+      if (mounted) SnackBarService.showError(e);
+    }
   }
 }

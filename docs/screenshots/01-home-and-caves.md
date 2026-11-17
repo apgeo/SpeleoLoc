@@ -37,7 +37,7 @@ The home screen is the app's entry point and lists all caves held in the local d
 - Toolbar: Import peșteri din CSV — Import caves - CSV
 - Toolbar: Importă documente în peșteri — Import cave documents
 - Toolbar: Setări — Settings
-- Toolbar: Sinc. man. — Man. sync (partially visible at the right edge)
+- Toolbar: Sincronizare manuală — Manual sync (partially visible at the right edge)
 - Cave rows with title, surface area subtitle (V. Cernei - sud, 2046) and place / raster-map counters
 
 </details>
@@ -92,7 +92,7 @@ The home screen lists every cave in the local database, each row showing the cav
 
 *The global end drawer opened from the home screen's overflow button.*
 
-Tapping the overflow button in the app bar slides in the global end drawer. Its upper half holds the screen-specific entries contributed by the home screen — Add new cave, Documents, Manage surface areas, Import caves - CSV, Import cave documents, Cave map, Export places (GPX/KML) and Import places (GPX/KML). Below a divider sits the always-present navigation grid (Caves, Man. sync, Documents, Settings, Scan), then the Beacon detection quick toggle, the FTP sync card showing Sync now with the default profile name underneath, and finally the Help tour and About buttons with the build version.
+Tapping the overflow button in the app bar slides in the global end drawer. Its upper half holds the screen-specific entries contributed by the home screen — Add new cave, Documents, Manage surface areas, Import caves - CSV, Import cave documents, Cave map, Export places (GPX/KML) and Import places (GPX/KML). Below a divider sits the always-present navigation grid (Caves, Manual sync, Documents, Settings, Scan), then the Beacon detection quick toggle, the FTP sync card showing Sync now with the default profile name underneath, and finally the Help tour and About buttons with the build version.
 
 <details><summary>On-screen wording (Romanian → English)</summary>
 
@@ -105,7 +105,7 @@ Tapping the overflow button in the app bar slides in the global end drawer. Its 
 - Exportă punctele (GPX/KML) — Export places (GPX/KML)
 - Importă puncte (GPX/KML) — Import places (GPX/KML)
 - Peșteri — Caves (navigation grid)
-- Sinc. man. — Man. sync (navigation grid)
+- Sincronizare manuală — Manual sync (navigation grid)
 - Documente — Documents (navigation grid)
 - Setări — Settings (navigation grid)
 - Scanează — Scan (navigation grid)

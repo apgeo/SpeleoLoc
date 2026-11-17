@@ -327,7 +327,7 @@ See [Documents](../features/documents.md).
 
 ## Step 12 — Hand the cave to the team
 
-- Everyday sharing: **Settings → Man. sync → Archive sync → Export sync
+- Everyday sharing: **Settings → Manual sync → Archive sync → Export sync
   archive**, and let the others import it on the same screen. Newest
   edit wins, and deletions travel too.
 - A whole new dataset, media included: **Settings → Data Export /

@@ -1,0 +1,79 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/screens/settings/settings_helper.dart';
+import 'package:speleoloc/screens/settings/settings_qr_generation_page.dart';
+import 'package:speleoloc/services/service_locator.dart';
+import 'package:speleoloc/utils/constants.dart';
+import 'package:speleoloc/utils/localization.dart';
+
+/// The size fields keep only values the generator can draw.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late AppDatabase db;
+  late ProviderContainer container;
+
+  setUpAll(() async {
+    await LocServ.inst.setLocale('en');
+    await LocServ.inst.load();
+  });
+
+  setUp(() async {
+    db = AppDatabase.forTesting(NativeDatabase.memory());
+    container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    initRootContainer(container);
+    await SettingsHelper.saveStringConfig('tour_auto_disabled', 'true');
+  });
+
+  tearDown(() async {
+    container.dispose();
+    await db.close();
+  });
+
+  Future<Map<String, dynamic>> stored(WidgetTester tester) async =>
+      (await tester.runAsync(
+            () => SettingsHelper.loadJsonConfig(
+              qrGenerationConfigKey,
+              () => <String, dynamic>{},
+            ),
+          ))
+          as Map<String, dynamic>;
+
+  Finder field(String labelKey) =>
+      find.widgetWithText(TextFormField, LocServ.inst.t(labelKey));
+
+  testWidgets('a size the generator cannot draw is flagged and not saved', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: SettingsQrGenerationPage()),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(field('qr_size_px'), '0');
+    await tester.pumpAndSettle();
+    expect(
+      find.text(LocServ.inst.t('value_between', {'min': '32', 'max': '4000'})),
+      findsOneWidget,
+    );
+    expect((await stored(tester))['qrSizePx'], isNot(0));
+
+    await tester.enterText(field('qr_size_px'), '800');
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    expect((await stored(tester))['qrSizePx'], 800);
+  });
+}

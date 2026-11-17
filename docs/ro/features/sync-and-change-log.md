@@ -2,7 +2,7 @@
 
 [← Înapoi la cuprins](../README.md)
 
-**Sinc. man.** este ecranul în care predați datele altui dispozitiv sub
+**Sincronizare manuală** este ecranul în care predați datele altui dispozitiv sub
 forma unui singur fișier arhivă și în care priviți înapoi la fiecare
 modificare de înregistrare consemnată pe acest dispozitiv. Are două file:
 **Arhivă sincronizare** și **Istoric modificări**.
@@ -19,10 +19,10 @@ care îl administrează clubul vostru.
 
 Trei căi de acces, toate ducând în același loc:
 
-- **Setări → Sinc. man.**
+- **Setări → Sincronizare manuală**
 - **pictograma de sincronizare** (săgeți circulare simple) din bara de
   instrumente a paginii principale
-- **Sinc. man.** din meniul aplicației, deschis cu butonul ⋮ din colțul
+- **Sincronizare manuală** din meniul aplicației, deschis cu butonul ⋮ din colțul
   din dreapta sus al majorității ecranelor
 
 Atenție la **pictograma cu nor**, aflată chiar lângă pictograma de
@@ -69,7 +69,7 @@ mică, oricât de mare ar fi arhiva.
 
 ### Exportul unei arhive de sincronizare
 
-1. Deschideți **Sinc. man. → Arhivă sincronizare**.
+1. Deschideți **Sincronizare manuală → Arhivă sincronizare**.
 2. La **Setări export**, stabiliți ce se împachetează:
    - **Include fișiere documentație** — fotografiile, schițele și
      celelalte fișiere atașate locurilor și turelor.
@@ -323,7 +323,7 @@ dispozitive ale voastre. Ce trimite ea este dedus din înregistrările
 
 ### Cum se citește
 
-Deschideți **Sinc. man. → Istoric modificări**. Este o listă simplă, cu
+Deschideți **Sincronizare manuală → Istoric modificări**. Este o listă simplă, cu
 cele mai noi intrări la început; trageți în jos ca să o reîmprospătați.
 Fiecare intrare arată:
 

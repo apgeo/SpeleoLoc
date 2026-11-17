@@ -99,7 +99,21 @@ class _CavePlaceMapTabState extends ConsumerState<CavePlaceMapTab> {
     });
   }
 
+  /// Set while the place selector is being prepared or is open: a second tap
+  /// would otherwise save a new place twice or stack a second selector.
+  bool _defining = false;
+
   Future<void> _definePlace() async {
+    if (_defining) return;
+    _defining = true;
+    try {
+      await _openPlaceSelector();
+    } finally {
+      _defining = false;
+    }
+  }
+
+  Future<void> _openPlaceSelector() async {
     final rm = widget.rasterMap;
     final picture = await ref.read(rasterMapPictureProvider(rm.uuid).future);
     if (!SilexgisMapPinRule.pinsPlaceable(picture?.heldAs)) {

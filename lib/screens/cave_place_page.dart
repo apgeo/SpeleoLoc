@@ -255,7 +255,21 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
     }
   }
 
+  /// Set while a save (with its confirmation dialogs) is under way: a second
+  /// tap on Save would otherwise start another save of the same new place.
+  bool _saving = false;
+
   Future<Uuid?> _save({bool closeAfterSave = true}) async {
+    if (_saving) return null;
+    _saving = true;
+    try {
+      return await _runSave(closeAfterSave: closeAfterSave);
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<Uuid?> _runSave({required bool closeAfterSave}) async {
     final command = CavePlaceSaveCommand(
       caveUuid: widget.caveUuid,
       currentCavePlaceId: _currentCavePlaceId,
