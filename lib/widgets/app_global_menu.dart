@@ -131,7 +131,7 @@ mixin AppBarMenuMixin<T extends StatefulWidget> on State<T> {
     }
     return IconButton(
       icon: const Icon(Icons.more_vert),
-      tooltip: LocServ.inst.t('more'),
+      tooltip: LocServ.inst.t('menu_more'),
       onPressed: () => appMenuScaffoldKey.currentState?.openEndDrawer(),
     );
   }
@@ -161,7 +161,7 @@ mixin AppBarMenuMixin<T extends StatefulWidget> on State<T> {
   Widget _buildPopupMenuButton() {
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert),
-      tooltip: LocServ.inst.t('more'),
+      tooltip: LocServ.inst.t('menu_more'),
       onSelected: (value) {
         if (value == '_toggle_menu_mode') {
           _setMenuMode(AppMenuMode.drawer);
