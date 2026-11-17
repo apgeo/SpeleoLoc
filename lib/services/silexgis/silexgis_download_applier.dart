@@ -144,9 +144,9 @@ class SilexgisDownloadApplier {
 
   /// Tombstones of rows inside a container that holds the caver's unsent
   /// work, waiting for the container's own tombstone or for the end of the
-  /// read; see [_applyTombstones]. Kept for this run only: a read cut short
-  /// leaves such a row in place with its revision, which loses nothing, and a
-  /// read from the beginning hands the tombstone over again.
+  /// read; see [_applyTombstones]. Stored with each page's cursor, which is
+  /// already past them, like [_pending]: a resumed read never hands them over
+  /// again, and a row whose tombstone was let go would stay here for good.
   final List<SyncTombstone> _waitingRemovals = <SyncTombstone>[];
 
   /// Applies one page and stores the position it hands back, in one
@@ -194,13 +194,17 @@ class SilexgisDownloadApplier {
       );
       // A read that has reached its end keeps nothing back: a row still
       // waiting then sits inside a cave this account may not read, and is
-      // reported rather than carried into the next run.
+      // reported rather than carried into the next run; a tombstone has been
+      // applied or kept by then.
       await _localState.writeDeferredRows(
         _profileUuid,
         setId,
         page.hasMore
             ? <SyncFeatureRow>[for (final mapped in _pending) mapped.row]
             : const <SyncFeatureRow>[],
+        removals: page.hasMore
+            ? List<SyncTombstone>.of(_waitingRemovals)
+            : const <SyncTombstone>[],
       );
     });
     return report;
@@ -216,7 +220,7 @@ class SilexgisDownloadApplier {
   }
 
   /// Takes up what an earlier read of [setId], cut short, was still waiting to
-  /// place, before this run's first page is applied.
+  /// place or remove, before this run's first page is applied.
   Future<void> _restoreDeferred(String setId) async {
     if (_deferredOf == setId) return;
     _deferredOf = setId;
@@ -225,6 +229,9 @@ class SilexgisDownloadApplier {
       final mapped = _mapper.read(row);
       if (mapped is! UnmappedFeature) _pending.add(mapped);
     }
+    _waitingRemovals
+      ..clear()
+      ..addAll(await _localState.readDeferredRemovals(_profileUuid, setId));
   }
 
   /// Writes rows that did not come on a page — the server's own version of a

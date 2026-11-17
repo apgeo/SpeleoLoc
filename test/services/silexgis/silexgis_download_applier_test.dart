@@ -27,6 +27,8 @@ void main() {
   late SilexgisLocalStateRepository localState;
   late SilexgisHeldRowRepository heldRows;
   late SilexgisDownloadApplier applier;
+  // A later run, resuming from the stored position, has an applier of its own.
+  late SilexgisDownloadApplier Function() nextRunApplier;
 
   final clock = FakeClock(DateTime.utc(2026, 9, 1, 12));
 
@@ -43,7 +45,7 @@ void main() {
     logger = loggerRef = ChangeLogger(db, currentUser, clock: clock);
     localState = SilexgisLocalStateRepository(db, clock: clock);
     heldRows = SilexgisHeldRowRepository(db, clock: clock);
-    applier = SilexgisDownloadApplier(
+    nextRunApplier = () => SilexgisDownloadApplier(
       db: db,
       logger: logger,
       localState: localState,
@@ -52,6 +54,7 @@ void main() {
       places: CavePlaceRepository(db, currentUser, logger, clock: clock),
       profileUuid: profile,
     );
+    applier = nextRunApplier();
   });
   tearDown(() => db.close());
 
@@ -1218,6 +1221,105 @@ void main() {
       expect(await holds(db.cavePlaces, cleanPlace), isFalse);
       expect(await holds(db.caves, caveId), isTrue);
       expect(await localState.readRevision(profile, cleanPlace), isNull);
+    });
+
+    test('removes a place the server removed alone when a read cut short '
+        'after its tombstone is resumed and ends without its cave', () async {
+      // The stored cursor is already past the place's tombstone, so the
+      // resumed read never hands it over again.
+      await db
+          .into(db.cavePlaceBeacons)
+          .insert(
+            CavePlaceBeaconsCompanion.insert(
+              uuid: Uuid.v7(),
+              cavePlaceUuid: placeId,
+              caveUuid: caveId,
+            ),
+          );
+      final cleanPlace = Uuid.v7();
+      await applier.applyPage(
+        page(<Map<String, Object?>>[
+          feature(
+            id: cleanPlace.toString(),
+            kind: 'generic',
+            featureTypeCode: 'cave_place',
+            name: 'Agreed by both',
+            parentId: caveId.toString(),
+          ),
+        ]),
+        setId: setId,
+      );
+      await applier.applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[tombstone(cleanPlace)],
+          hasMore: true,
+        ),
+        setId: setId,
+      );
+      expect(await holds(db.cavePlaces, cleanPlace), isTrue);
+
+      final report = await nextRunApplier().applyPage(
+        page(const <Map<String, Object?>>[], cursor: 'cursor-3'),
+        setId: setId,
+      );
+
+      expect(report.deleted, 1);
+      expect(await holds(db.cavePlaces, cleanPlace), isFalse);
+      expect(await holds(db.caves, caveId), isTrue);
+      expect(await localState.readRevision(profile, cleanPlace), isNull);
+      expect(await localState.readDeferredRemovals(profile, setId), isEmpty);
+    });
+
+    test('keeps a place waiting on its cave when a read cut short after its '
+        'tombstone is resumed and the cave stays', () async {
+      await db
+          .into(db.cavePlaceBeacons)
+          .insert(
+            CavePlaceBeaconsCompanion.insert(
+              uuid: Uuid.v7(),
+              cavePlaceUuid: placeId,
+              caveUuid: caveId,
+            ),
+          );
+      final cleanPlace = Uuid.v7();
+      await applier.applyPage(
+        page(<Map<String, Object?>>[
+          feature(
+            id: cleanPlace.toString(),
+            kind: 'generic',
+            featureTypeCode: 'cave_place',
+            name: 'Agreed by both',
+            parentId: caveId.toString(),
+          ),
+        ]),
+        setId: setId,
+      );
+      await applier.applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[tombstone(cleanPlace)],
+          hasMore: true,
+        ),
+        setId: setId,
+      );
+
+      final report = await nextRunApplier().applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[
+            tombstone(placeId),
+            tombstone(caveId),
+          ],
+          cursor: 'cursor-3',
+        ),
+        setId: setId,
+      );
+
+      expect(report.deleted, 0);
+      expect(await holds(db.cavePlaces, cleanPlace), isTrue);
+      expect(await localState.readRevision(profile, cleanPlace), isNull);
+      expect((await decisionFor(caveId))!.isDeletedOnServer, isTrue);
     });
 
     test('keeps a place carrying a beacon registration', () async {

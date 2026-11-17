@@ -81,14 +81,17 @@ class DatabaseRestoreHelper {
           }
           await UserHandoverStore(db).handOver(userHandover);
           await devicePreferences.applyTo(db);
+        },
+        afterOpen: (db) async {
+          if (populateTestData) await copyTestResources(db);
+          // Last: the sign-ins it drops live in the keystore, which a failed
+          // swap does not put back, so a step failing after it would leave
+          // the restored profiles signed out.
           await signInCarryOver.applyTo(
             db,
             silexgisTokens,
             signIns: silexgisSignIns,
           );
-        },
-        afterOpen: (db) async {
-          if (populateTestData) await copyTestResources(db);
         },
       );
     } finally {

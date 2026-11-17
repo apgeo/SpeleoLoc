@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/silexgis/model/sync_download_page.dart';
 import 'package:speleoloc/services/silexgis/model/sync_feature_row.dart';
 import 'package:speleoloc/services/silexgis/model/sync_stream.dart';
 import 'package:speleoloc/utils/clock.dart';
@@ -130,7 +131,9 @@ class SilexgisLocalStateRepository {
         await (_db.select(_db.silexgisDeferredRow)
               ..where(
                 (t) =>
-                    t.profileUuid.equals(profileUuid) & t.setId.equals(setId),
+                    t.profileUuid.equals(profileUuid) &
+                    t.setId.equals(setId) &
+                    t.rowId.like('$_removalKey%').not(),
               )
               ..orderBy(<OrderClauseGenerator<SilexgisDeferredRow>>[
                 (t) => OrderingTerm.asc(t.position),
@@ -144,32 +147,74 @@ class SilexgisLocalStateRepository {
     ];
   }
 
-  /// Replaces the rows of [setId] waiting for their container with [rows].
-  /// Called in the transaction that stores the page and its cursor, so the two
-  /// always describe the same position.
+  /// The tombstones of [setId] read before the stored cursor that were still
+  /// waiting for their container's own tombstone, or for the end of the read,
+  /// in the order they were read. The cursor is already past them, so a
+  /// resumed read never hands them over again.
+  Future<List<SyncTombstone>> readDeferredRemovals(
+    String profileUuid,
+    String setId,
+  ) async {
+    final rows =
+        await (_db.select(_db.silexgisDeferredRow)
+              ..where(
+                (t) =>
+                    t.profileUuid.equals(profileUuid) &
+                    t.setId.equals(setId) &
+                    t.rowId.like('$_removalKey%'),
+              )
+              ..orderBy(<OrderClauseGenerator<SilexgisDeferredRow>>[
+                (t) => OrderingTerm.asc(t.position),
+              ]))
+            .get();
+    return <SyncTombstone>[
+      for (final row in rows)
+        SyncTombstone.fromJson(
+          Map<String, Object?>.from(jsonDecode(row.rowJson) as Map),
+        ),
+    ];
+  }
+
+  /// Replaces what [setId] has waiting with [rows], the rows waiting for their
+  /// container, and [removals], the tombstones waiting for theirs. Called in
+  /// the transaction that stores the page and its cursor, so the two always
+  /// describe the same position.
   Future<void> writeDeferredRows(
     String profileUuid,
     String setId,
-    List<SyncFeatureRow> rows,
-  ) async {
+    List<SyncFeatureRow> rows, {
+    List<SyncTombstone> removals = const <SyncTombstone>[],
+  }) async {
     await _deleteDeferredRows(profileUuid, setId);
-    if (rows.isEmpty) return;
+    if (rows.isEmpty && removals.isEmpty) return;
     await _db.batch((batch) {
+      void insert(String rowId, int position, Map<String, Object?> json) =>
+          batch.insert(
+            _db.silexgisDeferredRow,
+            SilexgisDeferredRowCompanion.insert(
+              profileUuid: profileUuid,
+              setId: setId,
+              rowId: rowId,
+              position: position,
+              rowJson: jsonEncode(json),
+            ),
+            mode: InsertMode.insertOrReplace,
+          );
       for (var i = 0; i < rows.length; i++) {
-        batch.insert(
-          _db.silexgisDeferredRow,
-          SilexgisDeferredRowCompanion.insert(
-            profileUuid: profileUuid,
-            setId: setId,
-            rowId: rows[i].id,
-            position: i,
-            rowJson: jsonEncode(rows[i].toJson()),
-          ),
-          mode: InsertMode.insertOrReplace,
-        );
+        insert(rows[i].id, i, rows[i].toJson());
+      }
+      // Keyed apart from the rows: a row can wait for its container while its
+      // own tombstone waits for the container's, and neither may replace the
+      // other.
+      for (var i = 0; i < removals.length; i++) {
+        insert('$_removalKey${removals[i].id}', i, removals[i].toJson());
       }
     });
   }
+
+  /// Marks a waiting tombstone among the waiting rows. A row's identifier is a
+  /// UUID and never starts with it.
+  static const _removalKey = 'removed:';
 
   Future<void> _deleteDeferredRows(String profileUuid, String setId) =>
       (_db.delete(_db.silexgisDeferredRow)..where(
