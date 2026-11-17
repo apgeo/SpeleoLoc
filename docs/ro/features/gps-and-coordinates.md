@@ -57,8 +57,8 @@ măsură ce sosesc citirile:
 
 | Rând | Ce arată |
 | --- | --- |
-| **Latitudine** / **Longitudine** | Media tuturor fixurilor luate de la deschiderea ecranului, cu șapte zecimale |
-| **Altitudine** | Altitudinea medie, în metri, peste fixurile care au raportat una |
+| **Latitudine** / **Longitudine** | Media tuturor fixurilor luate de la deschiderea ecranului, cu șapte zecimale. Fiecare fix contează după acuratețea pe care o raportează: un fix de zece ori mai puțin precis contează de o sută de ori mai puțin |
+| **Altitudine** | Altitudinea medie, în metri, peste fixurile care au raportat una, ponderată la fel după acuratețea verticală |
 | **Acuratețe** | `±n m` pentru **ultimul fix**, nu pentru medie |
 | **Mostre** | Câte fixuri au intrat până acum în medie |
 
