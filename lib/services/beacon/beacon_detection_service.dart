@@ -147,6 +147,16 @@ class BeaconDetectionService {
   /// Scan burst length in background duty-cycle mode.
   static const int _backgroundScanBurstMs = 5000;
 
+  /// Whether the background Ruuvi scan stops between bursts. An interval no
+  /// longer than a burst leaves nothing to pause: the next tick finds the
+  /// burst still running and skips, and cutting it at its end leaves the
+  /// scan off until the tick after, half the time.
+  static bool ruuviScanPausesBetweenBursts(int intervalSec) =>
+      intervalSec * 1000 > _backgroundScanBurstMs;
+
+  /// Set on entering background mode from [ruuviScanPausesBetweenBursts].
+  bool _ruuviBurstsPause = true;
+
   /// AltBeacon foreground defaults, restored when returning to the app.
   static const int _foregroundScanPeriodMs = 1100;
 
@@ -409,6 +419,9 @@ class BeaconDetectionService {
       if (_ruuviNeeded) {
         await _ruuviSub?.cancel();
         _ruuviSub = null;
+        _ruuviBurstsPause = ruuviScanPausesBetweenBursts(
+          config.backgroundScanIntervalSec,
+        );
         _ruuviDutyTimer = Timer.periodic(
           Duration(seconds: config.backgroundScanIntervalSec),
           (_) => _ruuviBurst(),
@@ -432,6 +445,7 @@ class BeaconDetectionService {
       onError: (Object e, StackTrace st) =>
           _log.warning('Background ruuvi scan error', e, st),
     );
+    if (!_ruuviBurstsPause) return;
     Timer(const Duration(milliseconds: _backgroundScanBurstMs), () {
       if (!_inBackground) return;
       unawaited(_ruuviSub?.cancel());

@@ -71,6 +71,21 @@ void main() {
     });
   });
 
+  group('background Ruuvi scan', () {
+    test('pauses between bursts when the interval leaves room', () {
+      expect(BeaconDetectionService.ruuviScanPausesBetweenBursts(30), isTrue);
+      expect(BeaconDetectionService.ruuviScanPausesBetweenBursts(6), isTrue);
+    });
+
+    // A burst is five seconds: cut at its end, the scan would sit idle until
+    // the tick after next, five seconds on and five off.
+    test('runs without a pause when the interval is no longer than a '
+        'burst', () {
+      expect(BeaconDetectionService.ruuviScanPausesBetweenBursts(5), isFalse);
+      expect(BeaconDetectionService.ruuviScanPausesBetweenBursts(1), isFalse);
+    });
+  });
+
   group('notice after switching detection on', () {
     BeaconEnabledNotice notice({
       bool running = true,
