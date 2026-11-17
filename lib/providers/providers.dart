@@ -584,9 +584,10 @@ final ruuviHistoryServiceProvider = Provider<RuuviHistoryService>(
   ),
 );
 
-/// Stored history readings of one tag (keyed by MAC), oldest first.
-final ruuviHistoryStreamProvider =
-    StreamProvider.family<List<RuuviSensorHistoryData>, String>(
+/// Stored history readings of one tag (keyed by MAC), oldest first. Let go
+/// with its page: each tag opened would otherwise keep its watch and rows.
+final ruuviHistoryStreamProvider = StreamProvider.autoDispose
+    .family<List<RuuviSensorHistoryData>, String>(
       (ref, macAddress) =>
           ref.watch(ruuviHistoryRepositoryProvider).watchReadings(macAddress),
     );
