@@ -185,7 +185,7 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
     } catch (e, st) {
       _log.severe('Failed to load surface map data', e, st);
       if (mounted) {
-        SnackBarService.showError('${LocServ.inst.t('error')}: $e');
+        SnackBarService.showError(LocServ.inst.t('map_load_failed'));
       }
     }
   }
@@ -474,9 +474,8 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
               LocServ.inst.t('gps_permission_denied_short'),
             );
           default:
-            SnackBarService.showError(
-              _gpsSession.errorMessage ?? LocServ.inst.t('gps_error_title'),
-            );
+            // The session logged the cause; its text is not for the toast.
+            SnackBarService.showError(LocServ.inst.t('gps_error_title'));
         }
       }
     } finally {
@@ -614,7 +613,7 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
       _log.warning('Placement confirm failed', e, st);
       if (mounted) {
         setState(() => _placementBusy = false);
-        SnackBarService.showError('${loc.t('error')}: $e');
+        SnackBarService.showError(loc.t('map_point_save_failed'));
       }
     }
   }

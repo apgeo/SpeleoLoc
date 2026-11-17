@@ -174,8 +174,9 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     final SurveyModelFormat? format;
     try {
       format = await _formatOf(widget.file);
-    } on FileSystemException catch (e) {
-      _fail(e.message);
+    } on FileSystemException catch (e, st) {
+      _log.warning('model file not readable', e, st);
+      _fail(LocServ.inst.t('model_file_unreadable'));
       return;
     }
     if (!mounted) return;

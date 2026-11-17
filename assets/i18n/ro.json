@@ -1945,5 +1945,8 @@
   "users_load_failed": "Nu s-au putut încărca utilizatorii.",
   "user_save_failed": "Nu s-a putut salva utilizatorul. Este posibil ca numele de utilizator să existe deja.",
   "csv_import_failed": "Nu s-a putut importa fișierul CSV.",
-  "csv_file_unreadable": "Nu s-a putut citi fișierul CSV."
+  "csv_file_unreadable": "Nu s-a putut citi fișierul CSV.",
+  "map_load_failed": "Nu s-a putut încărca harta.",
+  "map_point_save_failed": "Nu s-a putut salva punctul pe hartă.",
+  "model_file_unreadable": "Fișierul modelului nu a putut fi citit."
 }
