@@ -8,6 +8,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/utils/clock.dart';
+import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/field_status/field_status_frame.dart';
 import 'package:speleoloc/widgets/field_status/trip_status_strip.dart';
 
@@ -28,6 +29,7 @@ void main() {
   late Uuid placeUuid;
   late List<Uuid> openedTrips;
   late int openedDetection;
+  late int openedLogPoints;
 
   setUp(() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
@@ -44,6 +46,7 @@ void main() {
     service = container.read(caveTripServiceProvider);
     openedTrips = [];
     openedDetection = 0;
+    openedLogPoints = 0;
   });
 
   tearDown(() async {
@@ -81,6 +84,7 @@ void main() {
           builder: (context, child) => FieldStatusFrame(
             onOpenTrip: openedTrips.add,
             onOpenDetection: () => openedDetection++,
+            onLogPoints: () => openedLogPoints++,
             child: child!,
           ),
           home:
@@ -167,6 +171,37 @@ void main() {
     expect(stripText('Recording'), findsOneWidget);
   });
 
+  testWidgets('Log points is one tap away on the strip, paused or not', (
+    tester,
+  ) async {
+    await startTrip(tester);
+    await pumpFrame(tester);
+    final logPoints = find.byKey(const ValueKey('trip_status_log_points'));
+
+    await tester.tap(logPoints);
+    await tester.pump();
+    expect(openedLogPoints, 1);
+    expect(
+      find.ancestor(
+        of: logPoints,
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is Semantics &&
+              w.properties.label == LocServ.inst.t('log_points'),
+        ),
+      ),
+      findsOneWidget,
+      reason: 'the icon is named for a screen reader',
+    );
+
+    // Paused, the scanner says so on the first label and offers Resume.
+    await tester.tap(find.byKey(const ValueKey('trip_status_toggle_pause')));
+    await settle(tester);
+    await tester.tap(logPoints);
+    await tester.pump();
+    expect(openedLogPoints, 2);
+  });
+
   testWidgets('detection on during a trip shows on the trip strip', (
     tester,
   ) async {
@@ -184,11 +219,11 @@ void main() {
     await startTrip(tester);
     await pumpFrame(tester);
 
-    final button = tester.getSize(
-      find.byKey(const ValueKey('trip_status_toggle_pause')),
-    );
-    expect(button.width, greaterThanOrEqualTo(48));
-    expect(button.height, greaterThanOrEqualTo(48));
+    for (final key in ['trip_status_toggle_pause', 'trip_status_log_points']) {
+      final button = tester.getSize(find.byKey(ValueKey(key)));
+      expect(button.width, greaterThanOrEqualTo(48), reason: key);
+      expect(button.height, greaterThanOrEqualTo(48), reason: key);
+    }
     final text = tester.widget<RichText>(stripText('Recording'));
     expect(text.text.style!.fontSize, greaterThanOrEqualTo(14));
   });

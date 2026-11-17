@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:speleoloc/screens/settings/settings_beacons_page.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/uuid.dart';
+import 'package:speleoloc/widgets/log_points_scanner.dart';
+import 'package:speleoloc/widgets/qr_scanner_launcher.dart';
 
 /// Opens the pages the status strips lead to, from above the navigator
 /// where the strips live.
@@ -12,9 +14,13 @@ import 'package:speleoloc/utils/uuid.dart';
 /// the trip page and the detection settings included — and tapping it
 /// there must not stack a second copy of the page already showing.
 class FieldStatusNavigator extends NavigatorObserver {
-  FieldStatusNavigator(this._navigatorKey);
+  FieldStatusNavigator(
+    this._navigatorKey, {
+    Future<int> Function(BuildContext) logPoints = openLogPointsScanner,
+  }) : _logPoints = logPoints;
 
   final GlobalKey<NavigatorState> _navigatorKey;
+  final Future<int> Function(BuildContext) _logPoints;
 
   static const String detectionSettingsRouteName = 'field_status/detection';
 
@@ -81,5 +87,15 @@ class FieldStatusNavigator extends NavigatorObserver {
         ),
       ),
     );
+  }
+
+  /// Opens the scanner in its Log points mode. The strip sits above the
+  /// navigator, so the scanner is opened from the navigator's own context.
+  void openLogPoints() {
+    if (_popupOnTop) return;
+    if (_topPage?.name == qrScannerRouteName) return;
+    final context = _navigatorKey.currentContext;
+    if (context == null) return;
+    unawaited(_logPoints(context));
   }
 }

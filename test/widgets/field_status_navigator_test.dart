@@ -5,16 +5,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/uuid.dart';
 import 'package:speleoloc/widgets/field_status/field_status_navigator.dart';
+import 'package:speleoloc/widgets/qr_scanner_launcher.dart';
 
 /// The strip is on every screen, the trip page included: tapping it there
 /// must not stack the same trip page again.
 void main() {
   late GlobalKey<NavigatorState> key;
   late FieldStatusNavigator navigator;
+  late List<BuildContext> logPointsOpened;
 
   setUp(() {
     key = GlobalKey<NavigatorState>();
-    navigator = FieldStatusNavigator(key);
+    logPointsOpened = [];
+    navigator = FieldStatusNavigator(
+      key,
+      logPoints: (context) async {
+        logPointsOpened.add(context);
+        return 0;
+      },
+    );
   });
 
   Future<void> pumpApp(WidgetTester tester) => tester.pumpWidget(
@@ -112,5 +121,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('item'), findsOneWidget);
     expect(find.text('trip $trip', skipOffstage: false), findsOneWidget);
+  });
+
+  group('Log points', () {
+    testWidgets('opens from the navigator, under which the scanner goes', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+
+      navigator.openLogPoints();
+      await tester.pump();
+
+      expect(logPointsOpened, hasLength(1));
+      expect(Navigator.of(logPointsOpened.single), same(key.currentState));
+    });
+
+    testWidgets('waits while a dialog is open', (tester) async {
+      await pumpApp(tester);
+      unawaited(
+        showDialog<void>(
+          context: key.currentContext!,
+          builder: (_) => const Text('dialog'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      navigator.openLogPoints();
+      await tester.pump();
+
+      expect(logPointsOpened, isEmpty);
+    });
+
+    testWidgets('does nothing over a scanner already showing', (tester) async {
+      await pumpApp(tester);
+      unawaited(
+        key.currentState!.push(
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: qrScannerRouteName),
+            builder: (_) => const Text('scanner'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      navigator.openLogPoints();
+      await tester.pump();
+
+      expect(logPointsOpened, isEmpty);
+    });
   });
 }

@@ -22,11 +22,13 @@ class FieldStatusFrame extends ConsumerWidget {
     required this.child,
     required this.onOpenTrip,
     required this.onOpenDetection,
+    required this.onLogPoints,
   });
 
   final Widget child;
   final void Function(Uuid tripUuid) onOpenTrip;
   final VoidCallback onOpenDetection;
+  final VoidCallback onLogPoints;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,6 +52,7 @@ class FieldStatusFrame extends ConsumerWidget {
             paused: trips.isPausedNotifier.value,
             detectionOn: detection.value,
             onOpen: () => onOpenTrip(tripUuid),
+            onLogPoints: onLogPoints,
           );
         } else if (detection.value) {
           strip = DetectionStatusStrip(onOpen: onOpenDetection);
@@ -83,12 +86,14 @@ class _TripStrip extends ConsumerWidget {
     required this.paused,
     required this.detectionOn,
     required this.onOpen,
+    required this.onLogPoints,
   });
 
   final Uuid tripUuid;
   final bool paused;
   final bool detectionOn;
   final VoidCallback onOpen;
+  final VoidCallback onLogPoints;
 
   static final _log = AppLogger.of('FieldStatusFrame');
 
@@ -116,6 +121,7 @@ class _TripStrip extends ConsumerWidget {
       pointCount: summary?.pointCount,
       clock: ref.watch(clockProvider),
       onOpen: onOpen,
+      onLogPoints: onLogPoints,
       onTogglePause: () => unawaited(_togglePause(ref)),
     );
   }

@@ -202,6 +202,7 @@ class _SpeleoLocAppState extends State<SpeleoLocApp>
               child: FieldStatusFrame(
                 onOpenTrip: _fieldStatus.openTrip,
                 onOpenDetection: _fieldStatus.openDetectionSettings,
+                onLogPoints: _fieldStatus.openLogPoints,
                 child: FieldTourGate(child: child!),
               ),
             ),

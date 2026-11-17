@@ -46,6 +46,10 @@ Future<String?> openQrScanner(
   }
 }
 
+/// The name the scanner's route carries, for whoever must not open a page
+/// or another scanner over it.
+const String qrScannerRouteName = 'qr_scanner';
+
 /// Kept per navigator: a navigator torn down with its scanner still open
 /// never completes the scanner's route, and must not block the next one.
 final _scanners = Expando<_OpenScanner>();
@@ -77,6 +81,7 @@ Future<String?> _open(
     ).read(scannerTorchMemoryProvider);
     String? scannedCode;
     final route = MaterialPageRoute<void>(
+      settings: const RouteSettings(name: qrScannerRouteName),
       builder: (_) => ScannerPage(
         onScan: (code) => scannedCode = code,
         onCode: onCode,
