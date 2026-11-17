@@ -7,6 +7,12 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/data/source/database/test_database_loader.dart';
 import 'package:speleoloc/services/database_restore_helper.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
+import 'package:speleoloc/services/silexgis/auth/silexgis_auth_registry.dart';
+import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
+import 'package:speleoloc/services/silexgis/auth/silexgis_secure_token_store.dart';
+import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
+import 'package:speleoloc/services/silexgis/silexgis_profile_repository.dart';
 import 'package:speleoloc/utils/constants.dart';
 
 import '../support/database_file_fixtures.dart';
@@ -17,6 +23,7 @@ void main() {
   late Directory tmp;
   late File liveFile;
   late LiveDatabaseSwap swap;
+  late InMemoryRefreshTokenStore tokens;
 
   Future<String?> config(String key) =>
       ConfigurationRepository(appDatabase).readString(key);
@@ -35,6 +42,7 @@ void main() {
       openLiveDatabase: () => AppDatabase.file(liveFile),
       install: (db) => appDatabase = db,
     );
+    tokens = InMemoryRefreshTokenStore();
   });
 
   tearDown(() async {
@@ -50,6 +58,7 @@ void main() {
       DatabaseRestoreHelper.reinitializeDatabase(
         populateTestData: true,
         swap: swap,
+        silexgisTokens: tokens,
         loadTestDatabaseBytes: () async => null,
       ),
       throwsA(isA<TestDatabaseUnavailableException>()),
@@ -71,6 +80,7 @@ void main() {
       await DatabaseRestoreHelper.reinitializeDatabase(
         populateTestData: true,
         swap: swap,
+        silexgisTokens: tokens,
         loadTestDatabaseBytes: seed.readAsBytes,
         copyTestResources: (db) async => copied++,
       );
@@ -91,6 +101,7 @@ void main() {
       DatabaseRestoreHelper.reinitializeDatabase(
         populateTestData: true,
         swap: swap,
+        silexgisTokens: tokens,
         loadTestDatabaseBytes: seed.readAsBytes,
         copyTestResources: (db) async =>
             throw const FileSystemException('invented: disk full'),
@@ -105,6 +116,7 @@ void main() {
     await DatabaseRestoreHelper.reinitializeDatabase(
       populateTestData: false,
       swap: swap,
+      silexgisTokens: tokens,
     );
 
     expect(await config('invented_key'), isNull);
@@ -124,11 +136,94 @@ void main() {
       DatabaseRestoreHelper.reinitializeDatabase(
         populateTestData: false,
         swap: busy,
+        silexgisTokens: tokens,
       ),
       throwsA(isA<SyncRunActiveException>()),
     );
 
     expect(appDatabase, same(live));
     expect(await config('invented_key'), 'live');
+  });
+  group('a SilexGIS sign-in', () {
+    const mine = SilexgisProfile(
+      profileUuid: 'p-1',
+      displayName: 'Invented club',
+      baseUrl: 'https://club.example.test',
+    );
+
+    // The test data's file is written apart from this device's keystore.
+    SilexgisProfileRepository profiles(
+      AppDatabase db, {
+      SilexgisRefreshTokenStore? store,
+    }) => SilexgisProfileRepository(
+      ConfigurationRepository(db),
+      store ?? tokens,
+      SilexgisLocalStateRepository(db),
+    );
+
+    setUp(() async {
+      await profiles(appDatabase).save(mine);
+      await tokens.write(mine.profileUuid, 'refresh-token');
+    });
+
+    test('is let go of with the profile an empty database no longer has, '
+        'together with the live one', () async {
+      final signIns = SilexgisAuthRegistry(store: tokens);
+      final live = signIns.forProfile(mine);
+
+      await DatabaseRestoreHelper.reinitializeDatabase(
+        populateTestData: false,
+        swap: swap,
+        silexgisTokens: tokens,
+        silexgisSignIns: signIns,
+      );
+
+      expect(await tokens.read(mine.profileUuid), isNull);
+      expect(signIns.forProfile(mine), isNot(same(live)));
+    });
+
+    test('is never sent to another server the test data names under this '
+        'profile', () async {
+      final seedFile = await appDatabaseFile(
+        p.join(tmp.path, 'seed.sqlite'),
+        marker: 'sample',
+      );
+      final seedDb = AppDatabase.file(seedFile);
+      await profiles(
+        seedDb,
+        store: InMemoryRefreshTokenStore(),
+      ).save(mine.copyWith(baseUrl: 'https://elsewhere.example.test'));
+      await seedDb.close();
+
+      await DatabaseRestoreHelper.reinitializeDatabase(
+        populateTestData: true,
+        swap: swap,
+        silexgisTokens: tokens,
+        loadTestDatabaseBytes: seedFile.readAsBytes,
+        copyTestResources: (db) async {},
+      );
+
+      expect(await tokens.read(mine.profileUuid), isNull);
+    });
+
+    test('stays when the test data names the same server', () async {
+      final seedFile = await appDatabaseFile(
+        p.join(tmp.path, 'seed.sqlite'),
+        marker: 'sample',
+      );
+      final seedDb = AppDatabase.file(seedFile);
+      await profiles(seedDb, store: InMemoryRefreshTokenStore()).save(mine);
+      await seedDb.close();
+
+      await DatabaseRestoreHelper.reinitializeDatabase(
+        populateTestData: true,
+        swap: swap,
+        silexgisTokens: tokens,
+        loadTestDatabaseBytes: seedFile.readAsBytes,
+        copyTestResources: (db) async {},
+      );
+
+      expect(await tokens.read(mine.profileUuid), 'refresh-token');
+    });
   });
 }

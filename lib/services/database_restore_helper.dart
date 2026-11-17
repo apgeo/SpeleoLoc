@@ -4,6 +4,9 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/data/source/database/test_database_loader.dart';
 import 'package:speleoloc/services/device_preferences_carry_over.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
+import 'package:speleoloc/services/silexgis/auth/silexgis_auth_registry.dart';
+import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
+import 'package:speleoloc/services/silexgis/silexgis_sign_in_carry_over.dart';
 import 'package:speleoloc/services/user_identity/user_handover.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/contained_path.dart';
@@ -22,9 +25,15 @@ class DatabaseRestoreHelper {
   ///
   /// The test database is read before anything is touched and
   /// [TestDatabaseUnavailableException] thrown when this build lacks it.
+  ///
+  /// SilexGIS sign-ins are carried over as on every other replace: a profile
+  /// the new database no longer has, or names another server for, loses its
+  /// stored token and its live sign-in in [silexgisSignIns].
   static Future<void> reinitializeDatabase({
     required bool populateTestData,
     required LiveDatabaseSwap swap,
+    required SilexgisRefreshTokenStore silexgisTokens,
+    SilexgisAuthRegistry? silexgisSignIns,
     Future<List<int>?> Function() loadTestDatabaseBytes =
         TestDatabaseLoader.loadDatabaseBytes,
     Future<void> Function(AppDatabase db) copyTestResources =
@@ -45,6 +54,10 @@ class DatabaseRestoreHelper {
       final devicePreferences = await DevicePreferencesCarryOver.capture(
         appDatabase,
       );
+      final signInCarryOver = await SilexgisSignInCarryOver.capture(
+        appDatabase,
+        silexgisTokens,
+      );
       await swap.replaceWith(
         seed,
         afterOpen: (db) async {
@@ -56,6 +69,11 @@ class DatabaseRestoreHelper {
           if (populateTestData) await copyTestResources(db);
           await UserHandoverStore(db).handOver(userHandover);
           await devicePreferences.applyTo(db);
+          await signInCarryOver.applyTo(
+            db,
+            silexgisTokens,
+            signIns: silexgisSignIns,
+          );
         },
       );
     } finally {
