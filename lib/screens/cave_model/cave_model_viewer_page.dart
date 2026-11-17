@@ -209,7 +209,10 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
       _phase = _Phase.loading;
     });
     // A page that never answers (a script that did not parse stops all of
-    // its own error reporting) must not leave the spinner up for good.
+    // its own error reporting) must not leave the spinner up for good. Only
+    // its coming up is timed: the model is read after that, which can take
+    // minutes for a large one on a phone, and the page reports its own
+    // failures from then on.
     _loadTimer = Timer(ref.read(modelViewerLoadTimeoutProvider), () {
       _log.warning('viewer did not load in time');
       _fail(LocServ.inst.t('model_viewer_cannot_show'));
@@ -246,6 +249,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     switch (event) {
       case ModelViewerReady():
         _log.info('viewer ${event.engine} ${event.engineVersion} ready');
+        _loadTimer?.cancel();
       case ModelViewerLoaded():
         _log.info('model drawn, ${event.stations} stations');
         _loadTimer?.cancel();

@@ -30,8 +30,9 @@ final modelViewerBuilderProvider = Provider<ModelViewerBuilder?>((ref) {
       );
 });
 
-/// How long the page may take to draw the model before the screen gives up
-/// and offers a retry. Parsing a large model on a phone is slow, hence long.
+/// How long the viewer page may take to come up before the screen gives up
+/// and offers a retry. Reading the model comes after and is not timed: a large
+/// one takes minutes on a phone, and the page reports its own failures.
 final modelViewerLoadTimeoutProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 90),
 );

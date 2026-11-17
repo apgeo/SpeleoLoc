@@ -41,6 +41,8 @@ utilizabilă pentru o nouă încercare.
 Dacă vizualizarea 3D nu se poate deschide (un telefon fără suport 3D sau o
 pagină care nu apare în aproximativ 90 de secunde), ecranul spune asta și
 oferă **Reîncearcă** și **Înapoi**, în loc de un cerc de încărcare fără sfârșit.
+După ce pagina a apărut, un model mare poate avea nevoie de câteva minute ca să
+apară pe un telefon; cercul de încărcare rămâne până când modelul este desenat.
 
 Punctele puse la stațiile unui model pleacă spre SilexGIS și ajung la
 celelalte telefoane ale clubului. Dacă SilexGIS are deja punctul la altă
