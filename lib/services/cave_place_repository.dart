@@ -292,10 +292,19 @@ class CavePlaceRepository implements ICavePlaceRepository {
   @override
   Future<CavePlace?> findCavePlaceByTitle(Uuid caveUuid, String title) async {
     try {
-      return await (_database.select(_database.cavePlaces)..where(
-            (cp) => cp.caveUuid.equalsValue(caveUuid) & cp.title.equals(title),
-          ))
-          .getSingleOrNull();
+      // A title is unique per cave area, so places in different areas of
+      // one cave may share it.
+      final rows =
+          await (_database.select(_database.cavePlaces)
+                ..where(
+                  (cp) =>
+                      cp.caveUuid.equalsValue(caveUuid) &
+                      cp.title.equals(title),
+                )
+                ..orderBy([(cp) => OrderingTerm.asc(cp.uuid)])
+                ..limit(1))
+              .get();
+      return rows.firstOrNull;
     } catch (e, st) {
       _log.severe('Failed to find cave place by title', e, st);
       throw DbException(
