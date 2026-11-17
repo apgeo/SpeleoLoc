@@ -27,6 +27,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- flutter_foreground_task merges an exported boot receiver that
+         restarts its service after a reboot or an update, but only when
+         autoRunOnBoot or autoRunOnMyPackageReplaced is set, which this app
+         never does: detection starts only from the app on screen. Removed,
+         with the permission it needs, so the store lists neither. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
     <!-- Legacy shared-storage read/write, maxSdkVersion-capped: runtime
          permissions on Android 6-9, requested only by the QR export-to-
          Pictures flow. Everything else (bulk document import, all exports)
@@ -96,6 +102,9 @@
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
             android:foregroundServiceType="connectedDevice|location"
             android:exported="false" />
+        <receiver
+            android:name="com.pravera.flutter_foreground_task.service.RebootReceiver"
+            tools:node="remove" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
