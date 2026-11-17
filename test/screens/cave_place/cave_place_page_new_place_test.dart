@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +12,7 @@ import 'package:speleoloc/screens/cave_place/cave_place_saved_actions.dart';
 import 'package:speleoloc/screens/cave_place_page.dart';
 import 'package:speleoloc/screens/documents/editors/camera_capture_page.dart';
 import 'package:speleoloc/screens/documents/editors/sound_recorder_page.dart';
+import 'package:speleoloc/services/cave_place_repository.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
@@ -29,7 +32,16 @@ void main() {
   setUp(() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     container = ProviderContainer(
-      overrides: [appDatabaseProvider.overrideWithValue(db)],
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        cavePlaceRepositoryProvider.overrideWith(
+          (ref) => _HoldableInserts(
+            ref.watch(appDatabaseProvider),
+            ref.watch(currentUserServiceProvider),
+            ref.watch(changeLoggerProvider),
+          ),
+        ),
+      ],
     );
     initRootContainer(container);
     popResult = null;
@@ -71,6 +83,16 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pump(const Duration(milliseconds: 400));
     await settleWithRealTime(tester);
+  }
+
+  /// Holds inserts of new places until [_HoldableInserts.release].
+  _HoldableInserts holdInserts() {
+    final places =
+        container.read(cavePlaceRepositoryProvider) as _HoldableInserts;
+    places.hold();
+    // A failing test must not leave an insert waiting forever.
+    addTearDown(places.release);
+    return places;
   }
 
   Future<void> open(WidgetTester tester, {Uuid? placeUuid}) async {
@@ -119,6 +141,55 @@ void main() {
     );
     expect(saved, isNotNull);
 
+    await unmount(tester);
+  });
+
+  testWidgets('a second Save while the first is still saving creates no '
+      'second place', (tester) async {
+    await open(tester);
+    final places = holdInserts();
+    await enterTitle(tester, 'Invented side passage');
+
+    await tester.tap(find.byIcon(Icons.save));
+    await tester.pump();
+    await settleWithRealTime(tester);
+    await tester.tap(find.byIcon(Icons.save), warnIfMissed: false);
+    await tester.pump();
+    await settleWithRealTime(tester);
+    places.release();
+    await settleWithRealTime(tester);
+
+    final rows = await tester.runAsync(() => places.getCavePlaces(caveUuid));
+    expect(rows, hasLength(1));
+    expect(find.byType(CavePlaceSavedActions), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('Save is disabled while saving', (tester) async {
+    await open(tester);
+    final places = holdInserts();
+    await enterTitle(tester, 'Invented side passage');
+
+    await tester.tap(find.byIcon(Icons.save));
+    await tester.pump();
+    await settleWithRealTime(tester);
+    final save = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.save),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(save.onPressed, isNull);
+
+    places.release();
+    await settleWithRealTime(tester);
+    final saved = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.save),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(saved.onPressed, isNotNull);
     await unmount(tester);
   });
 
@@ -293,4 +364,25 @@ void main() {
       expect(show(true, false, false), isTrue);
     });
   });
+}
+
+/// Holds the insert of a new place while the test says so, as a slow phone
+/// would.
+class _HoldableInserts extends CavePlaceRepository {
+  _HoldableInserts(super.db, super.currentUser, super.changeLogger);
+
+  Completer<void>? _gate;
+
+  void hold() => _gate = Completer<void>();
+
+  void release() {
+    final gate = _gate;
+    if (gate != null && !gate.isCompleted) gate.complete();
+  }
+
+  @override
+  Future<Uuid> addCavePlaceFromCompanion(CavePlacesCompanion companion) async {
+    await _gate?.future;
+    return super.addCavePlaceFromCompanion(companion);
+  }
 }
