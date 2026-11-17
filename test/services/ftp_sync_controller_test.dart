@@ -842,6 +842,31 @@ void main() {
     expect(controller.progress.statusMessage, 'ftp_phase_completed_nothing');
   });
 
+  test('every finished run records when the data was last synced, even one '
+      'with nothing to transfer', () async {
+    final h = await _buildHarness();
+    await h.caveRepo.addCave('Alpha');
+    final (controller, _) = await makeController(h);
+    Future<int?> lastSynced() async => int.tryParse(
+      await ConfigurationRepository(
+            h.db,
+          ).readString(ConfigKey.ftpLastSyncedAt) ??
+          '',
+    );
+
+    expect(await lastSynced(), isNull);
+    await controller.startDefault();
+    await _waitForTerminal(controller);
+    final first = await lastSynced();
+    expect(first, isNotNull);
+
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await controller.startDefault();
+    await _waitForTerminal(controller);
+    expect(controller.progress.statusMessage, 'ftp_phase_completed_nothing');
+    expect(await lastSynced(), greaterThan(first!));
+  });
+
   test('uploads again after a fresh local mutation', () async {
     final h = await _buildHarness();
     await h.caveRepo.addCave('Alpha');
