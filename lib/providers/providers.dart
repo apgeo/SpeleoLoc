@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
@@ -85,7 +84,6 @@ import 'package:speleoloc/services/trip_media/trip_media_import_service.dart';
 import 'package:speleoloc/services/user_identity/current_user_resolver.dart';
 import 'package:speleoloc/services/user_identity/user_handover.dart';
 import 'package:speleoloc/services/user_repository.dart';
-import 'package:speleoloc/state/app_notifiers.dart';
 import 'package:speleoloc/state/model_viewer_settings_notifier.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/widgets/qr_code_lookup_handler.dart';
@@ -803,26 +801,3 @@ final cavePlacesStreamProvider = StreamProvider.family<List<CavePlace>, Uuid>((
 ) {
   return ref.watch(cavePlaceRepositoryProvider).watchCavePlaces(caveUuid);
 });
-
-// -----------------------------------------------------------------------------
-// Global UI-state notifiers exposed as Riverpod providers.
-// The underlying [ValueNotifier] instances in `lib/state/app_notifiers.dart`
-// remain the source of truth during the migration. These providers surface
-// the current value and rebuild consumers on change.
-// -----------------------------------------------------------------------------
-
-final debugModeProvider = ChangeNotifierProvider<ValueNotifier<bool>>(
-  (ref) => debugModeNotifier,
-);
-
-final homePageRefreshProvider = ChangeNotifierProvider<ValueNotifier<int>>(
-  (ref) => homePageRefreshNotifier,
-);
-
-final activeTripIdProvider = ChangeNotifierProvider<ValueNotifier<Uuid?>>(
-  (ref) => ref.watch(caveTripServiceProvider).activeTripIdNotifier,
-);
-
-final tripPausedProvider = ChangeNotifierProvider<ValueNotifier<bool>>(
-  (ref) => ref.watch(caveTripServiceProvider).isPausedNotifier,
-);
