@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/screens/scanner/scan_verdict.dart';
 import 'package:speleoloc/screens/scanner_page.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -11,7 +14,16 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 /// permission always ends in an explanation (and a way to the system
 /// settings when the denial is permanent) instead of the scanner library's
 /// bare error view.
-Future<String?> openQrScanner(BuildContext context) async {
+///
+/// [onCode], [title] and [hint] are passed to [ScannerPage]: with [onCode]
+/// the scanner stays open until a verdict says it is done, and the code
+/// returned is the one it closed on.
+Future<String?> openQrScanner(
+  BuildContext context, {
+  ScanCodeHandler? onCode,
+  String? title,
+  String? hint,
+}) async {
   var status = await Permission.camera.status;
   if (!status.isGranted) {
     status = await Permission.camera.request();
@@ -19,11 +31,21 @@ Future<String?> openQrScanner(BuildContext context) async {
   if (!context.mounted) return null;
 
   if (status.isGranted) {
+    final torchMemory = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(scannerTorchMemoryProvider);
     String? scannedCode;
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
-        builder: (_) => ScannerPage(onScan: (code) => scannedCode = code),
+        builder: (_) => ScannerPage(
+          onScan: (code) => scannedCode = code,
+          onCode: onCode,
+          title: title,
+          hint: hint,
+          torchMemory: torchMemory,
+        ),
       ),
     );
     return scannedCode;

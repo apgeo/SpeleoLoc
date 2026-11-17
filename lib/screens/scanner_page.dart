@@ -2,17 +2,46 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:speleoloc/screens/scanner/scan_logged_banner.dart';
+import 'package:speleoloc/screens/scanner/scan_retry_panel.dart';
+import 'package:speleoloc/screens/scanner/scan_verdict.dart';
+import 'package:speleoloc/screens/scanner/scanner_camera_failure.dart';
 import 'package:speleoloc/services/qr_scan_service.dart';
+import 'package:speleoloc/services/scanner_torch_memory.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/manual_qr_code_dialog.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 
 class ScannerPage extends StatefulWidget {
-  const ScannerPage({super.key, required this.onScan});
+  const ScannerPage({
+    super.key,
+    required this.onScan,
+    this.onCode,
+    this.title,
+    this.hint,
+    this.torchMemory,
+  });
 
-  /// Called with the processed payload (deep link prefix stripped, etc.).
-  /// Use [ScannerPage.raw] to receive the original payload instead.
+  /// Called with the processed payload (deep link prefix stripped, etc.)
+  /// of the code the page closes on.
   final void Function(String) onScan;
+
+  /// Looks at each code before the page closes. Without it the first code
+  /// read closes the page; with it the page stays open for as long as the
+  /// verdicts say so, and offers Type code, which goes through the same
+  /// handler.
+  final ScanCodeHandler? onCode;
+
+  /// App bar title; "Scan QR" when null.
+  final String? title;
+
+  /// A line shown over the camera for as long as the page is open.
+  final String? hint;
+
+  /// Where the torch's last state is kept. Without it the torch starts off.
+  final ScannerTorchMemory? torchMemory;
 
   @override
   State<ScannerPage> createState() => _ScannerPageState();
@@ -20,6 +49,11 @@ class ScannerPage extends StatefulWidget {
 
 class _ScannerPageState extends State<ScannerPage>
     with AppBarMenuMixin<ScannerPage>, ProductTourMixin<ScannerPage> {
+  static final _log = AppLogger.of('ScannerPage');
+
+  /// How long a logged point's confirmation stays over the camera.
+  static const _loggedBannerTime = Duration(seconds: 2);
+
   @override
   String get tourId => 'scanner';
   @override
@@ -43,13 +77,31 @@ class _ScannerPageState extends State<ScannerPage>
     ),
   ];
 
-  final MobileScannerController _controller = MobileScannerController();
+  /// Created once the torch's remembered state is known, because the
+  /// library takes it only at start.
+  MobileScannerController? _controller;
   QrScanConfig _scanConfig = const QrScanConfig();
 
   /// Frames already being analysed when the camera is stopped still report a
   /// detection; only the first one may hand over a code and close the page.
   bool _handled = false;
-  // Using global appDatabase instance
+
+  /// A code is with [ScannerPage.onCode]; the camera keeps running but
+  /// reads nothing meanwhile.
+  bool _busy = false;
+
+  /// The Type code dialog is open, and the camera reads nothing either.
+  bool _typing = false;
+
+  /// The verdict on screen until Retry; reading is paused while it shows.
+  ScanRetry? _retry;
+
+  String? _loggedMessage;
+  Timer? _loggedTimer;
+
+  /// A label still in view after it was logged must not log a second
+  /// point; a different code clears this.
+  String? _lastLoggedCode;
 
   @override
   void initState() {
@@ -57,55 +109,284 @@ class _ScannerPageState extends State<ScannerPage>
     QrScanConfig.load().then((cfg) {
       if (mounted) setState(() => _scanConfig = cfg);
     });
+    final memory = widget.torchMemory;
+    if (memory == null) {
+      _controller = MobileScannerController();
+    } else {
+      unawaited(_startWithRememberedTorch(memory));
+    }
+  }
+
+  Future<void> _startWithRememberedTorch(ScannerTorchMemory memory) async {
+    var on = false;
+    try {
+      on = await memory.load();
+    } catch (e, st) {
+      _log.warning(
+        'Torch state could not be read; starting with it off',
+        e,
+        st,
+      );
+    }
+    if (!mounted) return;
+    setState(() => _controller = MobileScannerController(torchEnabled: on));
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _loggedTimer?.cancel();
+    unawaited(_controller?.dispose());
     super.dispose();
   }
 
+  bool get _reading => !_handled && !_busy && !_typing && _retry == null;
+
   void _onDetect(BarcodeCapture capture) {
-    if (_handled) return;
+    if (!_reading) return;
     // Once the page is leaving (back gesture, menu navigation) a late frame
     // must neither report a code nor pop, which would close the page beneath.
     if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
-    final code = capture.barcodes.firstOrNull?.rawValue ?? '';
-    if (code.isEmpty) return;
+    final raw = capture.barcodes.firstOrNull?.rawValue ?? '';
+    if (raw.isEmpty) return;
+    final code = qrScanService.process(raw, config: _scanConfig).qcri;
+    if (code.isNotEmpty && code == _lastLoggedCode) return;
+    unawaited(_submit(raw, code));
+  }
+
+  Future<void> _submit(String raw, String code) async {
+    _lastLoggedCode = null;
+    if (code.isEmpty) {
+      setState(
+        () => _retry = ScanRetry(
+          '${LocServ.inst.t('invalid_qr_code_detail')}: \'$raw\'',
+        ),
+      );
+      return;
+    }
+    final check = widget.onCode;
+    if (check == null) {
+      _finish(code);
+      return;
+    }
+    setState(() => _busy = true);
+    ScanVerdict verdict;
+    try {
+      verdict = await check(context, code);
+    } catch (e, st) {
+      // The scanner must stay usable whatever went wrong with one code.
+      _log.warning('Handling a scanned code failed', e, st);
+      verdict = ScanRetry(LocServ.inst.t('error'));
+    }
+    if (!mounted || _handled) return;
+    setState(() => _busy = false);
+    switch (verdict) {
+      case ScanDone():
+        _finish(code);
+      case final ScanRetry retry:
+        setState(() => _retry = retry);
+      case ScanLogged(:final message):
+        _lastLoggedCode = code;
+        _loggedTimer?.cancel();
+        _loggedTimer = Timer(_loggedBannerTime, () {
+          if (mounted) setState(() => _loggedMessage = null);
+        });
+        setState(() => _loggedMessage = message);
+    }
+  }
+
+  void _finish(String code) {
     _handled = true;
-    unawaited(_controller.stop());
-    final processed = qrScanService.process(code, config: _scanConfig).qcri;
-    widget.onScan(processed);
+    unawaited(_controller?.stop());
+    widget.onScan(code);
     if (mounted) Navigator.pop(context);
+  }
+
+  void _onRetry() => setState(() => _retry = null);
+
+  Future<void> _onRetryAction() async {
+    final action = _retry?.action;
+    if (action == null) return;
+    await action.onPressed();
+    if (mounted) setState(() => _retry = null);
+  }
+
+  Future<void> _typeCode() async {
+    if (_handled || _busy || _typing) return;
+    setState(() {
+      _typing = true;
+      _retry = null;
+    });
+    final typed = await showManualQrCodeDialog(context);
+    if (!mounted) return;
+    setState(() => _typing = false);
+    if (typed == null) return;
+    await _submit(
+      typed,
+      qrScanService.process(typed, config: _scanConfig).qcri,
+    );
+  }
+
+  Future<void> _toggleTorch(MobileScannerController controller) async {
+    final state = controller.value.torchState;
+    if (state == TorchState.unavailable) return;
+    final wantOn = state != TorchState.on;
+    await controller.toggleTorch();
+    await widget.torchMemory?.save(wantOn);
   }
 
   @override
   Widget build(BuildContext context) {
+    final controller = _controller;
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop || _handled) return;
         _handled = true;
-        unawaited(_controller.stop());
+        unawaited(_controller?.stop());
       },
       child: Scaffold(
         key: appMenuScaffoldKey,
         endDrawer: buildAppMenuEndDrawer(),
         appBar: AppBar(
-          title: Text(LocServ.inst.t('scan_qr')),
+          title: Text(widget.title ?? LocServ.inst.t('scan_qr')),
           actions: [
-            IconButton(
+            KeyedSubtree(
               key: tourKeys['torch'],
-              icon: const Icon(Icons.flash_on),
-              onPressed: () => _controller.toggleTorch(),
+              child: _TorchButton(
+                controller: controller,
+                onPressed: controller == null
+                    ? null
+                    : () => unawaited(_toggleTorch(controller)),
+              ),
             ),
             KeyedSubtree(key: tourKeys['menu'], child: buildAppBarMenuButton()),
           ],
         ),
         body: KeyedSubtree(
           key: tourKeys['camera'],
-          child: MobileScanner(controller: _controller, onDetect: _onDetect),
+          child: controller == null
+              ? const ColoredBox(color: Colors.black, child: SizedBox.expand())
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    MobileScanner(
+                      controller: controller,
+                      onDetect: _onDetect,
+                      errorBuilder: (context, error) => ScannerCameraFailure(
+                        error: error,
+                        onTypeCode: widget.onCode == null
+                            ? null
+                            : () => unawaited(_typeCode()),
+                      ),
+                    ),
+                    _buildOverlay(controller),
+                  ],
+                ),
         ),
       ),
+    );
+  }
+
+  Widget _buildOverlay(MobileScannerController controller) {
+    final retry = _retry;
+    final logged = _loggedMessage;
+    final hint = widget.hint;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            if (hint != null) _ScanHint(text: hint),
+            if (logged != null) ...[
+              const SizedBox(height: 8),
+              ScanLoggedBanner(message: logged),
+            ],
+            const Spacer(),
+            if (_busy && retry == null)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: CircularProgressIndicator(),
+              ),
+            if (retry != null) ...[
+              ScanRetryPanel(
+                retry: retry,
+                onRetry: _onRetry,
+                onAction: () => unawaited(_onRetryAction()),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (widget.onCode != null)
+              // The failure screen carries its own Type code in the middle.
+              ValueListenableBuilder<MobileScannerState>(
+                valueListenable: controller,
+                builder: (context, state, _) => state.error != null
+                    ? const SizedBox.shrink()
+                    : FilledButton.tonalIcon(
+                        key: const ValueKey('scanner_type_code'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(200, 56),
+                        ),
+                        onPressed: () => unawaited(_typeCode()),
+                        icon: const Icon(Icons.keyboard),
+                        label: Text(LocServ.inst.t('scanner_type_code')),
+                      ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ScanHint extends StatelessWidget {
+  const _ScanHint({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.black54,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white, fontSize: 16),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows whether the torch is on, since underground the caver may not see
+/// the difference on the screen itself.
+class _TorchButton extends StatelessWidget {
+  const _TorchButton({required this.controller, required this.onPressed});
+
+  final MobileScannerController? controller;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = this.controller;
+    if (controller == null) {
+      return const IconButton(onPressed: null, icon: Icon(Icons.flash_off));
+    }
+    return ValueListenableBuilder<MobileScannerState>(
+      valueListenable: controller,
+      builder: (context, state, _) {
+        final on = state.torchState == TorchState.on;
+        return IconButton(
+          tooltip: LocServ.inst.t(
+            on ? 'scanner_torch_off' : 'scanner_torch_on',
+          ),
+          icon: Icon(on ? Icons.flash_on : Icons.flash_off),
+          onPressed: onPressed,
+        );
+      },
     );
   }
 }

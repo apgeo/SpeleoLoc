@@ -102,6 +102,7 @@ void main() {
     'tripMediaImportServiceProvider': tripMediaImportServiceProvider,
     'caveTripRepositoryProvider': caveTripRepositoryProvider,
     'qrCodeLookupHandlerProvider': qrCodeLookupHandlerProvider,
+    'scannerTorchMemoryProvider': scannerTorchMemoryProvider,
     'lastLocatedPlaceProvider': lastLocatedPlaceProvider,
     'documentationRepositoryProvider': documentationRepositoryProvider,
     'mbTilesRegistryProvider': mbTilesRegistryProvider,
