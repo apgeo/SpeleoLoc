@@ -903,6 +903,7 @@
   "trip_media_applying": "Adding points: {done}/{total}",
   "trip_media_busy": "Still working — wait for it to finish.",
   "trip_media_nothing_ticked": "Tick at least one picture with a place.",
+  "trip_media_apply_partial": "Adding stopped part way, so some points or pictures may already be on the trip. Check the trip before adding these pictures again.",
   "trip_media_result_points": "{n} point(s) added",
   "trip_media_result_duplicates": "{n} already recorded",
   "trip_media_result_deleted": "{n} old point(s) removed",

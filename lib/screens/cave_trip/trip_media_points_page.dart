@@ -435,8 +435,9 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
       log.warning('applying the media import failed', e, st);
       if (mounted) SnackBarService.showError(e);
     } finally {
-      // A page that closed after a successful run stays locked through its
-      // exit transition; any other end, a cancel or a failure, unlocks it.
+      // A page that closed after the import ran stays locked through its
+      // exit transition; any other end, a cancel or a failure before the
+      // import wrote anything, unlocks it.
       if (!closed && mounted) {
         setState(() {
           _applyStarted = false;
@@ -538,23 +539,36 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
       return false;
     }
 
-    final outcome = await ref
-        .read(tripMediaImportServiceProvider)
-        .apply(
-          tripUuid: trip.uuid,
-          commits: commits,
-          importFiles: _importFiles,
-          // `true` defers to the user's own image-compression settings,
-          // which is what every other import path in the app does.
-          compressImages: true,
-          deletePointUuids: deletePointUuids,
-          newTripStart: newStart,
-          newTripEnd: newEnd,
-          logUpdate: logUpdate,
-          onProgress: (done, total) {
-            if (mounted) setState(() => _applyDone = done);
-          },
-        );
+    final TripMediaImportOutcome outcome;
+    try {
+      outcome = await ref
+          .read(tripMediaImportServiceProvider)
+          .apply(
+            tripUuid: trip.uuid,
+            commits: commits,
+            importFiles: _importFiles,
+            // `true` defers to the user's own image-compression settings,
+            // which is what every other import path in the app does.
+            compressImages: true,
+            deletePointUuids: deletePointUuids,
+            newTripStart: newStart,
+            newTripEnd: newEnd,
+            logUpdate: logUpdate,
+            onProgress: (done, total) {
+              if (mounted) setState(() => _applyDone = done);
+            },
+          );
+    } catch (e, st) {
+      // Part of the run may be stored already. The same worksheet applied
+      // again would store its pictures a second time and settle the log
+      // twice, so the page hands back to the trip, which shows what is
+      // there now.
+      log.warning('the media import stopped part way', e, st);
+      if (!mounted) return false;
+      SnackBarService.showError(LocServ.inst.t('trip_media_apply_partial'));
+      Navigator.pop(context, true);
+      return true;
+    }
 
     if (!mounted) return false;
     _reportOutcome(outcome);

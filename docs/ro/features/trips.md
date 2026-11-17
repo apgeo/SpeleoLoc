@@ -375,7 +375,10 @@ Punctele sunt apoi adăugate, cu o linie de progres, iar ecranul se
 închide cu un rezumat ca *„7 punct(e) adăugate · 2 deja înregistrate ·
 7 poză(e) salvate”*. O poză al cărei loc este deja înregistrat exact în
 acel moment nu adaugă un al doilea punct, dar este totuși legată de cel
-existent. Cât timp se adaugă punctele, ecranul nu poate fi părăsit.
+existent. Cât timp se adaugă punctele, ecranul nu poate fi părăsit. Dacă
+adăugarea se oprește la jumătate, ecranul se închide oricum, cu un mesaj
+care spune asta: unele puncte sau poze pot fi deja pe tură, așa că
+verificați-o înainte să adăugați din nou aceleași poze.
 
 ## Urmărirea unei ture în desfășurare de oriunde
 
