@@ -108,6 +108,26 @@ recorded.
 The same place can be recorded several times — every scan or detection
 is its own point, so a there-and-back route shows both passes.
 
+### Logging points one label after another
+
+When you are recording the route label by label, press **Log points** on
+the trip screen's button row. The scanner opens and stays open: each
+label you hold in front of it is recorded straight away, and the camera
+view shows the place and its number on the trip — *"Chamber 3 · point
+8"* — for about two seconds before waiting for the next label. Nothing
+else opens, so a whole series of points costs no navigation. Press
+**Back** when you are done.
+
+In this mode only places of the trip's cave are looked up. A label that
+matches none, or one read while the trip is paused, is reported inside
+the scanner with **Retry** (and **Resume trip** while paused); nothing is
+recorded. A label still in front of the camera after it was recorded is
+not recorded again. Scanning the entrance asks whether you are leaving,
+as below; ending the trip there also closes the scanner.
+
+If you scan from the map viewer instead, each place opens in place of
+the viewer you scanned from, so the screens do not pile up behind you.
+
 Where scanning is awkward — gloves, mud, a label too high to reach with
 the phone — a photo of the label is a good fallback: after the trip,
 **Points from pictures** reads the labels in your photos and adds the

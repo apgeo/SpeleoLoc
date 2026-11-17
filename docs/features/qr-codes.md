@@ -46,15 +46,24 @@ for what the two identifiers are and how to choose between them.
 |---|---|
 | Home screen | **Scan QR** in the top bar — or the first button of the action toolbar, when **Show action toolbar** is switched on |
 | A cave's places list | **Scan QR**, first button of the toolbar across the top |
+| The map viewer | the large scan button at the right end of the bar under the map |
 | The app menu | **Scan** |
+| A trip that is recording | **Log points** on the trip screen — see [Running a caving trip](../workflows/running-a-trip.md#logging-points-one-label-after-another) |
 | Cave place form | the scanner button on the **QR code resource identifier** row — this one *fills the field*, it does not navigate |
 
 The scanner is a plain camera view titled **Scan QR** with a flash
 button in its top bar that switches the phone's torch on and off
 without leaving the camera. Underground the torch is usually what
 makes a muddy or low-contrast label readable — but it drains the
-battery quickly, so switch it off again. The scanner closes by itself
-the moment a code is detected.
+battery quickly, so switch it off again. The scanner remembers the torch:
+it opens with the torch as you last left it.
+
+The scanner closes by itself once the code it read has found a place. A
+code that matches nothing, or cannot be read as a code at all, is
+reported inside the scanner with **Retry**, and the camera keeps
+running. **Type code** under the camera opens the manual search
+described below without leaving the scanner. If the camera cannot start,
+the scanner says so and offers **Type code** instead.
 
 ### What the app does with what it read
 
@@ -123,7 +132,8 @@ trip" — so your route through the cave builds itself as you scan.
 ### Typing a code instead of scanning
 
 When a label is damaged, or the camera will not focus on a wet
-surface, you can enter the code by hand:
+surface, you can enter the code by hand. In the scanner, **Type code**
+does it on the spot. From the places list:
 
 1. Open the cave's places list and tap **Manual QR code search** in its
    toolbar.
