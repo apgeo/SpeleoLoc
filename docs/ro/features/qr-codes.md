@@ -157,6 +157,11 @@ vă duce în setările de sistem ale aplicației, ca să o puteți acorda. Un
 refuz care nu este definitiv produce doar mesajul „Permisiune pentru
 cameră refuzată". Acordați-o la suprafață, înainte de a coborî.
 
+Dacă, odată deschis scanerul, camera nu poate fi folosită, scanerul spune
+de ce în locul imaginii camerei: o cameră care nu a pornit (de obicei
+pentru că o ține ocupată altă aplicație) vine cu **Reîncearcă**, iar o
+permisiune retrasă între timp cu **Deschide setări**.
+
 ## Printarea etichetelor
 
 ### Pentru o singură peșteră

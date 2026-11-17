@@ -106,6 +106,8 @@
   "apply": "Aplică",
   "raster_map_has_definitions": "Această hartă are {count} puncte definite pe ea pentru locuri din peșteră. Ștergerea va elimina și aceste definiții (locurile rămân). Continuați?",
   "camera_permission_denied": "Permisiune pentru cameră refuzată",
+  "scanner_camera_failed": "Camera nu a putut porni. Închide orice altă aplicație care o folosește, apoi încearcă din nou.",
+  "scanner_camera_unsupported": "Acest dispozitiv nu are o cameră pe care scanerul o poate folosi.",
   "error_opening_file": "Eroare la deschiderea fișierului",
   "database_file_not_found": "Fișierul bazei de date nu a fost găsit",
   "database_export_success": "Baza de date a fost exportată",

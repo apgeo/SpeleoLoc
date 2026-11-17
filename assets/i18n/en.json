@@ -106,6 +106,8 @@
   "apply": "Apply",
   "raster_map_has_definitions": "This raster map has {count} cave place point definition(s). Deleting it will also remove those point definitions. Continue?",
   "camera_permission_denied": "Camera permission denied",
+  "scanner_camera_failed": "The camera could not be started. Close any other app that is using it, then try again.",
+  "scanner_camera_unsupported": "This device has no camera the scanner can use.",
   "error_opening_file": "Error opening file",
   "database_file_not_found": "Database file not found",
   "database_export_success": "Database exported",
