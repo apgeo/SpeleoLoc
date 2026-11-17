@@ -120,14 +120,28 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
   }
 
   Future<void> _bootstrap() async {
+    try {
+      await _loadScreen();
+    } on Exception catch (e) {
+      if (!mounted) return;
+      SnackBarService.showError(e);
+      // Without the trip there is nothing to show; later steps keep the
+      // screen, which has its own way to retry.
+      if (_trip == null) Navigator.pop(context, false);
+    }
+  }
+
+  Future<void> _loadScreen() async {
     final trip = await ref
         .read(caveTripRepositoryProvider)
         .findById(widget.tripUuid);
+    if (!mounted) return;
     if (trip == null) {
-      if (mounted) Navigator.pop(context, false);
+      Navigator.pop(context, false);
       return;
     }
     final cave = await ref.read(caveRepositoryProvider).findById(trip.caveUuid);
+    if (!mounted) return;
     final places = await ref
         .read(cavePlaceRepositoryProvider)
         .getCavePlaces(trip.caveUuid);
@@ -309,6 +323,9 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     // starting together would otherwise each build a detector, and the
     // first one's scanner would never be released.
     final config = await QrScanConfig.load();
+    // Left or superseded while the config loaded: a detector built now would
+    // outlive the page's dispose.
+    if (!_isCurrent(generation)) return;
     final detector = _detector ??= MediaQrDetector(
       QrCodeLookupService(ref.read(appDatabaseProvider)),
       config: config,
