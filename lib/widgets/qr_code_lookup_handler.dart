@@ -15,6 +15,7 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/end_trip_dialog.dart';
 import 'package:speleoloc/widgets/qr_scanner_launcher.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/text_prompt_dialog.dart';
 import 'package:speleoloc/widgets/trip_record_feedback.dart';
 
 /// What to do when a QR code matches places in multiple caves.
@@ -407,33 +408,14 @@ class QrCodeLookupHandler {
     );
 
     if (!context.mounted) return;
-    final controller = TextEditingController(text: suggestedTitle);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('trip_name_dialog_title')),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: LocServ.inst.t('trip_title_hint'),
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(LocServ.inst.t('ok')),
-          ),
-        ],
-      ),
+    final enteredTitle = await showTextPromptDialog(
+      context,
+      title: LocServ.inst.t('trip_name_dialog_title'),
+      label: LocServ.inst.t('trip_title_hint'),
+      confirmLabel: LocServ.inst.t('ok'),
+      initialText: suggestedTitle,
     );
-    final enteredTitle = controller.text.trim();
-    controller.dispose();
-    if (confirmed == true) {
+    if (enteredTitle != null) {
       try {
         await _tripService.startTrip(
           caveUuid,
@@ -491,34 +473,13 @@ class QrCodeLookupHandler {
     BuildContext context, {
     Uuid? currentCaveId,
   }) async {
-    final controller = TextEditingController();
-    final confirmed = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('manual_qr_search')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: LocServ.inst.t('qr_code_identifier'),
-          ),
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: Text(
-              LocServ.inst.t('search_place_by_qr_code_by_identifier'),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await showTextPromptDialog(
+      context,
+      title: LocServ.inst.t('manual_qr_search'),
+      label: LocServ.inst.t('qr_code_identifier'),
+      confirmLabel: LocServ.inst.t('search_place_by_qr_code_by_identifier'),
+      submitOnEnter: true,
     );
-    controller.dispose();
     if (confirmed == null || confirmed.isEmpty || !context.mounted) {
       return null;
     }

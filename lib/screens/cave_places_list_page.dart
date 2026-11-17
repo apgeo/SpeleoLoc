@@ -33,6 +33,7 @@ import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/text_prompt_dialog.dart';
 import 'package:speleoloc/utils/build_config.dart';
 
 class CavePlacesListPage extends ConsumerStatefulWidget {
@@ -322,34 +323,15 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
       defaultTitle,
       existingTitles,
     );
-    final controller = TextEditingController(text: suggestedTitle);
     if (!mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('trip_name_dialog_title')),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: LocServ.inst.t('trip_title_hint'),
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(LocServ.inst.t('ok')),
-          ),
-        ],
-      ),
+    final enteredTitle = await showTextPromptDialog(
+      context,
+      title: LocServ.inst.t('trip_name_dialog_title'),
+      label: LocServ.inst.t('trip_title_hint'),
+      confirmLabel: LocServ.inst.t('ok'),
+      initialText: suggestedTitle,
     );
-    final enteredTitle = controller.text.trim();
-    controller.dispose();
-    if (confirmed == true && mounted) {
+    if (enteredTitle != null && mounted) {
       try {
         await ref
             .read(caveTripServiceProvider)
