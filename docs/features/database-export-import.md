@@ -318,8 +318,9 @@ offers:
   you do next. When a restore or replace was cut short, the copy is of the
   database you had before it, the one the app is trying to put back.
 - **Retry** — tries to start again, for example after freeing some space.
-- **Reset app data** — offered only when the database itself does not
-  open. It deletes the database so the app starts empty. It
+- **Reset app data** — offered only when the database file is damaged or
+  is not a database at all. It deletes the database so the app starts
+  empty. It
   asks first, says what will be deleted, and offers **Export first**.
   Photos and documents already saved on the device are not deleted, and
   neither is a previous database a cut-short restore left waiting: it stays
@@ -328,10 +329,12 @@ offers:
   most recent one is always kept.
 
 A database saved by a newer version of the app gets its own message: update
-the app and it opens as it is. **Reset app data** is not offered then, nor
-when storage is full or something other than the database stopped the
-start: deleting the database would lose your data and not help the app
-start.
+the app and it opens as it is. A database that is not damaged but could
+not be opened or brought up to date for this version gets one too: nothing
+in it has been changed, and a later version of the app may open it.
+**Reset app data** is not offered in either case, nor when storage is full
+or something other than the database stopped the start: deleting the
+database would lose your data and not help the app start.
 
 ## Reinitializing the database
 

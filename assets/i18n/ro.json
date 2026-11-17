@@ -136,6 +136,7 @@
   "startup_failed_title": "SpeleoLoc nu a putut porni",
   "startup_failed_database_too_new": "Datele tale au fost salvate de o versiune mai nouă a SpeleoLoc. Actualizează aplicația pentru a le deschide. Nu s-a modificat nimic.",
   "startup_failed_database_unreadable": "Baza de date a aplicației nu a putut fi deschisă; este posibil să fie deteriorată. Exportă fișierul bazei de date pentru a păstra o copie, apoi încearcă din nou.",
+  "startup_failed_database_error": "Aplicația nu și-a putut deschide sau actualiza baza de date. Fișierul nu pare deteriorat și nu s-a șters nimic. Exportă fișierul bazei de date pentru a păstra o copie, apoi încearcă din nou; dacă tot nu merge, o actualizare a aplicației ar putea rezolva problema.",
   "startup_failed_storage": "Aplicația nu și-a putut citi sau scrie fișierele. Este posibil ca memoria dispozitivului să fie plină: eliberează spațiu, apoi încearcă din nou.",
   "startup_failed_unknown": "Ceva nu a mers bine la pornirea aplicației. Exportă fișierul bazei de date pentru a păstra o copie, apoi încearcă din nou.",
   "startup_failed_details": "Detalii",

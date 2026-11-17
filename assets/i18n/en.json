@@ -136,6 +136,7 @@
   "startup_failed_title": "SpeleoLoc could not start",
   "startup_failed_database_too_new": "Your data was saved by a newer version of SpeleoLoc. Update the app to open it. Nothing has been changed.",
   "startup_failed_database_unreadable": "The app's database could not be opened; it may be damaged. Export the database file to keep a copy, then try again.",
+  "startup_failed_database_error": "The app could not open or update its database. The file does not look damaged and nothing has been deleted. Export the database file to keep a copy, then try again; if it keeps failing, an update of the app may fix it.",
   "startup_failed_storage": "The app could not read or write its files. The device's storage may be full: free some space, then try again.",
   "startup_failed_unknown": "Something went wrong while the app was starting. Export the database file to keep a copy, then try again.",
   "startup_failed_details": "Details",
