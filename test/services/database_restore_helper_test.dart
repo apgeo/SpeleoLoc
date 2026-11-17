@@ -236,6 +236,36 @@ void main() {
       expect(await tokens.read(mine.profileUuid), isNull);
     });
 
+    test('stays when loading test data that lacks the profile fails and the '
+        'database is put back', () async {
+      // The keystore is not put back with the database, so a sign-in let go
+      // of before a later step failed would leave the restored profile
+      // signed out.
+      final seedFile = await appDatabaseFile(
+        p.join(tmp.path, 'seed.sqlite'),
+        marker: 'sample',
+      );
+      final signIns = SilexgisAuthRegistry(store: tokens);
+      final live = signIns.forProfile(mine);
+
+      await expectLater(
+        DatabaseRestoreHelper.reinitializeDatabase(
+          populateTestData: true,
+          swap: swap,
+          silexgisTokens: tokens,
+          silexgisSignIns: signIns,
+          loadTestDatabaseBytes: seedFile.readAsBytes,
+          copyTestResources: (db) async =>
+              throw const FileSystemException('invented: disk full'),
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect(await config('invented_key'), 'live');
+      expect(await tokens.read(mine.profileUuid), 'refresh-token');
+      expect(signIns.forProfile(mine), same(live));
+    });
+
     test('stays when the test data names the same server', () async {
       final seedFile = await appDatabaseFile(
         p.join(tmp.path, 'seed.sqlite'),
