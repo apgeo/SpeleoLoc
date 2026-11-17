@@ -13,6 +13,7 @@ import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/end_trip_dialog.dart';
+import 'package:speleoloc/widgets/manual_qr_code_dialog.dart';
 import 'package:speleoloc/widgets/qr_scanner_launcher.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/trip_record_feedback.dart';
@@ -491,37 +492,8 @@ class QrCodeLookupHandler {
     BuildContext context, {
     Uuid? currentCaveId,
   }) async {
-    final controller = TextEditingController();
-    final confirmed = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('manual_qr_search')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: LocServ.inst.t('qr_code_identifier'),
-          ),
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: Text(
-              LocServ.inst.t('search_place_by_qr_code_by_identifier'),
-            ),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (confirmed == null || confirmed.isEmpty || !context.mounted) {
-      return null;
-    }
+    final confirmed = await showManualQrCodeDialog(context);
+    if (confirmed == null || !context.mounted) return null;
     final policy = await loadQrAmbiguityPolicy(QrLookupSource.scan);
     if (!context.mounted) return null;
     return handleScannedCode(
