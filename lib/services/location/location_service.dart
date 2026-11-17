@@ -39,6 +39,21 @@ abstract class LocationService {
   Future<void> openAppSettings();
 }
 
+/// How long one fix may take before [LocationService.currentPosition] falls
+/// back to the last known one. Without a limit a phone with no sky view, at
+/// a cave entrance, waits for a fix indefinitely.
+const Duration currentFixTimeLimit = Duration(seconds: 30);
+
+/// The oldest last known fix still offered as the current position. An older
+/// one may be from another valley, or another day.
+const Duration lastKnownFixMaxAge = Duration(minutes: 5);
+
+/// [fix] when it is no older than [lastKnownFixMaxAge] at [now], else null.
+Position? recentLastKnown(Position? fix, DateTime now) {
+  if (fix == null) return null;
+  return now.difference(fix.timestamp) <= lastKnownFixMaxAge ? fix : null;
+}
+
 /// [LocationService] backed by the `geolocator` plugin.
 class GeolocatorLocationService implements LocationService {
   const GeolocatorLocationService();
@@ -71,11 +86,17 @@ class GeolocatorLocationService implements LocationService {
   }) async {
     try {
       return await Geolocator.getCurrentPosition(
-        locationSettings: LocationSettings(accuracy: accuracy),
+        locationSettings: LocationSettings(
+          accuracy: accuracy,
+          timeLimit: currentFixTimeLimit,
+        ),
       );
     } catch (_) {
-      // Fall back to the last known fix rather than failing outright.
-      return Geolocator.getLastKnownPosition();
+      // Fall back to a recent last known fix rather than failing outright.
+      return recentLastKnown(
+        await Geolocator.getLastKnownPosition(),
+        DateTime.now(),
+      );
     }
   }
 
