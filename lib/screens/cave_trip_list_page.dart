@@ -52,6 +52,11 @@ class _CaveTripListPageState extends ConsumerState<CaveTripListPage>
   Cave? _cave;
   List<CaveTrip> _listedTrips = [];
   Map<Uuid, int> _pointCounts = {};
+
+  /// Every trip of this cave, including the ones the list leaves out: the
+  /// device records one trip at a time, so Stop belongs here only when that
+  /// trip is one of these.
+  Set<Uuid> _caveTripUuids = {};
   SilexgisReceivedTrips? _received;
 
   // Kept from initState rather than read again in dispose: by the time
@@ -109,6 +114,7 @@ class _CaveTripListPageState extends ConsumerState<CaveTripListPage>
       setState(() {
         _cave = cave;
         _listedTrips = listed;
+        _caveTripUuids = {for (final trip in allTrips) trip.uuid};
         _pointCounts = counts;
         _received = received;
       });
@@ -183,7 +189,8 @@ class _CaveTripListPageState extends ConsumerState<CaveTripListPage>
         .activeTripIdNotifier
         .value;
     final isPaused = ref.read(caveTripServiceProvider).isPausedNotifier.value;
-    final isActiveForThisCave = activeTripId != null;
+    final isActiveForThisCave =
+        activeTripId != null && _caveTripUuids.contains(activeTripId);
 
     final buttons = <_ToolbarBtn>[];
 
