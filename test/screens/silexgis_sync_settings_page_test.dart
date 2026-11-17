@@ -370,6 +370,90 @@ void main() {
     },
   );
 
+  group('a page opened before a run it did not start', () {
+    const before = SilexgisProfile(
+      profileUuid: 'p-1',
+      displayName: 'Clubul Speo Example',
+      baseUrl: 'https://speo.example.org',
+      accountEmail: 'caver@example.org',
+      syncSetId: 'set-1',
+    );
+    // What a run records in the profile: the parts the installation served,
+    // and a remembered answer to the mobile-data question.
+    final recorded = before.copyWith(
+      servedFeatures: <String>['trips'],
+      asksBeforeMobileData: false,
+    );
+
+    Future<SilexgisProfile> stored() async =>
+        (await container.read(silexgisProfileRepositoryProvider).find('p-1'))!;
+
+    void expectRecordedKept(SilexgisProfile profile) {
+      expect(profile.servedFeatures, <String>['trips']);
+      expect(profile.asksBeforeMobileData, isFalse);
+    }
+
+    testWidgets('changes one setting without undoing what the run recorded', (
+      tester,
+    ) async {
+      await pump(tester, profile: before);
+      await container.read(silexgisProfileRepositoryProvider).save(recorded);
+
+      await tester.tap(
+        find.widgetWithText(SwitchListTile, 'silexgis_send_new_caves'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(SwitchListTile, 'silexgis_files_wifi_only'),
+      );
+      await tester.pumpAndSettle();
+
+      final profile = await stored();
+      expect(profile.uploadsNewRoots, isTrue);
+      expect(profile.filesOnlyOverWifi, !before.filesOnlyOverWifi);
+      expectRecordedKept(profile);
+    });
+
+    testWidgets('renames the server without undoing what the run recorded', (
+      tester,
+    ) async {
+      await pump(tester, profile: before);
+      await container.read(silexgisProfileRepositoryProvider).save(recorded);
+
+      await tester.tap(find.byTooltip('edit'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'silexgis_server_name'),
+        'Renamed',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'save'));
+      await tester.pumpAndSettle();
+
+      final profile = await stored();
+      expect(profile.displayName, 'Renamed');
+      expectRecordedKept(profile);
+    });
+
+    testWidgets('reads the profile again once that run ends', (tester) async {
+      final held = tokens = _HeldTokenStore();
+      await held.write('p-1', 'refresh-token');
+      await pump(tester, profile: before);
+      final release = held.hold = Completer<void>();
+      final run = container.read(silexgisSyncControllerProvider).syncDefault();
+      await tester.pump();
+
+      await container.read(silexgisProfileRepositoryProvider).save(recorded);
+      release.complete();
+      await tester.runAsync(() => run);
+      await tester.pumpAndSettle();
+
+      final ask = tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, 'silexgis_files_ask'),
+      );
+      expect(ask.value, isFalse);
+    });
+  });
+
   testWidgets('a stored plain http address says it has to be corrected', (
     tester,
   ) async {

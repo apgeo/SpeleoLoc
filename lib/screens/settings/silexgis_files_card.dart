@@ -13,9 +13,10 @@ class SilexgisFilesCard extends StatelessWidget {
 
   final SilexgisProfile profile;
 
-  /// The profile with one setting changed, to be saved. Null while the
+  /// The change one switch makes, to be made on the stored profile rather
+  /// than on [profile], which a run may have outlived. Null while the
   /// settings cannot be changed, which greys every switch out.
-  final ValueChanged<SilexgisProfile>? onChanged;
+  final ValueChanged<SilexgisProfile Function(SilexgisProfile)>? onChanged;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -26,7 +27,7 @@ class SilexgisFilesCard extends StatelessWidget {
           value: profile.sendsFiles,
           onChanged: onChanged == null
               ? null
-              : (v) => onChanged!(profile.copyWith(sendsFiles: v)),
+              : (v) => onChanged!((p) => p.copyWith(sendsFiles: v)),
           title: Text(LocServ.inst.t('silexgis_files_send')),
           subtitle: Text(LocServ.inst.t('silexgis_files_send_desc')),
         ),
@@ -34,7 +35,7 @@ class SilexgisFilesCard extends StatelessWidget {
           secondary: const Icon(Icons.wifi),
           value: profile.filesOnlyOverWifi,
           onChanged: onChanged != null && profile.sendsFiles
-              ? (v) => onChanged!(profile.copyWith(filesOnlyOverWifi: v))
+              ? (v) => onChanged!((p) => p.copyWith(filesOnlyOverWifi: v))
               : null,
           title: Text(LocServ.inst.t('silexgis_files_wifi_only')),
           subtitle: Text(LocServ.inst.t('silexgis_files_wifi_only_desc')),
@@ -46,7 +47,7 @@ class SilexgisFilesCard extends StatelessWidget {
               onChanged != null &&
                   profile.sendsFiles &&
                   profile.filesOnlyOverWifi
-              ? (v) => onChanged!(profile.copyWith(asksBeforeMobileData: v))
+              ? (v) => onChanged!((p) => p.copyWith(asksBeforeMobileData: v))
               : null,
           title: Text(LocServ.inst.t('silexgis_files_ask')),
           subtitle: Text(LocServ.inst.t('silexgis_files_ask_desc')),
