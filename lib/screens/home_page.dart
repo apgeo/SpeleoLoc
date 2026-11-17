@@ -267,7 +267,7 @@ class _HomePageState extends ConsumerState<HomePage>
     );
     final allowBulkDeletes = await SettingsHelper.loadStringConfig(
       allowMainObjectBulkDeletesKey,
-      'true',
+      allowMainObjectBulkDeletesDefault,
     );
     if (!mounted) return;
     setState(() {

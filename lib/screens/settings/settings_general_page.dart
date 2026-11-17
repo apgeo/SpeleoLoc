@@ -61,7 +61,7 @@ class _SettingsGeneralPageState extends State<SettingsGeneralPage>
     );
     final allowBulkDeletes = await SettingsHelper.loadStringConfig(
       allowMainObjectBulkDeletesKey,
-      'true',
+      allowMainObjectBulkDeletesDefault,
     );
     final qrScanAmbiguity = await SettingsHelper.loadStringConfig(
       qrScanAmbiguityPolicyKey,

@@ -65,4 +65,20 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));
   });
+
+  testWidgets('the bulk-delete switch starts from the shared default', (
+    tester,
+  ) async {
+    await openPage(tester);
+
+    final tile = tester.widget<SwitchListTile>(
+      find.widgetWithText(
+        SwitchListTile,
+        LocServ.inst.t('allow_main_object_bulk_deletes'),
+      ),
+    );
+    expect(tile.value, allowMainObjectBulkDeletesDefault == 'true');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
 }
