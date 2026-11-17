@@ -175,6 +175,8 @@ class _SettingsDatabasePageState extends ConsumerState<SettingsDatabasePage>
         await DatabaseRestoreHelper.reinitializeDatabase(
           populateTestData: populateTestData,
           swap: ref.read(liveDatabaseSwapProvider),
+          silexgisTokens: ref.read(silexgisTokenStoreProvider),
+          silexgisSignIns: ref.read(silexgisAuthRegistryProvider),
         );
 
         if (context.mounted) {

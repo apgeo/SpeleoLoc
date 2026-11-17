@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/current_user_service.dart';
+import 'package:speleoloc/services/silexgis/auth/silexgis_auth_registry.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_secure_token_store.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
@@ -199,6 +200,32 @@ void main() {
       expect(await localState.readRevision('p-1', rowId), isNull);
     });
 
+    test('a sign-in made from the profile while it is forgotten goes with '
+        'it', () async {
+      // A caller holding a copy of the profile read just before builds a
+      // sign-in while the token is being deleted, and that sign-in stores
+      // the successor of a refresh it had started.
+      final store = _SignsInDuringDelete();
+      final signIns = SilexgisAuthRegistry(store: store);
+      final guarded = SilexgisProfileRepository(
+        ConfigurationRepository(db),
+        store,
+        localState,
+        signIns: signIns,
+      );
+      await guarded.save(profile);
+      await store.write('p-1', 'refresh-token');
+      store.onDelete = () async {
+        store.built = signIns.forProfile(profile);
+        await store.write('p-1', 'successor');
+      };
+
+      await guarded.delete('p-1');
+
+      expect(await store.read('p-1'), isNull);
+      expect(signIns.forProfile(profile), isNot(same(store.built)));
+    });
+
     test(
       'deleting the default promotes another rather than leaving none',
       () async {
@@ -355,4 +382,19 @@ void main() {
 class _UndeletableTokenStore extends InMemoryRefreshTokenStore {
   @override
   Future<void> delete(String profileUuid) async {}
+}
+
+/// A keystore that runs [onDelete], once, right after its first delete, as a
+/// caller signing in at that moment would.
+class _SignsInDuringDelete extends InMemoryRefreshTokenStore {
+  Future<void> Function()? onDelete;
+  Object? built;
+
+  @override
+  Future<void> delete(String profileUuid) async {
+    await super.delete(profileUuid);
+    final hook = onDelete;
+    onDelete = null;
+    await hook?.call();
+  }
 }

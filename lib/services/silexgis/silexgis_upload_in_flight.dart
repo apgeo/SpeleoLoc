@@ -60,14 +60,18 @@ class SilexgisUploadInFlight {
   /// Throws a [FormatException] for a record this build cannot read.
   static SilexgisUploadInFlight fromJson(Map<String, Object?> json) {
     final rows = json['rows'];
+    final features = json['clientFeatures'];
     if (json['batchId'] is! String ||
+        (features != null &&
+            (features is! List || features.any((f) => f is! String))) ||
         rows is! List ||
         rows.any(
           (r) =>
               r is! Map ||
               r['row'] is! Map ||
               r['entityTable'] is! String ||
-              r['entityUuid'] is! String,
+              r['entityUuid'] is! String ||
+              (r['localUpdatedAt'] != null && r['localUpdatedAt'] is! num),
         )) {
       throw const FormatException('not a stored upload');
     }

@@ -136,29 +136,39 @@ class SilexgisUploadRunner {
       duplicates.addAll(result.duplicates);
       if (rows.isEmpty) return;
       held += result.rows.where((r) => r.status == SyncRowStatus.held).length;
+      // A row to read again comes back through the set read now, whichever
+      // set it went to.
       refusals.addAll(await _applyAnswers(setId, rows, result));
     }
 
     // Rows whose answer was lost go again first, under the identifier they
     // went with, and before the builder looks at anything: until their
     // verdicts are stored, the builder would take them for edits still to
-    // send.
-    for (final attempt in await _unanswered(setId)) {
-      final SyncUploadResult result;
-      try {
-        result = await _send(setId, attempt.batch, attempt);
-      } on SilexgisProblemException catch (e) {
-        if (_staysSendable(e)) rethrow;
-        // Refused whole, so this request wrote nothing. Whatever of it is
-        // still to send goes in this run's own batches.
-        _log.info(
-          'an unanswered upload was refused whole (${e.code}); its rows go '
-          'again as new',
-        );
-        continue;
+    // send. Each goes to the set it went to, also when the caver has chosen
+    // another since: only that set's installation knows the identifier, and
+    // the rows' revisions are the profile's whichever set they came by.
+    final attemptSets = <String>{
+      setId,
+      ...await _localState.readUploadAttemptSets(_profileUuid),
+    };
+    for (final attemptSet in attemptSets) {
+      for (final attempt in await _unanswered(attemptSet)) {
+        final SyncUploadResult result;
+        try {
+          result = await _send(attemptSet, attempt.batch, attempt);
+        } on SilexgisProblemException catch (e) {
+          if (_staysSendable(e)) rethrow;
+          // Refused whole, so this request wrote nothing. Whatever of it is
+          // still to send goes in this run's own batches.
+          _log.info(
+            'an unanswered upload was refused whole (${e.code}); its rows go '
+            'again as new',
+          );
+          continue;
+        }
+        await take(result, attempt.rows);
+        await _localState.dropUploadAttempt(_profileUuid, attempt.batchId);
       }
-      await take(result, attempt.rows);
-      await _localState.dropUploadAttempt(_profileUuid, attempt.batchId);
     }
 
     final pending = await _builder.build();

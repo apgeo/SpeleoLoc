@@ -141,13 +141,17 @@ class SyncUploadRow implements SyncUploadItem {
   /// A row as [toJson] wrote it. Used to send a stored attempt again exactly
   /// as it first went: the installation answers a batch identifier it has
   /// seen with its decisions on the rows sent the first time.
+  ///
+  /// Throws a [FormatException] for one this build did not write, a value of
+  /// the wrong type included.
   static SyncUploadRow fromJson(Map<String, Object?> json) {
-    final id = json['id']! as String;
+    final id =
+        _read<String>(json, 'id') ?? (throw const FormatException('no id'));
     final kind = SyncUploadKind.values.firstWhere(
       (k) => k.wireName == json['kind'],
       orElse: () => throw FormatException('unknown kind', json['kind']),
     );
-    final baseRevision = json['baseRevision'] as String?;
+    final baseRevision = _read<String>(json, 'baseRevision');
     if (json['deleted'] == true) {
       return SyncUploadRow.delete(
         id: id,
@@ -160,15 +164,15 @@ class SyncUploadRow implements SyncUploadItem {
       id: id,
       kind: kind,
       baseRevision: baseRevision,
-      parentId: json['parentId'] as String?,
-      name: json['name'] as String?,
-      description: json['description'] as String?,
-      featureTypeCode: json['featureTypeCode'] as String?,
-      caveTypeCode: json['caveTypeCode'] as String?,
-      entranceTypeCode: json['entranceTypeCode'] as String?,
-      isMain: json['isMain'] as bool? ?? false,
+      parentId: _read<String>(json, 'parentId'),
+      name: _read<String>(json, 'name'),
+      description: _read<String>(json, 'description'),
+      featureTypeCode: _read<String>(json, 'featureTypeCode'),
+      caveTypeCode: _read<String>(json, 'caveTypeCode'),
+      entranceTypeCode: _read<String>(json, 'entranceTypeCode'),
+      isMain: _read<bool>(json, 'isMain') ?? false,
       geometry: GeoJsonGeometry.fromJson(json['geometry']),
-      altitude: (json['altitude'] as num?)?.toDouble(),
+      altitude: _read<num>(json, 'altitude')?.toDouble(),
       positionQuality: quality == null
           ? null
           : PositionQuality.values.firstWhere(
@@ -179,8 +183,17 @@ class SyncUploadRow implements SyncUploadItem {
       properties: json['properties'] is Map
           ? Map<String, Object?>.from(json['properties']! as Map)
           : const <String, Object?>{},
-      clientUpdatedAt: json['clientUpdatedAt'] as String?,
+      clientUpdatedAt: _read<String>(json, 'clientUpdatedAt'),
     );
+  }
+
+  /// [json]'s [key] when it is absent or a [T]; anything else is a row this
+  /// build did not write.
+  static T? _read<T extends Object>(Map<String, Object?> json, String key) {
+    final value = json[key];
+    if (value == null) return null;
+    if (value is T) return value;
+    throw FormatException('$key is not a $T', value);
   }
 
   @override

@@ -230,6 +230,29 @@ void main() {
       expect(find.text('model_viewer_cannot_show'), findsOneWidget);
     });
 
+    testWidgets('a page that came up is not timed out while it parses', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        fixture,
+        loadTimeout: const Duration(milliseconds: 100),
+      );
+      viewer.report!(
+        const ModelViewerReady(engine: 'caveview', engineVersion: '2'),
+      );
+      await tester.pump();
+
+      await waitReal(tester);
+
+      expect(find.text('model_viewer_cannot_show'), findsNothing);
+      expect(find.text('model_viewer_loading'), findsOneWidget);
+      expect(find.byKey(const Key('fake-viewer')), findsOneWidget);
+      viewer.report!(const ModelViewerLoaded(stations: 11));
+      await tester.pump();
+      expect(find.byTooltip('model_viewer_views'), findsOneWidget);
+    });
+
     testWidgets('a drawn model does not time out', (tester) async {
       await open(
         tester,

@@ -39,7 +39,9 @@ Without a connection the tap says so and the list stays usable for another try.
 
 If the 3D view cannot open (a phone without 3D support, or a page that does not
 come up within about 90 seconds), the screen says so and offers **Retry** and
-**Back** instead of a spinner that never ends.
+**Back** instead of a spinner that never ends. Once the page is up, a large
+model can take a few minutes to appear on a phone; the spinner stays until it
+is drawn.
 
 The places you put on a model's stations go up to SilexGIS and come back
 down to the club's other phones. If SilexGIS already has the place at

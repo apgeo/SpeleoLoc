@@ -80,6 +80,47 @@ class SilexgisTombstoneGuard {
     );
   }
 
+  /// The rows [uuid] of [table] sits inside, nearest first, each with its
+  /// table: a place's area when it has one, its cave, and the cave's surface
+  /// area when it has one.
+  Future<List<(String, Uuid)>> containersOf(String table, Uuid uuid) async {
+    final String sql;
+    switch (table) {
+      case 'cave_places':
+        sql =
+            'SELECT p.cave_area_uuid AS area, p.cave_uuid AS cave, '
+            'c.surface_area_uuid AS surface FROM cave_places p '
+            'JOIN caves c ON c.uuid = p.cave_uuid WHERE p.uuid = ?';
+      case 'cave_areas':
+        sql =
+            'SELECT NULL AS area, a.cave_uuid AS cave, '
+            'c.surface_area_uuid AS surface FROM cave_areas a '
+            'JOIN caves c ON c.uuid = a.cave_uuid WHERE a.uuid = ?';
+      case 'caves':
+        sql =
+            'SELECT NULL AS area, NULL AS cave, '
+            'surface_area_uuid AS surface FROM caves WHERE uuid = ?';
+      default:
+        return const <(String, Uuid)>[];
+    }
+    final row = await _db
+        .customSelect(
+          sql,
+          variables: <Variable<Object>>[Variable<Uint8List>(uuid.bytes)],
+        )
+        .getSingleOrNull();
+    if (row == null) return const <(String, Uuid)>[];
+    return <(String, Uuid)>[
+      for (final (column, container) in const <(String, String)>[
+        ('area', 'cave_areas'),
+        ('cave', 'caves'),
+        ('surface', 'surface_areas'),
+      ])
+        if (row.readNullable<Uint8List>(column) case final bytes?)
+          (container, Uuid.fromBytes(bytes)),
+    ];
+  }
+
   /// Held back, or exchanged and edited since.
   bool _editedSinceAgreed(_Stamped row) {
     if (_held.contains(row.uuid)) return true;

@@ -108,13 +108,20 @@ class SilexgisProfileRepository {
   /// the installation that issued them, and a position kept for a server this
   /// device no longer talks to is at best dead weight and at worst something
   /// to be sent back after the account changed.
+  ///
+  /// The profile goes from the list first, so no run started from here on
+  /// finds it. A sign-in made meanwhile from a copy read before — and it may
+  /// store the successor of a refresh it had started — is retired after the
+  /// token is deleted, and what it stored goes with a second delete.
   Future<void> delete(String profileUuid) async {
-    _signIns?.retire(profileUuid);
     final updated = <SilexgisProfile>[
       for (final existing in await list())
         if (existing.profileUuid != profileUuid) existing,
     ];
     await _write(updated);
+    _signIns?.retire(profileUuid);
+    await _tokens.delete(profileUuid);
+    _signIns?.retire(profileUuid);
     await _tokens.delete(profileUuid);
     await _localState.forgetProfile(profileUuid);
 
