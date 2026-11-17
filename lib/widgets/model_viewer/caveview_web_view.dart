@@ -24,6 +24,21 @@ bool allowsViewerNavigation(Uri page, String url) {
 
 const _blankPage = 'about:blank';
 
+/// Runs the viewer's opening [steps] one after another, and stops before the
+/// next one once [isClosed] says the screen has gone. Each step waits on the
+/// platform, and the screen can close during any of them; carrying on would
+/// end in loading the model again after it was parked on the blank page.
+@visibleForTesting
+Future<void> runViewerOpenSteps(
+  List<Future<void> Function()> steps, {
+  required bool Function() isClosed,
+}) async {
+  for (final step in steps) {
+    if (isClosed()) return;
+    await step();
+  }
+}
+
 /// The 3D viewer on Android and iOS: the host page and CaveView in a WebView.
 class CaveViewWebView extends StatefulWidget {
   const CaveViewWebView({
@@ -53,20 +68,25 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
     widget.controller.attach(this);
   }
 
-  Future<void> _open() async {
-    await _web.setJavaScriptMode(JavaScriptMode.unrestricted);
-    await _web.setBackgroundColor(Colors.black);
-    await _web.addJavaScriptChannel(
+  Future<void> _open() => runViewerOpenSteps(<Future<void> Function()>[
+    () => _web.setJavaScriptMode(JavaScriptMode.unrestricted),
+    () => _web.setBackgroundColor(Colors.black),
+    () => _web.addJavaScriptChannel(
       'SpeleoLocViewer',
       onMessageReceived: (message) {
         final event = ModelViewerEvent.decode(message.message);
         if (event != null && mounted) widget.onEvent(event);
       },
-    );
+    ),
+    _setNavigationDelegate,
+    () => _web.loadRequest(widget.pageUri),
+  ], isClosed: () => !mounted);
+
+  Future<void> _setNavigationDelegate() {
     // The page is served from a loopback port and needs nothing else; a link
     // in a survey's text must not turn the viewer into a browser.
     final page = widget.pageUri;
-    await _web.setNavigationDelegate(
+    return _web.setNavigationDelegate(
       NavigationDelegate(
         onNavigationRequest: (request) =>
             allowsViewerNavigation(page, request.url)
@@ -92,7 +112,6 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
         },
       ),
     );
-    await _web.loadRequest(widget.pageUri);
   }
 
   @override
