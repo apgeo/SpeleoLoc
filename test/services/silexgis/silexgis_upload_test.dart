@@ -1123,6 +1123,39 @@ void main() {
       },
     );
 
+    test(
+      'one whose rows carry a value of the wrong type is dropped as well',
+      () async {
+        await localState.writeUploadAttempt(
+          profile,
+          setId,
+          batchId: 'from-another-version',
+          attempt: <String, Object?>{
+            'batchId': 'from-another-version',
+            'clientFeatures': <Object?>['documents'],
+            'rows': <Object?>[
+              <String, Object?>{
+                'row': <String, Object?>{
+                  'id': placeId.toString(),
+                  'kind': 'generic',
+                  'name': 7,
+                },
+                'entityTable': 'cave_places',
+                'entityUuid': placeId.toString(),
+                'localUpdatedAt': 'yesterday',
+              },
+            ],
+          },
+        );
+
+        final report = await runner.run(setId, capabilities: capabilities);
+
+        expect(report.replayed, 0);
+        expect(report.written, 1);
+        expect(await localState.readUploadAttempts(profile, setId), isEmpty);
+      },
+    );
+
     test('is applied then, when the first one never arrived', () async {
       server.dropRequests = 1;
       await expectLater(
