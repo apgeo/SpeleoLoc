@@ -94,4 +94,18 @@ void main() {
     ];
     expect(mismatched, isEmpty, reason: 'placeholders differ between locales');
   });
+
+  test('Romanian uses comma-below diacritics, never the cedilla forms', () {
+    final ro =
+        jsonDecode(File('assets/i18n/ro.json').readAsStringSync())
+            as Map<String, dynamic>;
+    // U+015E/U+015F/U+0162/U+0163 render as a different glyph from the
+    // comma-below letters and break searching and sorting.
+    final cedilla = RegExp('[\u015E\u015F\u0162\u0163]');
+    final offenders = [
+      for (final entry in ro.entries)
+        if (cedilla.hasMatch('${entry.value}')) entry.key,
+    ];
+    expect(offenders, isEmpty, reason: 'cedilla letters in ro.json');
+  });
 }
