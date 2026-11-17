@@ -691,6 +691,7 @@
   "image_editor_tab_stickers": "Stickers",
   "rich_text_placeholder": "Start writing...",
   "new_photo": "Take photo",
+  "photo_default_title": "Photo {at}",
   "new_audio": "New audio",
   "new_audio_recording": "Record audio",
   "edit_audio": "Edit audio recording",
