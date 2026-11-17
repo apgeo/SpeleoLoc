@@ -19,25 +19,49 @@ inside sync archives, so a team can share one numbering scheme.
 
 ## The settings list
 
-The list mirrors the order shown in the app.
+The list is grouped under headers, in the order you are likely to need
+them: what you use in the field first, the data tools last.
+
+**In the field**
 
 | Entry | What it covers |
 |---|---|
-| **General** | Language and general preferences |
+| **Beacon detection** | Automatic place detection via BLE beacons, thresholds, diagnostics |
 | **Trip log** | Whether editing a trip's points rewrites its log |
-| **Image compression** | Compress and resize images on import |
-| **QR Code Generation** | QR code size, colors, error correction |
-| **Place code identifiers** | Strategy, rules, and QCRI mode for cave place codes |
-| **PDF Output** | Grid layout, label template |
-| **Map** | Surface map layers and offline MBTiles files |
-| **Database** | Reinitialize, export database |
-| **Users** | Manage users and select the current one |
+
+**Data exchange**
+
+| Entry | What it covers |
+|---|---|
 | **Man. sync** | Exchange data with other devices via archive files |
 | **FTP / SFTP sync** | Sync with a shared FTP or SFTP server |
 | **Club server (SilexGIS)** | Sync caves with a SilexGIS installation your club runs |
 | **Data Export / Import** | Export or import all application data |
-| **Beacon detection** | Automatic place detection via BLE beacons, thresholds, diagnostics |
+
+**Codes and printing**
+
+| Entry | What it covers |
+|---|---|
+| **Place code identifiers** | Strategy, rules, and QCRI mode for cave place codes |
+| **QR Code Generation** | QR code size, colors, error correction |
+| **PDF Output** | Grid layout, label template |
+| **Image compression** | Compress and resize images on import |
+
+**Device**
+
+| Entry | What it covers |
+|---|---|
+| **General** | Language and general preferences |
+| **Map** | Surface map layers and offline MBTiles files |
+| **3D models** | Places on the model, colours, downloads |
+| **Users** | Manage users and select the current one |
 | **Debug Info** *(debug mode only)* | Database path, data directory, configuration table |
+
+**Danger zone**
+
+| Entry | What it covers |
+|---|---|
+| **Database** | Export, restore, reinitialize the database |
 
 > 📷 [The whole settings list](../screenshots/07-settings.md#settings-main-full) — The complete Settings menu, all twelve categories in one capture.
 
@@ -235,18 +259,11 @@ layers](../workflows/mbtiles-layers.md).
 
 ## Database
 
-The blunt tools. Everything here except **Export database** destroys
-data that is not backed up somewhere else.
+The blunt tools, listed from the safe one to the destructive ones.
+Everything here except **Export database** destroys data that is not
+backed up somewhere else, which is why **Restore database from file** and
+**Reinitialize database** are outlined in red.
 
-- **Reinitialize database** — wipes everything and leaves an empty
-  database. (Developer builds have a second button above it,
-  **Reinitialize database with test data**, which wipes everything and
-  fills the database with the bundled sample dataset; it is not in the
-  released app.)
-- **Restore database from file** — replaces the current database with a
-  `.sqlite` or `.db` file you pick. The file is checked first: one that
-  is not a SpeleoLoc database, is damaged, or was saved by a newer version
-  of the app (update the app first) is refused and nothing is replaced.
 - **Export database** — saves a copy of the database file through your
   device's save dialog, offered as `speleo_loc_export.sqlite` (on iOS,
   into a folder you choose). This is the quick snapshot to take before
@@ -254,11 +271,24 @@ data that is not backed up somewhere else.
   expects back. It contains the database only: photos, documents and
   raster map images are not in it, so for a complete backup use Data
   Export / Import instead.
+- **Restore database from file** — replaces the current database with a
+  `.sqlite` or `.db` file you pick. The file is checked first: one that
+  is not a SpeleoLoc database, is damaged, or was saved by a newer version
+  of the app (update the app first) is refused and nothing is replaced.
+- **Reinitialize database** — wipes everything and leaves an empty
+  database. (Developer builds have a second button below it,
+  **Reinitialize database with test data**, which wipes everything and
+  fills the database with the bundled sample dataset; it is not in the
+  released app.)
 - **Open SQL command runner** *(developer builds, with debug mode on)* —
   runs SQL commands directly against the local database. Nothing here is
   checked or undoable, and the released app does not include it.
 
-Reinitializing asks for confirmation **twice**. Restore asks **once**
+Every confirmation for Restore and Reinitialize has an **Export a copy
+first** button. It runs **Export database**, then returns to the same
+question, so you can save a snapshot and still decide. No typed
+confirmation is needed. Reinitializing asks for confirmation **twice**.
+Restore asks **once**
 and then opens the file picker — so a restore is easier to trigger than
 a reinitialize, and it is just as irreversible. The first confirmation
 of each of these actions warns that the application will be restarted,

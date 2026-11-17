@@ -57,3 +57,15 @@ final TextInputFormatter depthInputFormatter = TextInputFormatter.withFunction((
   final pattern = RegExp(r'^-?\d{0,4}(?:\.\d{0,1})?$');
   return pattern.hasMatch(normalized) ? newValue : oldValue;
 });
+
+/// Whether the latitude / longitude / altitude row is shown.
+///
+/// A place that is an entrance, or that lies in a cave already positioned on
+/// the surface map, is usually worth a GPS fix, so the row is there from the
+/// start instead of behind the overflow menu. [userChoice] is the menu's
+/// show/hide toggle; once the user has used it, it wins over that default.
+bool shouldShowCoordinates({
+  required bool? userChoice,
+  required bool isEntrance,
+  required bool caveHasCoordinates,
+}) => userChoice ?? (isEntrance || caveHasCoordinates);

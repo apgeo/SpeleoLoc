@@ -160,6 +160,12 @@ button, the ⋮ menu, and — once the place has been saved — a folder
 **Documents** button. Documents are not a tab on this form; see
 [Documents](documents.md).
 
+Saving a **new** place does not close the page. A bar at the top says
+the place is saved and offers **Take photo**, **Record audio** and
+**Done**, so a photo or a voice note can go on the new place at once
+instead of finding it again in the list. **Done** (or Back) returns to
+the list. Saving an existing place still closes the page.
+
 Any field whose value differs from what was loaded takes a faint green
 tint, so before saving you can see at a glance exactly what you
 changed. The tint clears when the place is saved. Trying to leave with
@@ -177,7 +183,7 @@ unsaved edits asks "Discard changes and leave without saving?".
 | **Area title (optional)** | Links the place to a [cave area](caves-and-areas.md). Choosing **None** on a place that already had an area asks "Clear assigned area for this place?" first. |
 | **Place code identifier** | The human-readable code printed on the label — any string, depending on the active [strategy](place-code-identifiers.md). It should be unique within a cave: if another place in the same cave already uses it, saving warns you but lets you keep the duplicate. The same code reused in a *different* cave is not flagged on save; scanning it later offers you the matching places to choose from. |
 | **QR code resource identifier** | The payload actually embedded in the QR pixels and in the `sp://` deep link. It equals the place code in mirror mode, or a short hash in hash mode — and in mirror mode an entrance is hashed anyway when the **Use hash for entrances** setting is on. The app computes it for you when you save, but **only if you left the field empty**; anything you type there is saved exactly as typed. Clearing the place code also clears this. See [Place codes](place-code-identifiers.md). |
-| **Latitude / Longitude / Altitude** | Optional position, hidden until you show the row. Latitude and longitude are decimal degrees; altitude is in metres. Comma and dot both work as the decimal separator, and a value that is not a number (or a latitude beyond ±90, a longitude beyond ±180) stops the save instead of erasing the stored position. See [GPS and coordinates](gps-and-coordinates.md). |
+| **Latitude / Longitude / Altitude** | Optional position, shown at once for an entrance or in a cave that already has a position, otherwise hidden until you show the row. Latitude and longitude are decimal degrees; altitude is in metres. Comma and dot both work as the decimal separator, and a value that is not a number (or a latitude beyond ±90, a longitude beyond ±180) stops the save instead of erasing the stored position. See [GPS and coordinates](gps-and-coordinates.md). |
 | **Cave entrance** / **Main cave entrance** | Two checkboxes at the bottom of the form (below). |
 
 ### The two code rows
@@ -242,10 +248,13 @@ they are not undone by discarding the rest of your edits. See
 
 ### GPS coordinates
 
-The coordinate row is hidden by default. Tick **Show/Hide GPS
-coordinates** in the ⋮ menu to reveal it. The choice is not remembered
-— the row is hidden again next time you open the place — but picking a
-position on the map reveals it for you.
+The coordinate row is shown from the start for a cave entrance, and
+for any place in a cave that already has an entrance with a position.
+For other places it is hidden: tick **Show/Hide GPS coordinates** in
+the ⋮ menu to reveal it. Using that entry overrides the default either
+way. The choice is not remembered — the next time you open the place
+the default applies again — but picking a position on the map reveals
+the row for you.
 
 Three icon buttons sit at the end of the row:
 

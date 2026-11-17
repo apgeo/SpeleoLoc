@@ -311,7 +311,11 @@ deloc o astfel de secțiune — nici buton, nici notificare. Vezi
 | **Restaurează baza de date din fișier** | înlocuiește baza de date cu un fișier `.sqlite` sau `.db` ales de dumneavoastră, după o singură confirmare, apoi repornește aplicația. Nu poate primi un zip — restaurați o arhivă întreagă din **Export / Import Date**. Un fișier salvat de o versiune mai nouă a aplicației este refuzat, iar datele dumneavoastră rămân cum erau. |
 | **Reinițializați baza de date** | șterge tot și lasă aplicația goală. |
 
-Versiunile pentru dezvoltatori adaugă deasupra un buton **Reinițializează
+Butoanele sunt în această ordine, ultimele două cu contur roșu. Fiecare
+confirmare are un buton **Exportă mai întâi o copie**, care rulează
+exportul și vă readuce la întrebare.
+
+Versiunile pentru dezvoltatori adaugă dedesubt un buton **Reinițializează
 baza de date cu date de test**, care șterge tot și umple în schimb
 aplicația cu date de probă; aplicația publicată nu îl are.
 
