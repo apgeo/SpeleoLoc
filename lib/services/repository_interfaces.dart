@@ -103,6 +103,17 @@ abstract class ICavePlaceRepository {
   /// per-cave title uniqueness without loading the entire place list.
   Future<CavePlace?> findCavePlaceByTitle(Uuid caveUuid, String title);
 
+  /// The place other than [excludeUuid] that already holds [title] where a
+  /// place in [caveAreaUuid] of [caveUuid] would need it — the same area, or
+  /// outside any area when [caveAreaUuid] is null. The database refuses a
+  /// second one there.
+  Future<CavePlace?> findTitleHolder(
+    Uuid caveUuid,
+    String title, {
+    Uuid? caveAreaUuid,
+    Uuid? excludeUuid,
+  });
+
   /// Returns the cave-places whose uuid is in [uuids]. Used to resolve a
   /// batch of place references (e.g. trip points) in one round-trip.
   Future<List<CavePlace>> findByIds(Iterable<Uuid> uuids);

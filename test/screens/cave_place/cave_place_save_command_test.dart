@@ -19,6 +19,19 @@ class _FakeRepo extends Fake implements ICavePlaceRepository {
   CavePlacesCompanion? inserted;
   Uuid? updatedUuid;
   CavePlacesCompanion? updatedPatch;
+  CavePlace? titleHolder;
+  ({String title, Uuid? area, Uuid? exclude})? titleAsked;
+
+  @override
+  Future<CavePlace?> findTitleHolder(
+    Uuid caveUuid,
+    String title, {
+    Uuid? caveAreaUuid,
+    Uuid? excludeUuid,
+  }) async {
+    titleAsked = (title: title, area: caveAreaUuid, exclude: excludeUuid);
+    return titleHolder;
+  }
 
   @override
   Future<List<CavePlace>> findByPlaceCodeIdentifier(
@@ -197,6 +210,40 @@ void main() {
       final s = _setup(_form(depth: '6000'));
       final result = await s.command.execute();
       expect((result as SaveValidationFailed).messageKey, 'depth_out_of_range');
+    });
+
+    // The database refuses a second place of one name in one area of a cave;
+    // asking first gives the caver a reason instead of a failed save.
+    test('a title another place holds where this one would go fails before '
+        'writing', () async {
+      final area = Uuid.v7();
+      final s = _setup(_form()..selectedCaveAreaId = area);
+      s.repo.titleHolder = _place('Chamber');
+
+      final result = await s.command.execute();
+
+      expect(
+        (result as SaveValidationFailed).messageKey,
+        'title_already_exists',
+      );
+      expect(s.repo.titleAsked, (title: 'Chamber', area: area, exclude: null));
+      expect(s.repo.inserted, isNull);
+      expect(s.port.calls, isEmpty);
+    });
+
+    test('an edit asks about every place but itself', () async {
+      final id = Uuid.v7();
+      final s = _setup(_form(), existingId: id);
+      s.repo.titleHolder = _place('Chamber');
+
+      final result = await s.command.execute();
+
+      expect(
+        (result as SaveValidationFailed).messageKey,
+        'title_already_exists',
+      );
+      expect(s.repo.titleAsked?.exclude, id);
+      expect(s.repo.updatedPatch, isNull);
     });
   });
 
