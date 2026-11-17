@@ -39,7 +39,12 @@ class _FtpSyncProgressPageState extends ConsumerState<FtpSyncProgressPage>
   void dispose() {
     // Leaving the page with the deletion question open answers it "not
     // now": the run must not stay open waiting for someone who has gone.
-    _controller?.leavePendingDeletionsUnanswered();
+    // Answering notifies the controller's provider, which may not change
+    // while the tree is being torn down, so it waits for that to finish.
+    final controller = _controller;
+    if (controller != null) {
+      scheduleMicrotask(controller.leavePendingDeletionsUnanswered);
+    }
     _tabController.dispose();
     super.dispose();
   }
