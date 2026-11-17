@@ -1905,5 +1905,15 @@
   "trip_media_list_failed": "Nu s-au putut lista fișierele media.",
   "trip_media_import_failed": "Nu s-au putut adăuga fișierele media la tură.",
   "trip_point_change_failed": "Nu s-a putut modifica punctul turei.",
-  "trip_stop_failed": "Nu s-a putut opri tura."
+  "trip_stop_failed": "Nu s-a putut opri tura.",
+  "cave_place_delete_failed": "Nu s-a putut șterge locul din peșteră.",
+  "pdf_open_failed": "Nu s-a putut deschide PDF-ul.",
+  "files_save_failed": "Nu s-au putut salva fișierele.",
+  "qr_generate_failed": "Nu s-au putut genera codurile QR.",
+  "qr_image_export_failed": "Nu s-a putut exporta imaginea QR.",
+  "qr_settings_load_failed": "Nu s-au putut încărca setările QR.",
+  "place_code_batch_failed": "Nu s-au putut genera codurile locurilor.",
+  "cave_place_save_failed": "Nu s-a putut salva locul din peșteră.",
+  "places_export_failed": "Nu s-au putut exporta locurile.",
+  "places_import_failed": "Nu s-au putut importa locurile."
 }

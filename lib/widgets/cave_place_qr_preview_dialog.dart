@@ -102,10 +102,13 @@ class _CavePlaceQrPreviewDialogState extends State<CavePlaceQrPreviewDialog> {
           _loading = false;
         });
       }
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.of(
+        'CavePlaceQrPreviewDialog',
+      ).warning('QR settings not loaded', e, st);
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = LocServ.inst.t('qr_settings_load_failed');
           _loading = false;
         });
       }
@@ -373,10 +376,13 @@ class _CavePlaceQrPreviewDialogState extends State<CavePlaceQrPreviewDialog> {
         byteData.offsetInBytes,
         byteData.lengthInBytes,
       );
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.of(
+        'CavePlaceQrPreviewDialog',
+      ).warning('QR image not encoded', e, st);
       if (mounted) {
         setState(() => _exporting = false);
-        SnackBarService.showError(e);
+        SnackBarService.showError(LocServ.inst.t('qr_image_export_failed'));
       }
       return;
     }
@@ -479,8 +485,13 @@ class _CavePlaceQrPreviewDialogState extends State<CavePlaceQrPreviewDialog> {
           );
         }
       }
-    } catch (e) {
-      if (context.mounted) SnackBarService.showError(e);
+    } catch (e, st) {
+      AppLogger.of(
+        'CavePlaceQrPreviewDialog',
+      ).warning('QR image not saved', e, st);
+      if (context.mounted) {
+        SnackBarService.showError(LocServ.inst.t('files_save_failed'));
+      }
     }
   }
 
@@ -530,10 +541,7 @@ class _CavePlaceQrPreviewDialogState extends State<CavePlaceQrPreviewDialog> {
               SizedBox(
                 height: 200,
                 child: Center(
-                  child: Text(
-                    '${LocServ.inst.t('error')}: $_error',
-                    textAlign: TextAlign.center,
-                  ),
+                  child: Text(_error!, textAlign: TextAlign.center),
                 ),
               )
             else if (hasEffectiveId)

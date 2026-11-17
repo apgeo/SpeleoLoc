@@ -54,7 +54,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.textContaining('database is locked'), findsOneWidget);
+    expect(find.text('place_code_batch_failed'), findsOneWidget);
+    expect(find.textContaining('database is locked'), findsNothing);
     // Let the toast expire so no timer outlives the test.
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();

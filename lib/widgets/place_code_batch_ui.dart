@@ -293,7 +293,7 @@ class _BatchProgressDialogState extends State<_BatchProgressDialog> {
       // The dialog cannot be dismissed by the user, so it has to close here
       // or nothing will.
       AppLogger.of('PlaceCodeBatch').warning('batch failed', e, st);
-      SnackBarService.showError(e);
+      SnackBarService.showError(LocServ.inst.t('place_code_batch_failed'));
       if (mounted) Navigator.pop(context);
     }
   }

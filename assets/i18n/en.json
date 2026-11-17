@@ -1905,5 +1905,15 @@
   "trip_media_list_failed": "Could not list the media.",
   "trip_media_import_failed": "Could not add the media to the trip.",
   "trip_point_change_failed": "Could not change the trip point.",
-  "trip_stop_failed": "Could not stop the trip."
+  "trip_stop_failed": "Could not stop the trip.",
+  "cave_place_delete_failed": "Could not delete the cave place.",
+  "pdf_open_failed": "Could not open the PDF.",
+  "files_save_failed": "Could not save the files.",
+  "qr_generate_failed": "Could not generate the QR codes.",
+  "qr_image_export_failed": "Could not export the QR image.",
+  "qr_settings_load_failed": "Could not load the QR settings.",
+  "place_code_batch_failed": "Could not generate the place codes.",
+  "cave_place_save_failed": "Could not save the cave place.",
+  "places_export_failed": "Could not export the places.",
+  "places_import_failed": "Could not import the places."
 }

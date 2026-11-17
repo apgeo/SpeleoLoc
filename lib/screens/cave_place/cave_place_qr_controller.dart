@@ -262,7 +262,7 @@ class CavePlaceQrController {
         'CavePlaceQrController',
       ).severe('PCI auto-generate failed', e, st);
       if (!_mounted) return;
-      SnackBarService.showError(e.toString());
+      SnackBarService.showError(LocServ.inst.t('place_code_error_generic'));
     }
   }
 
@@ -291,7 +291,7 @@ class CavePlaceQrController {
         'CavePlaceQrController',
       ).severe('QCRI auto-generate failed', e, st);
       if (!_mounted) return;
-      SnackBarService.showError(e.toString());
+      SnackBarService.showError(LocServ.inst.t('place_code_error_generic'));
     }
   }
 }
