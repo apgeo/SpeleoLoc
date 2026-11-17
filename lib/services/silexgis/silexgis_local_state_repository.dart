@@ -351,6 +351,18 @@ class SilexgisLocalStateRepository {
     ];
   }
 
+  /// Every set this profile has an upload waiting for its answer to, which
+  /// includes one the caver has since stopped syncing.
+  Future<List<String>> readUploadAttemptSets(String profileUuid) async {
+    final query = _db.selectOnly(_db.silexgisUploadAttempt, distinct: true)
+      ..addColumns(<Expression<Object>>[_db.silexgisUploadAttempt.setId])
+      ..where(_db.silexgisUploadAttempt.profileUuid.equals(profileUuid));
+    return <String>[
+      for (final row in await query.get())
+        row.read(_db.silexgisUploadAttempt.setId)!,
+    ];
+  }
+
   /// Forgets the upload sent under [batchId]: its answer is stored, or the
   /// server refused it whole and it can never be applied.
   Future<void> dropUploadAttempt(String profileUuid, String batchId) async {

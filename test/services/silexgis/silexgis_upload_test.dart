@@ -1095,6 +1095,23 @@ void main() {
       expect(await localState.readUploadAttempts(profile, setId), isEmpty);
     });
 
+    test('is asked for again from the set it went to, after the caver chose '
+        'another', () async {
+      server.loseAnswers = 1;
+      await expectLater(
+        runner.run(setId, capabilities: capabilities),
+        throwsA(isA<SilexgisTransportException>()),
+      );
+
+      final report = await runner.run('set-2', capabilities: capabilities);
+
+      expect(server.sentTo, <String>[setId, setId]);
+      expect(server.sent[1].batchId, server.sent[0].batchId);
+      expect(report.replayed, 1);
+      expect(await recordedConflicts(), 0);
+      expect(await localState.readUploadAttempts(profile, setId), isEmpty);
+    });
+
     test(
       'one this build cannot read is dropped, not met on every run',
       () async {
@@ -1248,6 +1265,9 @@ class _ContractServer extends SilexgisSyncApi {
   final Map<String, String> revisions;
 
   final List<SyncUploadBatch> sent = <SyncUploadBatch>[];
+
+  /// The set each of [sent] went to.
+  final List<String> sentTo = <String>[];
   final Map<String, Map<String, Object?>> _answered =
       <String, Map<String, Object?>>{};
 
@@ -1265,6 +1285,7 @@ class _ContractServer extends SilexgisSyncApi {
   @override
   Future<SyncUploadResult> upload(String setId, SyncUploadBatch batch) async {
     sent.add(batch);
+    sentTo.add(setId);
     if (dropRequests > 0) {
       dropRequests--;
       throw const SilexgisTransportException('connection reset');
