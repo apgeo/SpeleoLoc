@@ -141,6 +141,13 @@ class SilexgisDownloadApplier {
   /// Rows held for a reviewer, read once per page with [_agreed].
   Set<Uuid> _held = const <Uuid>{};
 
+  /// Tombstones of rows inside a container that holds the caver's unsent
+  /// work, waiting for the container's own tombstone or for the end of the
+  /// read; see [_applyTombstones]. Kept for this run only: a read cut short
+  /// leaves such a row in place with its revision, which loses nothing, and a
+  /// read from the beginning hands the tombstone over again.
+  final List<SyncTombstone> _waitingRemovals = <SyncTombstone>[];
+
   /// Applies one page and stores the position it hands back, in one
   /// transaction: a page that is written but whose cursor is lost would be
   /// re-read, and one whose cursor is stored without the rows would not.
@@ -158,7 +165,10 @@ class SilexgisDownloadApplier {
       };
       _pending.removeWhere((mapped) => gone.contains(mapped.row.id));
       report = await _applyRows(page.features, settles: !page.hasMore);
-      final tombstones = await _applyTombstones(page.tombstones);
+      final tombstones = await _applyTombstones(
+        page.tombstones,
+        settles: !page.hasMore,
+      );
       report = SilexgisApplyReport(
         inserted: report.inserted,
         updated: report.updated,
@@ -200,6 +210,7 @@ class SilexgisDownloadApplier {
   /// follows carries every live row of the set again.
   void discardDeferred() {
     _pending.clear();
+    _waitingRemovals.clear();
     _deferredOf = null;
   }
 
@@ -586,9 +597,18 @@ class SilexgisDownloadApplier {
   /// The repositories do the removal, inside the same suspended block, because
   /// they also detach the map bindings, trip points, document links and beacon
   /// registrations that hang off a place.
+  ///
+  /// The tombstones of a removed subtree come children first, and a page can
+  /// end between a row's and its container's. So a row inside a container the
+  /// same rule would keep waits until that container's tombstone comes, or
+  /// until the read [settles] without it — the server then removed the row
+  /// alone.
   Future<({int deleted, int kept})> _applyTombstones(
-    List<SyncTombstone> tombstones,
-  ) async {
+    List<SyncTombstone> pageTombstones, {
+    required bool settles,
+  }) async {
+    final tombstones = <SyncTombstone>[..._waitingRemovals, ...pageTombstones];
+    _waitingRemovals.clear();
     if (tombstones.isEmpty) return (deleted: 0, kept: 0);
     // Read afresh: this page's rows have stored revisions since it began.
     final agreed = await _localState.readRevisions(_profileUuid);
@@ -608,6 +628,10 @@ class SilexgisDownloadApplier {
       for (final tombstone in tombstones) ?Uuid.tryParse(tombstone.id),
     };
     final keepsByRule = <Uuid, bool>{};
+    // A row removed here before its container's turn is a clean one, and
+    // takes nothing the container's verdict counts.
+    Future<bool> keptByRule(String table, Uuid uuid) async =>
+        keepsByRule[uuid] ??= (await guard.scan(table, uuid)).holdsUnsentWork;
     // A removal there takes the container's whole subtree, so its tombstones
     // name what is inside as well. A row inside a container that stays, stays
     // with it: the caver's one decision on the container — send it again as
@@ -619,14 +643,23 @@ class SilexgisDownloadApplier {
         uuid,
       )) {
         if (alreadyAsked.contains(container)) return true;
-        if (!onThisPage.contains(container)) continue;
-        // A row removed here before its container's turn is a clean one, and
-        // takes nothing the container's verdict counts.
-        final keeps = keepsByRule[container] ??= (await guard.scan(
-          containerTable,
-          container,
-        )).holdsUnsentWork;
-        if (keeps) return true;
+        if (onThisPage.contains(container) &&
+            await keptByRule(containerTable, container)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // A container still here, with no tombstone yet, that would stay if one
+    // came.
+    Future<bool> insideContainerThatMayStay(String table, Uuid uuid) async {
+      for (final (containerTable, container) in await guard.containersOf(
+        table,
+        uuid,
+      )) {
+        if (onThisPage.contains(container)) continue;
+        if (await keptByRule(containerTable, container)) return true;
       }
       return false;
     }
@@ -660,6 +693,10 @@ class SilexgisDownloadApplier {
         // is opened: the container's covers it.
         await _localState.forgetRevisions(_profileUuid, scan.rows);
         kept++;
+        continue;
+      }
+      if (!settles && await insideContainerThatMayStay(table, uuid)) {
+        _waitingRemovals.add(tombstone);
         continue;
       }
       try {

@@ -281,6 +281,33 @@ void main() {
     },
   );
 
+  test('a cave removed on the server while it holds a beacon registration '
+      'keeps what was inside, its tombstones a page each', () async {
+    final paged = FakeSilexgisServer(clock: clock, pageSizeMax: 1);
+    final phone = await SilexgisTestDevice.create(paged, clock: clock);
+    addTearDown(phone.dispose);
+    final cave = await phone.caves.addCave('Invented cave');
+    await phone.places.addCavePlace(cave, 'Invented sump');
+    await phone.places.addCavePlace(cave, 'Invented shaft');
+    await syncOk(phone);
+    final places = await phone.db.select(phone.db.cavePlaces).get();
+    await phone.db
+        .into(phone.db.cavePlaceBeacons)
+        .insert(
+          CavePlaceBeaconsCompanion.insert(
+            uuid: Uuid.v7(),
+            cavePlaceUuid: places.last.uuid,
+            caveUuid: cave,
+          ),
+        );
+
+    paged.removeFeature(cave.toString());
+    await syncOk(phone);
+
+    expect(await phone.db.select(phone.db.cavePlaces).get(), hasLength(2));
+    expect(paged.faults, isEmpty);
+  });
+
   group('a lost answer', () {
     test('to an upload is answered from the first attempt, not applied '
         'twice', () async {
