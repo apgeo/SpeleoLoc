@@ -35,7 +35,9 @@ class _BeaconDetectionDrawerToggleState
       AppLogger.of(
         'BeaconDetectionDrawerToggle',
       ).warning('detection could not be switched', e, st);
-      SnackBarService.showError(e);
+      SnackBarService.showError(
+        LocServ.inst.t('beacon_detection_switch_failed'),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }

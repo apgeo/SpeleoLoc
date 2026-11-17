@@ -6,6 +6,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/ruuvi_live_page.dart';
 import 'package:speleoloc/services/beacon/beacon_repository.dart';
 import 'package:speleoloc/services/ruuvi/ruuvi_advertisement_parser.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -75,8 +76,9 @@ class _CaveBeaconsPageState extends ConsumerState<CaveBeaconsPage> {
           .unregisterBeacon(item.beacon.uuid);
       SnackBarService.showSuccess(LocServ.inst.t('beacon_unregistered'));
       await _load();
-    } catch (e) {
-      SnackBarService.showError(e);
+    } catch (e, st) {
+      log.warning('unregistering the beacon failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('beacon_unregister_failed'));
     }
   }
 

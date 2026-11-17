@@ -109,7 +109,9 @@ class _BeaconPickerDialogState extends State<BeaconPickerDialog> {
       await BeaconScanHelper.initializeScanning(checkPermissions: true);
     } on PlatformException catch (e, st) {
       _log.warning('Beacon picker init failed', e, st);
-      if (mounted) setState(() => _error = e.message ?? e.code);
+      if (mounted) {
+        setState(() => _error = LocServ.inst.t('beacon_detection_not_running'));
+      }
       return;
     }
     final uuids = await BeaconScanHelper.loadRegionUuids();
@@ -131,7 +133,11 @@ class _BeaconPickerDialogState extends State<BeaconPickerDialog> {
           },
           onError: (Object e, StackTrace st) {
             _log.warning('Beacon picker ranging error', e, st);
-            if (mounted) setState(() => _error = e.toString());
+            if (mounted) {
+              setState(
+                () => _error = LocServ.inst.t('beacon_detection_not_running'),
+              );
+            }
           },
         );
     _ruuviSub = RuuviScanService.instance.sightings.listen((s) {

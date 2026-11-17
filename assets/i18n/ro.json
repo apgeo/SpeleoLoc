@@ -1923,5 +1923,16 @@
   "import_docs_scan_failed": "Nu s-a putut citi directorul.",
   "silexgis_docs_download_failed": "Nu s-au putut descărca documentele.",
   "silexgis_caver_choose_failed": "Nu s-a putut alege speologul.",
-  "silexgis_decision_failed": "Nu s-a putut aplica decizia."
+  "silexgis_decision_failed": "Nu s-a putut aplica decizia.",
+  "tag_save_failed": "Nu s-a putut salva tagul.",
+  "tag_photo_failed": "Nu s-a putut adăuga poza.",
+  "tag_photo_remove_failed": "Nu s-a putut șterge poza.",
+  "beacon_register_failed": "Nu s-a putut asocia beaconul.",
+  "beacon_unregister_failed": "Nu s-a putut dezasocia beaconul.",
+  "beacon_detection_switch_failed": "Nu s-a putut comuta detectarea beaconurilor.",
+  "beacon_lab_log_export_failed": "Nu s-a putut exporta jurnalul.",
+  "ruuvi_download_failed": "Nu s-a putut descărca istoricul.",
+  "ruuvi_history_export_failed": "Nu s-a putut exporta istoricul.",
+  "ruuvi_history_clear_failed": "Nu s-a putut șterge istoricul.",
+  "ruuvi_history_load_failed": "Nu s-a putut încărca istoricul."
 }

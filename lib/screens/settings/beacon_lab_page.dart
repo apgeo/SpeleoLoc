@@ -139,7 +139,7 @@ class _BeaconLabPageState extends State<BeaconLabPage>
       );
     } catch (e, st) {
       _log.warning('Log export failed', e, st);
-      SnackBarService.showError(e);
+      SnackBarService.showError(LocServ.inst.t('beacon_lab_log_export_failed'));
     }
   }
 

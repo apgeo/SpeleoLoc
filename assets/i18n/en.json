@@ -1923,5 +1923,16 @@
   "import_docs_scan_failed": "Could not read the directory.",
   "silexgis_docs_download_failed": "Could not download the documents.",
   "silexgis_caver_choose_failed": "Could not choose the caver.",
-  "silexgis_decision_failed": "Could not apply the decision."
+  "silexgis_decision_failed": "Could not apply the decision.",
+  "tag_save_failed": "Could not save the tag.",
+  "tag_photo_failed": "Could not add the photo.",
+  "tag_photo_remove_failed": "Could not remove the photo.",
+  "beacon_register_failed": "Could not register the beacon.",
+  "beacon_unregister_failed": "Could not unregister the beacon.",
+  "beacon_detection_switch_failed": "Could not switch beacon detection.",
+  "beacon_lab_log_export_failed": "Could not export the log.",
+  "ruuvi_download_failed": "Could not download the history.",
+  "ruuvi_history_export_failed": "Could not export the history.",
+  "ruuvi_history_clear_failed": "Could not clear the history.",
+  "ruuvi_history_load_failed": "Could not load the history."
 }
