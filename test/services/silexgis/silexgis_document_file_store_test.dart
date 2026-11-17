@@ -36,6 +36,14 @@ void main() {
       expect(nameFor('Entrance.jpeg', 'image/jpeg'), 'Entrance.jpeg');
     });
 
+    test('in a spelling no viewer here opens, takes the usual one', () {
+      expect(nameFor('photo.jpe', 'image/jpeg'), 'photo.jpg');
+      expect(nameFor('Sala.HEIF', 'image/heic'), 'Sala.heic');
+      expect(nameFor('clip.qt', 'video/quicktime'), 'clip.mov');
+      expect(nameFor('notes.text', 'text/plain'), 'notes.txt');
+      expect(nameFor('clip.m4v', 'video/mp4'), 'clip.m4v');
+    });
+
     test('of a type not known here, is kept as it is', () {
       expect(nameFor('Survey.tiff', 'image/tiff'), 'Survey.tiff');
       expect(nameFor('Survey', null), 'Survey');
