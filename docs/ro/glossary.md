@@ -258,8 +258,8 @@ Vedeți [Ture](features/trips.md).
 ### Bandă de stare
 Linia din partea de sus a fiecărui ecran cât timp o tură este deschisă:
 **Se înregistrează** sau **În pauză**, de cât timp, câte puncte, un semn
-Bluetooth când detectarea beaconurilor este pornită și un buton
-**Pauză** / **Continuă**. Atingerea ei deschide tura. Fără tură deschisă,
+Bluetooth când detectarea beaconurilor este pornită, un buton
+**Înregistrează puncte** și un buton **Pauză** / **Continuă**. Atingerea ei deschide tura. Fără tură deschisă,
 dar cu detectarea pornită, o linie mai subțire afișează **Detecție
 pornită**.
 Vedeți [Desfășurarea unei ture](workflows/running-a-trip.md).

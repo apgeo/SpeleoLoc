@@ -35,7 +35,8 @@ screen, above the screen's own title bar. It reads **Recording** — green,
 with a round dot — or **Paused** — amber, with a pause sign — followed by
 how long the trip has been recording and how many points it holds. A
 Bluetooth sign at its end means beacon detection is on. Tap the strip to
-open the trip; the large button at its right end is **Pause** /
+open the trip. At its right end are two large buttons: the scanner sign
+is **Log points** (see below), and the last one is **Pause** /
 **Resume trip**. The strip stays for as long as the trip is open and
 cannot be hidden.
 
@@ -148,7 +149,8 @@ is its own point, so a there-and-back route shows both passes.
 ### Logging points one label after another
 
 When you are recording the route label by label, press **Log points** on
-the trip screen's button row. The scanner opens and stays open: each
+the trip screen's button row, or the scanner sign on the status strip
+from any screen. The scanner opens and stays open: each
 label you hold in front of it is recorded straight away, and the camera
 view shows the place and its number on the trip — *"Chamber 3 · point
 8"* — for about two seconds before waiting for the next label. Nothing
@@ -159,7 +161,10 @@ In this mode only places of the trip's cave are looked up. A label that
 matches none, or one read while the trip is paused, is reported inside
 the scanner with **Retry** (and **Resume trip** while paused); nothing is
 recorded. A label still in front of the camera after it was recorded is
-not recorded again. Scanning the entrance asks whether you are leaving,
+not recorded again, nor are two labels side by side that the camera
+reads in turn; a label records a new point only once it has been out of
+view for about eight seconds, as when you come back to the same place.
+A code typed with **Type code** is always recorded. Scanning the entrance asks whether you are leaving,
 as below; ending the trip there also closes the scanner.
 
 If you scan from the map viewer instead, each place opens in place of

@@ -6,12 +6,16 @@ import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 /// One line naming what the open trip is doing: recording or paused, for
-/// how long, how many points, whether detection is on — with Pause/Resume
-/// at the end.
+/// how long, how many points, whether detection is on — with Log points and
+/// Pause/Resume at the end.
 ///
 /// Read underground with a headlamp and gloves: the text is 14 sp or more,
-/// the state is an icon and a word (never colour alone), and the button is
-/// a full 48 dp target.
+/// the state is an icon and a word (never colour alone), and the buttons
+/// are full 48 dp targets. When the line runs short of room the details
+/// give way; the buttons never do.
+///
+/// Log points shows while paused too, as on the trip page: the scanner
+/// then says the trip is paused and offers Resume.
 ///
 /// It sits above the app's navigator, outside any [Overlay], so nothing in
 /// it may need one: no tooltips; buttons are labelled through [Semantics].
@@ -22,6 +26,7 @@ class TripStatusStrip extends StatefulWidget {
     required this.detectionOn,
     required this.onOpen,
     required this.onTogglePause,
+    required this.onLogPoints,
     this.startedAt,
     this.pointCount,
     this.clock = const SystemClock(),
@@ -37,6 +42,7 @@ class TripStatusStrip extends StatefulWidget {
 
   final VoidCallback onOpen;
   final VoidCallback onTogglePause;
+  final VoidCallback onLogPoints;
   final Clock clock;
 
   /// Shared with the detection-only strip so both read the same.
@@ -181,6 +187,22 @@ class _TripStatusStripState extends State<TripStatusStrip> {
                         ),
                       ),
                     ),
+                  ),
+                ),
+                Semantics(
+                  button: true,
+                  label: LocServ.inst.t('log_points'),
+                  excludeSemantics: true,
+                  child: IconButton(
+                    key: const ValueKey('trip_status_log_points'),
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    color: foreground,
+                    iconSize: 28,
+                    icon: const Icon(Icons.qr_code_scanner),
+                    onPressed: widget.onLogPoints,
                   ),
                 ),
                 Semantics(

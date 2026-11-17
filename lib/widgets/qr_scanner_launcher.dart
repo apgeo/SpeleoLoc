@@ -24,6 +24,50 @@ Future<String?> openQrScanner(
   String? title,
   String? hint,
 }) async {
+  // A gloved tap often lands twice, and the second arrives while the first
+  // is still asking about the camera; whichever button started it, no
+  // scanner opens over a scanner. A page opened over the scanner may still
+  // start its own scan.
+  final navigator = Navigator.of(context);
+  final showing = _scanners[navigator];
+  if (showing != null && showing.blocksAnother) return null;
+  final scanner = _OpenScanner();
+  _scanners[navigator] = scanner;
+  try {
+    return await _open(
+      context,
+      scanner,
+      onCode: onCode,
+      title: title,
+      hint: hint,
+    );
+  } finally {
+    if (identical(_scanners[navigator], scanner)) _scanners[navigator] = null;
+  }
+}
+
+/// The name the scanner's route carries, for whoever must not open a page
+/// or another scanner over it.
+const String qrScannerRouteName = 'qr_scanner';
+
+/// Kept per navigator: a navigator torn down with its scanner still open
+/// never completes the scanner's route, and must not block the next one.
+final _scanners = Expando<_OpenScanner>();
+
+class _OpenScanner {
+  /// Null while the camera permission is being asked for.
+  Route<void>? route;
+
+  bool get blocksAnother => route?.isCurrent ?? true;
+}
+
+Future<String?> _open(
+  BuildContext context,
+  _OpenScanner scanner, {
+  required ScanCodeHandler? onCode,
+  required String? title,
+  required String? hint,
+}) async {
   var status = await Permission.camera.status;
   if (!status.isGranted) {
     status = await Permission.camera.request();
@@ -36,18 +80,18 @@ Future<String?> openQrScanner(
       listen: false,
     ).read(scannerTorchMemoryProvider);
     String? scannedCode;
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ScannerPage(
-          onScan: (code) => scannedCode = code,
-          onCode: onCode,
-          title: title,
-          hint: hint,
-          torchMemory: torchMemory,
-        ),
+    final route = MaterialPageRoute<void>(
+      settings: const RouteSettings(name: qrScannerRouteName),
+      builder: (_) => ScannerPage(
+        onScan: (code) => scannedCode = code,
+        onCode: onCode,
+        title: title,
+        hint: hint,
+        torchMemory: torchMemory,
       ),
     );
+    scanner.route = route;
+    await Navigator.push<void>(context, route);
     return scannedCode;
   }
 

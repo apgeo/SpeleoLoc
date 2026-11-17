@@ -6,9 +6,11 @@ import 'package:speleoloc/screens/scanner/scan_logged_banner.dart';
 import 'package:speleoloc/screens/scanner/scan_retry_panel.dart';
 import 'package:speleoloc/screens/scanner/scan_verdict.dart';
 import 'package:speleoloc/screens/scanner/scanner_camera_failure.dart';
+import 'package:speleoloc/screens/scanner/scanner_torch_toggle.dart';
 import 'package:speleoloc/services/qr_scan_service.dart';
 import 'package:speleoloc/services/scanner_torch_memory.dart';
 import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/manual_qr_code_dialog.dart';
@@ -22,6 +24,7 @@ class ScannerPage extends StatefulWidget {
     this.title,
     this.hint,
     this.torchMemory,
+    this.clock = const SystemClock(),
   });
 
   /// Called with the processed payload (deep link prefix stripped, etc.)
@@ -43,6 +46,9 @@ class ScannerPage extends StatefulWidget {
   /// Where the torch's last state is kept. Without it the torch starts off.
   final ScannerTorchMemory? torchMemory;
 
+  /// Times how long a logged label has been out of view.
+  final Clock clock;
+
   @override
   State<ScannerPage> createState() => _ScannerPageState();
 }
@@ -53,6 +59,9 @@ class _ScannerPageState extends State<ScannerPage>
 
   /// How long a logged point's confirmation stays over the camera.
   static const _loggedBannerTime = Duration(seconds: 2);
+
+  /// How long a logged label must be out of view before it can log again.
+  static const _relogAfter = Duration(seconds: 8);
 
   @override
   String get tourId => 'scanner';
@@ -99,9 +108,11 @@ class _ScannerPageState extends State<ScannerPage>
   String? _loggedMessage;
   Timer? _loggedTimer;
 
-  /// A label still in view after it was logged must not log a second
-  /// point; a different code clears this.
-  String? _lastLoggedCode;
+  /// When each logged label was last seen. Labels still in view after
+  /// they were logged — two side by side among them, which the camera reads
+  /// in turn — must not log more points; coming back to the same place
+  /// later must.
+  final Map<String, DateTime> _loggedLastSeen = {};
 
   @override
   void initState() {
@@ -149,12 +160,26 @@ class _ScannerPageState extends State<ScannerPage>
     final raw = capture.barcodes.firstOrNull?.rawValue ?? '';
     if (raw.isEmpty) return;
     final code = qrScanService.process(raw, config: _scanConfig).qcri;
-    if (code.isNotEmpty && code == _lastLoggedCode) return;
+    if (_seenSinceLogged(code)) return;
     unawaited(_submit(raw, code));
   }
 
+  /// The wait runs from the last sighting rather than from the logging, so
+  /// a label held in view never logs twice however long it stays there.
+  /// Typed codes do not come through here: typing one is deliberate.
+  bool _seenSinceLogged(String code) {
+    final lastSeen = _loggedLastSeen[code];
+    if (lastSeen == null) return false;
+    final now = widget.clock.now();
+    if (now.difference(lastSeen) >= _relogAfter) {
+      _loggedLastSeen.remove(code);
+      return false;
+    }
+    _loggedLastSeen[code] = now;
+    return true;
+  }
+
   Future<void> _submit(String raw, String code) async {
-    _lastLoggedCode = null;
     if (code.isEmpty) {
       setState(
         () => _retry = ScanRetry(
@@ -185,7 +210,7 @@ class _ScannerPageState extends State<ScannerPage>
       case final ScanRetry retry:
         setState(() => _retry = retry);
       case ScanLogged(:final message):
-        _lastLoggedCode = code;
+        _loggedLastSeen[code] = widget.clock.now();
         _loggedTimer?.cancel();
         _loggedTimer = Timer(_loggedBannerTime, () {
           if (mounted) setState(() => _loggedMessage = null);
@@ -198,7 +223,15 @@ class _ScannerPageState extends State<ScannerPage>
     _handled = true;
     unawaited(_controller?.stop());
     widget.onScan(code);
-    if (mounted) Navigator.pop(context);
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    // A verdict can arrive after the handler opened something over the
+    // scanner; a pop would close that instead.
+    if (route == null || route.isCurrent) {
+      Navigator.pop(context);
+    } else if (route.isActive) {
+      Navigator.removeRoute(context, route);
+    }
   }
 
   void _onRetry() => setState(() => _retry = null);
@@ -226,14 +259,6 @@ class _ScannerPageState extends State<ScannerPage>
     );
   }
 
-  Future<void> _toggleTorch(MobileScannerController controller) async {
-    final state = controller.value.torchState;
-    if (state == TorchState.unavailable) return;
-    final wantOn = state != TorchState.on;
-    await controller.toggleTorch();
-    await widget.torchMemory?.save(wantOn);
-  }
-
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
@@ -255,7 +280,9 @@ class _ScannerPageState extends State<ScannerPage>
                 controller: controller,
                 onPressed: controller == null
                     ? null
-                    : () => unawaited(_toggleTorch(controller)),
+                    : () => unawaited(
+                        toggleScannerTorch(controller, widget.torchMemory),
+                      ),
               ),
             ),
             KeyedSubtree(key: tourKeys['menu'], child: buildAppBarMenuButton()),

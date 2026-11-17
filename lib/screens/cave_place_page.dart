@@ -148,6 +148,9 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
   /// reloads when the page is left by Back instead of Done.
   bool _savedSomething = false;
 
+  /// A save is running; Save is disabled until it ends.
+  bool _saving = false;
+
   bool get _coordinatesVisible => shouldShowCoordinates(
     userChoice: _latLngUserChoice,
     isEntrance: _form.isEntrance,
@@ -293,6 +296,18 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
   }
 
   Future<Uuid?> _save({bool closeAfterSave = true}) async {
+    // A second Save before a new place's id is known would insert the
+    // place a second time.
+    if (_saving) return null;
+    setState(() => _saving = true);
+    try {
+      return await _runSave(closeAfterSave: closeAfterSave);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<Uuid?> _runSave({required bool closeAfterSave}) async {
     final isNewPlace = _currentCavePlaceId == null;
     final command = CavePlaceSaveCommand(
       caveUuid: widget.caveUuid,
@@ -311,6 +326,7 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
         return null;
       case SaveOk(:final uuid):
         if (!mounted) return uuid;
+        _currentCavePlaceId = uuid;
         _savedSomething = true;
         // Only a new place stays open: it has nothing attached yet, and the
         // next thing to do underground is a photo or a note on it. Saving an
@@ -547,7 +563,7 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
               tooltip: LocServ.inst.t('save'),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              onPressed: () => _save(),
+              onPressed: _saving ? null : () => _save(),
             ),
             KeyedSubtree(key: tourKeys['menu'], child: buildAppBarMenuButton()),
           ],

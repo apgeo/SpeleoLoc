@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +11,7 @@ import 'package:speleoloc/screens/scanner/scan_verdict.dart';
 import 'package:speleoloc/screens/scanner/scanner_camera_failure.dart';
 import 'package:speleoloc/screens/scanner_page.dart';
 import 'package:speleoloc/services/scanner_torch_memory.dart';
+import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 /// The scanner stays open while a code leads nowhere, logs point after
@@ -34,6 +37,7 @@ void main() {
     void Function(String)? onScan,
     ScanCodeHandler? onCode,
     ScannerTorchMemory? torchMemory,
+    Clock? clock,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -47,6 +51,7 @@ void main() {
                     onScan: onScan ?? (_) {},
                     onCode: onCode,
                     torchMemory: torchMemory,
+                    clock: clock ?? const SystemClock(),
                   ),
                 ),
               ),
@@ -113,6 +118,36 @@ void main() {
     expect(find.text('open'), findsOneWidget);
   });
 
+  testWidgets('a done verdict that comes back after another page opened '
+      'over the scanner closes the scanner, not that page', (tester) async {
+    final scanned = <String>[];
+    await openScanner(
+      tester,
+      onScan: scanned.add,
+      onCode: (scannerContext, _) async {
+        unawaited(
+          Navigator.push<void>(
+            scannerContext,
+            MaterialPageRoute(builder: (_) => const Text('over')),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        return const ScanVerdict.done();
+      },
+    );
+
+    detect(tester, 'a1');
+    await tester.pumpAndSettle();
+
+    expect(scanned, ['a1']);
+    expect(find.text('over'), findsOneWidget);
+    expect(find.byType(ScannerPage, skipOffstage: false), findsNothing);
+
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('open'), findsOneWidget);
+  });
+
   testWidgets('a code that cannot be read as a place code says so inside '
       'the scanner', (tester) async {
     final seen = <String>[];
@@ -168,6 +203,71 @@ void main() {
     expect(seen, ['c3', 'c4']);
     expect(find.text('Chamber c4 · point 2'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('two labels in view at once log one point each, until one '
+      'has been out of view for a while', (tester) async {
+    final clock = FakeClock(DateTime(2026, 11, 17, 10));
+    final seen = <String>[];
+    await openScanner(
+      tester,
+      clock: clock,
+      onCode: (_, code) async {
+        seen.add(code);
+        return ScanVerdict.logged('point ${seen.length}');
+      },
+    );
+
+    Future<void> sees(String code) async {
+      detect(tester, code);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await sees('a1');
+    await sees('b2');
+    await sees('a1');
+    await sees('b2');
+    expect(seen, ['a1', 'b2'], reason: 'the frames alternate between them');
+
+    // Still in view a little later: the wait counts from the last sighting.
+    clock.advance(const Duration(seconds: 5));
+    await sees('a1');
+    clock.advance(const Duration(seconds: 5));
+    await sees('a1');
+    expect(seen, ['a1', 'b2']);
+
+    clock.advance(const Duration(seconds: 9));
+    await sees('a1');
+    expect(seen, ['a1', 'b2', 'a1'], reason: 'back at the same place later');
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('a typed code is logged even right after the camera logged it', (
+    tester,
+  ) async {
+    final seen = <String>[];
+    await openScanner(
+      tester,
+      clock: FakeClock(DateTime(2026, 11, 17, 10)),
+      onCode: (_, code) async {
+        seen.add(code);
+        return ScanVerdict.logged('point ${seen.length}');
+      },
+    );
+
+    detect(tester, 'k7');
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.text(LocServ.inst.t('scanner_type_code')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'k7');
+    await tester.tap(
+      find.text(LocServ.inst.t('search_place_by_qr_code_by_identifier')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(seen, ['k7', 'k7']);
   });
 
   testWidgets('a retry verdict\'s own action runs, then reading resumes', (
