@@ -1892,6 +1892,7 @@
   "model_skip": "Sari peste",
   "model_station_not_found": "Modelul nu are stația {station}",
   "model_unmap": "Scoate de la această stație",
+  "model_unmap_confirm": "Scoți „{place}” de la stația din acest model?",
   "model_unmapped_done": "{place} nu mai e asociat în acest model",
   "model_you_are_here": "Ești aici",
   "model_view_place_in_3d": "Vezi în 3D",

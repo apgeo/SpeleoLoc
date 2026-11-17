@@ -1892,6 +1892,7 @@
   "model_skip": "Skip",
   "model_station_not_found": "The model has no station {station}",
   "model_unmap": "Remove from this station",
+  "model_unmap_confirm": "Remove {place} from its station in this model?",
   "model_unmapped_done": "{place} is no longer mapped in this model",
   "model_you_are_here": "You are here",
   "model_view_place_in_3d": "View in 3D",

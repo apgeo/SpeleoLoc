@@ -493,7 +493,32 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   }
 
   Future<void> _unmap(CavePlace place) async {
-    await _mapping!.unmap(place);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(LocServ.inst.t('confirm')),
+        content: Text(
+          LocServ.inst.t('model_unmap_confirm', {'place': place.title}),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(LocServ.inst.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(LocServ.inst.t('yes')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _mapping!.unmap(place);
+    } on Exception catch (e) {
+      SnackBarService.showError(e);
+      return;
+    }
     SnackBarService.showInfo(
       LocServ.inst.t('model_unmapped_done', {'place': place.title}),
     );
