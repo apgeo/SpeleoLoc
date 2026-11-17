@@ -39,8 +39,8 @@ class DatabaseRestorePendingException implements Exception {
 ///
 /// The candidate is copied next to the live file and checked before the live
 /// database is closed. The live file is then moved aside, not deleted, and
-/// moved back when the new database does not open or [replaceWith]'s
-/// `afterOpen` step fails, and the app ends on an open database. Only when
+/// moved back when the new database does not open or a step [replaceWith]
+/// runs on it fails, and the app ends on an open database. Only when
 /// the old file cannot be moved back does the app stay without one, so
 /// nothing is written while the caver's data waits aside. A backup still
 /// present at the next start means a swap was cut short, and
@@ -93,15 +93,20 @@ class LiveDatabaseSwap {
   /// Replaces the live database with a copy of [candidate], or with a new
   /// empty database when [candidate] is null.
   ///
-  /// [afterOpen] runs against the new database once it has opened and been
-  /// installed — carrying device settings over, copying files that belong to
-  /// it. When it throws, the swap is rolled back like a failed open.
+  /// [beforeInstall] runs against the new database once it has opened and
+  /// before the app is switched to it — this device's own settings and
+  /// identity. What restarts on the switch reads its settings at once, beacon
+  /// detection among it, and must not act on the replacing data's for even a
+  /// moment. [afterOpen] runs once the new database is installed — copying
+  /// files that belong to it. When either throws, the swap is rolled back
+  /// like a failed open.
   ///
   /// Throws [SyncRunActiveException], [InvalidDatabaseFileException] or
   /// `DatabaseTooNewException` before anything is touched, or the error of
   /// the step that failed after the old database had been put back.
   Future<void> replaceWith(
     File? candidate, {
+    Future<void> Function(AppDatabase database)? beforeInstall,
     Future<void> Function(AppDatabase database)? afterOpen,
   }) async {
     ensureNoSyncRunning();
@@ -145,6 +150,7 @@ class LiveDatabaseSwap {
       // The first query opens the file and runs any upgrade, so a file that
       // passed the checks but cannot be brought up to date fails here.
       await opened.customSelect('SELECT 1').get();
+      if (beforeInstall != null) await beforeInstall(opened);
       _install(opened);
       if (afterOpen != null) await afterOpen(opened);
     } catch (e, st) {

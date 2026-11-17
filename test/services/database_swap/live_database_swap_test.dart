@@ -168,6 +168,29 @@ void main() {
     expect(settled, 1);
   });
 
+  test('the device\'s own settings go in before the app is switched over, and '
+      'a failure there puts the old database back', () async {
+    final picked = await appDatabaseFile(p.join(tmp.path, 'good.sqlite'));
+    var installsBefore = -1;
+
+    await expectLater(
+      swap.replaceWith(
+        picked,
+        beforeInstall: (db) async {
+          installsBefore = installs;
+          expect(await marker(db), 'incoming');
+          throw const FileSystemException('invented: disk full');
+        },
+      ),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    expect(installsBefore, 0);
+    expect(await marker(current), 'live');
+    expect(docsEntries(), ['speleo_loc.sqlite']);
+    expect(settled, 1);
+  });
+
   test('no file starts an empty database', () async {
     await swap.replaceWith(null);
 

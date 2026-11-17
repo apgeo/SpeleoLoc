@@ -251,7 +251,7 @@ class DataArchiveService {
       onProgress?.call('Replacing database...');
       await _databaseSwap.replaceWith(
         importedDbFile,
-        afterOpen: (db) async {
+        beforeInstall: (db) async {
           DatabaseRestoreHelper.logMigrationIfAny(
             source: 'archive-import-replace',
           );
@@ -266,7 +266,8 @@ class DataArchiveService {
             db,
             adoptFtpProfiles: adoptFtpProfiles,
           );
-
+        },
+        afterOpen: (db) async {
           // Copy all other files (documentation files, raster maps).
           onProgress?.call('Copying files...');
           await _copyAllExtractedFiles(tempDir, docsDir, failed);
