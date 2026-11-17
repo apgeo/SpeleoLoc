@@ -119,9 +119,10 @@ not all fit.
 
 A trip still open on another phone — a teammate's recording received
 through SilexGIS — shows *"Open — not recording on this phone"* in its
-summary card and none of these three buttons. A trip left open that this
-phone recorded, or one that names no recording phone at all, shows the
-same line but offers **Stop trip**, so it can be closed; stopping it asks
+summary card and none of these three buttons, even though such a trip
+names no recording phone. A trip left open that this phone recorded, or
+one that names no recording phone and did not come through SilexGIS,
+shows the same line but offers **Stop trip**, so it can be closed; stopping it asks
 first and leaves the trip this phone is recording untouched. **Restart
 trip** is not offered while a trip is still open.
 

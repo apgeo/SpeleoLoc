@@ -121,8 +121,10 @@ când butoanele nu încap toate.
 O tură încă deschisă pe alt telefon — înregistrarea unui coechipier
 primită prin SilexGIS — afișează în cardul de rezumat *„Deschisă — nu
 se înregistrează pe acest telefon”* și niciunul dintre aceste trei
-butoane. O tură lăsată deschisă pe care a înregistrat-o acest telefon,
-sau una care nu numește niciun telefon, afișează același rând, dar oferă
+butoane, chiar dacă o astfel de tură nu numește niciun telefon. O tură
+lăsată deschisă pe care a înregistrat-o acest telefon, sau una care nu
+numește niciun telefon și nu a venit prin SilexGIS, afișează același
+rând, dar oferă
 **Oprește**, ca să poată fi închisă; oprirea întreabă întâi și nu
 atinge tura pe care o înregistrează acest telefon. **Repornește**
 nu este oferit cât timp tura este încă deschisă.
