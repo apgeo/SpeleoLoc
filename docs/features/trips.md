@@ -100,7 +100,8 @@ the photos and videos you took underground — see
 
 ## The trip screen
 
-Open a trip from the trip card in the **⋮** end-drawer menu, or by
+Open a trip by tapping the status strip at the top of any screen while
+it is open, from the trip card in the **⋮** end-drawer menu, or by
 tapping it on the cave's **Past / active trip(s)** screen. The screen
 has a row of action buttons at the top and opens in list view. On a
 phone held in landscape the buttons shrink to icons only — long-press
@@ -379,8 +380,9 @@ A scan or detection during a pause answers *"Trip paused — point not
 recorded"* in amber, with a **Resume trip** button, instead of *"Point
 added to trip"*; in the background the notification says the same.
 **Resume trip** switches recording back on. Pause and resume are on
-the trip screen, on the cave's **Past / active trip(s)** screen, and on
-the trip card in the ⋮ menu.
+the status strip at the top of every screen, on the trip screen, on the
+cave's **Past / active trip(s)** screen, and on the trip card in the ⋮
+menu.
 
 Two things are worth knowing before you rely on it:
 

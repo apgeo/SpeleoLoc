@@ -101,8 +101,10 @@ construi din fotografiile și filmările făcute în subteran — vedeți
 
 ## Ecranul turei
 
-Deschideți o tură din cardul turei aflat în meniul lateral **⋮**, sau
-apăsând-o în ecranul **Ture trecute / active** al peșterii. Ecranul are
+Deschideți o tură atingând banda de stare din partea de sus a oricărui
+ecran cât timp ea este deschisă, din cardul turei aflat în meniul
+lateral **⋮**, sau apăsând-o în ecranul **Ture trecute / active** al
+peșterii. Ecranul are
 sus un rând de butoane de acțiune și se deschide în vedere listă. Pe un
 telefon ținut orizontal butoanele se reduc doar la pictograme — apăsați
 lung pe una ca să îi vedeți numele — iar rândul se derulează lateral
@@ -408,8 +410,9 @@ sunt legate de tură. O scanare sau o detectare în timpul pauzei răspunde
 cu *„Tură în pauză — punctul nu a fost înregistrat”*, în portocaliu, cu
 un buton **Continuă**, în loc de *„Punct adăugat la tură”*; în fundal,
 notificarea spune același lucru. **Continuă** repornește înregistrarea. Pauza și
-continuarea se află în ecranul turei, în ecranul **Ture trecute /
-active** al peșterii și pe cardul turei din meniul ⋮.
+continuarea se află pe banda de stare din partea de sus a fiecărui
+ecran, în ecranul turei, în ecranul **Ture trecute / active** al
+peșterii și pe cardul turei din meniul ⋮.
 
 Două lucruri merită știute înainte să vă bazați pe ea:
 

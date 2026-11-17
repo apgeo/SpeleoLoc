@@ -77,6 +77,13 @@ Lista respectă ordinea din aplicație.
 - **Selectează peștera la deep link ambiguu** — aceeași regulă pentru
   linkurile `sp://` deschise din afara aplicației. Vedeți
   [Linkuri directe](deep-links.md).
+- **Tururi de ghidare automate** — pornit implicit: turul unui ecran
+  pornește de la sine prima dată când se deschide ecranul. Oprit,
+  tururile pornesc doar din **⋮ → Tur de ghidare**. Chiar pornit, niciun
+  tur nu pornește de la sine în timpul unei ture, cât timp detectarea
+  beaconurilor este pornită sau pe ecranele folosite în peșteră. Butonul
+  **Dezactivează tururile automate** din interiorul unui tur oprește
+  acest comutator.
 - **Resetează tururile de ghidare** — șterge marcajul „deja afișat" al
   fiecărui tur de ghidare, astfel încât explicațiile de la prima vizită
   apar din nou data viitoare când deschideți fiecare ecran. Un mesaj

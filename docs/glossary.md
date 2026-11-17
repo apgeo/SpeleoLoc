@@ -246,6 +246,14 @@ in that same cave. Both sources produce identical points, and neither adds
 one while the trip is paused.
 See [Trips](features/trips.md).
 
+### Status strip
+The line at the top of every screen while a trip is open: **Recording**
+or **Paused**, how long, how many points, a Bluetooth sign when beacon
+detection is on, and a **Pause** / **Resume trip** button. Tapping it
+opens the trip. With no trip open but detection on, a slimmer line reads
+**Detection on**.
+See [Running a caving trip](workflows/running-a-trip.md).
+
 ### Trip log
 The text account of a trip, regenerated from its recorded events —
 started, point added, restarted, ended. Opened with **Trip log** on the
@@ -402,7 +410,9 @@ See [Lists: filter, sort and selection](features/lists-filter-sort-select.md).
 The highlight-and-explain overlay that runs the first time you open most
 screens. Replay it from that screen's **Help tour** entry in the ⋮ menu,
 or bring every tour back with **Reset help tours** in
-**Settings → General**.
+**Settings → General**. Tours do not start by themselves during a trip,
+while detection is on, or on the screens used in the cave, and
+**Automatic help tours** in the same place turns them off everywhere.
 See [Settings](features/settings.md).
 
 ## See also

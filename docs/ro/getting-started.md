@@ -202,6 +202,14 @@ oricând turul unui ecran din **⋮ → Tur de ghidare**, iar
 **Setări → General → Resetează tururile de ghidare** face ca toate să se
 comporte ca și cum nu le-ați fi văzut niciodată.
 
+Tururile nu pornesc niciodată de la sine cât timp o tură este deschisă
+sau detectarea beaconurilor este pornită, nici pe ecranele pe care le
+întâlniți prima dată în peșteră — scanerul, vizualizatorul de hărți,
+ecranele turei, pagina locului, documentele, camera și reportofonul;
+acestea își păstrează turul în **⋮ → Tur de ghidare**. Ca să le opriți
+peste tot înainte de prima tură, dezactivați **Setări → General →
+Tururi de ghidare automate**.
+
 ## Înainte de a coborî în subteran
 
 1. **Spuneți cine sunteți.** La prima pornire aplicația întreabă **Cine

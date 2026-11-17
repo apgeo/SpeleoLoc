@@ -31,10 +31,20 @@ câte una pentru fiecare peșteră. Cât timp o tură este în desfășurare:
 - ecranul **Ture trecute / active** al altei peșteri arată în
   continuare tura în desfășurare, deși ea aparține unei alte peșteri.
 
-Ca să reluați tura de oriunde, deschideți meniul **⋮** al aplicației
-(sertarul care intră dinspre marginea dreaptă) și derulați până jos.
-Cardul turei de acolo conține **Vezi tura**, **Pauză** / **Continuă**
-și, separat, la capătul din dreapta, un buton roșu de oprire.
+Cât timp o tură este deschisă, o **bandă de stare** stă în partea de
+sus a fiecărui ecran, deasupra barei de titlu a ecranului. Ea afișează
+**Se înregistrează** — verde, cu un punct rotund — sau **În pauză** —
+galben-portocalie, cu semnul de pauză — urmat de cât timp a înregistrat
+tura și câte puncte are. Un semn Bluetooth la capătul ei înseamnă că
+detectarea beaconurilor este pornită. Atingeți banda ca să deschideți
+tura; butonul mare din capătul ei din dreapta este **Pauză** /
+**Continuă**. Banda rămâne cât timp tura este deschisă și nu poate fi
+ascunsă.
+
+Meniul **⋮** al aplicației (sertarul care intră dinspre marginea
+dreaptă) are aceleași comenzi jos: cardul turei conține **Vezi tura**,
+**Pauză** / **Continuă** și, separat, la capătul din dreapta, un buton
+roșu de oprire.
 
 ## Înainte de coborâre
 
@@ -132,17 +142,20 @@ sincronizarea și cu exportul. Vedeți
 
 ### Verificarea progresului fără a lăsa din mână ce faceți
 
-Deschideți meniul **⋮** al aplicației și priviți cardul de jos. Arată
+Priviți banda de stare din partea de sus a ecranului: arată dacă tura
+înregistrează, de cât timp și câte puncte are. Pentru mai mult,
+deschideți meniul **⋮** al aplicației și priviți cardul de jos. Arată
 titlul turei, peștera, de cât timp sunteți în subteran, numărul total de
 puncte și ultimele cinci, cu ora la care au fost înregistrate.
 
 ### Pauza
 
-Apăsați **Pauză** — pe cardul turei, pe rândul de butoane al ecranului
-turei sau pe ecranul **Ture trecute / active** — ca să opriți
-înregistrarea în timpul unei pauze la suprafață sau al unei galerii
-laterale pe care nu o vreți pe traseu. Cardul și eticheta de rezumat
-devin portocalii și afișează **Tură în pauză**. **Continuă** repornește
+Apăsați **Pauză** — pe banda de stare, pe cardul turei, pe rândul de
+butoane al ecranului turei sau pe ecranul **Ture trecute / active** — ca
+să opriți înregistrarea în timpul unei pauze la suprafață sau al unei
+galerii laterale pe care nu o vreți pe traseu. Banda devine
+galben-portocalie și afișează **În pauză**; cardul și eticheta de
+rezumat devin portocalii și afișează **Tură în pauză**. **Continuă** repornește
 înregistrarea. Scanările și detectările de beaconuri din timpul pauzei
 răspund cu *„Tură în pauză — punctul nu a fost înregistrat”*, cu un
 buton **Continuă** pe mesaj, așa că o pauză uitată se vede la

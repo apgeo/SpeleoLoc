@@ -70,6 +70,12 @@ The list mirrors the order shown in the app.
 - **Ask which cave on ambiguous deep link** — the same policy for
   `sp://` links opened from outside the app. See
   [Deep links](deep-links.md).
+- **Automatic help tours** — on by default: a screen's tour starts by
+  itself the first time the screen opens. Off, tours start only from
+  **⋮ → Help tour**. Even when on, no tour starts by itself during a
+  trip, while beacon detection is on, or on the screens used in the
+  cave. The **Disable auto tours** button inside a tour turns this
+  switch off.
 - **Reset help tours** — clears the "already shown" flag for every
   guided highlight tour, so the first-visit overlays appear again the
   next time you open each screen. A message confirms: "All help tours

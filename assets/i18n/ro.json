@@ -843,6 +843,13 @@
   "trip_name_dialog_title": "Începe o tură nouă",
   "trip_active": "Tură activă",
   "trip_paused": "Tură în pauză",
+  "trip_status_recording": "Se înregistrează",
+  "trip_status_paused": "În pauză",
+  "trip_status_points": "Puncte: {count}",
+  "trip_status_points_one": "1 punct",
+  "trip_status_duration_hours": "{h} h {m} min",
+  "trip_status_duration_minutes": "{m} min",
+  "detection_status_on": "Detecție pornită",
   "trip_started": "Început",
   "trip_ended": "Terminat",
   "trip_duration": "Durată",
@@ -988,6 +995,8 @@
 
   "help_tour": "Tur de ghidare",
   "reset_tours": "Resetează tururile de ghidare",
+  "auto_tours_switch": "Tururi de ghidare automate",
+  "auto_tours_switch_desc": "Arată turul unui ecran prima dată când îl deschizi. Niciodată în timpul unei ture, cu detecția pornită sau pe ecranele folosite în peșteră.",
   "tours_reset_done": "Toate tururile de ghidare au fost resetate",
 
   "tour_home_scan_qr_title": "Scanează cod QR",
