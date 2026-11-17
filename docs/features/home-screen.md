@@ -236,8 +236,9 @@ Below the divider the drawer shows a row of navigation icons — **Caves**,
 
 At the very bottom sit a **Help tour** (?) button, an **About** (i) button
 and the installed version, printed as something like "v0.2.1+328" — quote
-that when reporting a problem. The About dialog itself only links to the
-SpeoSilex site and to the project's page on GitHub.
+that when reporting a problem. The About dialog itself links to the
+SpeoSilex site and to the project's page on GitHub, and its **Licences** button
+opens the list of open-source licences of everything the app is built from.
 
 The menu normally opens as this drawer. If it ever opens as a compact popup
 list instead, the button at the bottom of that list turns it back into the

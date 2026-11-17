@@ -253,8 +253,10 @@ sincronizare](sync-and-change-log.md)), **Documente**, **Setări** și
 
 Chiar la bază stau un buton **Tur de ghidare** (?), un buton **Despre** (i)
 și versiunea instalată, tipărită ca ceva de felul „v0.2.1+328” — citați-o
-când raportați o problemă. Dialogul Despre în sine nu face decât să trimită
-către situl SpeoSilex și către pagina proiectului de pe GitHub.
+când raportați o problemă. Dialogul Despre în sine trimite
+către situl SpeoSilex și către pagina proiectului de pe GitHub, iar butonul
+**Licențe** deschide lista licențelor open-source ale tuturor componentelor
+din care este construită aplicația.
 
 Meniul se deschide de obicei ca acest sertar. Dacă se deschide vreodată ca o
 listă compactă în schimb, butonul de la baza acelei liste îl face la loc
