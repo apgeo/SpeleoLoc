@@ -23,6 +23,7 @@ import 'package:speleoloc/utils/material_locales.dart';
 import 'package:speleoloc/utils/navigator_key.dart';
 import 'package:speleoloc/widgets/field_status/field_status_frame.dart';
 import 'package:speleoloc/widgets/field_status/field_status_navigator.dart';
+import 'package:speleoloc/widgets/field_tour_gate.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/system_bars_inset_guard.dart';
 import 'package:speleoloc/utils/uuid.dart';
@@ -201,7 +202,7 @@ class _SpeleoLocAppState extends State<SpeleoLocApp>
               child: FieldStatusFrame(
                 onOpenTrip: _fieldStatus.openTrip,
                 onOpenDetection: _fieldStatus.openDetectionSettings,
-                child: child!,
+                child: FieldTourGate(child: child!),
               ),
             ),
           ),

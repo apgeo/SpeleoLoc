@@ -14,6 +14,18 @@ final beaconDetectionEnabledProvider = Provider<ValueListenable<bool>>(
   (ref) => BeaconDetectionService.instance.enabledListenable,
 );
 
+/// True while a trip is open on this device or beacon detection is on —
+/// the caver is likely underground, where nothing should get in the way.
+final inTheFieldProvider = Provider<bool>((ref) {
+  final trips = ref.watch(caveTripServiceProvider);
+  final detection = ref.watch(beaconDetectionEnabledProvider);
+  final watched = Listenable.merge([trips.activeTripIdNotifier, detection]);
+  void changed() => ref.invalidateSelf();
+  watched.addListener(changed);
+  ref.onDispose(() => watched.removeListener(changed));
+  return trips.activeTripIdNotifier.value != null || detection.value;
+});
+
 /// What the status strip says about an open trip.
 typedef TripStatusSummary = ({DateTime startedAt, int pointCount});
 
