@@ -609,6 +609,7 @@
   "rows": "Rows",
   "search_documents": "Search documents...",
   "no_documents": "No documents",
+  "documents_load_failed": "The documents could not be loaded.",
   "sort_by": "Sort by",
   "doc_sort_type": "Type",
   "doc_sort_date": "Date",

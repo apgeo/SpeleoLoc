@@ -608,6 +608,7 @@
   "rows": "Rânduri",
   "search_documents": "Caută documente...",
   "no_documents": "Nu există documente",
+  "documents_load_failed": "Documentele nu au putut fi încărcate.",
   "sort_by": "Sortează după",
   "doc_sort_type": "Tip",
   "doc_sort_date": "Dată",
