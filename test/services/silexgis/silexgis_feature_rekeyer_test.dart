@@ -9,6 +9,7 @@ import 'package:speleoloc/services/silexgis/model/sync_documents.dart';
 import 'package:speleoloc/services/silexgis/silexgis_feature_rekeyer.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_resend_as_new.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart';
 import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/utils/clock.dart';
@@ -22,6 +23,7 @@ void main() {
   late AppDatabase db;
   late SilexgisLocalStateRepository localState;
   late SilexgisServerLinkRepository serverLinks;
+  late ChangeLogger logger;
   late SilexgisFeatureRekeyer rekeyer;
 
   final caveId = Uuid.v7();
@@ -43,7 +45,7 @@ void main() {
       ConfigurationRepository(db),
     );
     await currentUser.initialize();
-    final logger = loggerRef = ChangeLogger(db, currentUser, clock: clock);
+    logger = loggerRef = ChangeLogger(db, currentUser, clock: clock);
     localState = SilexgisLocalStateRepository(db, clock: clock);
     serverLinks = SilexgisServerLinkRepository(db, clock: clock);
     rekeyer = SilexgisFeatureRekeyer(
@@ -248,4 +250,51 @@ void main() {
     expect(await rekeyer.rekey(profile, 'caves', Uuid.v7()), isEmpty);
     expect((await db.select(db.caves).get()).single.uuid, caveId);
   });
+
+  test('sent again as new, a cave is renamed and marked so together, or '
+      'neither', () async {
+    // A device stopped between the two would hold a new root nothing marks
+    // as one to send.
+    final heldRows = _FailsToMarkResent(db, clock);
+    await heldRows.recordDeletedOnServer(profile, caveId, entityTable: 'caves');
+    final held = (await heldRows.readAll(profile)).single;
+    final resend = SilexgisResendAsNew(
+      rekeyer: SilexgisFeatureRekeyer(
+        db: db,
+        logger: logger,
+        localState: localState,
+        heldRows: heldRows,
+        serverLinks: serverLinks,
+        clock: clock,
+      ),
+      heldRows: heldRows,
+    );
+
+    await expectLater(
+      resend.resend(profile, held),
+      throwsA(isA<_StoppedHere>()),
+    );
+
+    expect((await db.select(db.caves).get()).single.uuid, caveId);
+    expect((await heldRows.readAll(profile)).single.entityUuid, caveId);
+    expect(await localState.readRevision(profile, placeId), isNotNull);
+  });
+}
+
+class _StoppedHere implements Exception {
+  const _StoppedHere();
+}
+
+/// Stops as a device would between the re-key and recording it as sent
+/// again.
+class _FailsToMarkResent extends SilexgisHeldRowRepository {
+  _FailsToMarkResent(super.db, Clock clock) : super(clock: clock);
+
+  @override
+  Future<void> recordResentAsNew(
+    String profileUuid,
+    Uuid entityUuid, {
+    required String entityTable,
+    String? wireKind,
+  }) async => throw const _StoppedHere();
 }
