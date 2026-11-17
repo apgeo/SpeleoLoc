@@ -8,6 +8,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/map/map_mbtiles_config.dart';
 import 'package:speleoloc/services/map/mbtiles_registry.dart';
 import 'package:speleoloc/state/coordinate_format_notifier.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/coordinate_formats.dart';
 import 'package:speleoloc/utils/format_bytes.dart';
@@ -79,8 +80,9 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
       final cache = await ref.read(tileDiskCacheProvider.future);
       await cache.clear();
       SnackBarService.showSuccess(LocServ.inst.t('map_tile_cache_cleared'));
-    } catch (e) {
-      SnackBarService.showError('${LocServ.inst.t('error')}: $e');
+    } catch (e, st) {
+      log.warning('clearing the tile cache failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('map_tile_cache_clear_failed'));
     }
     await _refreshTileCacheSize();
   }
@@ -108,10 +110,9 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
     final FilePickerResult? picked;
     try {
       picked = await FilePicker.platform.pickFiles(allowMultiple: false);
-    } catch (e) {
-      SnackBarService.showError(
-        '${LocServ.inst.t('map_mbtiles_import_failed')}: $e',
-      );
+    } catch (e, st) {
+      log.warning('picking the MBTiles file failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('map_mbtiles_import_failed'));
       return;
     }
     final sourcePath = picked?.files.single.path;
@@ -156,9 +157,10 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
         case MbTilesImportError.alreadyExists:
           await _confirmAndOverwrite(sourcePath, e.fileName ?? '');
       }
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('importing the MBTiles file failed', e, st);
       if (mounted) {
-        SnackBarService.showError('${loc.t('map_mbtiles_import_failed')}: $e');
+        SnackBarService.showError(loc.t('map_mbtiles_import_failed'));
       }
     } finally {
       if (mounted) setState(() => _importing = false);

@@ -1934,5 +1934,14 @@
   "ruuvi_download_failed": "Could not download the history.",
   "ruuvi_history_export_failed": "Could not export the history.",
   "ruuvi_history_clear_failed": "Could not clear the history.",
-  "ruuvi_history_load_failed": "Could not load the history."
+  "ruuvi_history_load_failed": "Could not load the history.",
+  "archive_decision_failed": "Could not apply the decision.",
+  "archive_decisions_refresh_failed": "Could not check the waiting records again.",
+  "debug_config_add_failed": "Could not add the setting. Its name may already exist.",
+  "ftp_profile_delete_failed": "Could not delete the profile.",
+  "ftp_default_change_failed": "Could not change the default profile.",
+  "ftp_profile_save_failed": "Could not save the profile.",
+  "map_tile_cache_clear_failed": "Could not clear the tile cache.",
+  "users_load_failed": "Could not load the users.",
+  "user_save_failed": "Could not save the user. The username may already exist."
 }

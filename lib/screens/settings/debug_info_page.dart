@@ -162,7 +162,7 @@ class _DebugInfoPageState extends ConsumerState<DebugInfoPage> {
     } catch (e, st) {
       // The key is unique, so a repeated one lands here.
       AppLogger.of('DebugInfo').warning('config not added', e, st);
-      SnackBarService.showError(e);
+      SnackBarService.showError(LocServ.inst.t('debug_config_add_failed'));
     }
     await _reload();
   }

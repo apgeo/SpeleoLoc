@@ -62,7 +62,7 @@ class _UserSetupPageState extends ConsumerState<UserSetupPage> {
       if (mounted) Navigator.of(context).pop();
     } catch (e, st) {
       _log.warning('Choosing the current user failed', e, st);
-      SnackBarService.showError('${LocServ.inst.t('user_setup_failed')}: $e');
+      SnackBarService.showError(LocServ.inst.t('user_setup_failed'));
       if (mounted) setState(() => _busy = false);
     }
   }

@@ -5,6 +5,7 @@ import 'package:speleoloc/screens/settings/archive_sync_decision_card.dart';
 import 'package:speleoloc/services/sync/archive_sync_decision.dart';
 import 'package:speleoloc/services/sync/archive_sync_decision_errors.dart';
 import 'package:speleoloc/services/sync/archive_sync_decisions_service.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -44,8 +45,11 @@ class _ArchiveSyncDecisionsPageState
   Future<void> _open() async {
     try {
       await _service.refresh();
-    } on Exception catch (e) {
-      SnackBarService.showError(e);
+    } on Exception catch (e, st) {
+      log.warning('refreshing the held archive rows failed', e, st);
+      SnackBarService.showError(
+        LocServ.inst.t('archive_decisions_refresh_failed'),
+      );
     }
     await _reload();
   }
@@ -71,8 +75,9 @@ class _ArchiveSyncDecisionsPageState
       SnackBarService.showError(
         LocServ.inst.t('archive_decision_merge_blocked'),
       );
-    } on Exception catch (e) {
-      SnackBarService.showError(e);
+    } on Exception catch (e, st) {
+      log.warning('an archive decision failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('archive_decision_failed'));
     } finally {
       if (mounted) setState(() => _busy = false);
       await _reload();

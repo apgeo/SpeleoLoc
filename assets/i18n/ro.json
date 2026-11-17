@@ -1934,5 +1934,14 @@
   "ruuvi_download_failed": "Nu s-a putut descărca istoricul.",
   "ruuvi_history_export_failed": "Nu s-a putut exporta istoricul.",
   "ruuvi_history_clear_failed": "Nu s-a putut șterge istoricul.",
-  "ruuvi_history_load_failed": "Nu s-a putut încărca istoricul."
+  "ruuvi_history_load_failed": "Nu s-a putut încărca istoricul.",
+  "archive_decision_failed": "Nu s-a putut aplica decizia.",
+  "archive_decisions_refresh_failed": "Nu s-au putut verifica din nou înregistrările în așteptare.",
+  "debug_config_add_failed": "Nu s-a putut adăuga setarea. Este posibil ca numele ei să existe deja.",
+  "ftp_profile_delete_failed": "Nu s-a putut șterge profilul.",
+  "ftp_default_change_failed": "Nu s-a putut schimba profilul implicit.",
+  "ftp_profile_save_failed": "Nu s-a putut salva profilul.",
+  "map_tile_cache_clear_failed": "Nu s-a putut goli cache-ul de hartă.",
+  "users_load_failed": "Nu s-au putut încărca utilizatorii.",
+  "user_save_failed": "Nu s-a putut salva utilizatorul. Este posibil ca numele de utilizator să existe deja."
 }

@@ -5,8 +5,16 @@ import 'package:speleoloc/services/database_swap/live_database_swap.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 /// What to tell the user when a picked database file or archive could not
-/// replace the live database.
-String databaseFileErrorText(Object error) => switch (error) {
+/// replace the live database: the [headlineKey] message, followed by the cause
+/// when it is one the app knows how to explain. Any other error stays out of
+/// the message; the caller logs it.
+String databaseFileFailureText(String headlineKey, Object error) {
+  final headline = LocServ.inst.t(headlineKey);
+  final cause = _knownCauseText(error);
+  return cause == null ? headline : '$headline: $cause';
+}
+
+String? _knownCauseText(Object error) => switch (error) {
   DatabaseTooNewException() => LocServ.inst.t('database_file_too_new', {
     'file': '${error.fileVersion}',
     'app': '${error.supportedVersion}',
@@ -26,5 +34,5 @@ String databaseFileErrorText(Object error) => switch (error) {
   TestDatabaseUnavailableException() => LocServ.inst.t(
     'test_database_not_bundled',
   ),
-  _ => '$error',
+  _ => null,
 };

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/silexgis_caver_picker.dart';
@@ -39,7 +40,11 @@ class _UsersPageState extends ConsumerState<UsersPage>
       ),
       body: usersAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(child: Text('$err')),
+        error: (err, st) {
+          // Fine, not warning: a build runs this again on every rebuild.
+          log.fine('users not loaded', err, st);
+          return Center(child: Text(LocServ.inst.t('users_load_failed')));
+        },
         data: (users) {
           if (users.isEmpty) {
             return Center(child: Text(LocServ.inst.t('no_users')));
@@ -145,11 +150,12 @@ class _UsersPageState extends ConsumerState<UsersPage>
                   );
                 }
                 if (ctx.mounted) Navigator.pop(ctx, true);
-              } catch (e) {
+              } catch (e, st) {
+                log.warning('saving the user failed', e, st);
                 if (ctx.mounted) {
-                  ScaffoldMessenger.of(
-                    ctx,
-                  ).showSnackBar(SnackBar(content: Text('$e')));
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(content: Text(LocServ.inst.t('user_save_failed'))),
+                  );
                 }
               }
             },
