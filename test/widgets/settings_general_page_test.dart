@@ -11,6 +11,9 @@ import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() => LocServ.inst.load());
+
   late AppDatabase db;
   late ProviderContainer container;
 
@@ -53,6 +56,24 @@ void main() {
 
     expect(showHomeToolbarDefault, 'true');
     expect(toolbarSwitchValue(tester), isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('the language picker names each language, not its code', (
+    tester,
+  ) async {
+    await openPage(tester);
+
+    final picker = tester.widget<DropdownButton<String>>(
+      find.byType(DropdownButton<String>).first,
+    );
+    final labels = [
+      for (final item in picker.items!) (item.child as Text).data,
+    ];
+    expect(labels, contains('English'));
+    expect(labels, contains('Română'));
+    expect(labels, isNot(contains('ro')));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));
   });

@@ -90,6 +90,10 @@ class LocServ extends ChangeNotifier {
   /// Return list of supported locale codes.
   List<String> supportedLocales() => _strings.keys.toList();
 
+  /// The name a language calls itself (each bundle's `language_name`), for the
+  /// language picker; the bare [code] when that bundle has none.
+  String languageName(String code) => _strings[code]?['language_name'] ?? code;
+
   /// Makes [strings] available as [locale] without an asset behind it.
   ///
   /// For the UI tests' pseudo-locale: every English string lengthened and
