@@ -249,7 +249,8 @@ See [Trips](features/trips.md).
 ### Status strip
 The line at the top of every screen while a trip is open: **Recording**
 or **Paused**, how long, how many points, a Bluetooth sign when beacon
-detection is on, and a **Pause** / **Resume trip** button. Tapping it
+detection is on, a **Log points** button and a **Pause** /
+**Resume trip** button. Tapping it
 opens the trip. With no trip open but detection on, a slimmer line reads
 **Detection on**.
 See [Running a caving trip](workflows/running-a-trip.md).

@@ -37,8 +37,9 @@ sus a fiecărui ecran, deasupra barei de titlu a ecranului. Ea afișează
 galben-portocalie, cu semnul de pauză — urmat de cât timp a înregistrat
 tura și câte puncte are. Un semn Bluetooth la capătul ei înseamnă că
 detectarea beaconurilor este pornită. Atingeți banda ca să deschideți
-tura; butonul mare din capătul ei din dreapta este **Pauză** /
-**Continuă**. Banda rămâne cât timp tura este deschisă și nu poate fi
+tura. În capătul ei din dreapta sunt două butoane mari: semnul de
+scaner este **Înregistrează puncte** (vedeți mai jos), iar ultimul este
+**Pauză** / **Continuă**. Banda rămâne cât timp tura este deschisă și nu poate fi
 ascunsă.
 
 Meniul **⋮** al aplicației (sertarul care intră dinspre marginea
@@ -159,7 +160,8 @@ ambele treceri.
 ### Înregistrarea punctelor etichetă după etichetă
 
 Când înregistrați traseul etichetă cu etichetă, apăsați **Înregistrează
-puncte** pe rândul de butoane al ecranului turei. Scanerul se deschide
+puncte** pe rândul de butoane al ecranului turei sau semnul de scaner de
+pe banda de stare, din orice ecran. Scanerul se deschide
 și rămâne deschis: fiecare etichetă ținută în fața lui este înregistrată
 imediat, iar vederea camerei arată locul și numărul lui în tură —
 *„Sala 3 · punctul 8”* — cam două secunde, apoi așteaptă eticheta
@@ -170,7 +172,11 @@ puncte nu costă nicio navigare. Apăsați **Înapoi** când ați terminat.
 nu se potrivește cu niciunul, sau una citită cât tura e pe pauză, este
 semnalată în scaner cu **Reîncearcă** (și **Continuă** cât tura e pe
 pauză); nu se înregistrează nimic. O etichetă rămasă în fața camerei
-după ce a fost înregistrată nu este înregistrată a doua oară. Scanarea
+după ce a fost înregistrată nu este înregistrată a doua oară, nici două
+etichete alăturate pe care camera le citește pe rând; o etichetă
+înregistrează un punct nou abia după ce a stat cam opt secunde în afara
+camerei, ca atunci când reveniți în același loc. Un cod scris cu
+**Scrie codul** este înregistrat întotdeauna. Scanarea
 intrării întreabă dacă ieșiți, ca mai jos; încheierea turei acolo
 închide și scanerul.
 
