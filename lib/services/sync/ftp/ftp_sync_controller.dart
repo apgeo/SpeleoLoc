@@ -90,6 +90,9 @@ class FtpSyncController extends ChangeNotifier {
   CancelToken? _cancelToken;
   Completer<void>? _runCompleter;
 
+  /// The start in progress, from the call until the run is over.
+  Future<void>? _starting;
+
   /// Set while a pause is pending so the outer cancel handler routes to the
   /// `paused` terminal phase instead of `cancelled`.
   bool _pauseRequested = false;
@@ -139,11 +142,24 @@ class FtpSyncController extends ChangeNotifier {
   ///
   /// Safe to call when already running: the call is ignored and the existing
   /// run's completion future is returned.
-  Future<void> startDefault() async {
+  Future<void> startDefault() {
     if (isRunning) {
       _log.info('startDefault(): already running — ignoring');
-      return _runCompleter?.future;
+      return _runCompleter?.future ?? Future<void>.value();
     }
+    // The run only counts as running once the profile and password are read,
+    // so a second call in that window must join the first.
+    final starting = _starting;
+    if (starting != null) {
+      _log.info('startDefault(): already starting — ignoring');
+      return starting;
+    }
+    final started = _startDefault().whenComplete(() => _starting = null);
+    _starting = started;
+    return started;
+  }
+
+  Future<void> _startDefault() async {
     final profile = await _profileRepo.getDefaultProfile();
     if (profile == null) {
       _fail('no_default_profile');

@@ -569,6 +569,22 @@ void main() {
     );
   });
 
+  test('a second start while the first still reads the profile joins the '
+      'first run instead of starting another', () async {
+    final h = await _buildHarness();
+    await h.caveRepo.addCave('Alpha');
+    final (controller, fake) = await makeController(h);
+
+    final first = controller.startDefault();
+    final second = controller.startDefault();
+    await Future.wait([first, second]);
+    await _waitForTerminal(controller);
+
+    expect(fake.connectCalls, 1);
+    expect(controller.progress.phase, FtpSyncPhase.completed);
+    expect(_zipsOnly(fake.store.keys), hasLength(1));
+  });
+
   test('uploads a fresh archive when the remote is empty', () async {
     final h = await _buildHarness();
     await h.caveRepo.addCave('Alpha');
