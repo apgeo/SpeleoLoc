@@ -1894,5 +1894,16 @@
   "settings_model_viewer": "Modele 3D",
   "settings_model_viewer_desc": "Puncte pe model, culori, descărcări",
   "error_loading_places": "Nu s-au putut încărca locurile din peșteră.",
-  "cave_save_failed": "Nu s-a putut salva peștera."
+  "cave_save_failed": "Nu s-a putut salva peștera.",
+  "trip_export_failed": "Nu s-a putut exporta raportul turei.",
+  "trip_window_save_failed": "Nu s-au putut salva orele turei.",
+  "trip_log_save_failed": "Nu s-a putut salva jurnalul turei.",
+  "trip_log_regenerate_failed": "Nu s-a putut regenera jurnalul turei.",
+  "template_add_failed": "Nu s-a putut adăuga șablonul.",
+  "template_delete_failed": "Nu s-a putut șterge șablonul.",
+  "trip_details_save_failed": "Nu s-au putut salva detaliile turei.",
+  "trip_media_list_failed": "Nu s-au putut lista fișierele media.",
+  "trip_media_import_failed": "Nu s-au putut adăuga fișierele media la tură.",
+  "trip_point_change_failed": "Nu s-a putut modifica punctul turei.",
+  "trip_stop_failed": "Nu s-a putut opri tura."
 }

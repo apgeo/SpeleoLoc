@@ -153,7 +153,7 @@ class _CaveTripLogPageState extends ConsumerState<CaveTripLogPage>
     } catch (e, st) {
       // The page stays open: the text lives only in the editor.
       AppLogger.of('CaveTripLog').warning('trip log not saved', e, st);
-      SnackBarService.showError(e);
+      SnackBarService.showError(LocServ.inst.t('trip_log_save_failed'));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -197,7 +197,7 @@ class _CaveTripLogPageState extends ConsumerState<CaveTripLogPage>
       }
     } catch (e, st) {
       AppLogger.of('CaveTripLog').warning('trip log not regenerated', e, st);
-      SnackBarService.showError(e);
+      SnackBarService.showError(LocServ.inst.t('trip_log_regenerate_failed'));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

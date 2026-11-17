@@ -245,7 +245,9 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     } catch (e, st) {
       log.warning('media listing failed', e, st);
       items = const [];
-      if (mounted) SnackBarService.showError(e);
+      if (mounted) {
+        SnackBarService.showError(LocServ.inst.t('trip_media_list_failed'));
+      }
     }
     // A later load overtook this one; its result is the one to show.
     if (!mounted || generation != _listGeneration) return;
@@ -433,7 +435,9 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
       closed = await _applyGuarded();
     } catch (e, st) {
       log.warning('applying the media import failed', e, st);
-      if (mounted) SnackBarService.showError(e);
+      if (mounted) {
+        SnackBarService.showError(LocServ.inst.t('trip_media_import_failed'));
+      }
     } finally {
       // A page that closed after a successful run stays locked through its
       // exit transition; any other end, a cancel or a failure, unlocks it.

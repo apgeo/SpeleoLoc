@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/trip_report_export_service.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -116,8 +117,11 @@ class _TripReportTemplatesPageState
       if (mounted) {
         SnackBarService.showSuccess(LocServ.inst.t('template_added'));
       }
-    } catch (e) {
-      if (mounted) SnackBarService.showError(e);
+    } catch (e, st) {
+      log.warning('adding a report template failed', e, st);
+      if (mounted) {
+        SnackBarService.showError(LocServ.inst.t('template_add_failed'));
+      }
     }
   }
 
@@ -154,8 +158,11 @@ class _TripReportTemplatesPageState
       if (mounted) {
         SnackBarService.showSuccess(LocServ.inst.t('template_deleted'));
       }
-    } catch (e) {
-      if (mounted) SnackBarService.showError(e);
+    } catch (e, st) {
+      log.warning('deleting a report template failed', e, st);
+      if (mounted) {
+        SnackBarService.showError(LocServ.inst.t('template_delete_failed'));
+      }
     }
   }
 

@@ -1894,5 +1894,16 @@
   "settings_model_viewer": "3D models",
   "settings_model_viewer_desc": "Places on the model, colours, downloads",
   "error_loading_places": "Could not load the cave places.",
-  "cave_save_failed": "Could not save the cave."
+  "cave_save_failed": "Could not save the cave.",
+  "trip_export_failed": "Could not export the trip report.",
+  "trip_window_save_failed": "Could not save the trip times.",
+  "trip_log_save_failed": "Could not save the trip log.",
+  "trip_log_regenerate_failed": "Could not regenerate the trip log.",
+  "template_add_failed": "Could not add the template.",
+  "template_delete_failed": "Could not delete the template.",
+  "trip_details_save_failed": "Could not save the trip details.",
+  "trip_media_list_failed": "Could not list the media.",
+  "trip_media_import_failed": "Could not add the media to the trip.",
+  "trip_point_change_failed": "Could not change the trip point.",
+  "trip_stop_failed": "Could not stop the trip."
 }
