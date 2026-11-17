@@ -54,12 +54,19 @@ class TripReadinessService {
     return user.username;
   }
 
-  /// Asks for the camera; once the system will no longer ask, opens the
-  /// app's system settings, where it can still be granted.
+  /// Asks for the camera; when the system already would no longer ask,
+  /// opens the app's system settings, where it can still be granted.
+  ///
+  /// A "no" given to the prompt just now also leaves the permission
+  /// blocked, but sending the caver straight on to the settings would
+  /// overrule the answer they just gave; the card shows the new state and
+  /// a second tap leads there.
   Future<void> allowCamera() async {
-    if (await _camera.request() == CameraReadiness.blocked) {
+    if (await _camera.status() == CameraReadiness.blocked) {
       await _camera.openSystemSettings();
+      return;
     }
+    await _camera.request();
   }
 
   Future<void> turnOnDetection() => _detection.turnOn();

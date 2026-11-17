@@ -151,6 +151,21 @@ void main() {
     expect(blocked.settingsOpened, 1);
   });
 
+  test('a denial just given to the prompt does not send the caver on to '
+      'the system settings', () async {
+    // The system answers "will not ask again" right after the second no.
+    final deniedNow = _FakeCamera(
+      CameraReadiness.askable,
+      afterRequest: CameraReadiness.blocked,
+    );
+    await service(camera: deniedNow).allowCamera();
+    expect(deniedNow.settingsOpened, 0);
+    expect(deniedNow.current, CameraReadiness.blocked);
+
+    await service(camera: deniedNow).allowCamera();
+    expect(deniedNow.settingsOpened, 1, reason: 'asked again, it was blocked');
+  });
+
   test('turning detection on goes through the detection switch', () async {
     final detection = _FakeDetection();
     final s = service(detection: detection);
