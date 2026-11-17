@@ -177,5 +177,17 @@ void main() {
       });
       expect(answer.action, SilexgisAction.applyAndResubmit);
     });
+
+    test(
+      'a survey the account cannot see is stopped, not put to the caver',
+      () {
+        final answer = SyncRowResult.fromJson(<String, Object?>{
+          'id': 'm-1',
+          'status': 'rejected',
+          'code': SilexgisCodes.surveyNotFound,
+        });
+        expect(answer.action, SilexgisAction.stop);
+      },
+    );
   });
 }

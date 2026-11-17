@@ -130,8 +130,6 @@ class SyncRowResult {
       // A recording or a map in a cave this account does not have.
       case SilexgisCodes.caveNotFound:
       case SilexgisCodes.rasterNotAnImage:
-      // A mapping whose survey this account may not see exactly.
-      case SilexgisCodes.surveyNotFound:
         return SilexgisAction.surfaceToUser;
 
       case SilexgisCodes.rowForbidden:
@@ -148,6 +146,10 @@ class SyncRowResult {
       case SilexgisCodes.targetNotFound:
       // A map is removed and sent anew to move it to another cave.
       case SilexgisCodes.mapCaveFixed:
+      // A mapping whose survey this account may not see exactly: the mapping
+      // stays on the phone, and only a fresh read of the survey models changes
+      // the answer.
+      case SilexgisCodes.surveyNotFound:
         return SilexgisAction.stop;
     }
     // A write-service code passed through from the shared write service — a
