@@ -5,8 +5,8 @@ import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart
 /// Sends the caver's version of an item over the installation's newer one.
 ///
 /// A conflict that came back with the server's row says which revision is
-/// current there. Stored as the item's base revision, with no local stamp to
-/// agree with, it makes the item due to be sent, and the next run sends it
+/// current there. Stored as the item's base revision, with a local stamp no
+/// row carries, it makes the item due to be sent, and the next run sends it
 /// against that revision — which the server writes, unless somebody changed
 /// the item there yet again, which is a new conflict.
 class SilexgisConflictOverride {
@@ -15,6 +15,10 @@ class SilexgisConflictOverride {
     required SilexgisHeldRowRepository heldRows,
   }) : _localState = localState,
        _heldRows = heldRows;
+
+  /// Not null: a row that never carried a stamp agrees with an entry that has
+  /// none, and would never be sent. No edit stamps a row before 1970.
+  static const int _agreesWithNoRow = -1;
 
   final SilexgisLocalStateRepository _localState;
   final SilexgisHeldRowRepository _heldRows;
@@ -40,6 +44,7 @@ class SilexgisConflictOverride {
       entityTable: held.entityTable,
       wireKind: held.wireKind ?? stored?.wireKind,
       revision: revision,
+      localUpdatedAt: _agreesWithNoRow,
     );
     await _heldRows.clear(profileUuid, held.section, <Uuid>[held.entityUuid]);
     return true;

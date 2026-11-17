@@ -490,6 +490,24 @@ void main() {
       expect(row.row.name, 'Mine');
     });
 
+    test('sent anyway, goes even when the row never carried a stamp', () async {
+      await conflicted(
+        current: <String, Object?>{
+          'id': caveId.toString(),
+          'name': 'Theirs',
+          'updatedAt': serverRevision,
+        },
+      );
+      await (db.update(db.caves)..where((t) => t.uuid.equalsValue(caveId)))
+          .write(const CavesCompanion(updatedAt: Value(null)));
+
+      await decisions.sendMineAnyway(profile.profileUuid, await single());
+
+      final row = (await pending()).single;
+      expect(row.entityUuid, caveId);
+      expect(row.row.baseRevision, serverRevision);
+    });
+
     test('with no server row to say which revision it overwrites, is not '
         'offered', () async {
       // The account may not have the row's position: re-reading is the way.
