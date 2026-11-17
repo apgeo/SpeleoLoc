@@ -916,6 +916,28 @@ void main() {
         expect(await auth.accessToken(), 'access-2');
       });
 
+      test('one caller\'s failed keystore read does not end the sign-in the '
+          'others share', () async {
+        // A model fetch restores while a sync is using the same sign-in.
+        final store = _FailsReadsAfter(3);
+        await store.write(profile, 'refresh-1');
+        final client = ScriptedClient(<ScriptedResponse>[
+          tokenOk(access: 'access-2', refresh: 'refresh-2'),
+        ]);
+        final auth = registryOn(store, client).forProfile(club);
+        expect(await auth.restore(), isTrue);
+
+        expect(await auth.restore(), isTrue);
+        expect(await auth.accessToken(), 'access-2');
+        // A refresh whose read fails too keeps what it holds for the next.
+        expect(await auth.refresh(), isFalse);
+        expect(await auth.accessToken(), 'access-2');
+
+        store.failing = false;
+        expect(await auth.restore(), isTrue);
+        expect(await auth.accessToken(), 'access-2');
+      });
+
       test('does not undo a sign-in made meanwhile', () async {
         final store = InMemoryRefreshTokenStore();
         await store.write(profile, 'refresh-1');
