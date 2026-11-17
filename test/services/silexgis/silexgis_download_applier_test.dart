@@ -1291,4 +1291,227 @@ void main() {
       expect(kept.title, 'Sala Mare');
     },
   );
+
+  group('a collision on a key the schema rolls back on', () {
+    // Several unique keys say ON CONFLICT ROLLBACK, which would end the whole
+    // page transaction: the rows before the collision would be lost, the rows
+    // after it and the page's position written outside it. A collision has to
+    // cost only its own row.
+    Future<bool> holds<T extends Table, D>(
+      TableInfo<T, D> table,
+      Uuid uuid,
+    ) async =>
+        (await db
+                .customSelect(
+                  'SELECT 1 FROM ${table.actualTableName} WHERE uuid = ?',
+                  variables: <Variable<Object>>[
+                    Variable<Uint8List>(uuid.bytes),
+                  ],
+                )
+                .get())
+            .isNotEmpty;
+
+    Future<String?> cursor() async =>
+        (await localState.readSetState(profile, setId)).cursor;
+
+    Map<String, Object?> anArea(String name) => feature(
+      id: areaId.toString(),
+      kind: 'generic',
+      featureTypeCode: 'cave_area',
+      name: name,
+      parentId: caveId.toString(),
+    );
+
+    Map<String, Object?> anotherCave(Uuid id) =>
+        feature(id: id.toString(), kind: 'cave', name: 'Other cave');
+
+    test(
+      'a new cave area keeps the rest of the page and its position',
+      () async {
+        await applier.applyPage(
+          page(<Map<String, Object?>>[aCave()]),
+          setId: setId,
+        );
+        final localHall = Uuid.v7();
+        await db
+            .into(db.caveAreas)
+            .insert(
+              CaveAreasCompanion.insert(
+                uuid: localHall,
+                title: 'Hall',
+                caveUuid: caveId,
+              ),
+            );
+        final before = Uuid.v7();
+        final after = Uuid.v7();
+
+        final report = await applier.applyPage(
+          page(<Map<String, Object?>>[
+            anotherCave(before),
+            anArea('Hall'),
+            feature(
+              id: after.toString(),
+              kind: 'generic',
+              featureTypeCode: 'cave_place',
+              name: 'After',
+              parentId: caveId.toString(),
+            ),
+          ], cursor: 'cursor-2'),
+          setId: setId,
+        );
+
+        expect(report.skipped[SilexgisSkipReason.uniqueCollision], 1);
+        expect(report.inserted, 2);
+        expect(await holds(db.caves, before), isTrue);
+        expect(await holds(db.cavePlaces, after), isTrue);
+        expect(await holds(db.caveAreas, areaId), isFalse);
+        expect(await holds(db.caveAreas, localHall), isTrue);
+        expect(await cursor(), 'cursor-2');
+      },
+    );
+
+    test(
+      'an edit taking a local row\'s name keeps the rest of the page',
+      () async {
+        await applier.applyPage(
+          page(<Map<String, Object?>>[aCave(), anArea('Upper')]),
+          setId: setId,
+        );
+        await db
+            .into(db.caveAreas)
+            .insert(
+              CaveAreasCompanion.insert(
+                uuid: Uuid.v7(),
+                title: 'Hall',
+                caveUuid: caveId,
+              ),
+            );
+        final before = Uuid.v7();
+
+        final report = await applier.applyPage(
+          page(<Map<String, Object?>>[
+            anotherCave(before),
+            anArea('Hall'),
+          ], cursor: 'cursor-2'),
+          setId: setId,
+        );
+
+        expect(report.skipped[SilexgisSkipReason.uniqueCollision], 1);
+        expect(await holds(db.caves, before), isTrue);
+        final area = await (db.select(
+          db.caveAreas,
+        )..where((t) => t.uuid.equalsValue(areaId))).getSingle();
+        expect(area.title, 'Upper');
+        expect(await cursor(), 'cursor-2');
+      },
+    );
+
+    test('a place inside an area keeps the rest of the page', () async {
+      await applier.applyPage(
+        page(<Map<String, Object?>>[aCave(), anArea('Upper')]),
+        setId: setId,
+      );
+      await db
+          .into(db.cavePlaces)
+          .insert(
+            CavePlace(
+              uuid: Uuid.v7(),
+              title: 'Sala Mare',
+              caveUuid: caveId,
+              caveAreaUuid: areaId,
+              isEntrance: 0,
+              isMainEntrance: 0,
+            ),
+          );
+      final before = Uuid.v7();
+
+      final report = await applier.applyPage(
+        page(<Map<String, Object?>>[
+          anotherCave(before),
+          aPlace(parent: areaId.toString()),
+        ], cursor: 'cursor-2'),
+        setId: setId,
+      );
+
+      expect(report.skipped[SilexgisSkipReason.uniqueCollision], 1);
+      expect(await holds(db.caves, before), isTrue);
+      expect(await holds(db.cavePlaces, placeId), isFalse);
+      expect(await cursor(), 'cursor-2');
+    });
+
+    test('a cave inside a surface area keeps the rest of the page', () async {
+      final surfaceId = Uuid.v7();
+      await applier.applyPage(
+        page(<Map<String, Object?>>[
+          feature(
+            id: surfaceId.toString(),
+            kind: 'generic',
+            featureTypeCode: 'surface_area',
+            name: 'Karst plateau',
+          ),
+        ]),
+        setId: setId,
+      );
+      await db
+          .into(db.caves)
+          .insert(
+            CavesCompanion.insert(
+              uuid: Uuid.v7(),
+              title: 'Peștera Mică',
+              surfaceAreaUuid: Value(surfaceId),
+            ),
+          );
+      final before = Uuid.v7();
+
+      final report = await applier.applyPage(
+        page(<Map<String, Object?>>[
+          anotherCave(before),
+          aCave(parent: surfaceId.toString()),
+        ], cursor: 'cursor-2'),
+        setId: setId,
+      );
+
+      expect(report.skipped[SilexgisSkipReason.uniqueCollision], 1);
+      expect(await holds(db.caves, before), isTrue);
+      expect(await holds(db.caves, caveId), isFalse);
+      expect(await cursor(), 'cursor-2');
+    });
+
+    test('a page that cannot be written leaves nothing behind, its position '
+        'included', () async {
+      // Only a collision is the business of the row alone. Any other
+      // refusal means the page is not something this device can store as
+      // it is, so it is read again rather than stepped over.
+      await applier.applyPage(
+        page(<Map<String, Object?>>[aCave()]),
+        setId: setId,
+      );
+      await db.customStatement(
+        'CREATE TEMP TRIGGER refuse_place BEFORE INSERT ON cave_places '
+        "WHEN NEW.title = 'Refused' BEGIN SELECT RAISE(ABORT, 'refused'); "
+        'END',
+      );
+      final before = Uuid.v7();
+
+      await expectLater(
+        applier.applyPage(
+          page(<Map<String, Object?>>[
+            anotherCave(before),
+            feature(
+              id: Uuid.v7().toString(),
+              kind: 'generic',
+              featureTypeCode: 'cave_place',
+              name: 'Refused',
+              parentId: caveId.toString(),
+            ),
+          ], cursor: 'cursor-2'),
+          setId: setId,
+        ),
+        throwsA(anything),
+      );
+
+      expect(await holds(db.caves, before), isFalse);
+      expect(await cursor(), 'cursor-1');
+    });
+  });
 }
