@@ -10,8 +10,10 @@ import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_viewer_page.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_asset_server.dart';
+import 'package:speleoloc/services/cave_model/model_splay_offset.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_command.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_event.dart';
+import 'package:speleoloc/services/cave_model/place_station_mapping_repository.dart';
 import 'package:speleoloc/services/cave_place_repository.dart';
 import 'package:speleoloc/services/cave_repository.dart';
 import 'package:speleoloc/services/change_logger.dart';
@@ -42,6 +44,20 @@ class _FakeViewer implements ModelViewerHost {
 
   List<ModelMark>? get lastMarks =>
       sent.whereType<SetModelMarks>().lastOrNull?.marks;
+}
+
+/// A store that refuses every write, as a full disk would.
+class _RefusingMappings extends PlaceStationMappingRepository {
+  _RefusingMappings(super.db, super.currentUser, super.logger);
+
+  @override
+  Future<CavePlaceModelStation> saveMapping({
+    required Uuid cavePlaceUuid,
+    required Uuid caveUuid,
+    required Uuid documentationFileUuid,
+    required String station,
+    ModelSplayOffset? splay,
+  }) => Future<CavePlaceModelStation>.error(Exception('disk full'));
 }
 
 void main() {
@@ -95,12 +111,24 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> open(WidgetTester tester, {Uuid? focusPlaceUuid}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    Uuid? focusPlaceUuid,
+    bool refusingStore = false,
+  }) async {
     await tester.runAsync(() async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             appDatabaseProvider.overrideWithValue(db),
+            if (refusingStore)
+              placeStationMappingRepositoryProvider.overrideWith(
+                (ref) => _RefusingMappings(
+                  db,
+                  ref.watch(currentUserServiceProvider),
+                  ref.watch(changeLoggerProvider),
+                ),
+              ),
             modelViewerBuilderProvider.overrideWithValue(viewer.build),
             modelViewerAssetServerFactoryProvider.overrideWithValue(
               (file, format) => ModelViewerAssetServer(
@@ -175,6 +203,19 @@ void main() {
     final saved = await tester.runAsync(mappings);
     expect(saved!.single.station, 'test_cave.side.3');
     expect(find.text('model_pick_station_for'), findsNothing);
+  });
+
+  flowTest('a station the store would not keep returns to browsing', (
+    tester,
+  ) async {
+    await open(tester, focusPlaceUuid: chamber.uuid, refusingStore: true);
+    expect(find.text('model_pick_station_for'), findsOneWidget);
+
+    viewer.report!(const ModelViewerStationTapped(station: 'test_cave.side.3'));
+    await settle(tester);
+
+    expect(find.text('model_pick_station_for'), findsNothing);
+    expect(await tester.runAsync(mappings), isEmpty);
   });
 
   flowTest('a mapped place opens on its station', (tester) async {

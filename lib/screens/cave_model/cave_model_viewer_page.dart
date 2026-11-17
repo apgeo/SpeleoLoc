@@ -399,7 +399,16 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     ModelSplayOffset? splay,
   }) async {
     final mapping = _mapping!;
-    await mapping.map(place, station, splay: splay);
+    try {
+      await mapping.map(place, station, splay: splay);
+    } on Exception catch (e, st) {
+      // Left waiting for a station, the screen would keep asking for one it
+      // can no longer record.
+      _log.warning('mapping ${place.title} to $station failed', e, st);
+      SnackBarService.showWarning(LocServ.inst.t('model_map_failed'));
+      if (mounted) setState(() => _mode = const _Browse());
+      return;
+    }
     SnackBarService.showSuccess(
       LocServ.inst.t('model_mapped_done', {
         'place': place.title,

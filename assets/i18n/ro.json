@@ -1844,6 +1844,7 @@
   "model_done": "Gata",
   "model_make_default": "Fă-l modelul implicit al peșterii",
   "model_mapped_at": "Asociat cu {station}",
+  "model_map_failed": "Locul nu a putut fi asociat.",
   "model_mapped_done": "{place} asociat cu {station}",
   "model_mapped_missing": "Nu sunt în acest model",
   "model_mapped_places": "Puncte asociate",
