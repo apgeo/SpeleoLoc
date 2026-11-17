@@ -995,6 +995,8 @@
 
   "help_tour": "Tur de ghidare",
   "reset_tours": "Resetează tururile de ghidare",
+  "auto_tours_switch": "Tururi de ghidare automate",
+  "auto_tours_switch_desc": "Arată turul unui ecran prima dată când îl deschizi. Niciodată în timpul unei ture, cu detecția pornită sau pe ecranele folosite în peșteră.",
   "tours_reset_done": "Toate tururile de ghidare au fost resetate",
 
   "tour_home_scan_qr_title": "Scanează cod QR",

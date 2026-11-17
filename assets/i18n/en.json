@@ -995,6 +995,8 @@
 
   "help_tour": "Help tour",
   "reset_tours": "Reset help tours",
+  "auto_tours_switch": "Automatic help tours",
+  "auto_tours_switch_desc": "Show a screen's tour the first time it opens. Never during a trip, while detection is on, or on the screens used in the cave.",
   "tours_reset_done": "All help tours have been reset",
 
   "tour_home_scan_qr_title": "Scan QR Code",
