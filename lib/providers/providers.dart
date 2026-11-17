@@ -31,6 +31,7 @@ import 'package:speleoloc/services/place_code/place_code_service.dart';
 import 'package:speleoloc/services/qr_code_lookup_service.dart';
 import 'package:speleoloc/services/range_code_generator.dart';
 import 'package:speleoloc/services/raster_map_repository.dart';
+import 'package:speleoloc/services/scanner_torch_memory.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/services/ruuvi/ruuvi_history_repository.dart';
 import 'package:speleoloc/services/ruuvi/ruuvi_history_service.dart';
@@ -88,6 +89,7 @@ import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/state/app_notifiers.dart';
 import 'package:speleoloc/state/model_viewer_settings_notifier.dart';
 import 'package:speleoloc/utils/clock.dart';
+import 'package:speleoloc/widgets/log_points_scanner.dart';
 import 'package:speleoloc/widgets/qr_code_lookup_handler.dart';
 
 /// Central place that wires all app-wide dependencies via Riverpod.
@@ -708,6 +710,22 @@ final qrCodeLookupHandlerProvider = Provider<QrCodeLookupHandler>(
     ref.watch(caveTripRepositoryProvider),
     ref.watch(lastLocatedPlaceProvider),
   ),
+);
+
+/// The scanner's "Log points" mode for the trip recording on this device.
+final logPointsScannerProvider = Provider<LogPointsScanner>(
+  (ref) => LogPointsScanner(
+    QrCodeLookupService(ref.watch(appDatabaseProvider)),
+    ref.watch(caveTripServiceProvider),
+    ref.watch(caveTripRepositoryProvider),
+    ref.watch(caveRepositoryProvider),
+    ref.watch(lastLocatedPlaceProvider),
+  ),
+);
+
+/// Whether the scanner opens with the torch on, as it was last left.
+final scannerTorchMemoryProvider = Provider<ScannerTorchMemory>(
+  (ref) => ScannerTorchMemory(ref.watch(configurationRepositoryProvider)),
 );
 
 /// Where the device was last found, by a QR label or a beacon. The one

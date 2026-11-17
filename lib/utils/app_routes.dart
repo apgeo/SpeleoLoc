@@ -75,6 +75,48 @@ class AppRoutes {
     ),
   );
 
+  /// [pushCavePlace], or in place of the current route when [replace].
+  static Future<bool?> openCavePlace(
+    BuildContext c, {
+    required bool replace,
+    required Uuid caveUuid,
+    Uuid? cavePlaceUuid,
+  }) {
+    final args = CavePlaceRouteArgs(
+      caveUuid: caveUuid,
+      cavePlaceUuid: cavePlaceUuid,
+    );
+    return replace
+        ? Navigator.pushReplacementNamed<bool, Object?>(
+            c,
+            cavePlaceRoute,
+            arguments: args,
+          )
+        : Navigator.pushNamed<bool>(c, cavePlaceRoute, arguments: args);
+  }
+
+  /// [pushCavePlaceView], or in place of the current route when [replace].
+  static Future<void> openCavePlaceView(
+    BuildContext c, {
+    required bool replace,
+    required Uuid cavePlaceUuid,
+    Uuid? caveUuid,
+    Uuid? initialRasterMapUuid,
+  }) {
+    final args = CavePlaceViewRouteArgs(
+      cavePlaceUuid: cavePlaceUuid,
+      caveUuid: caveUuid,
+      initialRasterMapUuid: initialRasterMapUuid,
+    );
+    return replace
+        ? Navigator.pushReplacementNamed<void, Object?>(
+            c,
+            cavePlaceViewRoute,
+            arguments: args,
+          )
+        : Navigator.pushNamed<void>(c, cavePlaceViewRoute, arguments: args);
+  }
+
   static Future<bool?> pushRasterMaps(BuildContext c, Uuid caveUuid) =>
       Navigator.pushNamed<bool>(c, rasterMapsRoute, arguments: caveUuid);
 

@@ -48,16 +48,18 @@ de tură înregistrat atunci când în peștera aceea rulează o tură.
 |---|---|
 | Pagina principală | **Scanează QR**, primul buton din bara de acțiuni — sau în bara de sus atunci când bara de acțiuni este ascunsă |
 | Lista de locuri a unei peșteri | **Scanează QR**, primul buton din bara de instrumente de sus |
+| Vizualizatorul de hărți | Butonul mare de **scanare** de la capătul din dreapta al barei de sub hartă |
 | Oriunde, din meniul ⋮ | **Scanează** |
 
 1. Apăsați-l. Se deschide o vedere simplă a camerei, intitulată
    **Scanează QR**.
 2. Țineți eticheta în cadru. Detectarea este automată, iar scanerul se
-   închide singur — nu există buton de declanșare.
+   închide singur după ce a găsit locul — nu există buton de declanșare.
 3. Butonul **Lanternă** (flash) din bara de sus a scanerului aprinde
    lanterna telefonului, ceea ce de obicei face lizibilă o etichetă
-   noroioasă sau cu contrast slab. Stingeți-o la loc după ce codul a
-   fost citit.
+   noroioasă sau cu contrast slab. Scanerul ține minte: dacă lăsați
+   lanterna aprinsă, ea este aprinsă și data următoare când se deschide
+   scanerul, până o stingeți.
 
 Ce urmează depinde de ce s-a citit:
 
@@ -66,8 +68,12 @@ Ce urmează depinde de ce s-a citit:
 | O etichetă care aparține unui singur loc din peșteră | Se deschide vizualizatorul de hărți pe prima hartă care are deja un punct pentru acel loc, centrat pe pin, iar un mesaj confirmă **Locul din peșteră a fost identificat**, cu titlul locului |
 | Un loc care nu are punct pe nicio hartă | Mesajul *Acest loc din peșteră nu este definit pe nicio hartă.*, apoi pagina proprie a locului din peșteră |
 | Un cod care există în mai multe peșteri | Un dialog **Alege punctul / peșteră** listează fiecare potrivire cu peștera ei, ca să îl alegeți pe cel bun |
-| Un cod care nu este în nicio peșteră de pe acest dispozitiv | *Locul din peșteră nu a fost găsit*, citând codul care a fost citit |
-| Orice nu poate fi redus la un identificator | *Cod QR invalid (nu poate fi interpretat conform regulilor)* |
+| Un cod care nu este în nicio peșteră de pe acest dispozitiv | Scanerul rămâne deschis și spune *Locul din peșteră nu a fost găsit*, citând codul care a fost citit. Apăsați **Reîncearcă** pentru o nouă citire |
+| Orice nu poate fi redus la un identificator | Scanerul rămâne deschis și spune *Cod QR invalid (nu poate fi interpretat conform regulilor)*, cu **Reîncearcă** |
+
+Când scanarea pornește din vizualizatorul de hărți, locul găsit se
+deschide în locul acelui vizualizator, nu peste el, așa că după o
+duzină de scanări un singur **Înapoi** vă scoate din hartă.
 
 O scanare pornită din lista de locuri a unei peșteri caută numai în acea
 peșteră, așa că acolo nu apare niciodată dialogul de alegere. Pe ce
@@ -92,7 +98,18 @@ așa că traseul se construiește singur pe măsură ce înaintați. O tură
 ### Când eticheta nu se lasă scanată
 
 Etichetele se murdăresc, se rup și se udă, iar camera nu reușește
-întotdeauna să focalizeze pe ele. Orice cod poate fi tastat în schimb:
+întotdeauna să focalizeze pe ele. Orice cod poate fi tastat în schimb,
+chiar acolo unde sunteți: scanerul are sub cameră un buton **Scrie
+codul**. El deschide aceeași casetă **Căutare manuală cod QR** ca lista
+de locuri, iar ce tastați este căutat exact ca un cod scanat. Dacă
+codul nu se potrivește cu nimic, scanerul rămâne deschis ca să puteți
+încerca din nou.
+
+Dacă nu pornește camera însăși — o ține ocupată altă aplicație, sau
+permisiunea i-a fost retrasă — scanerul spune *Camera nu a putut porni*
+și oferă **Scrie codul** în mijlocul ecranului.
+
+Lista de locuri își păstrează propria casetă de căutare:
 
 1. În lista de locuri a peșterii, apăsați **Căutare manuală cod QR**
    din bara de instrumente.

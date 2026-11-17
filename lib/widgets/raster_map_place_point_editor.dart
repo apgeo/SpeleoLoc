@@ -74,6 +74,7 @@ class RasterMapPlacePointEditor extends StatefulWidget {
     this.onSaveDefinitionRequested,
     this.onSavePointRequested,
     this.placeActionsBuilder,
+    this.trailingActions = const [],
     this.caveUuid,
     this.tripOverlay,
     this.caveAreaTitles = const {},
@@ -184,6 +185,10 @@ class RasterMapPlacePointEditor extends StatefulWidget {
   /// — "View in 3D", for one — supplied by the screen that knows about them.
   final List<Widget> Function(BuildContext context, Uuid cavePlaceUuid)?
   placeActionsBuilder;
+
+  /// Actions that end the action bar whether or not a place is selected,
+  /// supplied by the screen that owns them.
+  final List<Widget> trailingActions;
 
   /// Cave id — needed for the add-cave-place popup to know which cave to add
   /// a place to. Only required when [onCavePlaceAdded] is provided.
@@ -1618,6 +1623,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
         final place?,
       ))
         ...build(context, place),
+      ...widget.trailingActions,
     ];
   }
 

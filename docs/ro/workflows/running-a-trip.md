@@ -156,6 +156,28 @@ Același loc poate fi înregistrat de mai multe ori — fiecare scanare sau
 detectare este un punct propriu, așa că un traseu dus-întors arată
 ambele treceri.
 
+### Înregistrarea punctelor etichetă după etichetă
+
+Când înregistrați traseul etichetă cu etichetă, apăsați **Înregistrează
+puncte** pe rândul de butoane al ecranului turei. Scanerul se deschide
+și rămâne deschis: fiecare etichetă ținută în fața lui este înregistrată
+imediat, iar vederea camerei arată locul și numărul lui în tură —
+*„Sala 3 · punctul 8”* — cam două secunde, apoi așteaptă eticheta
+următoare. Nu se deschide nimic altceva, așa că o serie întreagă de
+puncte nu costă nicio navigare. Apăsați **Înapoi** când ați terminat.
+
+În acest mod se caută numai locurile din peștera turei. O etichetă care
+nu se potrivește cu niciunul, sau una citită cât tura e pe pauză, este
+semnalată în scaner cu **Reîncearcă** (și **Continuă** cât tura e pe
+pauză); nu se înregistrează nimic. O etichetă rămasă în fața camerei
+după ce a fost înregistrată nu este înregistrată a doua oară. Scanarea
+intrării întreabă dacă ieșiți, ca mai jos; încheierea turei acolo
+închide și scanerul.
+
+Dacă scanați în schimb din vizualizatorul de hărți, fiecare loc se
+deschide în locul vizualizatorului din care ați scanat, așa că ecranele
+nu se adună în urma dumneavoastră.
+
 Acolo unde scanarea e incomodă — mănuși, noroi, o etichetă prea sus ca
 să ajungeți la ea cu telefonul — o fotografie a etichetei este o soluție
 de rezervă bună: după tură, **Puncte din poze** citește etichetele din

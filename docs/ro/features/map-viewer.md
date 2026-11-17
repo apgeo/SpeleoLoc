@@ -182,6 +182,7 @@ se reordonează și se șterg.
 | **Adăugare loc peșteră** | Doar *Poziționare locuri pe hartă* | Creează un loc nou în peșteră acolo unde atingeți. |
 | **Deschide locul** | Peste tot, odată ce un loc este selectat | Deschide pagina completă a acelui loc. |
 | **Documente** | Peste tot, odată ce un loc este selectat | Deschide fotografiile și fișierele atașate acelui loc. |
+| **Scanează** (mare, la capătul din dreapta) | Doar în vizualizatorul de hărți | Deschide scanerul. Locul găsit se deschide în locul acestui vizualizator, așa că scanările nu adună vizualizatoare unul peste altul. |
 
 Pe ecranele doar de vizualizare — vizualizatorul de hărți și harta turei —
 cele patru butoane de editare pur și simplu nu sunt acolo, rămânând
