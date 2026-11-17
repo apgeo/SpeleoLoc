@@ -45,6 +45,11 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
     implements ModelViewerHost {
   late final WebViewController _web;
 
+  /// The screen closed. Opening is a chain of platform calls, and one that
+  /// went on past this would load the page over the blank one it was parked
+  /// on.
+  bool _closed = false;
+
   @override
   void initState() {
     super.initState();
@@ -55,7 +60,9 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
 
   Future<void> _open() async {
     await _web.setJavaScriptMode(JavaScriptMode.unrestricted);
+    if (_closed) return;
     await _web.setBackgroundColor(Colors.black);
+    if (_closed) return;
     await _web.addJavaScriptChannel(
       'SpeleoLocViewer',
       onMessageReceived: (message) {
@@ -63,6 +70,7 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
         if (event != null && mounted) widget.onEvent(event);
       },
     );
+    if (_closed) return;
     // The page is served from a loopback port and needs nothing else; a link
     // in a survey's text must not turn the viewer into a browser.
     final page = widget.pageUri;
@@ -92,6 +100,7 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
         },
       ),
     );
+    if (_closed) return;
     await _web.loadRequest(widget.pageUri);
   }
 
@@ -102,6 +111,7 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
 
   @override
   void dispose() {
+    _closed = true;
     widget.controller.detach(this);
     unawaited(_release());
     super.dispose();
@@ -110,12 +120,19 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
   /// The plugin destroys the native WebView only when the Dart controller is
   /// garbage-collected, which can be long after the screen closed. Parking it
   /// on a blank page frees the model and its WebGL memory at once.
+  ///
+  /// The blank page goes first and on its own: removing a channel the page
+  /// never got, on a screen closed while it was being set up, may throw.
   Future<void> _release() async {
     try {
-      await _web.removeJavaScriptChannel('SpeleoLocViewer');
       await _web.loadRequest(Uri.parse(_blankPage));
     } on Exception catch (_) {
       // The platform view may already be gone; there is nothing left to free.
+    }
+    try {
+      await _web.removeJavaScriptChannel('SpeleoLocViewer');
+    } on Exception catch (_) {
+      // Never added, or the platform view is gone.
     }
   }
 
