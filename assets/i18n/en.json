@@ -1892,5 +1892,7 @@
   "model_you_are_here": "You are here",
   "model_view_place_in_3d": "View in 3D",
   "settings_model_viewer": "3D models",
-  "settings_model_viewer_desc": "Places on the model, colours, downloads"
+  "settings_model_viewer_desc": "Places on the model, colours, downloads",
+  "error_loading_places": "Could not load the cave places.",
+  "cave_save_failed": "Could not save the cave."
 }

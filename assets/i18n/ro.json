@@ -1892,5 +1892,7 @@
   "model_you_are_here": "Ești aici",
   "model_view_place_in_3d": "Vezi în 3D",
   "settings_model_viewer": "Modele 3D",
-  "settings_model_viewer_desc": "Puncte pe model, culori, descărcări"
+  "settings_model_viewer_desc": "Puncte pe model, culori, descărcări",
+  "error_loading_places": "Nu s-au putut încărca locurile din peșteră.",
+  "cave_save_failed": "Nu s-a putut salva peștera."
 }

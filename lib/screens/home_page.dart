@@ -323,9 +323,10 @@ class _HomePageState extends ConsumerState<HomePage>
           ).whenComplete(_startupPromptsDone.complete),
         );
       }
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('loading the caves failed', e, st);
       if (!mounted) return;
-      SnackBarService.showError('${LocServ.inst.t('error_loading_caves')}: $e');
+      SnackBarService.showError(LocServ.inst.t('error_loading_caves'));
       rethrow;
     }
   }
@@ -430,11 +431,12 @@ class _HomePageState extends ConsumerState<HomePage>
       );
       if (mounted) Navigator.pop(context); // close progress
       await DatabaseRestoreHelper.restartApplication();
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('loading the test archive failed', e, st);
       if (mounted) {
         Navigator.pop(context);
         SnackBarService.showError(
-          '${LocServ.inst.t('error_downloading_test_archive')}: $e',
+          LocServ.inst.t('error_downloading_test_archive'),
         );
       }
     } finally {
@@ -474,9 +476,10 @@ class _HomePageState extends ConsumerState<HomePage>
           SnackBarService.showSuccess(LocServ.inst.t('new_cave_added'));
         }
       }
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('adding a cave failed', e, st);
       if (mounted) {
-        SnackBarService.showError('${LocServ.inst.t('error_adding_cave')}: $e');
+        SnackBarService.showError(LocServ.inst.t('error_adding_cave'));
       }
     }
   }
@@ -579,11 +582,10 @@ class _HomePageState extends ConsumerState<HomePage>
       if (mounted) {
         SnackBarService.showSuccess(LocServ.inst.t('cave_deleted'));
       }
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('deleting a cave failed', e, st);
       if (mounted) {
-        SnackBarService.showError(
-          '${LocServ.inst.t('error_deleting_cave')}: $e',
-        );
+        SnackBarService.showError(LocServ.inst.t('error_deleting_cave'));
       }
     }
   }
@@ -809,9 +811,10 @@ class _HomePageState extends ConsumerState<HomePage>
           anyNonEntrance = true;
         }
       }
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('reading the places for the QR codes failed', e, st);
       if (!mounted) return;
-      SnackBarService.showError('${LocServ.inst.t('error')}: $e');
+      SnackBarService.showError(LocServ.inst.t('error_loading_places'));
       return;
     }
     if (!mounted) return;
