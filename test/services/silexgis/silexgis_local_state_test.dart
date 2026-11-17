@@ -567,7 +567,7 @@ void main() {
       final left = await db
           .customSelect(
             'SELECT COUNT(*) AS n FROM $name WHERE profile_uuid = ?',
-            variables: <Variable<Object>>[Variable<String>(profile)],
+            variables: <Variable<Object>>[const Variable<String>(profile)],
           )
           .getSingle();
       expect(left.read<int>('n'), 0, reason: name);
