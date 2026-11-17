@@ -350,7 +350,10 @@ The points are then added, with a progress line, and the screen closes
 with a summary such as *"7 point(s) added · 2 already recorded · 7
 picture(s) stored"*. A picture whose place is already recorded at that
 exact moment adds no second point, but is still bound to the existing
-one. While points are being added the screen cannot be left.
+one. While points are being added the screen cannot be left. If adding
+stops part way, the screen closes all the same with a message saying so:
+some points or pictures may already be on the trip, so check it before
+adding the same pictures again.
 
 ## Following a running trip from anywhere
 

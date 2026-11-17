@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/build_config.dart';
 
@@ -116,5 +117,36 @@ class LocServ extends ChangeNotifier {
       });
     }
     return result;
+  }
+
+  /// Translate [key] for [count] of something, in the grammatical number
+  /// the active language uses for it.
+  ///
+  /// The bundle holds one entry per plural category of the language, as
+  /// `<key>_one`, `<key>_few`, `<key>_other` and so on: English needs `one`
+  /// and `other`, Romanian also `few` (which is how "20 de hărți" differs
+  /// from "19 hărți"). A category the bundle has no entry for falls back to
+  /// `<key>_other`. [params] are filled in as by [t]; the number itself is
+  /// not added, so a caller passes it under the name its string uses.
+  String plural(String key, num count, [Map<String, String>? params]) {
+    // The language's own rule only: an exact "zero" or "one" shortcut would
+    // pick English forms for Romanian's 0, which takes `few`.
+    final category = Intl.pluralLogic(
+      count,
+      locale: _locale,
+      zero: 'zero',
+      one: 'one',
+      two: 'two',
+      few: 'few',
+      many: 'many',
+      other: 'other',
+      useExplicitNumberCases: false,
+    );
+    final exact = '${key}_$category';
+    final strings = _strings[_locale] ?? _strings['en'];
+    final chosen = strings?.containsKey(exact) ?? false
+        ? exact
+        : '${key}_other';
+    return t(chosen, params);
   }
 }

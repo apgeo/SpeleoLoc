@@ -4,10 +4,12 @@ import 'package:speleoloc/utils/localization.dart';
 /// The question asked before an imported archive deletes records on this
 /// device, with what the import would do. Shared by the manual import and
 /// the FTP sync, so both ask in the same words.
-String _consentText(int deletes, int inserts, int updates) => LocServ.inst.t(
-  'sync_deletions_body',
-  {'deletes': '$deletes', 'inserts': '$inserts', 'updates': '$updates'},
-);
+String _consentText(int deletes, int inserts, int updates) =>
+    LocServ.inst.plural('sync_deletions_body', deletes, {
+      'deletes': '$deletes',
+      'inserts': '$inserts',
+      'updates': '$updates',
+    });
 
 /// Asks whether an archive may delete [deletes] records on this device.
 /// True means delete and import; false or dismissing imports nothing.

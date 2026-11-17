@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:speleoloc/services/qr_scan_service.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/widgets/scanner_camera_error.dart';
 
 class ScannerPage extends StatefulWidget {
   const ScannerPage({super.key, required this.onScan});
@@ -49,7 +51,7 @@ class _ScannerPageState extends State<ScannerPage>
   /// Frames already being analysed when the camera is stopped still report a
   /// detection; only the first one may hand over a code and close the page.
   bool _handled = false;
-  // Using global appDatabase instance
+  static final _log = AppLogger.of('ScannerPage');
 
   @override
   void initState() {
@@ -79,6 +81,15 @@ class _ScannerPageState extends State<ScannerPage>
     if (mounted) Navigator.pop(context);
   }
 
+  /// A second start can fail as the first did; the error view then stays.
+  Future<void> _retryCamera() async {
+    try {
+      await _controller.start();
+    } on MobileScannerException catch (e, st) {
+      _log.warning('the camera did not start again', e, st);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -103,7 +114,14 @@ class _ScannerPageState extends State<ScannerPage>
         ),
         body: KeyedSubtree(
           key: tourKeys['camera'],
-          child: MobileScanner(controller: _controller, onDetect: _onDetect),
+          child: MobileScanner(
+            controller: _controller,
+            onDetect: _onDetect,
+            errorBuilder: (context, error) => ScannerCameraError(
+              errorCode: error.errorCode,
+              onRetry: () => unawaited(_retryCamera()),
+            ),
+          ),
         ),
       ),
     );

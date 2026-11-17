@@ -46,6 +46,44 @@ void main() {
     expect(calls, 2);
   });
 
+  group('plural', () {
+    setUp(() => LocServ.inst.load());
+    tearDown(() => LocServ.inst.setLocale('ro'));
+
+    String waiting(int n) =>
+        LocServ.inst.plural('archive_decisions_waiting', n, {'count': '$n'});
+
+    test('English says one record, two records', () async {
+      await LocServ.inst.setLocale('en');
+      expect(waiting(1), startsWith('1 record '));
+      expect(waiting(2), startsWith('2 records '));
+      expect(waiting(0), startsWith('0 records '));
+    });
+
+    test('Romanian puts "de" before the noun from twenty on', () async {
+      await LocServ.inst.setLocale('ro');
+      expect(waiting(1), startsWith('1 înregistrare '));
+      expect(waiting(2), startsWith('2 înregistrări '));
+      expect(waiting(19), startsWith('19 înregistrări '));
+      expect(waiting(20), startsWith('20 de înregistrări '));
+      expect(waiting(101), startsWith('101 înregistrări '));
+      expect(waiting(120), startsWith('120 de înregistrări '));
+      expect(waiting(0), startsWith('0 înregistrări '));
+    });
+
+    test('a form a language has no entry for falls back to the other', () {
+      LocServ.inst.installStrings('ru', {
+        'invented_one': 'one {n}',
+        'invented_other': 'other {n}',
+      });
+      return LocServ.inst.setLocale('ru').then((_) {
+        // Russian files 5 under "many", which this entry does not have.
+        expect(LocServ.inst.plural('invented', 5, {'n': '5'}), 'other 5');
+        expect(LocServ.inst.plural('invented', 1, {'n': '1'}), 'one 1');
+      });
+    });
+  });
+
   group('material locales', () {
     test('a bundle the framework knows keeps its own locale', () {
       expect(materialLocaleFor('ro'), const Locale('ro'));

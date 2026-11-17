@@ -17,8 +17,9 @@ import 'package:speleoloc/services/trip_media/trip_media_import_service.dart';
 import 'package:speleoloc/services/trip_media/trip_media_item.dart';
 import 'package:speleoloc/services/trip_media/trip_media_source.dart';
 
-/// Apply on the trip-media screen runs once however often it is tapped, and
-/// a failed run leaves the screen usable.
+/// Apply on the trip-media screen runs once however often it is tapped. A
+/// failure before anything is written leaves the screen usable; one during
+/// the import does not offer the same run again over what it already wrote.
 class _Source implements TripMediaSource {
   _Source(this.items);
 
@@ -27,6 +28,9 @@ class _Source implements TripMediaSource {
   /// Holds [file] open, the way copying a picture out of the library does.
   final fileGate = Completer<File?>();
   int fileCalls = 0;
+
+  /// Thrown by the next [file] call, as an unreadable library item would.
+  Object? fileFailure;
 
   @override
   String get id => 'fake';
@@ -43,6 +47,9 @@ class _Source implements TripMediaSource {
   @override
   Future<File?> file(TripMediaItem item) {
     fileCalls++;
+    final failure = fileFailure;
+    fileFailure = null;
+    if (failure != null) return Future.error(failure);
     return fileGate.future;
   }
 
@@ -197,15 +204,17 @@ void main() {
     expect(await result, isTrue);
   });
 
-  testWidgets('a failed Apply leaves the page usable again', (tester) async {
-    import.failWith = StateError('invented failure');
+  testWidgets('a failure before anything is written leaves the page usable', (
+    tester,
+  ) async {
+    source.fileFailure = const FileSystemException('invented failure');
     source.fileGate.complete(null);
     final result = await openAndAssign(tester);
 
     applyButton(tester)();
     await settle(tester);
 
-    expect(import.applyCalls, 1);
+    expect(import.applyCalls, 0);
     expect(find.byType(FloatingActionButton), findsOneWidget);
     final pop = tester.widget<PopScope>(
       find.descendant(
@@ -216,10 +225,25 @@ void main() {
     expect(pop.canPop, isTrue);
 
     // A second try is possible and, this time, succeeds.
-    import.failWith = null;
     applyButton(tester)();
     await settle(tester);
-    expect(import.applyCalls, 2);
+    expect(import.applyCalls, 1);
+    expect(await result, isTrue);
+  });
+
+  testWidgets('a run that fails part way is not offered again', (tester) async {
+    import.failWith = StateError('invented failure');
+    source.fileGate.complete(null);
+    final result = await openAndAssign(tester);
+
+    applyButton(tester)();
+    await settle(tester);
+
+    expect(import.applyCalls, 1);
+    await tester.pump(const Duration(seconds: 1));
+    // Whatever it wrote stays; the trip is shown again so the caver sees
+    // what is there before adding anything more.
+    expect(find.byType(TripMediaPointsPage), findsNothing);
     expect(await result, isTrue);
   });
 }

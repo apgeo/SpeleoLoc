@@ -91,7 +91,7 @@ void main() {
     await pump(tester);
 
     expect(find.text('Hall'), findsOneWidget);
-    expect(find.text('archive_decision_waiting'), findsOneWidget);
+    expect(find.text('archive_decision_waiting_other'), findsOneWidget);
     expect(find.text('archive_decision_keep_both'), findsOneWidget);
   });
 

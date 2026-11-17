@@ -150,6 +150,11 @@ takes you to the app's system settings so you can grant it. A refusal
 that is not permanent produces only the message "Camera permission
 denied". Grant this on the surface, before you are underground.
 
+If the camera cannot be used once the scanner is open, the scanner says
+why in place of the camera picture: a camera that would not start (often
+because another app holds it) comes with **Retry**, and a permission
+withdrawn meanwhile with **Open Settings**.
+
 ## Printing labels
 
 ### For one cave

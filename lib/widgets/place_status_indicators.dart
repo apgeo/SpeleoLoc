@@ -54,11 +54,13 @@ class PlaceMapStatusChip extends StatelessWidget {
     } else if (_onAllMaps) {
       icon = Icons.where_to_vote;
       color = Colors.green.shade800;
-      label = loc.t('place_status_maps_all', {'total': '$totalMaps'});
+      label = loc.plural('place_status_maps_all', totalMaps, {
+        'count': '$totalMaps',
+      });
     } else {
       icon = Icons.place;
       color = Colors.grey.shade700;
-      label = loc.t('place_status_maps_some', {
+      label = loc.plural('place_status_maps_some', totalMaps, {
         'count': '$count',
         'total': '$totalMaps',
       });
