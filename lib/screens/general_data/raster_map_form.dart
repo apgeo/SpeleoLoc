@@ -78,6 +78,12 @@ class _RasterMapFormState extends ConsumerState<RasterMapForm>
 
   /// True while a pick or a save is running; both buttons are off meanwhile.
   bool _busy = false;
+
+  /// True while a save runs. The write can still commit after the form has
+  /// closed, so the unsaved pick is then the save's to remove, not
+  /// [dispose]'s: removing it there could leave a stored map without its
+  /// picture.
+  bool _saving = false;
   static final _log = AppLogger.of('RasterMapForm');
 
   @override
@@ -98,7 +104,7 @@ class _RasterMapFormState extends ConsumerState<RasterMapForm>
   void dispose() {
     _titleController.dispose();
     final unsaved = _unsavedPickPath;
-    if (unsaved != null) unawaited(_deleteQuietly(unsaved));
+    if (unsaved != null && !_saving) unawaited(_deleteQuietly(unsaved));
     super.dispose();
   }
 
@@ -243,6 +249,7 @@ class _RasterMapFormState extends ConsumerState<RasterMapForm>
     }
 
     setState(() => _busy = true);
+    _saving = true;
     var saved = false;
     try {
       saved = await _saveChecked(title);
@@ -258,9 +265,14 @@ class _RasterMapFormState extends ConsumerState<RasterMapForm>
         SnackBarService.showError(LocServ.inst.t('raster_map_save_failed'));
       }
     } finally {
+      _saving = false;
       // After a successful save the form is closing; keep it locked through
       // the exit transition.
       if (!saved && mounted) setState(() => _busy = false);
+      // The form closed during a save that stored nothing; the pick it would
+      // have kept is of no use now.
+      final unsaved = _unsavedPickPath;
+      if (!mounted && unsaved != null) unawaited(_deleteQuietly(unsaved));
     }
   }
 
@@ -275,6 +287,7 @@ class _RasterMapFormState extends ConsumerState<RasterMapForm>
           title: title,
           mapType: _selectedMapType!,
         );
+    if (!mounted) return false;
     final isDuplicate = existingMaps.any(
       (rm) => widget.rasterMap == null || rm.uuid != widget.rasterMap!.uuid,
     );
@@ -322,7 +335,7 @@ class _RasterMapFormState extends ConsumerState<RasterMapForm>
             ],
           ),
         );
-        if (proceed != true) return false;
+        if (proceed != true || !mounted) return false;
       }
     }
 
@@ -356,15 +369,22 @@ class _RasterMapFormState extends ConsumerState<RasterMapForm>
       );
       await ref.read(rasterMapRepositoryProvider).addRasterMap(companion);
     }
-    if (!mounted) return false;
-    // The picked image now belongs to the stored map.
+    // The picked image now belongs to the stored map, whether or not the
+    // form is still open.
     _unsavedPickPath = null;
+    if (!mounted) return false;
     Navigator.pop(context, true);
     return true;
   }
 
   @override
   Widget build(BuildContext context) {
+    // Back waits for a pick or a save to finish, so the picture it copies is
+    // never left behind by a form closed halfway.
+    return PopScope(canPop: !_busy, child: _buildScaffold(context));
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       key: appMenuScaffoldKey,
       endDrawer: buildAppMenuEndDrawer(),
