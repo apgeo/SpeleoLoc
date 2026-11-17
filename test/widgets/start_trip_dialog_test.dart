@@ -18,6 +18,7 @@ class _FakeReadiness implements TripReadinessService {
   _FakeReadiness(this.current);
 
   TripReadiness current;
+  bool failing = false;
   int reads = 0;
   int cameraRequests = 0;
   int detectionTurnOns = 0;
@@ -25,6 +26,7 @@ class _FakeReadiness implements TripReadinessService {
   @override
   Future<TripReadiness> read() async {
     reads++;
+    if (failing) throw StateError('database closed');
     return current;
   }
 
@@ -191,6 +193,20 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('start_trip_start')));
     await tester.pumpAndSettle();
 
+    expect(answers, ['Example Cave 2026/11/05']);
+  });
+
+  testWidgets('a card that cannot be read steps aside, and Start still '
+      'starts', (tester) async {
+    final answers = await open(
+      tester,
+      _FakeReadiness(_allReady)..failing = true,
+    );
+
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byKey(const ValueKey('trip_ready_user')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('start_trip_start')));
+    await tester.pumpAndSettle();
     expect(answers, ['Example Cave 2026/11/05']);
   });
 

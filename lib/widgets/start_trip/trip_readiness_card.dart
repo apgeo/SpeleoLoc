@@ -13,6 +13,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/start_trip/last_sync_text.dart';
+import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/start_trip/readiness_line.dart';
 
 /// The checks a caver would otherwise make from memory before going down:
@@ -34,6 +35,7 @@ class _TripReadinessCardState extends ConsumerState<TripReadinessCard>
   static final _log = AppLogger.of('TripReadinessCard');
 
   TripReadiness? _readiness;
+  bool _unreadable = false;
 
   @override
   void initState() {
@@ -60,13 +62,20 @@ class _TripReadinessCardState extends ConsumerState<TripReadinessCard>
       final readiness = await ref.read(tripReadinessServiceProvider).read();
       if (mounted) setState(() => _readiness = readiness);
     } catch (e, st) {
-      // The card is advice; failing to read it must not cost the trip.
+      // The card is advice; failing to read it must not cost the trip, so
+      // it steps aside and leaves the title and Start.
       _log.warning('could not read trip readiness', e, st);
+      if (mounted) setState(() => _unreadable = true);
     }
   }
 
   Future<void> _fixThen(Future<void> Function() fix) async {
-    await fix();
+    try {
+      await fix();
+    } catch (e, st) {
+      _log.warning('a readiness fix failed', e, st);
+      SnackBarService.showError(e);
+    }
     if (mounted) await _load();
   }
 
@@ -82,6 +91,7 @@ class _TripReadinessCardState extends ConsumerState<TripReadinessCard>
   @override
   Widget build(BuildContext context) {
     final r = _readiness;
+    if (r == null && _unreadable) return const SizedBox.shrink();
     if (r == null) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 12),
