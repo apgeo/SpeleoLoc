@@ -35,13 +35,17 @@ void main() {
     await db.close();
   });
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(
+    WidgetTester tester, {
+    Future<void> Function()? seed,
+  }) async {
     await tester.runAsync(() async {
       await setAutoToursDisabled(true);
       caveUuid = await container.read(caveRepositoryProvider).addCave('Cave');
       await container
           .read(cavePlaceRepositoryProvider)
           .addCavePlace(caveUuid, 'Place');
+      await seed?.call();
     });
     final error = await LayoutHarness.renderAndCatch(
       tester,
@@ -102,5 +106,24 @@ void main() {
     );
     await unmount(tester);
     handle.dispose();
+  });
+
+  testWidgets('the trips button counts the trip recording now, so it can be '
+      'reached while the first trip is still open', (tester) async {
+    await open(
+      tester,
+      seed: () async {
+        final service = container.read(caveTripServiceProvider);
+        final ended = await service.startTrip(caveUuid, 'Ended');
+        await service.stopTrip(ended);
+        await service.startTrip(caveUuid, 'Now');
+      },
+    );
+
+    expect(
+      find.textContaining('${LocServ.inst.t('trip_history')} (2)'),
+      findsOneWidget,
+    );
+    await unmount(tester);
   });
 }
