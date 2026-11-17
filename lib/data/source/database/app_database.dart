@@ -106,6 +106,15 @@ class AppDatabase extends _$AppDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
     beforeOpen: (details) async {
+      final stamped = details.versionBefore;
+      if (stamped != null && !details.hadUpgrade) {
+        await upgradeSchema(
+          this,
+          createMigrator(),
+          from: stamped,
+          to: details.versionNow,
+        );
+      }
       await customStatement('PRAGMA foreign_keys = ON');
       await normalizeLegacyTimestamps(this);
       if (details.hadUpgrade) {
