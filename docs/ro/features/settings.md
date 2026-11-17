@@ -30,7 +30,7 @@ Lista este grupată sub titluri, în ordinea în care aveți nevoie de ele:
 | Intrare | Ce cuprinde |
 |---|---|
 | **Detectare beaconuri** | Detectare automată a locurilor prin beaconuri BLE, praguri, diagnostic |
-| **Jurnalul turei** | Dacă modificarea punctelor unei ture îi rescrie jurnalul |
+| **Jurnalul turei** | Dacă modificarea punctelor unei ture îi rescrie jurnalul; șabloane de raport |
 
 **Schimb de date**
 
@@ -129,6 +129,10 @@ dezactivat implicit.
 Scanările și detectările de beaconuri din timpul unei ture în
 desfășurare nu sunt afectate. Vedeți
 [Ture → Când se modifică punctele](trips.md#when-the-points-change).
+
+Sub comutator, **Administrare șabloane** deschide șabloanele de raport,
+ca unul să poată fi adăugat înainte de tură, nu la cabană. Vedeți
+[Rapoarte de tură](trip-reports.md#reaching-the-template-screen).
 
 <a id="image-compression"></a>
 

@@ -231,6 +231,11 @@ Tururi de ghidare automate**.
 4. **Încercați o scanare la suprafață**, ca să știți că permisiunea
    camerei și etichetele QR funcționează înainte de a sta în întuneric.
    Vedeți [Coduri QR](features/qr-codes.md).
+5. **Citiți dialogul de începere a turei.** Când începeți o tură, el
+   arată sub ce nume se înregistrează tura, permisiunea camerei,
+   detectarea beaconurilor, un șablon de raport și ultima sincronizare,
+   fiecare cu o remediere dintr-o apăsare. Vedeți
+   [Desfășurarea unei ture](workflows/running-a-trip.md#step-1--start-the-trip).
 
 ## Modul de depanare
 

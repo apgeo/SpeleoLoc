@@ -50,6 +50,12 @@ class ConfigKey {
   /// trigger one on every run.
   static const String ftpUploadedFutureChanges = 'ftp_uploaded_future_changes';
 
+  /// Milliseconds of the last FTP sync that finished without an error,
+  /// whether or not it moved anything: what a caver checks before going
+  /// down is whether the data on the phone is current, and a run that found
+  /// nothing to transfer answers that as well as one that did. Device-local.
+  static const String ftpLastSyncedAt = 'ftp_last_synced_at';
+
   // SilexGIS server sync. Its own keys, deliberately not a new member of the
   // FTP protocol enum: an older build reading a profile whose protocol it does
   // not recognise falls back to plain FTP, and would try to speak FTP to an

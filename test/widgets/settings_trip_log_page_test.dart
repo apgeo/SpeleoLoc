@@ -6,6 +6,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/settings_trip_log_page.dart';
 import 'package:speleoloc/services/service_locator.dart';
+import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 import '../support/device_profiles.dart';
@@ -63,5 +64,30 @@ void main() {
       find.text(LocServ.inst.t('trip_log_regenerate_on_edit_on')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('links to the report templates, so one can be added before '
+      'a trip', (tester) async {
+    LayoutHarness.applyProfile(tester, deviceProfiles.first);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: const SettingsTripLogPage(),
+          onGenerateRoute: (settings) => MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => Text('route ${settings.name}'),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final link = find.byKey(const ValueKey('trip_log_templates'));
+    await tester.scrollUntilVisible(link, 100);
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+
+    expect(find.text('route $tripReportTemplatesRoute'), findsOneWidget);
   });
 }

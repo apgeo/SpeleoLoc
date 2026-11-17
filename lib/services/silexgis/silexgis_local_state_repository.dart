@@ -72,6 +72,19 @@ class SilexgisLocalStateRepository {
     );
   }
 
+  /// When this device last stored a page from any club server, or null when
+  /// it never read one.
+  Future<DateTime?> latestSetSyncAt() async {
+    final latest = _db.silexgisSyncState.lastSyncedAt.max();
+    final row = await (_db.selectOnly(
+      _db.silexgisSyncState,
+    )..addColumns([latest])).getSingle();
+    final ms = row.read(latest);
+    return ms == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+  }
+
   /// Records the position a page handed back. Called once per page, so a lost
   /// connection costs the page in flight rather than the whole sync.
   ///

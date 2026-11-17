@@ -33,6 +33,7 @@ import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/start_trip/start_trip_dialog.dart';
 import 'package:speleoloc/utils/build_config.dart';
 
 class CavePlacesListPage extends ConsumerStatefulWidget {
@@ -322,41 +323,17 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
       defaultTitle,
       existingTitles,
     );
-    final controller = TextEditingController(text: suggestedTitle);
     if (!mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('trip_name_dialog_title')),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: LocServ.inst.t('trip_title_hint'),
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(LocServ.inst.t('ok')),
-          ),
-        ],
-      ),
+    final title = await showStartTripDialog(
+      context,
+      caveTitle: _cave?.title ?? '',
+      suggestedTitle: suggestedTitle,
     );
-    final enteredTitle = controller.text.trim();
-    controller.dispose();
-    if (confirmed == true && mounted) {
+    if (title != null && mounted) {
       try {
         await ref
             .read(caveTripServiceProvider)
-            .startTrip(
-              widget.caveUuid,
-              enteredTitle.isNotEmpty ? enteredTitle : suggestedTitle,
-            );
+            .startTrip(widget.caveUuid, title);
       } on ValidationException {
         SnackBarService.showWarning(LocServ.inst.t('trip_start_other_running'));
         return;

@@ -59,9 +59,16 @@ roșu de oprire.
   rezistent la apă, dacă luați unul. Pozele pot fi transformate ulterior
   în puncte de tură, la momentele în care au fost făcute, iar un ceas
   greșit le pune în locul greșit pe traseu.
-- Dacă vreți raportul chiar în aceeași seară, adăugați întâi un șablon
-  (vedeți [Exportarea unui raport](#step-6--export-a-report)); ecranul
-  cu șabloane se poate deschide doar din fluxul de export.
+- Dacă vreți raportul chiar în aceeași seară, adăugați întâi un șablon,
+  din **Setări → Jurnalul turei → Administrare șabloane** (vedeți
+  [Exportarea unui raport](#step-6--export-a-report)).
+
+Dialogul de începere a turei verifică pentru dumneavoastră cea mai mare
+parte din acestea: sub ce nume se înregistrează tura, permisiunea
+camerei, detectarea beaconurilor, un șablon de raport și când s-a
+sincronizat ultima dată telefonul. Vedeți Pasul 1.
+
+<a id="step-1--start-the-trip"></a>
 
 ## Pasul 1 — Începeți tura
 
@@ -72,14 +79,39 @@ Din peșteră:
 2. Deschideți meniul **⋮** și alegeți **Începe tura** (pictograma verde
    de redare). Dacă opțiunea lipsește, o tură este deja în desfășurare
    undeva — opriți-o mai întâi.
-3. Se deschide dialogul **Începe o tură nouă**, cu **Titlul turei** deja
+3. Se deschide dialogul **Începe tura în** *peșteră*, cu **Titlul turei** deja
    completat: numele peșterii și data de azi, de exemplu
    `Grotte de X 2026/04/22`. Dacă o tură din acea peșteră are deja exact
    acel titlu, aplicația adaugă un contor — ` [2]`, apoi ` [3]` — așa
    încât două ture din aceeași zi nu se ciocnesc niciodată. Înlocuiți
    titlul cu unul mai util dacă doriți; dacă goliți câmpul, rămâne
    sugestia.
-4. Confirmați. Tura începe și aplicația deschide ecranul
+4. Sub titlu, cinci rânduri arată dacă sunteți gata de coborâre. Fiecare
+   își arată starea printr-o pictogramă și în cuvinte — o bifă când e în
+   regulă, un semn roșu când trebuie verificat — și, unde se poate face
+   ceva, un buton pentru asta. Apăsarea rândului face același lucru.
+   - **Înregistrezi ca:** *utilizator*, cu **Schimbă**, care deschide
+     **Setări → Utilizatori**. *Niciun utilizator ales* înseamnă că tura
+     s-ar înregistra pe numele nimănui anume.
+   - **Camera e permisă**, sau **Camera nu e permisă** cu
+     **Permite acum**, care cere permisiunea pe loc. Dacă telefonul nu
+     mai întreabă, butonul devine **Deschide setări** și deschide setările
+     de sistem ale aplicației.
+   - **Detectarea beaconurilor rulează**; **Detectarea beaconurilor e
+     oprită**, cu **Pornește**; sau **Detectarea beaconurilor e pornită,
+     dar nu rulează**, cu **Setări**, care deschide setările detectării.
+     Versiunile fără beaconuri nu afișează acest rând.
+   - **Șablon de raport pregătit**, sau **Niciun șablon de raport** cu
+     **Adaugă**, care deschide lista de șabloane.
+   - **Ultima sincronizare:** *azi, 08:14*, *ieri, 18:02* sau o dată, ori
+     **Nicio sincronizare încă**, cu **Sincronizează**: pornește
+     sincronizarea FTP/SFTP și îi arată progresul, sau deschide setările
+     FTP/SFTP când niciun server nu e configurat încă. O sincronizare mai
+     veche de o săptămână e marcată pentru verificare.
+
+   Când reveniți după o remediere, rândurile sunt citite din nou. Niciunul
+   nu vă oprește: **Începe tura** pornește întotdeauna tura.
+5. Apăsați **Începe tura**. Tura începe și aplicația deschide ecranul
    **Ture trecute / active** al peșterii, unde tura în desfășurare apare
    ca un card verde. De acum înainte apare și ca un card la baza
    meniului **⋮** al aplicației, pe fiecare ecran.
@@ -92,7 +124,7 @@ Același buton **Începe tura** se află în partea de sus a ecranului
 Puteți face totul fără să deschideți vreun meniu. Scanați codul QR al
 unui loc marcat ca intrare în peșteră și, dacă nu rulează nicio tură,
 aplicația întreabă *„Ai scanat o intrare în peșteră. Vrei să începi o
-tură nouă?”*, apoi afișează același dialog de titlu.
+tură nouă?”*, apoi afișează același dialog de începere a turei.
 
 Dacă o tură este deja în desfășurare pentru o **altă** peșteră,
 aplicația numește acea peșteră și întreabă dacă îi opriți tura;
@@ -303,9 +335,9 @@ generat, un punct nou lasă jurnalul așa cum l-ați scris și îl marchează
    - Dacă nu aveți încă niciun șablon, aplicația spune *„Nu există
      șabloane. Adăugați un șablon mai întâi.”* și oferă
      **Administrare șabloane**. Același buton se află sub lista de
-     șabloane. Aceasta este singura cale către ecranul cu șabloane —
-     nimic din **Pagina principală**, **Setări** sau meniul aplicației
-     nu îl deschide.
+     șabloane. Ecranul cu șabloane se deschide și din **Setări →
+     Jurnalul turei → Administrare șabloane**, și din **Adaugă** în
+     dialogul de începere a turei.
    - Dacă jurnalul turei este gol, exportul este refuzat cu *„Nu există
      jurnal de excursie de exportat”*. Deschideți întâi **Jurnal**.
 3. Alegeți unde salvați fișierul. Raportul este șablonul cu textul

@@ -999,6 +999,7 @@ class FtpSyncController extends ChangeNotifier {
           );
           return;
         }
+        await _markSynced();
         final warning = _runWarning(skipped, notices);
         _emit(
           (s) => s.copyWith(
@@ -1177,6 +1178,7 @@ class FtpSyncController extends ChangeNotifier {
         );
         return;
       }
+      await _markSynced();
       final warning = _runWarning(skipped, notices);
       _emit(
         (s) => s.copyWith(
@@ -1490,6 +1492,11 @@ class FtpSyncController extends ChangeNotifier {
     map[profileUuid] = timestampMs;
     await _writeConfig(ConfigKey.ftpLastUploadAt, _encodeUploadMap(map));
   }
+
+  Future<void> _markSynced() => _writeConfig(
+    ConfigKey.ftpLastSyncedAt,
+    DateTime.now().millisecondsSinceEpoch.toString(),
+  );
 
   /// Tiny "uuid=ts\n" encoding to avoid pulling in dart:convert just for
   /// this helper (matches the seen-archives newline-separated convention).

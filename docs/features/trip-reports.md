@@ -136,14 +136,15 @@ No sample template ships with the app.
 
 ### Reaching the template screen
 
-Open a trip, tap **Export report**, then **Manage templates** in the
-template dialog. **This is the only way in** — there is no entry for
-templates from the Home screen or from Settings.
+Three ways lead to it:
 
-The first time you do this you will have no templates at all, so
-instead of a picker you get **No templates available. Add a template
-first.** with a **Manage templates** button next to **Cancel**. That
-button is the intended route.
+- **Settings → Trip log → Manage templates** — the one to use before a
+  trip, when no trip exists yet.
+- **Add** on the start-trip dialog's *No report template* line.
+- From a trip: **Export report**, then **Manage templates** in the
+  template dialog. The first time you will have no templates at all, so
+  instead of a picker you get **No templates available. Add a template
+  first.** with a **Manage templates** button next to **Cancel**.
 
 The screen is titled **Document Templates**. Each row shows the
 template's name, its format and its file size, for example

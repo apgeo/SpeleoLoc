@@ -27,7 +27,7 @@ them: what you use in the field first, the data tools last.
 | Entry | What it covers |
 |---|---|
 | **Beacon detection** | Automatic place detection via BLE beacons, thresholds, diagnostics |
-| **Trip log** | Whether editing a trip's points rewrites its log |
+| **Trip log** | Whether editing a trip's points rewrites its log; report templates |
 
 **Data exchange**
 
@@ -119,6 +119,10 @@ One switch, **Regenerate the log when points change**, off by default.
 
 Scans and beacon detections during a running trip are not affected. See
 [Trips → When the points change](trips.md#when-the-points-change).
+
+Below the switch, **Manage templates** opens the report templates, so
+one can be added before a trip rather than at the hut. See
+[Trip reports](trip-reports.md#reaching-the-template-screen).
 
 ## Image compression
 
