@@ -18,7 +18,9 @@ import 'package:speleoloc/services/sync/sync_tombstone_applier.dart';
 /// - a new record whose unique key a different local record already holds,
 ///   or an edit that would give a record such a key, is held for a person to
 ///   decide, and every incoming row that hangs on a held new record waits
-///   with it.
+///   with it. Edits that only trade keys among records here — a rename
+///   chain, a swap — are not collisions: the incoming rows taken together
+///   are consistent, and are written so.
 ///
 /// Every write states its own conflict clause. The schema's UNIQUE
 /// constraints say ON CONFLICT ROLLBACK, which would end the whole import
@@ -85,7 +87,18 @@ class SyncRowMerger {
       (here ? edits : additions).add(raw);
     }
 
-    for (final raw in [...edits, ...additions]) {
+    // Edits whose key another record here still holds: written once the
+    // other edits have run, which may free the key.
+    final crossed = <_CrossedEdit>[];
+    Future<void> settleCrossed() async {
+      if (crossed.isEmpty) return;
+      final (written, failed) = await _settleCrossed(name, table, crossed);
+      updated += written;
+      skipped += failed;
+    }
+
+    for (final (i, raw) in [...edits, ...additions].indexed) {
+      if (i == edits.length) await settleCrossed();
       final row = Map<String, dynamic>.of(raw);
       // A reference to a record merged into another means that record now.
       if (_state.mergedInto.isNotEmpty) {
@@ -178,7 +191,7 @@ class SyncRowMerger {
             skipped++;
             continue;
           }
-          _hold(name, uuid, row, group: uuid, collidesWith: clash.$1);
+          crossed.add(_CrossedEdit(uuid, row, values, clash.$1));
           continue;
         }
         if (await _update(table, uuid, values)) {
@@ -239,6 +252,7 @@ class SyncRowMerger {
         _state.warnings.add('could not insert $name $uuid: $e');
       }
     }
+    if (additions.isEmpty) await settleCrossed();
 
     return UpsertCounters(
       inserted: inserted,
@@ -323,23 +337,119 @@ class SyncRowMerger {
     if (blocks) _state.blocking[uuid] = group;
   }
 
+  /// Writes the edits in [crossed], each of which would take a key another
+  /// record here holds, as far as the incoming rows as a whole allow:
+  /// - an edit whose key an earlier one freed (a chain of renames) is
+  ///   written once the others have run;
+  /// - edits that trade keys among themselves (a swap, or a longer cycle)
+  ///   are written together, each first moved off its key, since SQLite
+  ///   checks a key row by row and no order writes them one at a time.
+  ///
+  /// What still clashes with a record outside them is held. Returns how many
+  /// were written and how many the database refused.
+  Future<(int, int)> _settleCrossed<D>(
+    String name,
+    TableInfo<Table, D> table,
+    List<_CrossedEdit> crossed,
+  ) async {
+    var written = 0;
+    var failed = 0;
+    var progress = true;
+    while (progress) {
+      progress = false;
+      for (final edit in [...crossed]) {
+        final clash = await _schema.findCollision(name, edit.values, edit.uuid);
+        if (clash != null) {
+          edit.collidesWith = clash.$1;
+          continue;
+        }
+        crossed.remove(edit);
+        progress = true;
+        if (await _update(table, edit.uuid, edit.values)) {
+          written++;
+        } else {
+          failed++;
+        }
+      }
+    }
+
+    // Narrowed down to the edits whose keys only the others of them hold.
+    final trading = [...crossed];
+    var narrowed = true;
+    while (narrowed && trading.isNotEmpty) {
+      narrowed = false;
+      final among = <Uuid>{for (final e in trading) e.uuid};
+      for (final edit in [...trading]) {
+        final outside = await _schema.findCollision(
+          name,
+          edit.values,
+          edit.uuid,
+          ignore: among,
+        );
+        if (outside != null) {
+          trading.remove(edit);
+          narrowed = true;
+        }
+      }
+    }
+    if (trading.isNotEmpty && await _writeTogether(name, table, trading)) {
+      written += trading.length;
+      crossed.removeWhere(trading.contains);
+    }
+
+    for (final edit in crossed) {
+      _hold(
+        name,
+        edit.uuid,
+        edit.row,
+        group: edit.uuid,
+        collidesWith: edit.collidesWith,
+      );
+    }
+    return (written, failed);
+  }
+
+  /// Writes [edits] as one step: every row is first moved off its unique
+  /// keys, then given its incoming values. In a savepoint, so that should
+  /// the database refuse any of them — two incoming rows claiming the same
+  /// key — every row is back as it was. Returns whether they were written.
+  Future<bool> _writeTogether<D>(
+    String name,
+    TableInfo<Table, D> table,
+    List<_CrossedEdit> edits,
+  ) async {
+    final parking = <Uuid, Map<String, Object?>>{};
+    for (final edit in edits) {
+      final values = _schema.parkingOf(name, edit.uuid);
+      if (values == null) return false;
+      parking[edit.uuid] = values;
+    }
+    try {
+      await _db.transaction(() async {
+        for (final edit in edits) {
+          await _write(table, edit.uuid, parking[edit.uuid]!);
+        }
+        for (final edit in edits) {
+          await _write(table, edit.uuid, edit.values);
+        }
+      });
+      return true;
+    } on Exception catch (e) {
+      _state.warnings.add(
+        'could not write $name ${edits.map((e) => e.uuid).join(', ')} '
+        'together: $e',
+      );
+      return false;
+    }
+  }
+
   Future<bool> _update<D>(
     TableInfo<Table, D> table,
     Uuid uuid,
     Map<String, Object?> values,
   ) async {
-    final columns = values.keys.where((c) => c != 'uuid').toList();
     try {
-      await _db.customUpdate(
-        'UPDATE OR ABORT ${table.actualTableName} SET '
-        '${columns.map((c) => '$c = ?').join(', ')} WHERE uuid = ?',
-        variables: [
-          for (final c in columns) SyncSchema.variable(values[c]),
-          Variable<Uint8List>(uuid.bytes),
-        ],
-        updates: {table},
-        updateKind: UpdateKind.update,
-      );
+      await _write(table, uuid, values);
       return true;
     } on Exception catch (e) {
       _state.warnings.add(
@@ -347,6 +457,24 @@ class SyncRowMerger {
       );
       return false;
     }
+  }
+
+  Future<void> _write<D>(
+    TableInfo<Table, D> table,
+    Uuid uuid,
+    Map<String, Object?> values,
+  ) async {
+    final columns = values.keys.where((c) => c != 'uuid').toList();
+    await _db.customUpdate(
+      'UPDATE OR ABORT ${table.actualTableName} SET '
+      '${columns.map((c) => '$c = ?').join(', ')} WHERE uuid = ?',
+      variables: [
+        for (final c in columns) SyncSchema.variable(values[c]),
+        Variable<Uint8List>(uuid.bytes),
+      ],
+      updates: {table},
+      updateKind: UpdateKind.update,
+    );
   }
 
   Future<D?> _loadLocal<D>(TableInfo<Table, D> table, Uuid uuid) async {
@@ -384,6 +512,19 @@ class SyncRowMerger {
         _ => null,
       },
   };
+}
+
+/// An incoming edit, already chosen over the local version, whose unique key
+/// another record here held when it came up.
+class _CrossedEdit {
+  _CrossedEdit(this.uuid, this.row, this.values, this.collidesWith);
+
+  final Uuid uuid;
+  final Map<String, dynamic> row;
+  final Map<String, Object?> values;
+
+  /// The record holding the key at the last check.
+  Uuid collidesWith;
 }
 
 sealed class _Parents {
