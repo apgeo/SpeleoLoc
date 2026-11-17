@@ -92,10 +92,14 @@ class CaveDocumentImportService {
         : null;
 
     for (final file in files) {
+      // The copy in app storage until a row records it: a failure before
+      // then removes it, or nothing would ever point at it again.
+      String? unrecorded;
       try {
         // Always copy into app storage first; the user's original files are
         // never modified (compression happens on the stored copy only).
         var info = await DocumentationFileHelper.saveExternalFile(file);
+        unrecorded = info.absolutePath;
         final fileType = DocumentationFileHelper.detectFileType(
           info.relativePath,
         );
@@ -107,11 +111,13 @@ class CaveDocumentImportService {
             info,
             compressionSettings,
           );
+          unrecorded = info.absolutePath;
         }
 
         final key = '${info.fileSize}:${info.fileHash}';
         final duplicateOf = existingKeys[key];
         if (duplicateOf != null) {
+          unrecorded = null;
           await _deleteQuietly(info.absolutePath);
           outcome.skippedDuplicates++;
           outcome.files.add(
@@ -140,6 +146,7 @@ class CaveDocumentImportService {
           companion: companion,
           parentLink: link,
         );
+        unrecorded = null;
         await _changeLogger.logInsert('documentation_files', docUuid);
         existingKeys[key] = docUuid;
         outcome.imported++;
@@ -148,6 +155,7 @@ class CaveDocumentImportService {
         );
       } catch (e, st) {
         _log.warning('Failed to import ${file.path}', e, st);
+        if (unrecorded != null) await _deleteQuietly(unrecorded);
         outcome.failed++;
         outcome.files.add(
           CaveDocImportFileResult(sourcePath: file.path, failed: true),
@@ -164,7 +172,7 @@ class CaveDocumentImportService {
       final f = File(absolutePath);
       if (await f.exists()) await f.delete();
     } catch (e, st) {
-      _log.warning('Could not remove duplicate copy $absolutePath', e, st);
+      _log.warning('Could not remove the stored copy $absolutePath', e, st);
     }
   }
 
