@@ -18,6 +18,11 @@ class SyncTombstone {
     id: json['id']! as String,
     deletedAt: json['deletedAt']! as String,
   );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'deletedAt': deletedAt,
+  };
 }
 
 /// One page of a sync set's download.

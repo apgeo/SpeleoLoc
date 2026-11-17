@@ -618,10 +618,17 @@ CREATE TABLE IF NOT EXISTS silexgis_stream_cursor (
 -- Written in the page's own transaction, so a read cut short between the two
 -- pages still places the row when its cave arrives on a later run.
 --
--- `row_json` is the row as the download carried it; `position` is the order
--- the rows were read in. Emptied when a read reaches its end, since what is
--- still waiting then sits inside a cave this account may not read, and with
--- the cursor whenever the set is to be read from the beginning.
+-- It also holds the tombstones of rows inside a container that holds the
+-- caver's unsent work, waiting for the container's own tombstone or for the
+-- end of the read: the cursor is past them too, and one let go would leave its
+-- row here for good. Their `row_id` is the identifier behind `removed:`, so a
+-- row and its own tombstone can both wait.
+--
+-- `row_json` is the row, or the tombstone, as the download carried it;
+-- `position` is the order they were read in. Emptied when a read reaches its
+-- end, since a row still waiting then sits inside a cave this account may not
+-- read and every tombstone has been settled, and with the cursor whenever the
+-- set is to be read from the beginning.
 CREATE TABLE IF NOT EXISTS silexgis_deferred_row (
     profile_uuid  TEXT(36) NOT NULL,   -- the local server profile, not an account
     set_id        TEXT(36) NOT NULL,   -- the sync set on that installation
