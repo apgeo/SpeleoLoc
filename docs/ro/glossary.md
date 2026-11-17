@@ -255,6 +255,15 @@ produc puncte identice și niciuna nu adaugă vreunul cât timp tura este în
 pauză.
 Vedeți [Ture](features/trips.md).
 
+### Bandă de stare
+Linia din partea de sus a fiecărui ecran cât timp o tură este deschisă:
+**Se înregistrează** sau **În pauză**, de cât timp, câte puncte, un semn
+Bluetooth când detectarea beaconurilor este pornită și un buton
+**Pauză** / **Continuă**. Atingerea ei deschide tura. Fără tură deschisă,
+dar cu detectarea pornită, o linie mai subțire afișează **Detecție
+pornită**.
+Vedeți [Desfășurarea unei ture](workflows/running-a-trip.md).
+
 ### Jurnalul turei
 Relatarea în text a unei ture, regenerată din evenimentele înregistrate —
 începută, punct adăugat, repornită, încheiată. Se deschide cu **Jurnal** de

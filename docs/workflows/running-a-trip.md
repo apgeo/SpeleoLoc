@@ -30,10 +30,19 @@ one per cave. While a trip is running:
 - another cave's **Past / active trip(s)** screen still shows the
   running trip, even though it belongs to a different cave.
 
-To pick the trip up again from anywhere, open the **⋮** app menu (the
-drawer that slides in from the right edge) and scroll to the bottom.
-The trip card there carries **View trip**, **Pause** / **Resume trip**
-and, set apart at the right end, a red stop button.
+While a trip is open, a **status strip** sits at the top of every
+screen, above the screen's own title bar. It reads **Recording** — green,
+with a round dot — or **Paused** — amber, with a pause sign — followed by
+how long the trip has been recording and how many points it holds. A
+Bluetooth sign at its end means beacon detection is on. Tap the strip to
+open the trip; the large button at its right end is **Pause** /
+**Resume trip**. The strip stays for as long as the trip is open and
+cannot be hidden.
+
+The **⋮** app menu (the drawer that slides in from the right edge)
+carries the same controls at the bottom: its trip card has **View
+trip**, **Pause** / **Resume trip** and, set apart at the right end, a
+red stop button.
 
 ## Before you descend
 
@@ -124,16 +133,19 @@ but the link is kept and travels with sync and export. See
 
 ### Checking progress without leaving what you are doing
 
-Open the **⋮** app menu and look at the bottom card. It shows the trip
-title, the cave, how long you have been underground, the total number
-of points and the last five with the time each was recorded.
+Glance at the status strip at the top of the screen: it says whether
+the trip is recording, for how long, and how many points it holds. For
+more, open the **⋮** app menu and look at the bottom card. It shows the
+trip title, the cave, how long you have been underground, the total
+number of points and the last five with the time each was recorded.
 
 ### Pausing
 
-Press **Pause** — on the trip card, on the trip screen's button row, or
-on the **Past / active trip(s)** screen — to stop recording during a
-surface break or a side passage you do not want on the route. The card
-and the summary chip turn orange and read **Trip paused**. **Resume
+Press **Pause** — on the status strip, on the trip card, on the trip
+screen's button row, or on the **Past / active trip(s)** screen — to
+stop recording during a surface break or a side passage you do not want
+on the route. The strip turns amber and reads **Paused**; the card and
+the summary chip turn orange and read **Trip paused**. **Resume
 trip** starts recording again. Scans and beacon detections during a
 pause answer *"Trip paused — point not recorded"*, with a **Resume
 trip** button on the message, so a forgotten pause shows at the next

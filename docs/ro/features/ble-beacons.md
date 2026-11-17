@@ -153,6 +153,12 @@ același comutator cu cel din Setări și cele două arată mereu la fel, așa
 că puteți opri detectarea cât lucrați într-un punct, sau o puteți rearma,
 fără să părăsiți ecranul pe care sunteți.
 
+Cât timp detectarea este pornită și nicio tură nu este deschisă, o linie
+subțire **Detecție pornită** stă în partea de sus a fiecărui ecran, ca să
+vedeți că scanează fără să deschideți meniul lateral; atingeți-o ca să
+deschideți aceste setări. În timpul unei ture, locul ei îl ia banda de
+stare a turei, care arată în schimb un semn Bluetooth.
+
 ### Opțiuni
 
 Cursoarele și comutatoarele de sub comutatorul principal sunt inactive

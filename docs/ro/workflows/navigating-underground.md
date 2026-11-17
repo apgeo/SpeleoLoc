@@ -123,7 +123,10 @@ galeriile unde este incomod să ajungeți cu telefonul la etichetă.
 O porniți din **Setări → Detectare beaconuri → Detectează beaconurile
 automat** sau cu comutatorul **Detectare beaconuri** din josul meniului
 ⋮, care este același comutator și poate fi acționat fără să părăsiți
-ecranul pe care sunteți. Este oprită până când o porniți.
+ecranul pe care sunteți. Este oprită până când o porniți. Cât timp
+este pornită, o linie din partea de sus a fiecărui ecran afișează
+**Detecție pornită** — sau, în timpul unei ture, un semn Bluetooth pe
+banda de stare a turei.
 
 Intrarea în rază vă dă atunci:
 

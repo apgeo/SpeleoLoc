@@ -144,6 +144,11 @@ the same switch as the one in Settings and the two always agree, so you
 can silence detection while you work at one spot, or re-arm it, without
 leaving the screen you are on.
 
+While detection is on and no trip is open, a slim **Detection on** line
+sits at the top of every screen, so you can tell it is scanning without
+opening the drawer; tap it to open these settings. During a trip the
+trip's status strip takes its place and shows a Bluetooth sign instead.
+
 ### Options
 
 The sliders and switches below the master switch are greyed out until

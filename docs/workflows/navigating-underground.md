@@ -113,7 +113,9 @@ phone onto the label is awkward.
 Turn it on in **Settings → Beacon detection → Detect beacons
 automatically**, or with the **Beacon detection** switch at the bottom
 of the ⋮ menu, which is the same switch and can be flicked without
-leaving the screen you are on. It is off until you turn it on.
+leaving the screen you are on. It is off until you turn it on. While it
+is on, a line at the top of every screen says **Detection on** — or,
+during a trip, a Bluetooth sign on the trip's status strip.
 
 Walking into range then gives you:
 
