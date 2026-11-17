@@ -1948,5 +1948,6 @@
   "csv_file_unreadable": "Could not read the CSV file.",
   "map_load_failed": "Could not load the map.",
   "map_point_save_failed": "Could not save the point on the map.",
-  "model_file_unreadable": "The model file could not be read."
+  "model_file_unreadable": "The model file could not be read.",
+  "bulk_delete_failed": "Could not delete the selected items."
 }
