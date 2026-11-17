@@ -746,6 +746,11 @@ as you left it and is not sent again — a turned-down new cave stays a local
 draft. With nothing left, the page says **Nothing waits for your
 decision.**
 
+While a sync runs, the buttons are greyed out and the page says *Available
+when the sync finishes*: the run settles these items with the server's
+answers, and a choice made halfway would be undone by them. The page shows
+what the run settled once it ends.
+
 ## Forget
 
 **Forget** on the server card asks first:

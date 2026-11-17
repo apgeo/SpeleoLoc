@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,13 +26,14 @@ void main() {
     WidgetTester tester, {
     Map<String, Object?>? current,
     bool deletedOnServer = false,
+    InMemoryRefreshTokenStore? tokens,
   }) async {
     container = ProviderContainer(
       overrides: <Override>[
         appDatabaseProvider.overrideWithValue(db),
         // The real one reaches for the platform keystore, which no test has.
         silexgisTokenStoreProvider.overrideWithValue(
-          InMemoryRefreshTokenStore(),
+          tokens ?? InMemoryRefreshTokenStore(),
         ),
       ],
     );
@@ -157,6 +160,37 @@ void main() {
     expect(await tester.runAsync(stillToDecide), isFalse);
   });
 
+  testWidgets('while a sync runs, nothing can be decided', (tester) async {
+    // A choice landing between a run's upload and its answers would be
+    // undone by them, or undo them.
+    final tokens = _HeldTokenStore();
+    await tokens.write('p-1', 'refresh-token');
+    await pump(tester, tokens: tokens);
+    final release = tokens.hold = Completer<void>();
+    final controller = container.read(silexgisSyncControllerProvider);
+    final run = controller.syncDefault();
+    for (var i = 0; i < 40 && !controller.isRunning; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump();
+    }
+    expect(controller.isRunning, isTrue);
+
+    final reread = find.ancestor(
+      of: find.text('silexgis_decision_reread'),
+      matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+    );
+    expect(tester.widget<ButtonStyleButton>(reread).onPressed, isNull);
+    expect(find.text('silexgis_available_after_sync'), findsOneWidget);
+
+    release.complete();
+    await tester.runAsync(() => run);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ButtonStyleButton>(reread).onPressed, isNotNull);
+    expect(find.text('silexgis_available_after_sync'), findsNothing);
+  });
+
   group('a cave deleted on the server', () {
     Future<void> confirm(WidgetTester tester, String action) async {
       await tester.tap(
@@ -205,4 +239,16 @@ void main() {
       expect(find.text('silexgis_review_none'), findsOneWidget);
     });
   });
+}
+
+/// A keystore that holds every read until [hold] completes, so a run stays in
+/// progress for as long as a test needs.
+class _HeldTokenStore extends InMemoryRefreshTokenStore {
+  Completer<void>? hold;
+
+  @override
+  Future<String?> read(String profileUuid) async {
+    await hold?.future;
+    return super.read(profileUuid);
+  }
 }

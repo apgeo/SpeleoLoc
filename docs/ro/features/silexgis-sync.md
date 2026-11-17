@@ -813,6 +813,12 @@ rămâne pe telefon așa cum l-ați lăsat și nu este trimis din nou — o peș
 nouă respinsă rămâne o ciornă locală. Când nu mai rămâne nimic, pagina scrie
 **Nimic nu așteaptă decizia ta.**
 
+Cât timp rulează o sincronizare, butoanele sunt inactive și pagina scrie
+*Disponibil după ce se termină sincronizarea*: rularea rezolvă aceste
+elemente cu răspunsurile serverului, iar o alegere făcută la jumătate ar fi
+anulată de ele. Pagina arată ce a rezolvat rularea după ce aceasta se
+termină.
+
 ## Uită
 
 **Uită** de pe cardul serverului întreabă mai întâi:
