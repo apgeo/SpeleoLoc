@@ -391,7 +391,7 @@ So before importing an archive that would delete records on this device,
 the run stops with **Waiting for your answer**. The **Progress** tab shows
 **Delete records on this device?**, the archive's name and what it would
 do — how many records it deletes, adds and changes — and the sync card in
-the app menu reads *N record(s) would be deleted — tap to decide*.
+the app menu reads *N records would be deleted — tap to decide*.
 Nothing from that archive has been imported yet.
 
 - **Delete and import** imports the archive with its deletions, and the

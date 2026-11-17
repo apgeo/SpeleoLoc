@@ -18,6 +18,8 @@ const _allowlist = {'greeting'};
 void main() {
   test('every literal t(<key>) exists in every locale file', () {
     final keyPattern = RegExp(r"\.t\(\s*'([a-z0-9_]+)'");
+    // A plural lookup needs at least its fallback form in every language.
+    final pluralPattern = RegExp(r"\.plural\(\s*'([a-z0-9_]+)'");
     final usedKeys = <String, String>{}; // key → first file using it
 
     for (final entity in Directory('lib').listSync(recursive: true)) {
@@ -25,6 +27,9 @@ void main() {
       final source = entity.readAsStringSync();
       for (final match in keyPattern.allMatches(source)) {
         usedKeys.putIfAbsent(match.group(1)!, () => entity.path);
+      }
+      for (final match in pluralPattern.allMatches(source)) {
+        usedKeys.putIfAbsent('${match.group(1)!}_other', () => entity.path);
       }
     }
     usedKeys.removeWhere((k, _) => _allowlist.contains(k));
@@ -76,20 +81,47 @@ void main() {
     List<String> placeholders(Object? text) =>
         (placeholder.allMatches('$text').map((m) => m[0]!).toList()..sort());
 
+    // Languages differ in which plural forms they have: Romanian has a
+    // `few` that English lacks. A form like that may be in one bundle only,
+    // as long as both have the `other` it falls back to.
+    final pluralForm = RegExp(r'^(.+)_(zero|two|few|many)$');
+    bool isOwnPluralForm(String key) {
+      final base = pluralForm.firstMatch(key)?.group(1);
+      return base != null &&
+          en.containsKey('${base}_other') &&
+          ro.containsKey('${base}_other');
+    }
+
     expect(
-      en.keys.toSet().difference(ro.keys.toSet()),
+      en.keys
+          .toSet()
+          .difference(ro.keys.toSet())
+          .where((k) => !isOwnPluralForm(k)),
       isEmpty,
       reason: 'defined in en.json only',
     );
     expect(
-      ro.keys.toSet().difference(en.keys.toSet()),
+      ro.keys
+          .toSet()
+          .difference(en.keys.toSet())
+          .where((k) => !isOwnPluralForm(k)),
       isEmpty,
       reason: 'defined in ro.json only',
     );
+    // A language's own plural form has to fill in what the shared `other`
+    // form does.
+    String otherForm(String key) =>
+        '${pluralForm.firstMatch(key)!.group(1)}_other';
     final mismatched = [
       for (final key in en.keys)
         if (ro.containsKey(key) &&
             placeholders(en[key]).join() != placeholders(ro[key]).join())
+          key,
+      for (final key in ro.keys)
+        if (!en.containsKey(key) &&
+            isOwnPluralForm(key) &&
+            placeholders(ro[key]).join() !=
+                placeholders(en[otherForm(key)]).join())
           key,
     ];
     expect(mismatched, isEmpty, reason: 'placeholders differ between locales');

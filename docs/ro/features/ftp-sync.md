@@ -410,7 +410,7 @@ acest dispozitiv, rularea se oprește cu **Se așteaptă răspunsul
 dumneavoastră**. Fila **Progres** arată **Ștergeți înregistrări de pe
 acest dispozitiv?**, numele arhivei și ce ar face — câte înregistrări
 șterge, adaugă și modifică — iar cardul de sincronizare din meniul
-aplicației scrie *N înregistrare(i) ar fi șterse — atingeți pentru a
+aplicației scrie *N înregistrări ar fi șterse — atingeți pentru a
 decide*. Din acea arhivă nu s-a importat încă nimic.
 
 - **Șterge și importă** importă arhiva cu ștergerile ei, iar rularea
