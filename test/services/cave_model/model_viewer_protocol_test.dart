@@ -73,6 +73,19 @@ void main() {
       expect(trail.atLength, [0, 12.5, 42.5]);
     });
 
+    test(
+      'keeps a station the survey lacks as a gap, so indices still pair',
+      () {
+        final trail =
+            ModelViewerEvent.decode(
+                  '{"v":1,"type":"trailInfo","id":"t","lengthM":42.5,"gaps":0,'
+                  '"atLength":[0,null,42.5]}',
+                )
+                as ModelTrailInfo;
+        expect(trail.atLength, [0, null, 42.5]);
+      },
+    );
+
     test('drops what is not a message of this protocol', () {
       for (final text in [
         'not json',

@@ -97,7 +97,7 @@ final class _Replay extends _Mode {
 
   final List<String> stations;
   final List<String> labels;
-  final List<double> atLength;
+  final List<double?> atLength;
   final double length;
 }
 
@@ -684,7 +684,10 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   void _replayStep(int index) {
     final mode = _mode;
     if (mode is! _Replay || index >= mode.atLength.length) return;
-    _send(SetModelTrailProgress('trip', mode.atLength[index] / mode.length));
+    // A stop whose station the model lacks has nowhere to show.
+    final at = mode.atLength[index];
+    if (at == null) return;
+    _send(SetModelTrailProgress('trip', at / mode.length));
     _send(
       SetModelPerson(
         id: 'trip',
