@@ -101,6 +101,11 @@ legătură.
 fișiere, aceleași titluri, aceleași ancore, astfel încât o legătură se traduce
 schimbând prefixul căii. Se traduce doar textul.
 
+Singura excepție sunt ghidurile pentru dezvoltatori din `workflows/`
+(`android-emulator-and-ui-testing`, `local-test-archive`,
+`seeded-sync-profile`, `silexgis-test-instance`). Sunt pentru cei care
+construiesc aplicația, nu pentru speologi, și există doar în engleză.
+
 Paginile în română trebuie să folosească **exact formulările afișate de
 aplicație**, luate din fișierul de traduceri în română — speologul care citește
 pagina are interfața în română în fața lui, așa că o traducere inventată a
