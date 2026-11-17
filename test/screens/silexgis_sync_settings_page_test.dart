@@ -161,6 +161,41 @@ void main() {
     expect(find.text('silexgis_forget_body'), findsOneWidget);
   });
 
+  testWidgets('while Forget is removing the server, no sync can start', (
+    tester,
+  ) async {
+    final held = tokens = _HeldTokenStore();
+    await held.write('p-1', 'refresh-token');
+    await pump(
+      tester,
+      profile: const SilexgisProfile(
+        profileUuid: 'p-1',
+        displayName: 'Clubul Speo Example',
+        baseUrl: 'https://speo.example.org',
+        syncSetId: 'set-1',
+      ),
+    );
+    final release = held.holdDelete = Completer<void>();
+
+    await tester.tap(find.text('silexgis_forget'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'silexgis_forget_confirm'),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    await scrollToRun(tester);
+    final sync = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'silexgis_sync_now'),
+    );
+    expect(sync.onPressed, isNull);
+
+    release.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('silexgis_none_title'), findsOneWidget);
+  });
+
   group('editing the server', () {
     const signedIn = SilexgisProfile(
       profileUuid: 'p-1',
@@ -474,9 +509,18 @@ void main() {
 class _HeldTokenStore extends InMemoryRefreshTokenStore {
   Completer<void>? hold;
 
+  /// Holds every delete until completed.
+  Completer<void>? holdDelete;
+
   @override
   Future<String?> read(String profileUuid) async {
     await hold?.future;
     return super.read(profileUuid);
+  }
+
+  @override
+  Future<void> delete(String profileUuid) async {
+    await holdDelete?.future;
+    return super.delete(profileUuid);
   }
 }

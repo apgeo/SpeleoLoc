@@ -42,6 +42,10 @@ class _SilexgisSyncSettingsPageState
   SilexgisProfile? _profile;
   bool _loading = true;
 
+  /// Forget is removing the profile. A run started meanwhile would sign in
+  /// with what is being removed, so none is offered until it is done.
+  bool _forgetting = false;
+
   @override
   void initState() {
     super.initState();
@@ -95,7 +99,9 @@ class _SilexgisSyncSettingsPageState
                     profile: profile,
                     onEdit: running ? null : () => _editProfile(profile),
                     onSignIn: running ? null : () => _signIn(profile),
-                    onForget: running ? null : () => _forget(profile),
+                    onForget: running || _forgetting
+                        ? null
+                        : () => _forget(profile),
                   ),
                   const SizedBox(height: 12),
                   _SelectionCard(
@@ -126,8 +132,10 @@ class _SilexgisSyncSettingsPageState
                   _RunCard(
                     profile: profile,
                     progress: progress,
-                    onSync: () => _sync(),
-                    onFullRead: () => _sync(fromBeginning: true),
+                    onSync: _forgetting ? null : () => _sync(),
+                    onFullRead: _forgetting
+                        ? null
+                        : () => _sync(fromBeginning: true),
                   ),
                   if (progress.needsAttention) ...<Widget>[
                     const SizedBox(height: 12),
@@ -340,10 +348,15 @@ class _SilexgisSyncSettingsPageState
         ],
       ),
     );
-    if (confirmed != true) return;
-    await ref
-        .read(silexgisProfileRepositoryProvider)
-        .delete(profile.profileUuid);
+    if (confirmed != true || !mounted) return;
+    setState(() => _forgetting = true);
+    try {
+      await ref
+          .read(silexgisProfileRepositoryProvider)
+          .delete(profile.profileUuid);
+    } finally {
+      if (mounted) setState(() => _forgetting = false);
+    }
     await _reload();
   }
 }
@@ -497,8 +510,10 @@ class _RunCard extends StatelessWidget {
 
   final SilexgisProfile profile;
   final SilexgisSyncProgress progress;
-  final VoidCallback onSync;
-  final VoidCallback onFullRead;
+
+  /// Null while neither may start, which greys both buttons out.
+  final VoidCallback? onSync;
+  final VoidCallback? onFullRead;
 
   @override
   Widget build(BuildContext context) {
