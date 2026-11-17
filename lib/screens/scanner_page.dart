@@ -222,7 +222,15 @@ class _ScannerPageState extends State<ScannerPage>
     _handled = true;
     unawaited(_controller?.stop());
     widget.onScan(code);
-    if (mounted) Navigator.pop(context);
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    // A verdict can arrive after the handler opened something over the
+    // scanner; a pop would close that instead.
+    if (route == null || route.isCurrent) {
+      Navigator.pop(context);
+    } else if (route.isActive) {
+      Navigator.removeRoute(context, route);
+    }
   }
 
   void _onRetry() => setState(() => _retry = null);

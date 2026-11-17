@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -113,6 +115,36 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(scanned, ['a1']);
+    expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('a done verdict that comes back after another page opened '
+      'over the scanner closes the scanner, not that page', (tester) async {
+    final scanned = <String>[];
+    await openScanner(
+      tester,
+      onScan: scanned.add,
+      onCode: (scannerContext, _) async {
+        unawaited(
+          Navigator.push<void>(
+            scannerContext,
+            MaterialPageRoute(builder: (_) => const Text('over')),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        return const ScanVerdict.done();
+      },
+    );
+
+    detect(tester, 'a1');
+    await tester.pumpAndSettle();
+
+    expect(scanned, ['a1']);
+    expect(find.text('over'), findsOneWidget);
+    expect(find.byType(ScannerPage, skipOffstage: false), findsNothing);
+
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
     expect(find.text('open'), findsOneWidget);
   });
 
