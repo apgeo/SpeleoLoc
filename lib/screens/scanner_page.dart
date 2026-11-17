@@ -6,6 +6,7 @@ import 'package:speleoloc/screens/scanner/scan_logged_banner.dart';
 import 'package:speleoloc/screens/scanner/scan_retry_panel.dart';
 import 'package:speleoloc/screens/scanner/scan_verdict.dart';
 import 'package:speleoloc/screens/scanner/scanner_camera_failure.dart';
+import 'package:speleoloc/screens/scanner/scanner_torch_toggle.dart';
 import 'package:speleoloc/services/qr_scan_service.dart';
 import 'package:speleoloc/services/scanner_torch_memory.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -258,14 +259,6 @@ class _ScannerPageState extends State<ScannerPage>
     );
   }
 
-  Future<void> _toggleTorch(MobileScannerController controller) async {
-    final state = controller.value.torchState;
-    if (state == TorchState.unavailable) return;
-    final wantOn = state != TorchState.on;
-    await controller.toggleTorch();
-    await widget.torchMemory?.save(wantOn);
-  }
-
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
@@ -287,7 +280,9 @@ class _ScannerPageState extends State<ScannerPage>
                 controller: controller,
                 onPressed: controller == null
                     ? null
-                    : () => unawaited(_toggleTorch(controller)),
+                    : () => unawaited(
+                        toggleScannerTorch(controller, widget.torchMemory),
+                      ),
               ),
             ),
             KeyedSubtree(key: tourKeys['menu'], child: buildAppBarMenuButton()),
