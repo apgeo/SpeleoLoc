@@ -319,6 +319,7 @@
   "place_status_maps_none": "Not placed on any map",
   "place_status_maps_some": "Placed on {count} of {total} maps",
   "place_status_maps_all": "Placed on all {total} maps",
+  "place_status_maps_one": "Placed on its only map",
   "documentation": "Documents",
   "edit_raster_map": "Edit raster map",
   "delete_raster_map": "Delete raster map",

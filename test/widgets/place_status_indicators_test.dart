@@ -63,6 +63,15 @@ void main() {
       );
     });
 
+    testWidgets('a cave with a single map is not "all 1 maps"', (tester) async {
+      await show(
+        tester,
+        PlaceMapStatusChip(count: 1, totalMaps: 1, onTap: () {}),
+      );
+      expect(find.byIcon(Icons.where_to_vote), findsOneWidget);
+      expect(find.bySemanticsLabel(t('place_status_maps_one')), findsOneWidget);
+    });
+
     testWidgets('is a full-size touch target and reports taps', (tester) async {
       var taps = 0;
       await show(
