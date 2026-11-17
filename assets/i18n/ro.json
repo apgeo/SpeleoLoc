@@ -691,6 +691,7 @@
   "image_editor_tab_stickers": "Autocolante",
   "rich_text_placeholder": "Începeți să scrieți...",
   "new_photo": "Fă o fotografie",
+  "sound_playback_failed": "Această înregistrare nu poate fi redată.",
   "photo_default_title": "Fotografie {at}",
   "new_audio": "Audio nou",
   "new_audio_recording": "Înregistrare audio",
