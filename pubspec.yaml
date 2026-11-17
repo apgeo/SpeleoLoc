@@ -39,7 +39,7 @@ dependencies:
   vector_math: ^2.1.2
   photo_view: ^0.14.0
   # Pinned with a caret rather than `any` so a breaking pdfx release can't be
-  # silently pulled in by `pub upgrade` (see refactoring finding 1.3).
+  # silently pulled in by `pub upgrade`.
   pdfx: ^2.6.0
   restart_app: ^1.3.2
   crypto: ^3.0.2
@@ -49,12 +49,15 @@ dependencies:
   flutter_sound: ^9.17.8
   audio_waveforms: ^1.2.1
   package_info_plus: ^8.3.0
+  # Exact pin: product_tour.dart builds on its overlay types (TargetFocus,
+  # ContentAlign, ShapeLightFocus) and the tours were only checked on this
+  # release. Re-run the tours before moving it.
   tutorial_coach_mark: 1.3.3
   flutter_riverpod: ^2.6.1
   logging: ^1.2.0
   url_launcher: ^6.3.1
   uuid: ^4.5.3
-  # FTP sync (phase A+): ftpconnect for FTP/FTPS, dartssh2 for SFTP,
+  # FTP sync: ftpconnect for plain FTP, dartssh2 for SFTP,
   # flutter_secure_storage for per-profile passwords.
   ftpconnect: ^2.0.7
   dartssh2: ^2.12.0
@@ -76,7 +79,7 @@ dependencies:
   sentry_flutter: ^9.0.0
   flutter_localizations:
     sdk: flutter
-  # BLE beacon support (Beacon Lab / phase 0). Pinned to 0.6.8: 0.6.9 ships a
+  # BLE beacon support. Pinned to 0.6.8: 0.6.9 ships a
   # broken android/build.gradle (kotlin{} block without the kotlin-android
   # plugin applied) that fails the Android build. Re-check on newer releases.
   dchs_flutter_beacon: 0.6.8
