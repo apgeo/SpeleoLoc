@@ -482,6 +482,7 @@
   "sync_import_failed": "Import failed",
   "archive_decisions": "Needs a decision",
   "archive_decisions_none": "Nothing from other devices waits for your decision.",
+  "archive_decisions_load_failed": "The records waiting for your decision could not be read. Nothing was changed.",
   "archive_decisions_intro": "These records came from another device, and this one already has a different record with the same name. Everything else was merged. Each one waits here, with what is inside it, until you choose: merge it into yours, keep both under different names, or discard it.",
   "archive_decisions_waiting": "{count} records from other devices wait for your decision",
   "archive_decisions_waiting_desc": "Each has the name of a different record here. Everything else was merged.",

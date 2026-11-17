@@ -65,8 +65,12 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
     } on Exception catch (e) {
       SnackBarService.showError(e);
     } finally {
-      if (mounted) setState(() => _busy = false);
-      await _reload();
+      // The page may have closed while the choice was carried out; there is
+      // nothing left to show it on.
+      if (mounted) {
+        setState(() => _busy = false);
+        await _reload();
+      }
     }
   }
 

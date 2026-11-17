@@ -481,6 +481,7 @@
   "sync_import_failed": "Import eșuat",
   "archive_decisions": "Necesită o decizie",
   "archive_decisions_none": "Nimic de pe alte dispozitive nu așteaptă decizia ta.",
+  "archive_decisions_load_failed": "Înregistrările care așteaptă decizia ta nu au putut fi citite. Nu s-a schimbat nimic.",
   "archive_decisions_intro": "Aceste înregistrări au venit de pe alt dispozitiv, iar acesta are deja o altă înregistrare cu același nume. Restul a fost combinat. Fiecare așteaptă aici, cu tot ce conține, până alegi: o unești cu a ta, le păstrezi pe amândouă cu nume diferite sau renunți la ea.",
   "archive_decisions_waiting": "{count} înregistrări de pe alte dispozitive așteaptă decizia ta",
   "archive_decisions_waiting_desc": "Fiecare are numele unei alte înregistrări de aici. Restul a fost combinat.",
