@@ -16,7 +16,7 @@ chosen in **Settings → General → App language**.
 The app has two quite different ways of moving data, and they are not
 interchangeable.
 
-| | **Data Export / Import** | **Man. sync** |
+| | **Data Export / Import** | **Manual sync** |
 |---|---|---|
 | Archive contains | a copy of the whole database, plus media | one line per record, plus the change history |
 | Rebuilding a device from scratch | yes — **Replace all data** | no |
@@ -221,7 +221,7 @@ without choosing keeps your record.
 A new record whose name a *different* record of yours already has — the
 same place title in the same cave, created separately on two phones — is
 neither added nor lost: it is held, with whatever hangs on it, until you
-decide on **Man. sync → Archive sync → Needs a decision** (see [When a
+decide on **Manual sync → Archive sync → Needs a decision** (see [When a
 record here already has the
 name](sync-and-change-log.md#when-a-record-here-already-has-the-name)).
 The rest of the archive is merged.
@@ -269,7 +269,7 @@ When a merge finishes, an **Import Complete** dialog reports four numbers:
 **Records imported** (added), **Records skipped** (unchanged, kept local,
 or not brought in because what they belong to is gone), **Records
 overwritten** (updated) and **Files copied** — and a fifth, **Waiting for a
-decision (Man. sync)**, when records are held for you. If
+decision (Manual sync)**, when records are held for you. If
 anything went wrong along the way — a file that failed to copy, a user
 matched to one of yours by user name — up to ten **Warnings** are listed
 underneath in orange, with a "… and N more" line if there were others.

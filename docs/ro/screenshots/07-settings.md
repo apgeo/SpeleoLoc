@@ -58,7 +58,7 @@ pentru beaconuri.*
 
 Același ecran Setări, derulat până la jumătatea lui de jos, acolo unde stau
 intrările pentru partajarea datelor și pentru echipamente. De aici se deschid
-Hartă, Baza de date, Utilizatori, Sinc. man. (schimb de date cu alte
+Hartă, Baza de date, Utilizatori, Sincronizare manuală (schimb de date cu alte
 dispozitive prin fișiere arhivă), Sincronizare FTP / SFTP, Export / Import
 Date și Detectare beaconuri. Detectare beaconuri este ultimul rând al listei
 într-o versiune de producție; un rând Informații depanare apare sub el doar
@@ -70,7 +70,7 @@ când modul de depanare este pornit.
 - Hartă — Map / Straturile hărții de suprafață și fișierele MBTiles offline — Surface map layers and offline MBTiles files
 - Baza de date — Database / Reinițializare, export baza de date — Reinitialize, export database
 - Utilizatori — Users / Gestionează utilizatorii și selectează utilizatorul curent — Manage users and select the current one
-- Sinc. man. — Man. sync / Schimbă date cu alte dispozitive prin fișiere arhivă — Exchange data with other devices via archive files
+- Sincronizare manuală — Manual sync / Schimbă date cu alte dispozitive prin fișiere arhivă — Exchange data with other devices via archive files
 - Sincronizare FTP / SFTP — FTP / SFTP sync / Sincronizează printr-un server FTP sau SFTP partajat — Sync with a shared FTP or SFTP server
 - Export / Import Date — Data Export / Import / Exportă sau importă toate datele aplicației — Export or import all application data
 - Detectare beaconuri — Beacon detection / Detectare automată a locurilor prin beaconuri BLE, praguri, diagnostic — Automatic place detection via BLE beacons, thresholds, diagnostics
@@ -93,7 +93,7 @@ captură.*
 O captură derulată pe toată înălțimea ecranului Setări, care arată fiecare
 categorie deodată, în ordinea în care le prezintă aplicația: General,
 Compresie imagini, Generare grafică cod QR, Identificatori cod loc, Ieșire
-PDF, Hartă, Baza de date, Utilizatori, Sinc. man., Sincronizare FTP / SFTP,
+PDF, Hartă, Baza de date, Utilizatori, Sincronizare manuală, Sincronizare FTP / SFTP,
 Export / Import Date și Detectare beaconuri. Fiecare rând poartă o pictogramă,
 un titlu și o descriere de un rând a ceea ce configurează subpagina
 respectivă, plus o săgeată care arată că se deschide un alt ecran. Este cea
@@ -111,7 +111,7 @@ stă fiecare setare.
 - Hartă — Map / Straturile hărții de suprafață și fișierele MBTiles offline — Surface map layers and offline MBTiles files
 - Baza de date — Database / Reinițializare, export baza de date — Reinitialize, export database
 - Utilizatori — Users / Gestionează utilizatorii și selectează utilizatorul curent — Manage users and select the current one
-- Sinc. man. — Man. sync / Schimbă date cu alte dispozitive prin fișiere arhivă — Exchange data with other devices via archive files
+- Sincronizare manuală — Manual sync / Schimbă date cu alte dispozitive prin fișiere arhivă — Exchange data with other devices via archive files
 - Sincronizare FTP / SFTP — FTP / SFTP sync / Sincronizează printr-un server FTP sau SFTP partajat — Sync with a shared FTP or SFTP server
 - Export / Import Date — Data Export / Import / Exportă sau importă toate datele aplicației — Export or import all application data
 - Detectare beaconuri — Beacon detection / Detectare automată a locurilor prin beaconuri BLE, praguri, diagnostic — Automatic place detection via BLE beacons, thresholds, diagnostics

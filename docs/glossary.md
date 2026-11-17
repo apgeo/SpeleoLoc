@@ -275,7 +275,7 @@ way to set up a new device from nothing.
 See [Database export, import and backup](features/database-export-import.md).
 
 ### Sync archive
-The `.zip` produced by **Man. sync → Export sync archive**, holding one
+The `.zip` produced by **Manual sync → Export sync archive**, holding one
 line per record with the time it was last edited. The receiving device
 *merges* it into what it already has rather than replacing anything, so
 two cavers who swap archives end up with both halves of the work.
@@ -293,7 +293,7 @@ See [Manual sync and the change log](features/sync-and-change-log.md).
 The running record of every addition, edit and deletion made on this
 device, with the time and the user who made it. It is what lets a merge
 replay someone else's deletions. Read it in the **Change log** tab of
-**Man. sync**, or during a run on the FTP sync screen. It always travels
+**Manual sync**, or during a run on the FTP sync screen. It always travels
 in a sync archive.
 See [Manual sync and the change log](features/sync-and-change-log.md).
 

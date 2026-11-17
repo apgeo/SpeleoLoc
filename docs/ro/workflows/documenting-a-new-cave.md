@@ -353,7 +353,7 @@ Vedeți [Documente](../features/documents.md).
 
 ## Pasul 12 — Predați peștera echipei
 
-- Partajarea de zi cu zi: **Setări → Sinc. man. → Arhivă sincronizare →
+- Partajarea de zi cu zi: **Setări → Sincronizare manuală → Arhivă sincronizare →
   Exportă arhivă de sincronizare**, și lăsați-i pe ceilalți să o importe
   din același ecran. Câștigă modificarea cea mai recentă, iar ștergerile
   circulă și ele.

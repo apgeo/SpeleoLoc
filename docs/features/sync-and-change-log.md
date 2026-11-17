@@ -2,7 +2,7 @@
 
 [← Back to index](../README.md)
 
-**Man. sync** is the screen where you hand your data to another device as
+**Manual sync** is the screen where you hand your data to another device as
 a single archive file, and where you look back at every record change
 recorded on this device. It has two tabs: **Archive sync** and
 **Change log**.
@@ -18,9 +18,9 @@ registry your club runs.
 
 Three ways in, all leading to the same place:
 
-- **Settings → Man. sync**
+- **Settings → Manual sync**
 - the **sync icon** (plain circular arrows) in the home toolbar
-- **Man. sync** in the app menu, opened with the ⋮ button at the
+- **Manual sync** in the app menu, opened with the ⋮ button at the
   top right of most screens
 
 Beware the **cloud icon** sitting right next to the sync icon in the home
@@ -65,7 +65,7 @@ the archive grows.
 
 ### Exporting a sync archive
 
-1. Open **Man. sync → Archive sync**.
+1. Open **Manual sync → Archive sync**.
 2. Under **Export Settings**, decide what to bundle:
    - **Include documentation files** — the actual photos, sketches and
      other files attached to places and trips.
@@ -291,7 +291,7 @@ out from the records themselves rather than from this log.
 
 ### Reading it
 
-Open **Man. sync → Change log**. It is a plain list, newest first; pull
+Open **Manual sync → Change log**. It is a plain list, newest first; pull
 down to refresh. Each entry shows:
 
 | Part of the entry | Meaning |

@@ -51,7 +51,7 @@ peștera respectivă.
 - Bara de acțiuni: Import peșteri din CSV — Import caves - CSV
 - Bara de acțiuni: Importă documente în peșteri — Import cave documents
 - Bara de acțiuni: Setări — Settings
-- Bara de acțiuni: Sinc. man. — Man. sync (vizibil parțial la marginea dreaptă)
+- Bara de acțiuni: Sincronizare manuală — Manual sync (vizibil parțial la marginea dreaptă)
 - Rânduri de peșteri cu titlu, subtitlul ariei de suprafață (V. Cernei - sud, 2046) și contoare de locuri / hărți
 
 </details>
@@ -121,7 +121,7 @@ intră din dreapta. Jumătatea lui de sus ține intrările specifice ecranului
 principal — Adaugă peșteră nouă, Documente, Arii de suprafață, Import peșteri
 din CSV, Importă documente în peșteri, Harta peșterilor, Exportă punctele
 (GPX/KML) și Importă puncte (GPX/KML). Sub o linie de separare stă grila de
-navigare mereu prezentă (Peșteri, Sinc. man., Documente, Setări, Scanează),
+navigare mereu prezentă (Peșteri, Sincronizare manuală, Documente, Setări, Scanează),
 apoi comutatorul rapid Detectare beaconuri, cardul Sincronizare FTP care arată
 Sincronizează acum cu numele profilului implicit dedesubt și, la final,
 butoanele Tur de ghidare și Despre, împreună cu versiunea compilării.
@@ -137,7 +137,7 @@ butoanele Tur de ghidare și Despre, împreună cu versiunea compilării.
 - Exportă punctele (GPX/KML) — Export places (GPX/KML)
 - Importă puncte (GPX/KML) — Import places (GPX/KML)
 - Peșteri — Caves (grila de navigare)
-- Sinc. man. — Man. sync (grila de navigare)
+- Sincronizare manuală — Manual sync (grila de navigare)
 - Documente — Documents (grila de navigare)
 - Setări — Settings (grila de navigare)
 - Scanează — Scan (grila de navigare)

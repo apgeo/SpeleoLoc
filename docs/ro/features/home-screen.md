@@ -39,7 +39,7 @@ implicit și ține, de la stânga la dreapta:
 | **Import peșteri din CSV** | Creează în masă peșteri dintr-un fișier CSV. Vezi [Import CSV](csv-import.md). |
 | **Importă documente în peșteri** | Atașează un dosar de fișiere mai multor peșteri deodată. |
 | **Setări** | Deschide [Setări](settings.md). |
-| **Sinc. man.** | Deschide [panoul de sincronizare](sync-and-change-log.md). |
+| **Sincronizare manuală** | Deschide [panoul de sincronizare](sync-and-change-log.md). |
 | **Sincronizare FTP / SFTP** | Pornește pe loc o sincronizare și deschide [pagina de progres](ftp-sync.md). |
 
 Butoanele sunt numai pictograme; țineți apăsat pe unul ca să-i vedeți
@@ -227,7 +227,7 @@ există butoane de bară pentru el. Vezi
 ### Navigația și cardurile comune
 
 Sub linia despărțitoare sertarul arată un rând de pictograme de navigație —
-**Peșteri**, **Sinc. man.** ([panoul de
+**Peșteri**, **Sincronizare manuală** ([panoul de
 sincronizare](sync-and-change-log.md)), **Documente**, **Setări** și
 **Scanează** — urmate de:
 

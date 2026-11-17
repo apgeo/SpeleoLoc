@@ -162,7 +162,7 @@ popup switches back to the drawer. The app remembers which of the two you
 last used.
 
 In either form the menu holds the actions of the screen you are on, then
-five navigation icons that work from anywhere — **Caves**, **Man. sync**,
+five navigation icons that work from anywhere — **Caves**, **Manual sync**,
 **Documents**, **Settings** and **Scan** — and **Help tour**. The drawer
 form adds a quick switch for automatic beacon detection, a sync card with
 the last FTP/SFTP result and a button to sync now, a card for the trip in
@@ -174,7 +174,7 @@ bottom.
 Under the title, the home screen shows an action toolbar: a row of icon
 buttons for **Scan QR**, **Add new cave**, **Documents**, **Cave map**,
 **Manage surface areas**, **Import caves - CSV**, **Import cave
-documents**, **Settings**, **Man. sync** and **FTP / SFTP sync**. They
+documents**, **Settings**, **Manual sync** and **FTP / SFTP sync**. They
 are icons only — hold one down to see its name. **Hide action toolbar**
 in the cave-list header folds the row away, and the same preference lives
 in **Settings → General → Show home toolbar**. The rest of the screen is

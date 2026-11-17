@@ -35,7 +35,7 @@ Lista respectă ordinea din aplicație.
 | **Hartă** | Straturile hărții de suprafață și fișierele MBTiles offline |
 | **Baza de date** | Reinițializare, export baza de date |
 | **Utilizatori** | Gestionează utilizatorii și selectează utilizatorul curent |
-| **Sinc. man.** | Schimbă date cu alte dispozitive prin fișiere arhivă |
+| **Sincronizare manuală** | Schimbă date cu alte dispozitive prin fișiere arhivă |
 | **Sincronizare FTP / SFTP** | Sincronizează printr-un server FTP sau SFTP partajat |
 | **Server de club (SilexGIS)** | Sincronizează peșterile cu o instalare SilexGIS a clubului |
 | **Export / Import Date** | Exportă sau importă toate datele aplicației |
@@ -303,7 +303,7 @@ date](database-export-import.md).
 Lista identităților de speologi folosite pentru atribuirea modificărilor
 și selectorul utilizatorului curent. Vedeți [Utilizatori](users.md).
 
-## Sinc. man.
+## Sincronizare manuală
 
 Schimb manual de date, prin fișiere, cu alte dispozitive. Două file:
 **Arhivă sincronizare**, care produce și importă arhive de sincronizare,

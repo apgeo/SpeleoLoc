@@ -827,7 +827,7 @@ class FtpSyncController extends ChangeNotifier {
             _appendLog(
               FtpSyncLogLevel.warning,
               '${report.decisionsPending} record(s) from other devices wait '
-              'for a decision: Man. sync → Archive sync → Needs a decision',
+              'for a decision: Manual sync → Archive sync → Needs a decision',
             );
           }
           importWarnings += report.warnings.length;

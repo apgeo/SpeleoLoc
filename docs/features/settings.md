@@ -32,7 +32,7 @@ The list mirrors the order shown in the app.
 | **Map** | Surface map layers and offline MBTiles files |
 | **Database** | Reinitialize, export database |
 | **Users** | Manage users and select the current one |
-| **Man. sync** | Exchange data with other devices via archive files |
+| **Manual sync** | Exchange data with other devices via archive files |
 | **FTP / SFTP sync** | Sync with a shared FTP or SFTP server |
 | **Club server (SilexGIS)** | Sync caves with a SilexGIS installation your club runs |
 | **Data Export / Import** | Export or import all application data |
@@ -271,7 +271,7 @@ See [Database export, import and backup](database-export-import.md).
 The list of caver identities used for change attribution, and the
 picker for the current user. See [Users](users.md).
 
-## Man. sync
+## Manual sync
 
 Manual, file-based exchange with other devices. Two tabs: **Archive
 sync**, which produces and imports sync archives, and **Change log**,

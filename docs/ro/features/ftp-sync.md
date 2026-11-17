@@ -152,7 +152,7 @@ Porniți o rulare din oricare dintre acestea:
 - **pictograma nor** din bara de acțiuni a paginii principale (urcă în
   bara de sus când bara de acțiuni este ascunsă). Atenție la pictograma
   simplă cu **săgeți circulare** de lângă ea — aceea deschide
-  [Sinc. man.](sync-and-change-log.md);
+  [Sincronizare manuală](sync-and-change-log.md);
 - cardul de sincronizare de lângă baza meniului aplicației, deschis cu
   butonul ⋮ din dreapta sus a majorității ecranelor. Înainte să existe un
   profil, el scrie **Configurează FTP pentru sincronizare** și vă duce la
@@ -195,7 +195,7 @@ Ce se întâmplă apoi:
 |---|---|
 | **Progres** | Antetul de fază, bara generală și fișierul curent, ca mai sus. La o eșuare, un banner roșu cu textul erorii. |
 | **Jurnal** | O relatare cu marcaj de timp a tot ce a făcut rularea, cea mai nouă prima, cu linii de informare albastru-gri, avertismente portocalii și erori roșii, plus o insignă care numără liniile. Rulările sunt despărțite de un separator `─── sincronizare nouă ───`. Se păstrează ultimele 200 de linii. |
-| **Istoric modificări** | Istoricul local al modificărilor — aceeași vedere ca fila **Istoric modificări** din Sinc. man., ca să puteți urmări ce urmează să trimită dispozitivul dumneavoastră. |
+| **Istoric modificări** | Istoricul local al modificărilor — aceeași vedere ca fila **Istoric modificări** din Sincronizare manuală, ca să puteți urmări ce urmează să trimită dispozitivul dumneavoastră. |
 
 Fila **Jurnal** este locul unde o sincronizare se explică pe sine: câte
 arhive noi au fost găsite, fiecare fișier descărcat cu dimensiunea lui,
@@ -256,7 +256,7 @@ restul rulării merge mai departe ca de obicei. Fișierul rămâne pe server
 tabel sincronizat, tot istoricul modificărilor și *toate* fișierele
 dumneavoastră de documentație și imaginile de hărți. Nimic nu poate fi
 lăsat deoparte — comutatoarele **Include fișiere documentație** și
-**Include imagini hărți** stau pe ecranul Sinc. man. și pe ecranul de
+**Include imagini hărți** stau pe ecranul Sincronizare manuală și pe ecranul de
 export al datelor și se aplică doar arhivelor pe care le exportați de mână
 acolo. O bibliotecă mare de fotografii sau de hărți face, prin urmare,
 fiecare încărcare mare.
@@ -378,13 +378,13 @@ complet rămâne nemarcată, așa că rularea următoare o culege.
 ## Conflictele se rezolvă în tăcere
 
 Sincronizarea FTP îmbină întotdeauna cu **ultimul care scrie câștigă** și
-nu întreabă niciodată, indiferent ce ați ales pe ecranul Sinc. man. Acea
+nu întreabă niciodată, indiferent ce ați ales pe ecranul Sincronizare manuală Acea
 alegere automat/manual se aplică doar arhivelor pe care le importați de
 mână acolo și revine la automat de fiecare dată când deschideți ecranul.
 
 Dacă aveți nevoie să vedeți ce a suprascris o modificare venită din afară,
 uitați-vă în [istoricul modificărilor](sync-and-change-log.md#change-log)
-sau schimbați arhiva de mână și importați-o pe ecranul Sinc. man. cu
+sau schimbați arhiva de mână și importați-o pe ecranul Sincronizare manuală cu
 rezolvarea manuală a conflictelor pornită.
 
 Singurul lucru pe care o rulare vi-l lasă vouă este o înregistrare creată
@@ -393,7 +393,7 @@ voastră — zona „Sala” adăugată aceleiași peșteri pe ambele telefoane.
 nu este nici suprascrisă, nici aruncată: este reținută, cu tot ce atârnă
 de ea, iar tot restul este îmbinat. Rularea continuă, iar fila Jurnal
 adaugă o linie portocalie, *N record(s) from other devices wait for a
-decision*. Decideți în **Sinc. man. → Arhivă sincronizare → Necesită o
+decision*. Decideți în **Sincronizare manuală → Arhivă sincronizare → Necesită o
 decizie**; vedeți [Când o înregistrare de aici are deja
 numele](sync-and-change-log.md#când-o-înregistrare-de-aici-are-deja-numele).
 
@@ -424,7 +424,7 @@ decide*. Din acea arhivă nu s-a importat încă nimic.
 - **Anulează sincronizarea** sau **Pauză** opresc rularea; următoarea
   întreabă din nou.
 
-Întrebarea este aceeași pe ecranul Sinc. man., așa că o arhivă nu este
+Întrebarea este aceeași pe ecranul Sincronizare manuală, așa că o arhivă nu este
 niciodată importată cu ștergerile ei pe o cale fără să fiți întrebat, în
 timp ce cealaltă întreabă. Dacă nu sunteți sigur, vorbiți întâi cu
 coechipierul: după ce o lăsați să treacă, puteți vedea ce s-a șters în

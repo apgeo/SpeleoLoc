@@ -38,7 +38,7 @@ default and holds, from left to right:
 | **Import caves - CSV** | Bulk-creates caves from a CSV file. See [CSV import](csv-import.md). |
 | **Import cave documents** | Attaches a folder of files to several caves at once. |
 | **Settings** | Opens [Settings](settings.md). |
-| **Man. sync** | Opens the [sync dashboard](sync-and-change-log.md). |
+| **Manual sync** | Opens the [sync dashboard](sync-and-change-log.md). |
 | **FTP / SFTP sync** | Starts a sync at once and opens the [progress page](ftp-sync.md). |
 
 The buttons are icons only; hold one down to see its name.
@@ -212,7 +212,7 @@ are no toolbar buttons for it. See
 ### Shared navigation and cards
 
 Below the divider the drawer shows a row of navigation icons — **Caves**,
-**Man. sync** (the [sync dashboard](sync-and-change-log.md)), **Documents**,
+**Manual sync** (the [sync dashboard](sync-and-change-log.md)), **Documents**,
 **Settings** and **Scan** — followed by:
 
 - a **Beacon detection** switch. It is not a link but the same master
