@@ -37,8 +37,14 @@ class CaveModelMappingController extends ChangeNotifier {
   /// Mapped places whose station the loaded model does not have.
   Set<Uuid> unresolved = const {};
 
+  bool _disposed = false;
+
   Future<void> start() async {
-    areas = {for (final a in await _caves.getCaveAreas(caveUuid)) a.uuid: a};
+    final loaded = await _caves.getCaveAreas(caveUuid);
+    // The screen can close while the areas load; a watch begun after that
+    // would never be cancelled.
+    if (_disposed) return;
+    areas = {for (final a in loaded) a.uuid: a};
     _placeWatch = _places.watchCavePlaces(caveUuid).listen((rows) {
       places = rows..sort((a, b) => a.title.compareTo(b.title));
       notifyListeners();
@@ -153,6 +159,7 @@ class CaveModelMappingController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     unawaited(_placeWatch?.cancel());
     unawaited(_mappingWatch?.cancel());
     super.dispose();
