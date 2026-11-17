@@ -580,7 +580,8 @@ class SilexgisDownloadApplier {
   ///
   /// It does not remove what the server never had. A row that holds the
   /// caver's unsent work, or contains any, is kept and put to the caver
-  /// instead; see [SilexgisTombstoneGuard].
+  /// instead; see [SilexgisTombstoneGuard]. What is inside a row kept that way
+  /// stays with it, under the row's one decision.
   ///
   /// The repositories do the removal, inside the same suspended block, because
   /// they also detach the map bindings, trip points, document links and beacon
@@ -603,6 +604,33 @@ class SilexgisDownloadApplier {
       for (final item in held)
         if (item.isDeletedOnServer) item.entityUuid,
     };
+    final onThisPage = <Uuid>{
+      for (final tombstone in tombstones) ?Uuid.tryParse(tombstone.id),
+    };
+    final keepsByRule = <Uuid, bool>{};
+    // A removal there takes the container's whole subtree, so its tombstones
+    // name what is inside as well. A row inside a container that stays, stays
+    // with it: the caver's one decision on the container — send it again as
+    // new with everything inside, or let it go here too — speaks for all of
+    // it.
+    Future<bool> insideKeptContainer(String table, Uuid uuid) async {
+      for (final (containerTable, container) in await guard.containersOf(
+        table,
+        uuid,
+      )) {
+        if (alreadyAsked.contains(container)) return true;
+        if (!onThisPage.contains(container)) continue;
+        // A row removed here before its container's turn is a clean one, and
+        // takes nothing the container's verdict counts.
+        final keeps = keepsByRule[container] ??= (await guard.scan(
+          containerTable,
+          container,
+        )).holdsUnsentWork;
+        if (keeps) return true;
+      }
+      return false;
+    }
+
     var deleted = 0;
     var kept = 0;
     for (final tombstone in tombstones) {
@@ -624,6 +652,13 @@ class SilexgisDownloadApplier {
       final scan = await guard.scan(table, uuid);
       if (scan.holdsUnsentWork) {
         await _keepRemovedThere(table, uuid, wireKind: agreed[uuid]?.wireKind);
+        kept++;
+        continue;
+      }
+      if (await insideKeptContainer(table, uuid)) {
+        // Nothing of it is left there to write to, and no decision of its own
+        // is opened: the container's covers it.
+        await _localState.forgetRevisions(_profileUuid, scan.rows);
         kept++;
         continue;
       }

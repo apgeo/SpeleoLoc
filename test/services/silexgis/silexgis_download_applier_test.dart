@@ -1020,6 +1020,108 @@ void main() {
       expect(await builder().build(), isEmpty);
     });
 
+    test('keeps what a kept cave holds, though the server sent tombstones for '
+        'that too', () async {
+      // A removal there takes the subtree, so its tombstones name the
+      // places and areas inside as well, children first.
+      final areaPlace = Uuid.v7();
+      await applier.applyPage(
+        page(<Map<String, Object?>>[
+          feature(
+            id: areaId.toString(),
+            kind: 'generic',
+            featureTypeCode: 'cave_area',
+            name: 'Galeria',
+            parentId: caveId.toString(),
+          ),
+          feature(
+            id: areaPlace.toString(),
+            kind: 'generic',
+            featureTypeCode: 'cave_place',
+            name: 'In the gallery',
+            parentId: areaId.toString(),
+          ),
+        ]),
+        setId: setId,
+      );
+      final newPlace = Uuid.v7();
+      await db
+          .into(db.cavePlaces)
+          .insert(
+            CavePlace(
+              uuid: newPlace,
+              title: 'Found today',
+              caveUuid: caveId,
+              isEntrance: 0,
+              isMainEntrance: 0,
+              updatedAt: clock.nowMs(),
+            ),
+          );
+
+      final report = await applier.applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[
+            tombstone(areaPlace),
+            tombstone(placeId),
+            tombstone(areaId),
+            tombstone(caveId),
+          ],
+        ),
+        setId: setId,
+      );
+
+      expect(report.deleted, 0);
+      for (final place in <Uuid>[placeId, areaPlace, newPlace]) {
+        expect(await holds(db.cavePlaces, place), isTrue);
+      }
+      expect(await holds(db.caveAreas, areaId), isTrue);
+      expect(await holds(db.caves, caveId), isTrue);
+      // The cave's one decision speaks for everything inside it.
+      final decisions = await heldRows.readAll(profile);
+      expect(decisions.single.entityUuid, caveId);
+      expect(decisions.single.isDeletedOnServer, isTrue);
+      // Nothing of it is there any more to write to.
+      expect(await localState.readRevisions(profile), isEmpty);
+      expect(await builder().build(), isEmpty);
+    });
+
+    test('keeps a place whose cave an earlier page kept', () async {
+      final newPlace = Uuid.v7();
+      await db
+          .into(db.cavePlaces)
+          .insert(
+            CavePlace(
+              uuid: newPlace,
+              title: 'Found today',
+              caveUuid: caveId,
+              isEntrance: 0,
+              isMainEntrance: 0,
+              updatedAt: clock.nowMs(),
+            ),
+          );
+      await applier.applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[tombstone(caveId)],
+        ),
+        setId: setId,
+      );
+
+      final report = await applier.applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[tombstone(placeId)],
+        ),
+        setId: setId,
+      );
+
+      expect(report.deleted, 0);
+      expect(await holds(db.cavePlaces, placeId), isTrue);
+      expect(await decisionFor(placeId), isNull);
+      expect(await localState.readRevision(profile, placeId), isNull);
+    });
+
     test('keeps a place carrying a beacon registration', () async {
       // No server holds a registration; only the caver can let it go.
       await db

@@ -4,6 +4,9 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_secure_token_store.dart';
 import 'package:speleoloc/services/silexgis/silexgis_contract.dart';
+import 'package:speleoloc/services/silexgis/silexgis_feature_rekeyer.dart';
+import 'package:speleoloc/services/silexgis/silexgis_resend_as_new.dart';
+import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sync_progress.dart';
 import 'package:speleoloc/utils/clock.dart';
 
@@ -193,6 +196,55 @@ void main() {
 
       expect(await b.db.select(b.db.caves).get(), isEmpty);
       expect(await placeOn(b, place), isNull);
+    });
+
+    test('a cave removed on the server while it holds a beacon registration '
+        'is kept whole, and goes back up whole', () async {
+      final cave = await a.caves.addCave('Invented cave');
+      await a.places.addCavePlace(cave, 'Invented sump');
+      await a.places.addCavePlace(cave, 'Invented shaft');
+      await syncOk(a);
+      final places = await a.db.select(a.db.cavePlaces).get();
+      // No server ever holds a registration.
+      await a.db
+          .into(a.db.cavePlaceBeacons)
+          .insert(
+            CavePlaceBeaconsCompanion.insert(
+              uuid: Uuid.v7(),
+              cavePlaceUuid: places.first.uuid,
+              caveUuid: cave,
+            ),
+          );
+
+      server.removeFeature(cave.toString());
+      await syncOk(a);
+
+      expect(await a.db.select(a.db.cavePlaces).get(), hasLength(2));
+      final held = await a.heldRows.readAll(a.profile.profileUuid);
+      final caveDecision = held.singleWhere((item) => item.entityUuid == cave);
+      expect(caveDecision.isDeletedOnServer, isTrue);
+      expect(held.map((item) => item.entityUuid), isNot(contains(places[1])));
+
+      final resent = await SilexgisResendAsNew(
+        rekeyer: SilexgisFeatureRekeyer(
+          db: a.db,
+          logger: a.logger,
+          localState: a.localState,
+          heldRows: a.heldRows,
+          serverLinks: SilexgisServerLinkRepository(a.db, clock: clock),
+          clock: clock,
+        ),
+        heldRows: a.heldRows,
+      ).resend(a.profile.profileUuid, caveDecision);
+      expect(resent, isNotNull);
+      later();
+      await syncOk(a);
+
+      expect(server.liveFeatures.map((row) => row['name']).toSet(), <String>{
+        'Invented cave',
+        'Invented sump',
+        'Invented shaft',
+      });
     });
   });
 
