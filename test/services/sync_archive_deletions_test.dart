@@ -363,4 +363,51 @@ void main() {
     )..where((x) => x.uuid.equalsValue(point))).getSingle();
     expect(kept.cavePlaceUuid, isNull);
   });
+
+  test('a deletion kept back because detaching would clash is applied by a '
+      'later import, once nothing clashes', () async {
+    final cave = await a.caves.addCave('Invented Cave');
+    final hall = await a.caves.addCaveArea(cave, 'Hall');
+    await a.sendTo(b, tmp, 'a0.zip');
+
+    // B adds a place in the area, and one of the same title outside it.
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final inside = Uuid.v7();
+    await b.db
+        .into(b.db.cavePlaces)
+        .insert(
+          CavePlacesCompanion.insert(
+            uuid: inside,
+            title: 'Pillar',
+            caveUuid: cave,
+            caveAreaUuid: Value(hall),
+            createdAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        );
+    await b.places.addCavePlace(cave, 'Pillar');
+    final outside = (await b.db.select(b.db.cavePlaces).get())
+        .singleWhere((p) => p.caveAreaUuid == null)
+        .uuid;
+
+    await tick();
+    await a.caves.deleteCaveArea((await a.caves.findCaveAreaById(hall))!);
+    await tick();
+    final first = await a.sendTo(b, tmp, 'a1.zip');
+    expect(first.warnings, contains(contains('would clash')));
+    expect(await b.uuidsOf('cave_areas'), {hall});
+
+    await b.places.updateCavePlace(
+      outside,
+      const CavePlacesCompanion(title: Value('Pillar West')),
+    );
+    await tick();
+    await a.sendTo(b, tmp, 'a2.zip');
+
+    expect(await b.uuidsOf('cave_areas'), isEmpty);
+    final detached = await (b.db.select(
+      b.db.cavePlaces,
+    )..where((x) => x.uuid.equalsValue(inside))).getSingle();
+    expect(detached.caveAreaUuid, isNull);
+  });
 }

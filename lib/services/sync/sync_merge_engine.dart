@@ -154,7 +154,7 @@ class SyncMergeEngine {
     _addHeldRows(rowsByTable, await _heldRows.readAll());
 
     final localDeletes = await _localDeletes();
-    final (newDeletes, changeLogMerged) = await _mergeChangeLog(
+    final (newDeletes, logRowsStored) = await _mergeChangeLog(
       logRows,
       fieldRows,
       warnings,
@@ -193,6 +193,8 @@ class SyncMergeEngine {
           mergedInto: state.mergedInto[uuid],
         ),
     });
+    final changeLogMerged =
+        logRowsStored - await _forgetKeptBack(newDeletes, state);
 
     var inserted = 0;
     var updated = 0;
@@ -304,6 +306,32 @@ class SyncMergeEngine {
       if (known == null || d.at > known.$2) newest[d.record] = (d.table, d.at);
     }
     return newest;
+  }
+
+  /// Removes the deletion entries just stored for the records whose deletion
+  /// was kept back, and returns how many. Only an entry this device does not
+  /// have is ever applied, so a stored one would leave the record here for
+  /// good while the deleting device has let it go; left out, the next
+  /// archive carrying it applies it again, once nothing clashes.
+  Future<int> _forgetKeptBack(
+    List<_Deletion> newDeletes,
+    SyncMergeState state,
+  ) async {
+    if (state.deletionsKeptBack.isEmpty) return 0;
+    final entries = <Uuid>[
+      for (final d in newDeletes)
+        if (state.deletionsKeptBack.contains(d.record)) d.entry,
+    ];
+    for (final entry in entries) {
+      // Its field rows go with it, by the schema's cascade.
+      await _db.customUpdate(
+        'DELETE FROM change_log WHERE uuid = ?',
+        variables: [Variable<Uint8List>(entry.bytes)],
+        updates: {_db.changeLog},
+        updateKind: UpdateKind.delete,
+      );
+    }
+    return entries.length;
   }
 
   /// Stores the change-log rows this device does not have yet. Returns the

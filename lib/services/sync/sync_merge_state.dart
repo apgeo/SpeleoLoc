@@ -65,6 +65,11 @@ class SyncMergeState {
   /// Records the archive carries alive.
   final Set<Uuid> carried = <Uuid>{};
 
+  /// Records whose incoming deletion could not be applied for now, though
+  /// nothing done after it keeps them: carrying it out would clash with a
+  /// row here. A later import retries it.
+  final Set<Uuid> deletionsKeptBack = <Uuid>{};
+
   int skipped = 0;
   int deletesApplied = 0;
 
