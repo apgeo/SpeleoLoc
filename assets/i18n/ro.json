@@ -210,6 +210,7 @@
   "search_place_by_qr_code_by_identifier": "Caută loc după id cod QR",
   "qr_code_already_present": "Același cod QR este deja prezent",
   "already_used_for": "este deja folosit pentru",
+  "qr_code_already_used_for": "Codul QR este deja folosit pentru: „{title}”",
   "replace_qr_code": "Înlocui codul QR?",
   "existing_qr_code_will_be_replaced": "Un cod QR diferit este deja setat pentru acest loc. Doriți să-l înlocuiți?",
   "manage_cave_areas": "Zonele peșterii",

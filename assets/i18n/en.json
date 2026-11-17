@@ -212,6 +212,7 @@
   "search_place_by_qr_code_by_identifier": "Search place by QR code id",
   "qr_code_already_present": "The same QR code is already present",
   "already_used_for": "already used for",
+  "qr_code_already_used_for": "QR code already used for: \"{title}\"",
   "replace_qr_code": "Replace QR code?",
   "existing_qr_code_will_be_replaced": "A different QR code is already set for this place. Do you want to replace it?",
   "manage_cave_areas": "Cave areas",
