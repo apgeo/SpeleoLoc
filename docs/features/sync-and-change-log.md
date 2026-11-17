@@ -189,6 +189,16 @@ inside that "Hall", the trip points recorded at that "Siphon". An incoming
 edit that would rename a record to a name a different record here already
 has is held the same way.
 
+A cave is held the same way when a different cave of its surface area
+already has its **cave index** here — the number in its place codes. Two
+phones that each generate codes for a new cave of one area before they
+sync can pick the same index. Its card names the index, and **Keep both**
+is not offered. If the two are different caves, give one of them another
+**Cave local index** on the edit-cave screen: the held cave is then added
+at the next sync, or as soon as you open **Needs a decision**. Codes
+already generated with the old index keep it until you generate them
+again.
+
 The **Archive sync** tab then shows *N records from other devices wait for
 your decision*. Tap it to open **Needs a decision**, where each held record
 has a card: what it is, which cave it belongs to, which of your records has

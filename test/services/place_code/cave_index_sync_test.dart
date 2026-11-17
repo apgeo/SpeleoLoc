@@ -74,24 +74,70 @@ void main() {
     expect(await indexOf(b, cave), isNotNull);
   });
 
-  test(
-    'two phones each indexing a new cave of one area end with two indexes',
-    () async {
-      final caveA = await indexedCave(a, 'Invented Cave A');
-      final caveB = await indexedCave(b, 'Invented Cave B');
-      await tick();
+  test('a cave given an index another cave of the area has here waits for a '
+      'decision, and comes in once the indexes differ', () async {
+    final caveA = await indexedCave(a, 'Invented Cave A');
+    final caveB = await indexedCave(b, 'Invented Cave B');
+    await tick();
+    final shared = await indexOf(b, caveB);
+    expect(await indexOf(a, caveA), shared);
 
-      await a.sendTo(b, tmp, 'a1.zip');
-      await b.sendTo(a, tmp, 'b1.zip');
-      await a.sendTo(b, tmp, 'a2.zip');
+    final report = await a.sendTo(b, tmp, 'a1.zip');
 
-      for (final cave in [caveA, caveB]) {
-        expect(await indexOf(b, cave), await indexOf(a, cave));
-      }
-      expect(await indexOf(a, caveA), isNot(await indexOf(a, caveB)));
-    },
-    skip:
-        'fix pending: two phones that each index a new cave of one area '
-        'before syncing give both caves the same index',
-  );
+    expect(report.decisionsPending, 1);
+    expect(await b.uuidsOf('caves'), isNot(contains(caveA)));
+    final decision = (await b.decisions.decisions()).single;
+    expect(decision.root.uuid, caveA);
+    expect(decision.root.collidesWith, caveB);
+    expect(decision.isEdit, isFalse);
+    expect(decision.caveIndex, shared);
+    expect(decision.canKeepBoth, isFalse);
+    // Its entrance waits with it rather than landing in no cave.
+    expect(decision.waiting.map((h) => h.table), contains('cave_places'));
+
+    // Given another index here, the local cave no longer clashes, and the
+    // held one is written as soon as the decisions are looked at again.
+    await b.caves.setCaveLocalIndex(caveB, '002');
+    await b.decisions.refresh();
+    expect(await b.decisions.decisions(), isEmpty);
+    expect(await indexOf(b, caveA), shared);
+
+    await tick();
+    await b.sendTo(a, tmp, 'b1.zip');
+    await a.sendTo(b, tmp, 'a2.zip');
+    for (final cave in [caveA, caveB]) {
+      expect(await indexOf(b, cave), await indexOf(a, cave));
+    }
+    expect(await indexOf(a, caveA), isNot(await indexOf(a, caveB)));
+    expect(await a.decisions.decisions(), isEmpty);
+  });
+
+  test('an edit of a cave that already shares its index here is not held '
+      'over it', () async {
+    final caveA = await indexedCave(a, 'Invented Cave A');
+    await tick();
+    await a.sendTo(b, tmp, 'a1.zip');
+    // Two caves of the area sharing an index already, as a database from
+    // before such clashes were held can have.
+    final twin = await b.caves.addCave('Invented Twin', surfaceAreaUuid: area);
+    await b.caves.setCaveLocalIndex(twin, (await indexOf(b, caveA))!);
+    await tick();
+    await a.caves.updateCave(
+      caveA,
+      'Invented Cave A renamed',
+      surfaceAreaUuid: area,
+      caveLocalIndex: await indexOf(a, caveA),
+    );
+    await tick();
+
+    final report = await a.sendTo(b, tmp, 'a2.zip');
+
+    expect(report.decisionsPending, 0);
+    expect(
+      (await (b.db.select(
+        b.db.caves,
+      )..where((c) => c.uuid.equalsValue(caveA))).getSingle()).title,
+      'Invented Cave A renamed',
+    );
+  });
 }

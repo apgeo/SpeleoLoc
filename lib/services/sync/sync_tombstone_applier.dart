@@ -139,9 +139,13 @@ class SyncTombstoneApplier {
         final values = Map<String, Object?>.of(row.data)
           ..[fk.column] = into.bytes;
         final own = Uuid.fromBytes(row.read<Uint8List>('uuid'));
-        if (await _schema.findCollision(childTable, values, own) != null) {
-          return false;
-        }
+        final clash = await _schema.findCollision(
+          childTable,
+          values,
+          own,
+          withMergeRules: false,
+        );
+        if (clash != null) return false;
       }
       if (rows.isNotEmpty) moves.add((childTable, fk.column));
     }
@@ -247,7 +251,13 @@ class SyncTombstoneApplier {
           )
           .getSingle();
       final values = Map<String, Object?>.of(row.data)..[column] = null;
-      if (await _schema.findCollision(childTable, values, child) != null) {
+      final clash = await _schema.findCollision(
+        childTable,
+        values,
+        child,
+        withMergeRules: false,
+      );
+      if (clash != null) {
         _state.warnings.add(
           'kept $table $uuid: detaching $childTable $child from it would '
           'clash with another row',
