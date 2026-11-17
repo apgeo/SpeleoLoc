@@ -16,8 +16,8 @@ import 'package:speleoloc/utils/image_compressor.dart';
 
 /// Shared helper for documentation file storage, hashing, and DB insertion.
 ///
-/// Used by [EditDocumentationFilePage], [TextDocumentEditorPage], and any
-/// future editor screens that need to persist documentation files.
+/// Used by [TextDocumentEditorPage] and any future editor screens that need
+/// to persist documentation files.
 class DocumentationFileHelper {
   DocumentationFileHelper._();
 

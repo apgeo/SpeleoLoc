@@ -32,7 +32,6 @@ import 'package:speleoloc/screens/documents/viewers/documentation_file_viewer.da
 import 'package:speleoloc/screens/documents/viewers/image_gallery_viewer_page.dart';
 import 'package:speleoloc/screens/general_data/cave_areas_page.dart';
 import 'package:speleoloc/screens/general_data/documentation_files_page.dart';
-import 'package:speleoloc/screens/general_data/edit_documentation_file_page.dart';
 import 'package:speleoloc/screens/general_data/raster_map_form.dart';
 import 'package:speleoloc/screens/general_data/raster_maps_page.dart';
 import 'package:speleoloc/screens/general_data/surface_areas_page.dart';
@@ -418,23 +417,6 @@ final List<ScreenEntry> screenCatalogue = [
             images: [fx.photo!],
             initialIndex: 0,
             docsDir: '${fx.docsDir}/documentation_files',
-          ),
-  ),
-  ScreenEntry(
-    'edit_documentation_file_new',
-    'documents',
-    (fx) => fx.cave == null
-        ? null
-        : EditDocumentationFilePage(caveUuid: fx.cave!.uuid),
-  ),
-  ScreenEntry(
-    'edit_documentation_file',
-    'documents',
-    (fx) => fx.textDoc == null
-        ? null
-        : EditDocumentationFilePage(
-            documentationFile: fx.textDoc,
-            caveUuid: fx.cave!.uuid,
           ),
   ),
 
