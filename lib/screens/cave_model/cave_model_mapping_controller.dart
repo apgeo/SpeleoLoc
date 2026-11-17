@@ -96,6 +96,20 @@ class CaveModelMappingController extends ChangeNotifier {
     return null;
   }
 
+  /// The entrance depths are measured from: the main entrance when it is
+  /// mapped, else any other, in title order. A place whose station the loaded
+  /// model lacks cannot be asked for a height, so it is passed over.
+  CavePlace? get referenceEntrance {
+    final candidates = [
+      for (final p in mappedPlaces)
+        if ((p.isMainEntrance == 1 || p.isEntrance == 1) &&
+            !unresolved.contains(p.uuid))
+          p,
+    ];
+    return candidates.where((p) => p.isMainEntrance == 1).firstOrNull ??
+        candidates.firstOrNull;
+  }
+
   ModelSplayOffset? splayOf(CavePlaceModelStation mapping) {
     final (e, n, u) = (mapping.splayEast, mapping.splayNorth, mapping.splayUp);
     return e == null || n == null || u == null

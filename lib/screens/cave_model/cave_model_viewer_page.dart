@@ -477,9 +477,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     );
     if (title == null || title.trim().isEmpty || !mounted) return;
     double? depth;
-    final entrance = mapping.mappedPlaces
-        .where((p) => p.isMainEntrance == 1 || p.isEntrance == 1)
-        .firstOrNull;
+    final entrance = mapping.referenceEntrance;
     final z = station.z;
     if (entrance != null && z != null) {
       final info = await _askStation(mapping.mappingOf(entrance.uuid)!.station);
