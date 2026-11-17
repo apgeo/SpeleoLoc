@@ -370,9 +370,16 @@ este — un VPN singur, de exemplu — telefonul o tratează ca date mobile și
 Ce așteaptă apare la **Necesită atenția ta** ca **3 fotografii și documente
 nu au fost trimise**, cu motivele: așteaptă Wi-Fi, nu mai aveți spațiu pe
 server, sunt prea mari, sunt de un tip pe care serverul nu îl acceptă, nu
-mai sunt pe acest dispozitiv sau au fost întrerupte (**următoarea
-sincronizare continuă**). O peșteră, un loc sau o tură de care atârnă o
-fotografie care așteaptă pleacă oricum.
+mai sunt pe acest dispozitiv, nu se potrivesc cu fișierul descris de
+înregistrarea lor sau au fost întrerupte (**următoarea sincronizare
+continuă**). O peșteră, un loc sau o tură de care atârnă o fotografie care
+așteaptă pleacă oricum.
+
+Înainte să plece un fișier, telefonul verifică dacă este chiar fișierul
+descris de înregistrarea lui. O înregistrare venită de pe alt telefon ar
+putea numi fișierul altui document; un astfel de fișier este reținut, nu
+trimis sub alt document. O înregistrare care nu își descrie fișierul se
+trimite ca înainte.
 
 ### Ce pleacă în sus
 

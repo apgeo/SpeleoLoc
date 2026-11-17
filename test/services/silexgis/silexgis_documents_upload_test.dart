@@ -1075,12 +1075,34 @@ void main() {
         final (_, documents) = await run(client);
 
         expect(touchedTransfers(client), isFalse);
+        expect(sentSection(client, SyncUploadSection.documents), isEmpty);
         expect(documents.keptBack, contains(id));
+        expect(documents.files.notMatching, 1);
       },
-      skip:
-          'a new document is staged without comparing its bytes to the '
-          'hash its row records',
     );
+
+    test('sends a file whose row records no hash', () async {
+      final (id, bytes) = await photo('unhashed.jpg');
+      await (db.update(db.documentationFiles)
+            ..where((t) => t.uuid.equalsValue(id)))
+          .write(const DocumentationFilesCompanion(fileHash: Value(null)));
+      final client = ScriptedClient(<ScriptedResponse>[
+        config(),
+        ...staging(bytes),
+        answer(
+          documents: <Map<String, Object?>>[verdict(id.toString(), 'created')],
+        ),
+      ]);
+
+      final (_, documents) = await run(client);
+
+      expect(documents.keptBack, isNot(contains(id)));
+      expect(documents.files.notMatching, 0);
+      expect(
+        sentSection(client, SyncUploadSection.documents).single['sha256'],
+        sha256.convert(bytes).toString(),
+      );
+    });
   });
 }
 

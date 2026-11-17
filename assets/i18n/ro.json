@@ -1756,6 +1756,7 @@
   "silexgis_files_too_large": "{count} sunt mai mari decât acceptă serverul",
   "silexgis_files_type": "{count} sunt de un tip pe care serverul nu îl acceptă",
   "silexgis_files_missing": "{count} nu mai sunt pe acest dispozitiv",
+  "silexgis_files_not_matching": "{count} nu se potrivesc cu fișierul descris de înregistrarea lor",
   "silexgis_files_failed": "{count} au fost întrerupte; următoarea sincronizare continuă",
   "silexgis_files_send": "Trimite fotografiile și documentele",
   "silexgis_files_send_desc": "Oprit, se trimit doar peșterile și locurile; fotografiile și documentele rămân pe acest dispozitiv.",

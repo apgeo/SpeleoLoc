@@ -1756,6 +1756,7 @@
   "silexgis_files_too_large": "{count} are larger than the server accepts",
   "silexgis_files_type": "{count} are of a type the server does not accept",
   "silexgis_files_missing": "{count} are no longer on this device",
+  "silexgis_files_not_matching": "{count} do not match the file their record describes",
   "silexgis_files_failed": "{count} were interrupted; the next sync carries on",
   "silexgis_files_send": "Send photos and documents",
   "silexgis_files_send_desc": "Off, only caves and places are sent; your photos and documents stay on this device.",

@@ -22,6 +22,8 @@ class SilexgisFilesWaitingTile extends StatelessWidget {
       if (files.tooLarge > 0) line('silexgis_files_too_large', files.tooLarge),
       if (files.typeRefused > 0) line('silexgis_files_type', files.typeRefused),
       if (files.missing > 0) line('silexgis_files_missing', files.missing),
+      if (files.notMatching > 0)
+        line('silexgis_files_not_matching', files.notMatching),
       if (files.failed > 0) line('silexgis_files_failed', files.failed),
     ];
     return ListTile(

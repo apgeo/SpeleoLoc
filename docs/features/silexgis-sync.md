@@ -341,8 +341,15 @@ asks.
 Whatever waits is listed under **Needs your attention** as **3 photos and
 documents were not sent**, with the reasons: waiting for Wi-Fi, no room left
 for you on the server, too large, of a type the server does not accept, no
-longer on this device, or interrupted (**the next sync carries on**). A
-cave, place or trip that a waiting photo hangs on goes up regardless.
+longer on this device, not the file their record describes, or interrupted
+(**the next sync carries on**). A cave, place or trip that a waiting photo
+hangs on goes up regardless.
+
+Before a file goes, the phone checks that it is the very file its record
+describes. A record that arrived from another phone could name a file that
+belongs to a different document; such a file is kept back rather than sent
+under the wrong document. A record that does not describe its file is sent
+as before.
 
 ### What goes up
 
