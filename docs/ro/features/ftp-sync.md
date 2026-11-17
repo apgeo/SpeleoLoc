@@ -428,6 +428,13 @@ decide*. Din acea arhivă nu s-a importat încă nimic.
   ștergerea cu coechipierul.
 - **Anulează sincronizarea** sau **Pauză** opresc rularea; următoarea
   întreabă din nou.
+- Dacă părăsiți ecranul sincronizării fără să răspundeți, sau trimiteți
+  aplicația în fundal, contează ca **Păstrează înregistrările mele**: nu
+  se șterge nimic, rularea se încheie, iar următoarea sincronizare
+  întreabă din nou. O rulare care ajunge la o astfel de arhivă cât timp
+  aplicația este în fundal nici nu mai întreabă și o lasă deoparte la fel.
+  O întrebare care nu așteaptă pe nimeni ar ține rularea deschisă și, cu
+  ea, ar bloca o restaurare și orice sincronizare ulterioară.
 
 Întrebarea este aceeași pe ecranul Sinc. man., așa că o arhivă nu este
 niciodată importată cu ștergerile ei pe o cale fără să fiți întrebat, în

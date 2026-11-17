@@ -1662,6 +1662,65 @@ void main() {
         );
       },
     );
+
+    Future<void> expectLeftAside(
+      _Harness h,
+      FtpSyncProgress end,
+      _ScriptedArchiveService service,
+    ) async {
+      expect(end.phase, FtpSyncPhase.completed, reason: end.errorMessage);
+      expect(end.pendingDeletions, isNull);
+      expect(end.warningMessage, contains(peerArchive));
+      expect(
+        logLines(end, FtpSyncLogLevel.warning),
+        contains(contains('not answered')),
+      );
+      expect(service.heldBack, [true], reason: 'nothing deleted');
+      expect(await seenArchives(h), isNot(contains(peerArchive)));
+    }
+
+    test('a question left on screen is taken as not now, and the run '
+        'finishes', () async {
+      final h = await _buildHarness();
+      final (controller, _, service) = await build(h);
+
+      unawaited(controller.startDefault());
+      await waitForQuestion(controller);
+      controller.leavePendingDeletionsUnanswered();
+
+      await expectLeftAside(h, await _waitForTerminal(controller), service);
+    });
+
+    test('a question pending when the app goes to the background is taken '
+        'as not now, and the run finishes', () async {
+      final h = await _buildHarness();
+      final (controller, _, service) = await build(h);
+
+      unawaited(controller.startDefault());
+      await waitForQuestion(controller);
+      controller.setAttended(false);
+
+      await expectLeftAside(h, await _waitForTerminal(controller), service);
+    });
+
+    test('while the app is in the background, no question is asked', () async {
+      final h = await _buildHarness();
+      final (controller, _, service) = await build(h);
+      controller.setAttended(false);
+
+      await controller.startDefault();
+      await expectLeftAside(h, await _waitForTerminal(controller), service);
+
+      // Back in front, the next sync asks again.
+      controller.setAttended(true);
+      unawaited(controller.startDefault());
+      await waitForQuestion(controller);
+      controller.applyPendingDeletions();
+      expect(
+        (await _waitForTerminal(controller)).phase,
+        FtpSyncPhase.completed,
+      );
+    });
   });
 
   group('SFTP host key', () {

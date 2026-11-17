@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/change_log_page.dart';
 import 'package:speleoloc/screens/settings/ftp_sync_settings_page.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_sync_controller.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_progress.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
@@ -31,8 +32,14 @@ class _FtpSyncProgressPageState extends ConsumerState<FtpSyncProgressPage>
   );
   bool _pendingShown = false;
 
+  /// The controller this page last showed; ref is not usable in [dispose].
+  FtpSyncController? _controller;
+
   @override
   void dispose() {
+    // Leaving the page with the deletion question open answers it "not
+    // now": the run must not stay open waiting for someone who has gone.
+    _controller?.leavePendingDeletionsUnanswered();
     _tabController.dispose();
     super.dispose();
   }
@@ -40,6 +47,7 @@ class _FtpSyncProgressPageState extends ConsumerState<FtpSyncProgressPage>
   @override
   Widget build(BuildContext context) {
     final controller = ref.watch(ftpSyncControllerProvider);
+    _controller = controller;
     final progress = controller.progress;
     final isRunning = progress.isRunning;
     final isPaused = progress.isPaused;
