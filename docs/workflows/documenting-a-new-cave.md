@@ -150,9 +150,12 @@ Four ways in; mix them freely.
    now, or leave them for step 8.
 4. Use the **⋮ → Show/Hide GPS coordinates** entry to reveal
    **Latitude**, **Longitude** and **Altitude** if the place has a known
-   position.
+   position. They are already shown for an entrance, and for any place
+   in a cave that already has an entrance with a position.
 5. Switch on **Cave entrance** and **Main cave entrance** where they
-   apply, then save with the save icon in the top bar.
+   apply, then save with the save icon in the top bar. A new place stays
+   open after saving, with **Take photo**, **Record audio** and **Done**
+   to attach a photo or a note to it right away.
 
 If you name a place exactly *Entrance* and have not flagged it, saving
 asks whether to mark it as a cave entrance; if it is an entrance and the

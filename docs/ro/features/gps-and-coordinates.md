@@ -20,9 +20,10 @@ păstrează coordonate în altă parte. Sunt trei numere:
 Orice loc poate avea una, nu doar intrările, iar fiecare loc care are una
 este desenat pe [harta peșterilor](surface-map.md).
 
-Cele trei câmpuri stau în formularul locului din peșteră, dar sunt ascunse
-până când bifați **Arată/Ascunde coordonate GPS** din meniul ⋮ al locului.
-Alegerea nu este reținută între vizite — vezi
+Cele trei câmpuri stau în formularul locului din peșteră. Se afișează de
+la început pentru o intrare și pentru orice loc dintr-o peșteră care are
+deja o intrare cu poziție; pentru celelalte locuri rămân ascunse până când
+bifați **Arată/Ascunde coordonate GPS** din meniul ⋮ al locului. Alegerea nu este reținută între vizite — vezi
 [Locuri din peșteră](cave-places.md).
 
 **Nimic nu se scrie în loc până nu îl salvați.** Înregistratorul, alegerea

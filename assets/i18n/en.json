@@ -692,6 +692,8 @@
   "new_photo": "Take photo",
   "new_audio": "New audio",
   "new_audio_recording": "Record audio",
+  "cave_place_saved": "Place saved. Add a photo or a recording to it?",
+  "done": "Done",
   "edit_audio": "Edit audio recording",
   "new_rich_text": "New rich text",
   "edit_rich_text": "Edit rich text",

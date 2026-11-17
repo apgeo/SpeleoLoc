@@ -166,6 +166,12 @@ coordonatele pe hartă**, meniul ⋮ și — odată ce locul a fost salvat — u
 buton dosar **Documente**. Documentele nu sunt o filă a acestui formular;
 vezi [Documente](documents.md).
 
+Salvarea unui loc **nou** nu închide pagina. O bandă de sus spune că locul
+este salvat și oferă **Fă o fotografie**, **Înregistrare audio** și
+**Gata**, ca o fotografie sau o notă vocală să poată fi adăugate imediat
+locului nou, fără să îl căutați din nou în listă. **Gata** (sau Înapoi) vă
+duce la listă. Salvarea unui loc existent închide pagina ca până acum.
+
 Orice câmp a cărui valoare diferă de ce a fost încărcat capătă o nuanță
 verde palidă, așa că înainte de salvare vedeți dintr-o privire exact ce
 ați schimbat. Nuanța dispare când locul este salvat. Încercarea de a ieși
@@ -253,11 +259,14 @@ sunt anulate dacă renunțați la restul modificărilor. Vezi
 
 ### Coordonate GPS
 
-Rândul de coordonate este ascuns implicit. Bifați **Arată/Ascunde
-coordonate GPS** din meniul ⋮ ca să îl scoateți la iveală. Alegerea nu
-este reținută — rândul este ascuns din nou data viitoare când deschideți
-locul — dar alegerea unei poziții pe hartă îl scoate la iveală pentru
-dumneavoastră.
+Rândul de coordonate este afișat de la început pentru o intrare în
+peșteră și pentru orice loc dintr-o peșteră care are deja o intrare cu
+poziție. Pentru celelalte locuri este ascuns: bifați **Arată/Ascunde
+coordonate GPS** din meniul ⋮ ca să îl scoateți la iveală. Această intrare
+din meniu înlocuiește varianta implicită, în ambele sensuri. Alegerea nu
+este reținută — data viitoare când deschideți locul se aplică din nou
+varianta implicită — dar alegerea unei poziții pe hartă scoate rândul la
+iveală pentru dumneavoastră.
 
 La capătul rândului stau trei butoane cu pictograme:
 
