@@ -1510,6 +1510,7 @@
   "tag_photo_take": "Take photo",
   "tag_photo_gallery": "Choose from gallery",
   "tag_photo_remove": "Remove photo",
+  "tag_photo_remove_confirm": "Remove the photo of this tag?",
   "tag_open_place": "Open cave place",
   "beacon_place_detected": "Place detected",
   "beacon_background_enable": "Keep detecting in background",

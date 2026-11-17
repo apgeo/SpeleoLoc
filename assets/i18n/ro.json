@@ -1510,6 +1510,7 @@
   "tag_photo_take": "Fă o poză",
   "tag_photo_gallery": "Alege din galerie",
   "tag_photo_remove": "Șterge poza",
+  "tag_photo_remove_confirm": "Ștergi fotografia acestei etichete?",
   "tag_open_place": "Deschide locul din peșteră",
   "beacon_place_detected": "Loc detectat",
   "beacon_background_enable": "Continuă detectarea în fundal",
