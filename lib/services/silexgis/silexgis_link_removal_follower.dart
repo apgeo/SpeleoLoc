@@ -23,8 +23,14 @@ import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart
 /// here. So the caver's own file keeps its local link unless the
 /// installation still lists the document elsewhere.
 ///
-/// Server-driven, so it runs with change logging suspended, as the links the
-/// catalogue hangs here are made.
+/// That is judged once the read has ended, by [settle]: a deleted document's
+/// link tombstones can come over several pages, and a link detached and hung
+/// again under another identifier can come back a page later. The catalogue
+/// does not hang the caver's own file again, so a link of theirs taken down
+/// too early would stay down. A read cut short keeps those links.
+///
+/// One instance per run. Server-driven, so it runs with change logging
+/// suspended, as the links the catalogue hangs here are made.
 class SilexgisLinkRemovalFollower {
   SilexgisLinkRemovalFollower({
     required AppDatabase db,
@@ -50,9 +56,14 @@ class SilexgisLinkRemovalFollower {
   final SilexgisHeldRowRepository _heldRows;
   final String _profileUuid;
 
+  /// The caver's own links taken down there during this read, waiting for
+  /// [settle].
+  final List<_Removed> _ownWaiting = <_Removed>[];
+
   /// Follows each of [tombstonedLinkIds], after the catalogue page that
   /// carried them is stored; [removed] is the catalogue's copy of the ones it
-  /// held. Returns how many local links went.
+  /// held. A link of the caver's own file waits for [settle]. Returns how
+  /// many local links went.
   Future<int> follow(
     Iterable<String> tombstonedLinkIds,
     Map<String, SilexgisDocumentLinkData> removed,
@@ -83,33 +94,77 @@ class SilexgisLinkRemovalFollower {
                 null => null,
               };
         if (link == null) continue;
-        if (await _stillListed(link)) continue;
-        if (!await _fetched(link.document) &&
-            await _catalogue.document(_profileUuid, link.document) == null) {
+        if (!await _fetched(link.document)) {
+          _ownWaiting.add(link);
           continue;
         }
-        final locals = await _removeLocal(link);
-        await _heldRows.clear(
-          _profileUuid,
-          SyncUploadSection.documentLinks,
-          locals,
-        );
-        await _serverLinks.forget(_profileUuid, <SilexgisLinkKey>[
-          (link.document, link.target),
-        ]);
-        gone += locals.length;
+        if (await _stillListed(link, held)) continue;
+        gone += await _takeDown(link);
       }
       return gone;
     });
   }
 
-  /// The same pair hung again under another identifier, in the same page:
-  /// replaced, not taken down.
-  Future<bool> _stillListed(_Removed link) async {
-    for (final other in await _catalogue.linksOf(_profileUuid, link.document)) {
-      if (other.targetId == link.target && other.targetKind == link.kind) {
-        return true;
+  /// Follows the caver's own links taken down during the read, once it has
+  /// ended and the catalogue says what the installation holds. Returns how
+  /// many local links went.
+  Future<int> settle() async {
+    if (_ownWaiting.isEmpty) return 0;
+    final waiting = List<_Removed>.of(_ownWaiting);
+    _ownWaiting.clear();
+    final held = await _serverLinks.readAll(_profileUuid);
+    return _logger.runSuspended(() async {
+      var gone = 0;
+      for (final link in waiting) {
+        if (await _stillListed(link, held)) continue;
+        if (await _catalogue.document(_profileUuid, link.document) == null) {
+          continue;
+        }
+        gone += await _takeDown(link);
       }
+      return gone;
+    });
+  }
+
+  /// Removes the local link of the pair with the record that the
+  /// installation held it. Returns how many local rows went.
+  Future<int> _takeDown(_Removed link) async {
+    final locals = await _removeLocal(link);
+    await _heldRows.clear(
+      _profileUuid,
+      SyncUploadSection.documentLinks,
+      locals,
+    );
+    await _serverLinks.forget(_profileUuid, <SilexgisLinkKey>[
+      (link.document, link.target),
+    ]);
+    return locals.length;
+  }
+
+  /// The same pair hung again under another identifier: replaced, not taken
+  /// down. A record of it takes the new identifier, by which a later
+  /// tombstone names it.
+  Future<bool> _stillListed(
+    _Removed link,
+    Map<SilexgisLinkKey, SilexgisServerLinkEntry> held,
+  ) async {
+    for (final other in await _catalogue.linksOf(_profileUuid, link.document)) {
+      if (other.targetId != link.target || other.targetKind != link.kind) {
+        continue;
+      }
+      final recorded = held[(link.document, link.target)];
+      if (recorded != null && recorded.linkId != other.linkId) {
+        await _serverLinks.record(
+          _profileUuid,
+          SilexgisServerLinkEntry(
+            documentUuid: link.document,
+            targetKind: link.kind,
+            targetId: link.target,
+            linkId: other.linkId,
+          ),
+        );
+      }
+      return true;
     }
     return false;
   }

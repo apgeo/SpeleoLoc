@@ -113,6 +113,7 @@ class SilexgisDocumentsRunner {
         await cursors.write(page);
       }),
     ).run(fromBeginning: fromBeginning);
+    unlinked += await _db.transaction(_removals.settle);
 
     // After the read, and so after this run's feature download too: a file
     // fetched before its feature arrived is hung on it now.
