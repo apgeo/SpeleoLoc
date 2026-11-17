@@ -256,7 +256,9 @@ the summary card, opens a page with two fields:
 - **Details** — free text for anything else worth keeping about the
   trip: its aim, the weather, the equipment, what was found.
 
-Press **Save** to keep them (*"Trip details saved"*). Both travel to the
+Press **Save** to keep them (*"Trip details saved"*). Leaving the page
+with changes not saved asks first (*"Discard changes and leave without
+saving?"*). Both travel to the
 team with the trip. They are not written into the trip log, so they do
 not reach an exported report on their own — copy them into the log or
 the report template if you want them there.

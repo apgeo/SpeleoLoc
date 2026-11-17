@@ -277,7 +277,9 @@ din cardul rezumat, deschide o pagină cu două câmpuri:
   tură: scopul, vremea, echipamentul, ce s-a găsit.
 
 Apăsați **Salvează** ca să le păstrați (*„Detaliile turei au fost
-salvate”*). Amândouă ajung la echipă împreună cu tura. Nu sunt scrise în
+salvate”*). Dacă părăsiți pagina cu modificări nesalvate, aplicația
+întreabă întâi (*„Renunți la modificări și ieși fără salvare?”*).
+Amândouă ajung la echipă împreună cu tura. Nu sunt scrise în
 jurnalul turei, așa că nu ajung singure într-un raport exportat —
 copiați-le în jurnal sau în șablonul de raport dacă le vreți acolo.
 

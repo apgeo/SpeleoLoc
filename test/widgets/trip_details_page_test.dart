@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -161,5 +163,39 @@ void main() {
     final t = await stored(tester, uuid);
     expect(t.participants, isNull);
     expect(t.description, isNull);
+  });
+
+  testWidgets('leaving with unsaved edits asks first, and staying keeps '
+      'them', (tester) async {
+    final uuid = await trip(tester);
+    await open(tester, uuid);
+
+    final pageContext = tester.element(find.byType(ListView));
+    await tester.enterText(
+      find.widgetWithText(TextField, LocServ.inst.t('trip_details')),
+      'Not saved yet.',
+    );
+    await tester.pump();
+    unawaited(Navigator.of(pageContext).maybePop());
+    await settle(tester);
+
+    expect(find.text(LocServ.inst.t('discard_changes')), findsOneWidget);
+    await tester.tap(find.text(LocServ.inst.t('cancel_no_dont_discard')));
+    await settle(tester);
+
+    expect(find.text(LocServ.inst.t('discard_changes')), findsNothing);
+    expect(find.text('Not saved yet.'), findsOneWidget);
+    expect((await stored(tester, uuid)).description, isNull);
+  });
+
+  testWidgets('leaving with nothing changed does not ask', (tester) async {
+    final uuid = await trip(tester);
+    await open(tester, uuid);
+
+    final pageContext = tester.element(find.byType(ListView));
+    unawaited(Navigator.of(pageContext).maybePop());
+    await settle(tester);
+
+    expect(find.text(LocServ.inst.t('discard_changes')), findsNothing);
   });
 }
