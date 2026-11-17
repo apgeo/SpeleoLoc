@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/utils/constants.dart';
@@ -57,5 +59,58 @@ void main() {
     navigator.openTrip(trip);
     await tester.pumpAndSettle();
     expect(find.text('trip $trip'), findsOneWidget);
+  });
+
+  testWidgets('a tap while a dialog is open pushes nothing, so the dialog '
+      'closing itself still closes the dialog', (tester) async {
+    await pumpApp(tester);
+    final trip = Uuid.v7();
+    late BuildContext dialogContext;
+    unawaited(
+      showDialog<void>(
+        context: key.currentContext!,
+        barrierDismissible: false,
+        builder: (context) {
+          dialogContext = context;
+          return const CircularProgressIndicator();
+        },
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    navigator.openTrip(trip);
+    navigator.openDetectionSettings();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('trip $trip', skipOffstage: false), findsNothing);
+
+    // A progress dialog closes the way most of them do here.
+    Navigator.pop(dialogContext);
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('home'), findsOneWidget);
+  });
+
+  testWidgets('a tap while a menu is open over the trip page does not '
+      'stack the trip page again', (tester) async {
+    await pumpApp(tester);
+    final trip = Uuid.v7();
+    navigator.openTrip(trip);
+    await tester.pumpAndSettle();
+
+    unawaited(
+      showMenu<void>(
+        context: key.currentContext!,
+        position: RelativeRect.fill,
+        items: const [PopupMenuItem(child: Text('item'))],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    navigator.openTrip(trip);
+    await tester.pumpAndSettle();
+    expect(find.text('item'), findsOneWidget);
+    expect(find.text('trip $trip', skipOffstage: false), findsOneWidget);
   });
 }

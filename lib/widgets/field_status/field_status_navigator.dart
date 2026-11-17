@@ -18,29 +18,50 @@ class FieldStatusNavigator extends NavigatorObserver {
 
   static const String detectionSettingsRouteName = 'field_status/detection';
 
-  Route<dynamic>? _top;
+  /// The navigator's routes, bottom first, as far as its notifications
+  /// tell; dialogs, menus and sheets included.
+  final List<Route<dynamic>> _routes = [];
+
+  /// A dialog, menu or sheet is showing. A page pushed over it would take
+  /// the place its own `Navigator.pop` expects to close — a progress dialog
+  /// would pop the new page and stay on screen — so strip taps wait.
+  bool get _popupOnTop => _routes.lastOrNull is PopupRoute;
+
+  /// The page showing, ignoring anything drawn over it.
+  RouteSettings? get _topPage {
+    for (final route in _routes.reversed) {
+      if (route is PageRoute) return route.settings;
+    }
+    return null;
+  }
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _top = route;
+      _routes.add(route);
 
   @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (identical(route, _top)) _top = previousRoute;
-  }
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _routes.remove(route);
 
   @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (identical(route, _top)) _top = previousRoute;
-  }
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _routes.remove(route);
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
-    if (identical(oldRoute, _top)) _top = newRoute;
+    final at = oldRoute == null ? -1 : _routes.indexOf(oldRoute);
+    if (newRoute == null) {
+      if (at >= 0) _routes.removeAt(at);
+    } else if (at >= 0) {
+      _routes[at] = newRoute;
+    } else {
+      _routes.add(newRoute);
+    }
   }
 
   void openTrip(Uuid tripUuid) {
-    final top = _top?.settings;
+    if (_popupOnTop) return;
+    final top = _topPage;
     if (top?.name == caveTripRoute && top?.arguments == tripUuid) return;
     final navigator = _navigatorKey.currentState;
     if (navigator == null) return;
@@ -48,7 +69,8 @@ class FieldStatusNavigator extends NavigatorObserver {
   }
 
   void openDetectionSettings() {
-    if (_top?.settings.name == detectionSettingsRouteName) return;
+    if (_popupOnTop) return;
+    if (_topPage?.name == detectionSettingsRouteName) return;
     final navigator = _navigatorKey.currentState;
     if (navigator == null) return;
     unawaited(
