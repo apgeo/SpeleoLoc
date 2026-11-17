@@ -113,8 +113,11 @@ class QrScanService {
     bool hadUrlStrip = false;
 
     // Step 1: URL stripping — applies only to http:// or https:// payloads.
+    // A scheme is case-insensitive, and a QR code written in alphanumeric
+    // mode, the densest, carries upper-case letters only.
+    final lower = working.toLowerCase();
     if (config.stripUrlToLastDelimiter &&
-        (working.startsWith('http://') || working.startsWith('https://')) &&
+        (lower.startsWith('http://') || lower.startsWith('https://')) &&
         config.urlStripDelimiters.isNotEmpty) {
       final delims = config.urlStripDelimiters
           .where((d) => d.length == 1)
@@ -147,7 +150,7 @@ class QrScanService {
     }
 
     // Step 2: Deep-link prefix stripping.
-    if (working.startsWith(deepLinkPrefix)) {
+    if (working.toLowerCase().startsWith(deepLinkPrefix)) {
       return QrScanResult(
         qcri: working.substring(deepLinkPrefix.length).trim(),
         rawPayload: payload,

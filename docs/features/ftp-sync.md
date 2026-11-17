@@ -334,7 +334,11 @@ An archive whose files could not be written on this device — the phone's
 storage is full, for instance — also counts as failed. Its records are
 imported, but the photos and maps they point to are missing, so it is
 imported again on the next sync; files that did arrive are not written a
-second time. Free some space and sync again.
+second time. Free some space and sync again. If its files fail again on
+the next sync, the cause is one another sync does not change — a file
+name too long for this phone, say — so from then on it waits like an
+archive whose import failed: left alone for the next 4 syncs, and named
+in an orange line in the Log tab meanwhile.
 
 For a connection or sign-in failure, a changed SFTP host key or an FTPS
 profile, the red banner also carries an **Open Settings** button that
@@ -402,6 +406,12 @@ Nothing from that archive has been imported yet.
   carry the same deletions, so nothing else from it arrives either until
   you let them through: settle the deletion with the team-mate.
 - **Cancel sync** or **Pause sync** stop the run; the next one asks again.
+- Leaving the sync screen without answering, or putting the app in the
+  background, counts as **Keep my records**: nothing is deleted, the run
+  finishes, and the next sync asks again. A run that reaches such an
+  archive while the app is in the background does not ask at all and
+  leaves it aside the same way. A question waiting for nobody would keep
+  the run open, and with it hold off a restore and every later sync.
 
 The question is the same on the Man. sync screen, so an archive is never
 imported with its deletions on one route without asking while the other

@@ -1,4 +1,5 @@
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/utils/name_match_key.dart';
 
 /// Mutable identity of one surface area as CSV cave import matching sees it.
 class AreaSnapshotEntry {
@@ -41,8 +42,9 @@ typedef AreaResolution = ({String title, AreaSnapshotEntry? existing});
 /// cave import matches on, shared by the duplicate preview, the update
 /// planning and the import itself so the three phases cannot disagree.
 ///
-/// Matching is case-insensitive on every text axis — titles, general area
-/// identifiers and cave local indexes alike. The import mutates the
+/// Matching goes by [nameMatchKey] on every text axis — titles, general
+/// area identifiers and cave local indexes alike: case-insensitive, and
+/// blind to the cedilla and comma-below forms of ș and ț. The import mutates the
 /// snapshot through the register/backfill/move methods as it creates and
 /// updates rows, keeping later rows of the same run consistent with what
 /// was already written.
@@ -89,10 +91,10 @@ class CaveImportSnapshot {
   }
 
   static String _titleAreaKey(String title, Uuid? areaUuid) =>
-      '${title.toLowerCase()}|${areaUuid ?? ''}';
+      '${nameMatchKey(title)}|${areaUuid ?? ''}';
 
   static String _titleIdxKey(String title, String localIndex) =>
-      '${title.toLowerCase()}|${localIndex.toLowerCase()}';
+      '${nameMatchKey(title)}|${nameMatchKey(localIndex)}';
 
   // ---------------------------------------------------------------------
   //  Areas
@@ -100,17 +102,17 @@ class CaveImportSnapshot {
 
   void registerArea(AreaSnapshotEntry entry) {
     _areaByUuid[entry.uuid] = entry;
-    _areaByTitle[entry.title.toLowerCase()] = entry;
+    _areaByTitle[nameMatchKey(entry.title)] = entry;
     final identifier = entry.generalAreaIdentifier;
     if (identifier != null) {
-      _areaByIdentifier[identifier.toLowerCase()] = entry;
+      _areaByIdentifier[nameMatchKey(identifier)] = entry;
     }
   }
 
   /// Records an identifier written onto an existing identifier-less area.
   void backfillAreaIdentifier(AreaSnapshotEntry entry, String identifier) {
     entry.generalAreaIdentifier = identifier;
-    _areaByIdentifier[identifier.toLowerCase()] = entry;
+    _areaByIdentifier[nameMatchKey(identifier)] = entry;
   }
 
   String? areaTitleOf(Uuid uuid) => _areaByUuid[uuid]?.title;
@@ -122,13 +124,13 @@ class CaveImportSnapshot {
   AreaResolution? resolveArea({String? identifier, String? title}) {
     if (identifier == null && title == null) return null;
     if (identifier != null) {
-      final byIdentifier = _areaByIdentifier[identifier.toLowerCase()];
+      final byIdentifier = _areaByIdentifier[nameMatchKey(identifier)];
       if (byIdentifier != null) {
         return (title: byIdentifier.title, existing: byIdentifier);
       }
     }
     final effectiveTitle = title ?? identifier!;
-    final byTitle = _areaByTitle[effectiveTitle.toLowerCase()];
+    final byTitle = _areaByTitle[nameMatchKey(effectiveTitle)];
     return (title: byTitle?.title ?? effectiveTitle, existing: byTitle);
   }
 

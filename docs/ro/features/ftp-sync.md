@@ -350,7 +350,12 @@ exemplu pentru că memoria telefonului este plină — contează și ea ca
 eșuată. Înregistrările ei sunt importate, dar fotografiile și hărțile la
 care trimit lipsesc, așa că este importată din nou la următoarea
 sincronizare; fișierele care au ajuns nu sunt scrise a doua oară.
-Eliberați spațiu și sincronizați din nou.
+Eliberați spațiu și sincronizați din nou. Dacă fișierele ei eșuează din
+nou la sincronizarea următoare, cauza nu se schimbă de la o sincronizare
+la alta — de exemplu un nume de fișier prea lung pentru acest telefon —
+așa că de atunci așteaptă ca o arhivă al cărei import a eșuat: este
+lăsată deoparte la următoarele 4 sincronizări, iar între timp apare
+într-un rând portocaliu din fila Jurnal.
 
 La o eșuare de conexiune sau de autentificare, la o cheie de gazdă SFTP
 schimbată sau la un profil FTPS, bannerul roșu poartă și un buton
@@ -423,6 +428,13 @@ decide*. Din acea arhivă nu s-a importat încă nimic.
   ștergerea cu coechipierul.
 - **Anulează sincronizarea** sau **Pauză** opresc rularea; următoarea
   întreabă din nou.
+- Dacă părăsiți ecranul sincronizării fără să răspundeți, sau trimiteți
+  aplicația în fundal, contează ca **Păstrează înregistrările mele**: nu
+  se șterge nimic, rularea se încheie, iar următoarea sincronizare
+  întreabă din nou. O rulare care ajunge la o astfel de arhivă cât timp
+  aplicația este în fundal nici nu mai întreabă și o lasă deoparte la fel.
+  O întrebare care nu așteaptă pe nimeni ar ține rularea deschisă și, cu
+  ea, ar bloca o restaurare și orice sincronizare ulterioară.
 
 Întrebarea este aceeași pe ecranul Sinc. man., așa că o arhivă nu este
 niciodată importată cu ștergerile ei pe o cale fără să fiți întrebat, în

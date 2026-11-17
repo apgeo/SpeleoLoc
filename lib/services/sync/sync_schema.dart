@@ -58,10 +58,14 @@ class SyncSchema {
     final merged = tables.toSet();
     final shapes = <String, _TableShape>{};
     for (final table in [...merged, ...await _referring(db, merged)]) {
+      final info = await db.customSelect('PRAGMA table_info($table)').get();
       final columns = <String, bool>{
-        for (final row
-            in await db.customSelect('PRAGMA table_info($table)').get())
+        for (final row in info)
           row.read<String>('name'): row.read<int>('notnull') == 0,
+      };
+      final text = <String>{
+        for (final row in info)
+          if (_isText(row.read<String>('type'))) row.read<String>('name'),
       };
       final parents = <SyncForeignKey>[
         for (final row
@@ -97,7 +101,7 @@ class SyncSchema {
         }
         keys.add(SyncUniqueKey(columns: cols, where: where));
       }
-      shapes[table] = _TableShape(columns, parents, keys);
+      shapes[table] = _TableShape(columns, text, parents, keys);
     }
     return SyncSchema._(db, shapes);
   }
@@ -122,6 +126,13 @@ class SyncSchema {
               ))
         info.actualTableName,
   ];
+
+  static bool _isText(String declared) {
+    final type = declared.toUpperCase();
+    return type.contains('TEXT') ||
+        type.contains('CHAR') ||
+        type.contains('CLOB');
+  }
 
   static String? _partialCondition(String? sql) {
     if (sql == null) return null;
@@ -184,6 +195,32 @@ class SyncSchema {
     return null;
   }
 
+  /// Values that take the row [uuid] of [table] off every unique key for a
+  /// moment, so that records trading keys among themselves can each be
+  /// written in turn: in each key a text column gets a value derived from
+  /// [uuid], which no other record holds, or failing that a nullable column
+  /// is emptied. A text column comes first because emptying a column can
+  /// bring the row under a partial index it was outside of. Null when a key
+  /// has neither kind of column.
+  Map<String, Object?>? parkingOf(String table, Uuid uuid) {
+    final shape = _tables[table]!;
+    final parking = <String, Object?>{};
+    for (final key in shape.keys) {
+      if (key.columns.any(parking.containsKey)) continue;
+      final text = key.columns.where(shape.text.contains).firstOrNull;
+      if (text != null) {
+        parking[text] = '~parked~$uuid';
+        continue;
+      }
+      final nullable = key.columns
+          .where((c) => shape.columns[c] ?? false)
+          .firstOrNull;
+      if (nullable == null) return null;
+      parking[nullable] = null;
+    }
+    return parking;
+  }
+
   /// Whether the row [values] falls under a partial index's condition,
   /// evaluated by SQLite itself on the row's own values.
   Future<bool> _matches(
@@ -216,10 +253,13 @@ class SyncSchema {
 }
 
 class _TableShape {
-  _TableShape(this.columns, this.parents, this.keys);
+  _TableShape(this.columns, this.text, this.parents, this.keys);
 
   /// Column name to whether it may be NULL.
   final Map<String, bool> columns;
+
+  /// The columns declared with a text type.
+  final Set<String> text;
   final List<SyncForeignKey> parents;
   final List<SyncUniqueKey> keys;
 }

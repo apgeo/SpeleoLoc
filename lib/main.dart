@@ -6,6 +6,7 @@ import 'package:speleoloc/app.dart';
 import 'package:speleoloc/app_bootstrap.dart';
 import 'package:speleoloc/providers/active_trip_reconciler_provider.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
+import 'package:speleoloc/providers/ftp_sync_attendance_provider.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/documents/document_format_registry.dart';
 import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
@@ -136,6 +137,7 @@ Future<void> _startServices(
 
   await container.read(caveTripServiceProvider).initActiveTrip();
   container.read(activeTripSyncReconcilerProvider);
+  container.read(ftpSyncAttendanceProvider);
 
   // Builds that bake in a shared sync endpoint install it here; a build
   // without one does nothing. Failure must not block startup — the user can

@@ -46,7 +46,9 @@ class TestArchiveImportService {
     }
 
     if (isRemoteUrl(value)) {
-      _log.info('Downloading test archive from $value');
+      // The address is left out of the log and the error: it can carry an
+      // access token, and both are shown and shared.
+      _log.info('Downloading test archive');
       final uri = Uri.parse(value);
       final client = HttpClient();
       try {
@@ -55,7 +57,7 @@ class TestArchiveImportService {
         if (response.statusCode < 200 || response.statusCode >= 300) {
           throw Exception(
             'HTTP ${response.statusCode} ${response.reasonPhrase} '
-            'while downloading $value',
+            'while downloading the test archive',
           );
         }
         final builder = BytesBuilder(copy: false);
@@ -65,6 +67,9 @@ class TestArchiveImportService {
         final bytes = builder.takeBytes();
         _log.info('Downloaded ${bytes.length} bytes');
         return bytes;
+      } on HttpException catch (e) {
+        // Its text names the address.
+        throw Exception('Downloading the test archive failed: ${e.message}');
       } finally {
         client.close(force: true);
       }

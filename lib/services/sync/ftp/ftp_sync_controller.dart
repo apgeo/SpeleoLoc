@@ -205,6 +205,32 @@ class FtpSyncController extends ChangeNotifier {
     _answerDeletions(apply: false);
   }
 
+  /// Takes [FtpSyncProgress.pendingDeletions] as "not now" when nobody
+  /// answered it — the page asking was left. Nothing is deleted: the
+  /// archive is left aside, as [skipPendingDeletions] does, and the run
+  /// finishes rather than holding off restores and later syncs while it
+  /// waits for someone who has moved on.
+  void leavePendingDeletionsUnanswered() {
+    final answer = _deletionAnswer;
+    if (answer == null || answer.isCompleted) return;
+    _appendLog(
+      FtpSyncLogLevel.warning,
+      'The question about deletions was not answered: taken as not now.',
+    );
+    _answerDeletions(apply: false);
+  }
+
+  bool _attended = true;
+
+  /// Whether the app is in front of someone. While it is not — sent to the
+  /// background, the screen off — a question about deletions is not asked,
+  /// and one already asked is taken as "not now"
+  /// ([leavePendingDeletionsUnanswered]).
+  void setAttended(bool attended) {
+    _attended = attended;
+    if (!attended) leavePendingDeletionsUnanswered();
+  }
+
   void _answerDeletions({required bool apply}) {
     final answer = _deletionAnswer;
     if (answer != null && !answer.isCompleted) answer.complete(apply);
@@ -218,6 +244,15 @@ class FtpSyncController extends ChangeNotifier {
     SyncImportReport preview,
     CancelToken token,
   ) async {
+    if (!_attended) {
+      _appendLog(
+        FtpSyncLogLevel.warning,
+        'Importing $archiveName would delete ${preview.deletesApplied} '
+        'record(s) on this device. The question was not answered, as the '
+        'app is in the background: taken as not now.',
+      );
+      return false;
+    }
     final answer = Completer<bool>();
     _deletionAnswer = answer;
     _appendLog(
@@ -834,17 +869,29 @@ class FtpSyncController extends ChangeNotifier {
           _logImportWarnings(entry.name, report.warnings);
           if (report.filesFailed > 0) {
             // The rows are in, but the files they point to are not. Left
-            // unseen, so the next run imports it again; files already
+            // unseen, so a later run imports it again; files already
             // written are not extracted twice.
             importErrors++;
             final reason =
                 '${report.filesFailed} file(s) could not be written on '
                 'this device';
             firstImportError ??= '${entry.name}: $reason';
+            final waits = deferrals.markFilesFailed(
+              entry.name,
+              entry.size,
+              appVersion: appVersion,
+              detail: reason,
+            );
             _appendLog(
               FtpSyncLogLevel.error,
-              'Imported ${entry.name} without its files: $reason. It will '
-              'be imported again on the next sync.',
+              waits
+                  ? 'Imported ${entry.name} without its files again: '
+                        '$reason. It is not downloaded again for the next '
+                        '${FtpArchiveDeferrals.failedImportSkippedRuns} '
+                        'sync(s), unless it changes on the server or the app '
+                        'is updated.'
+                  : 'Imported ${entry.name} without its files: $reason. It '
+                        'will be imported again on the next sync.',
             );
             _emit(
               (s) => s.copyWith(archivesProcessed: i + 1, stepProgress: 1.0),
