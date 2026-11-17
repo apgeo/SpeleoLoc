@@ -167,7 +167,9 @@ cel puțin o peșteră. Pe un dispozitiv fără peșteri, arhiva este importată
 
 O singură confirmare, apoi baza de date din arhivă ia locul celei
 dumneavoastră, iar fișierele ei media suprascriu orice fișier cu același
-nume. Aplicația repornește.
+nume. Aplicația repornește. Confirmarea are un buton **Exportă mai întâi o
+copie**, care exportă o arhivă completă a ce se află acum pe dispozitiv
+(ignorând comutatorul „doar modificările”) și vă readuce la întrebare.
 
 **Este distructiv și nu există anulare.** Tot ce se află acum pe
 dispozitiv dispare. Exportați întâi o arhivă dacă nu sunteți sigur.
@@ -311,7 +313,7 @@ pași rulează după înregistrări.
 ## Restaurarea unui fișier brut de bază de date
 
 **Setări → Baza de date → Restaurează baza de date din fișier**. Cere
-întâi o confirmare, apoi deschide un selector de fișiere care acceptă doar
+întâi o confirmare (cu un buton **Exportă mai întâi o copie**), apoi deschide un selector de fișiere care acceptă doar
 fișiere `.sqlite` și `.db` — o arhivă zip nu poate fi aleasă aici. Pentru
 a restaura totul dintr-o arhivă, folosiți în schimb **Export / Import Date
 → Importă Arhivă → Înlocuire totală**.
@@ -368,15 +370,17 @@ bazei de date v-ar pierde datele fără să ajute aplicația să pornească.
 
 ## Reinițializarea bazei de date
 
-Un singur buton în partea de sus a **Setări → Baza de date** —
+Ultimul buton din **Setări → Baza de date**, cu contur roșu —
 **Reinițializați baza de date**, care șterge tot și lasă o bază de date
-goală. Versiunile de dezvoltare adaugă deasupra lui un al doilea,
+goală. Versiunile de dezvoltare adaugă dedesubt un al doilea,
 **Reinițializează baza de date cu date de test**, care șterge tot și
 încarcă setul de date exemplu inclus în aplicație.
 
 Fiecare întreabă de două ori: o primă confirmare, apoi una formulată fără
-menajamente, care avertizează că toate datele vor fi șterse. După aceea
-aplicația repornește. Nimic nu este salvat în locul dumneavoastră. Limba
+menajamente, care avertizează că toate datele vor fi șterse. Ambele au un buton **Exportă
+mai întâi o copie**, care salvează un instantaneu al bazei de date și vă
+readuce la întrebare. După aceea aplicația repornește. Nimic nu este
+salvat în locul dumneavoastră, în afara acestui buton. Limba
 aplicației și profilurile de server FTP se păstrează. Într-o versiune de
 dezvoltare care nu a primit setul de date exemplu, butonul pentru date de
 test spune asta și nu vă atinge datele; o reinițializare care eșuează pe

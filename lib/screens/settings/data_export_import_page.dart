@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/dialogs/confirm_dialog.dart';
+import 'package:speleoloc/screens/dialogs/confirm_with_export_dialog.dart';
 import 'package:speleoloc/screens/settings/database_file_error_text.dart';
 import 'package:speleoloc/services/data_archive_service.dart';
 import 'package:speleoloc/services/data_export_import_repository.dart';
@@ -177,7 +178,9 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
   //  EXPORT
   // ===========================================================================
 
-  Future<void> _export(BuildContext context) async {
+  /// Exports the archive. [fullCopy] ignores the "changes only" switch: a
+  /// copy taken before data is replaced must hold everything.
+  Future<void> _export(BuildContext context, {bool fullCopy = false}) async {
     String outputDir;
     if (Platform.isAndroid) {
       // Scoped storage: build the archive in the app cache first, then let
@@ -218,7 +221,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
         settings: ExportSettings(
           includeDocumentationFiles: _includeDocFiles,
           includeRasterMaps: _includeRasterMaps,
-          diffOnly: _diffExport,
+          diffOnly: _diffExport && !fullCopy,
           includeFtpPasswords: includePasswords,
         ),
         outputDir: outputDir,
@@ -345,8 +348,10 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     if (_refuseWhileSyncRuns()) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) =>
-          ConfirmDialog(text: LocServ.inst.t('confirm_replace_import')),
+      builder: (_) => ConfirmWithExportDialog(
+        text: LocServ.inst.t('confirm_replace_import'),
+        exportCopy: () => _export(context, fullCopy: true),
+      ),
     );
     if (confirmed != true || !context.mounted) return;
 
