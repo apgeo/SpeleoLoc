@@ -19,6 +19,7 @@ import 'package:speleoloc/services/sync/ftp/ftp_profile_seed.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_start_counter.dart';
 import 'package:speleoloc/utils/constants.dart';
+import 'package:speleoloc/utils/crash_reporting_options.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/navigator_key.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
@@ -32,12 +33,10 @@ const _sentryDsn = String.fromEnvironment('SENTRY_DSN');
 void main() async {
   const sentryDsn = _sentryDsn;
 
-  await SentryFlutter.init((options) {
-    options.dsn = sentryDsn;
-    // Only capture events in release builds to avoid noise during development.
-    options.environment = kReleaseMode ? 'production' : 'development';
-    options.tracesSampleRate = kReleaseMode ? 0.2 : 0.0;
-  }, appRunner: () => _runApp());
+  await SentryFlutter.init(
+    (options) => configureCrashReporting(options, dsn: sentryDsn),
+    appRunner: () => _runApp(),
+  );
 }
 
 Future<void> _runApp() async {
