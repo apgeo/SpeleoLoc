@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:path/path.dart' as p;
+import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/data/source/database/test_database_loader.dart';
+import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/device_preferences_carry_over.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
 import 'package:speleoloc/services/user_identity/user_handover.dart';
@@ -41,6 +43,12 @@ class DatabaseRestoreHelper {
       await seed.writeAsBytes(bytes, flush: true);
     }
     try {
+      // This phone stays the same device: a new identity would make its
+      // own archives on the server look like another phone's, and the test
+      // database carries the identity of whichever device made it.
+      final deviceUuid = await ConfigurationRepository(
+        appDatabase,
+      ).readString(ConfigKey.deviceUuid);
       final userHandover = await UserHandoverStore(appDatabase).capture();
       final devicePreferences = await DevicePreferencesCarryOver.capture(
         appDatabase,
@@ -54,6 +62,11 @@ class DatabaseRestoreHelper {
                 : 'empty-database-reinitialize',
           );
           if (populateTestData) await copyTestResources(db);
+          if (deviceUuid != null && deviceUuid.isNotEmpty) {
+            await ConfigurationRepository(
+              db,
+            ).writeString(ConfigKey.deviceUuid, deviceUuid);
+          }
           await UserHandoverStore(db).handOver(userHandover);
           await devicePreferences.applyTo(db);
         },

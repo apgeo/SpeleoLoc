@@ -6,6 +6,7 @@ import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/data/source/database/test_database_loader.dart';
 import 'package:speleoloc/services/database_restore_helper.dart';
+import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
 import 'package:speleoloc/utils/constants.dart';
 
@@ -110,6 +111,34 @@ void main() {
     expect(await config('invented_key'), isNull);
     expect(await config(appLanguageKey), 'ro');
   });
+
+  for (final populate in [false, true]) {
+    test('this device keeps its identity, reinitialized '
+        '${populate ? 'with test data' : 'empty'}', () async {
+      final own = Uuid.v7().toString();
+      await ConfigurationRepository(
+        appDatabase,
+      ).writeString(ConfigKey.deviceUuid, own);
+      final seed = await appDatabaseFile(
+        p.join(tmp.path, 'seed.sqlite'),
+        marker: 'sample',
+      );
+      final seedDb = AppDatabase.file(seed);
+      await ConfigurationRepository(
+        seedDb,
+      ).writeString(ConfigKey.deviceUuid, Uuid.v7().toString());
+      await seedDb.close();
+
+      await DatabaseRestoreHelper.reinitializeDatabase(
+        populateTestData: populate,
+        swap: swap,
+        loadTestDatabaseBytes: seed.readAsBytes,
+        copyTestResources: (db) async {},
+      );
+
+      expect(await config(ConfigKey.deviceUuid), own);
+    });
+  }
 
   test('nothing is reinitialized while a sync run is in progress', () async {
     final live = appDatabase;
