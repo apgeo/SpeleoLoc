@@ -410,7 +410,9 @@ See [Lists: filter, sort and selection](features/lists-filter-sort-select.md).
 The highlight-and-explain overlay that runs the first time you open most
 screens. Replay it from that screen's **Help tour** entry in the ⋮ menu,
 or bring every tour back with **Reset help tours** in
-**Settings → General**.
+**Settings → General**. Tours do not start by themselves during a trip,
+while detection is on, or on the screens used in the cave, and
+**Automatic help tours** in the same place turns them off everywhere.
 See [Settings](features/settings.md).
 
 ## See also

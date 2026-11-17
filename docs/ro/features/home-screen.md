@@ -300,6 +300,14 @@ turul de ajutor din meniul lateral.” Butonul **Tur de ghidare** de la baza
 meniului ⋮ reia indiciile pentru ecranul pe care sunteți, fie că tururile
 automate sunt oprite, fie că nu.
 
+Tururile nu pornesc niciodată de la sine cât timp o tură este deschisă
+sau detectarea beaconurilor este pornită, nici pe ecranele pe care le
+întâlniți prima dată în peșteră — scanerul, vizualizatorul de hărți,
+ecranele turei, pagina locului, documentele, camera și reportofonul;
+acestea își păstrează turul în **⋮ → Tur de ghidare**. Ca să le opriți
+peste tot înainte de prima tură, dezactivați **Setări → General →
+Tururi de ghidare automate**.
+
 ## Modul depanare
 
 Apăsarea de nouă ori pe titlul aplicației, cu cel mult vreo trei secunde

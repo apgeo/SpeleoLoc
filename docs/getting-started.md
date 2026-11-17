@@ -191,6 +191,13 @@ at any time from **⋮ → Help tour**, and
 **Settings → General → Reset help tours** makes them all behave as though
 you had never seen them.
 
+Tours never start by themselves while a trip is open or beacon detection
+is on, nor on the screens you first meet in the cave — the scanner, the
+map viewer, the trip screens, the place page, documents, the camera and
+the sound recorder; those keep their tour under **⋮ → Help tour**. To
+stop them everywhere before a first trip, switch off **Settings →
+General → Automatic help tours**.
+
 ## Before you take it underground
 
 1. **Say who you are.** On the first start the app asks **Who is using
