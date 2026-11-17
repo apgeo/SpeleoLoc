@@ -1943,5 +1943,7 @@
   "ftp_profile_save_failed": "Nu s-a putut salva profilul.",
   "map_tile_cache_clear_failed": "Nu s-a putut goli cache-ul de hartă.",
   "users_load_failed": "Nu s-au putut încărca utilizatorii.",
-  "user_save_failed": "Nu s-a putut salva utilizatorul. Este posibil ca numele de utilizator să existe deja."
+  "user_save_failed": "Nu s-a putut salva utilizatorul. Este posibil ca numele de utilizator să existe deja.",
+  "csv_import_failed": "Nu s-a putut importa fișierul CSV.",
+  "csv_file_unreadable": "Nu s-a putut citi fișierul CSV."
 }

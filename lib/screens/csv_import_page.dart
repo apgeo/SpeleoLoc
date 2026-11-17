@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:speleoloc/services/csv_text_parser.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
@@ -167,10 +168,11 @@ class _CSVImportPageState extends State<CSVImportPage>
         _columnMappings.clear();
         _isLoading = false;
       });
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('reading the CSV file failed', e, st);
       setState(() {
         _isLoading = false;
-        _errorMessage = '${LocServ.inst.t('error')}: $e';
+        _errorMessage = LocServ.inst.t('csv_file_unreadable');
       });
     }
   }

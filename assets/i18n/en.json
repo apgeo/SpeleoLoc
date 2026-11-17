@@ -1943,5 +1943,7 @@
   "ftp_profile_save_failed": "Could not save the profile.",
   "map_tile_cache_clear_failed": "Could not clear the tile cache.",
   "users_load_failed": "Could not load the users.",
-  "user_save_failed": "Could not save the user. The username may already exist."
+  "user_save_failed": "Could not save the user. The username may already exist.",
+  "csv_import_failed": "Could not import the CSV file.",
+  "csv_file_unreadable": "Could not read the CSV file."
 }
