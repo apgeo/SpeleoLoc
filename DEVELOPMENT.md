@@ -149,10 +149,10 @@ directory: the whole-tree command also rewrites unrelated files that drifted, an
 | Step | Result |
 |---|---|
 | `flutter pub get` | ok |
-| `flutter analyze --no-fatal-infos` | **exit 0** — 139 issues: 133 `info` (107 `prefer_const_constructors`, 12 `unnecessary_import`, 9 `prefer_const_declarations`, a few others) and 6 `unawaited_return_in_try_block` warnings; no errors |
-| `dart format --set-exit-if-changed` | **exit 1 — 39 of 889 files would change.** See the trap below; nothing was reformatted |
+| `flutter analyze --no-fatal-infos` | **exit 0** — 135 issues: 129 `info` (103 `prefer_const_constructors`, 12 `unnecessary_import`, 9 `prefer_const_declarations`, a few others) and 6 `unawaited_return_in_try_block` warnings; no errors |
+| `dart format --set-exit-if-changed` | **exit 1 — 38 of 901 files would change.** See the trap below; nothing was reformatted |
 | `tool/check_appdatabase_leakage.sh` | passed, no new call-sites |
-| `flutter test --exclude-tags live` | **2317 passed, 5 skipped, 2 failed** — the two failures are the "larger than the memory it may use" streaming tests (`zip_file_writer_test.dart`, `data_archive_streaming_test.dart`) |
+| `flutter test --exclude-tags live` | **2341 passed, 5 skipped, 0 failed** — the two "larger than the memory it may use" streaming tests (`zip_file_writer_test.dart`, `data_archive_streaming_test.dart`) failed in one run made while other test runs shared the machine, and passed in the next |
 
 The next section records a problem found on the first run of this gate, on 2026-08-31.
 
