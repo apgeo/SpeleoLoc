@@ -62,7 +62,9 @@ class SilexgisContract {
 
   /// The one anonymous route this integration calls. It carries no cave name
   /// and no coordinate — only which installation a scanned code resolves at.
-  static String qrLookupPath(String code) => '/api/v1/public/qr/$code';
+  /// The code comes from a scan, so it is encoded to stay one path segment.
+  static String qrLookupPath(String code) =>
+      '/api/v1/public/qr/${Uri.encodeComponent(code)}';
 
   // ----- capability names -----
 
