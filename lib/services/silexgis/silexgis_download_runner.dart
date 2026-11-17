@@ -79,8 +79,11 @@ class SilexgisDownloadRunner {
     final read = await SilexgisPagedStreamRunner<SyncDownloadPage>(
       name: 'download',
       cursors: _FeatureCursorStore(_localState, _applier, _profileUuid, setId),
-      fetch: (cursor) =>
-          _api.download(setId, cursor: cursor, pageSize: pageSize),
+      fetch: (cursor) => _api.download(
+        setId,
+        cursor: cursor,
+        pageSize: pageSize > 0 ? pageSize : null,
+      ),
       apply: (page) async {
         applied = applied.plus(await _applier.applyPage(page, setId: setId));
       },
