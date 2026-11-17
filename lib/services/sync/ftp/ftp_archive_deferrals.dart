@@ -8,6 +8,13 @@ enum FtpDeferralReason {
 
   /// Its import failed: retried once this app changes or a few runs pass.
   importFailed,
+
+  /// Imported, but some of its files could not be written: retried on the
+  /// next run, and like [importFailed] once that fails the same way. Kept
+  /// apart from [importFailed] so a whole import failing earlier does not
+  /// count as the files failing before. An older app does not know it and
+  /// drops the entry, which only costs a download.
+  filesFailed,
 }
 
 /// What is remembered about one archive that is not downloaded again.
@@ -112,7 +119,7 @@ class FtpArchiveDeferrals {
     return switch (d.reason) {
       FtpDeferralReason.unreadable => d,
       FtpDeferralReason.tooNew => d.appVersion == appVersion ? d : null,
-      FtpDeferralReason.importFailed =>
+      FtpDeferralReason.importFailed || FtpDeferralReason.filesFailed =>
         d.appVersion == appVersion && d.runsLeft > 0 ? d : null,
     };
   }
@@ -178,10 +185,10 @@ class FtpArchiveDeferrals {
     final again =
         before != null &&
         before.size == size &&
-        before.reason == FtpDeferralReason.importFailed;
+        before.reason == FtpDeferralReason.filesFailed;
     _entries[name] = FtpArchiveDeferral(
       size: size,
-      reason: FtpDeferralReason.importFailed,
+      reason: FtpDeferralReason.filesFailed,
       appVersion: appVersion,
       runsLeft: again ? failedImportSkippedRuns : 0,
       detail: detail,

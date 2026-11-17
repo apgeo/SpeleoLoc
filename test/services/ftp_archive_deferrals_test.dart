@@ -54,6 +54,32 @@ void main() {
     expect(d.holding(a, 10, 'v'), isNull);
   });
 
+  test('files failing twice in a row hold the archive, across storage', () {
+    var d = FtpArchiveDeferrals.parse(null);
+
+    expect(d.markFilesFailed(a, 10, appVersion: 'v', detail: 'x'), isFalse);
+    expect(d.holding(a, 10, 'v'), isNull, reason: 'tried on the next run');
+
+    d = FtpArchiveDeferrals.parse(d.serialize());
+    expect(d.markFilesFailed(a, 10, appVersion: 'v', detail: 'x'), isTrue);
+    expect(
+      d.holding(a, 10, 'v')?.runsLeft,
+      FtpArchiveDeferrals.failedImportSkippedRuns,
+    );
+  });
+
+  test('files failing after a whole import failed are a first failure, and '
+      'the archive is tried on the next run', () {
+    final d = FtpArchiveDeferrals.parse(null)
+      ..markImportFailed(a, 10, appVersion: 'v', detail: 'constraint');
+    for (var i = 0; i < FtpArchiveDeferrals.failedImportSkippedRuns; i++) {
+      d.countSkippedRun(a);
+    }
+
+    expect(d.markFilesFailed(a, 10, appVersion: 'v', detail: 'x'), isFalse);
+    expect(d.holding(a, 10, 'v'), isNull);
+  });
+
   test('forgets archives that left the server', () {
     final d = FtpArchiveDeferrals.parse('$a\t1\n$b\t2')..retainOnly({b});
 
