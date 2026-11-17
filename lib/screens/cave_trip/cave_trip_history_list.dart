@@ -122,7 +122,9 @@ class _CaveTripHistoryListState extends State<CaveTripHistoryList> {
                               installation: received!.installation,
                             ),
                           Text(
-                            '$count pts',
+                            LocServ.inst.t('trip_points_short', {
+                              'count': '$count',
+                            }),
                             style: const TextStyle(
                               fontSize: 12,
                               color: Colors.grey,

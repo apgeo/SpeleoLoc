@@ -727,7 +727,7 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
                   style: TextStyle(fontSize: 10, color: Colors.grey[600]),
                 ),
               Text(
-                '${_formatDuration(trip.tripStartedAt)} · $_totalPoints pts',
+                '${_formatDuration(trip.tripStartedAt)} · ${LocServ.inst.t('trip_points_short', {'count': '$_totalPoints'})}',
                 style: const TextStyle(fontSize: 10),
               ),
               if (_points.isNotEmpty) ...[

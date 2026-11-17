@@ -852,6 +852,8 @@
   "trip_ended": "Terminat",
   "trip_duration": "Durată",
   "trip_points": "Puncte",
+  "trip_points_short": "{count} pct.",
+  "similar_files_present": "Există deja fișiere similare (aceeași dimensiune și același hash).",
   "trip_no_points": "Niciun punct înregistrat",
   "trip_point_added": "Punct adăugat la tură",
   "trip_point_not_recorded_paused": "Tură în pauză — punctul nu a fost înregistrat",
