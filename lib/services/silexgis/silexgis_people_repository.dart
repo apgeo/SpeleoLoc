@@ -189,24 +189,29 @@ class SilexgisPeopleRepository {
     }
   }
 
-  /// Records what was sent about [userUuid]. [linkSent] says the choice of
-  /// caver went with it, so it is no longer pending.
+  /// Records what was sent about [userUuid]. [caverIdSent] is the caver the
+  /// batch named, so the choice of it is no longer pending — unless the caver
+  /// has chosen another since the batch was composed, which still has to go.
   Future<void> recordSent(
     String profileUuid,
     Uuid userUuid, {
     required String namesHash,
-    required bool linkSent,
-  }) async {
+    required String? caverIdSent,
+  }) => _db.transaction(() async {
     await _upsert(
       profileUuid,
       userUuid,
       SilexgisPersonLinkCompanion(
         sentNamesHash: Value(namesHash),
         sentAt: Value(_clock.nowMs()),
-        choicePending: linkSent ? const Value(false) : const Value.absent(),
       ),
     );
-  }
+    if (caverIdSent == null) return;
+    final key = _key(profileUuid, userUuid);
+    await (_db.update(_db.silexgisPersonLink)
+          ..where((t) => key(t) & t.caverId.equals(caverIdSent)))
+        .write(const SilexgisPersonLinkCompanion(choicePending: Value(false)));
+  });
 
   /// Drops a choice the directory does not list.
   Future<void> clearChoice(String profileUuid, Uuid userUuid) async {
