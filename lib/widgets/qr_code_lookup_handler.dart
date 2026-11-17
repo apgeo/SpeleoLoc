@@ -15,6 +15,7 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/end_trip_dialog.dart';
 import 'package:speleoloc/widgets/qr_scanner_launcher.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/start_trip/start_trip_dialog.dart';
 import 'package:speleoloc/widgets/trip_record_feedback.dart';
 
 /// What to do when a QR code matches places in multiple caves.
@@ -407,38 +408,14 @@ class QrCodeLookupHandler {
     );
 
     if (!context.mounted) return;
-    final controller = TextEditingController(text: suggestedTitle);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('trip_name_dialog_title')),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: LocServ.inst.t('trip_title_hint'),
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(LocServ.inst.t('ok')),
-          ),
-        ],
-      ),
+    final title = await showStartTripDialog(
+      context,
+      caveTitle: cave?.title ?? '',
+      suggestedTitle: suggestedTitle,
     );
-    final enteredTitle = controller.text.trim();
-    controller.dispose();
-    if (confirmed == true) {
+    if (title != null) {
       try {
-        await _tripService.startTrip(
-          caveUuid,
-          enteredTitle.isNotEmpty ? enteredTitle : suggestedTitle,
-        );
+        await _tripService.startTrip(caveUuid, title);
       } on ValidationException {
         SnackBarService.showWarning(LocServ.inst.t('trip_start_other_running'));
       }
