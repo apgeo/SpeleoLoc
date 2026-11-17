@@ -266,7 +266,7 @@ class SyncArchiveService {
            assetsBaseDirResolver ?? getApplicationDocumentsDirectory,
        _clock = clock,
        _registry = SyncTableRegistry(_db),
-       _engine = SyncMergeEngine(_db, logger);
+       _engine = SyncMergeEngine(_db, logger, clock: clock);
 
   final AppDatabase _db;
   final Future<Directory> Function() _assetsBaseDirResolver;

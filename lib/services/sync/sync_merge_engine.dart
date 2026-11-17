@@ -5,6 +5,7 @@ import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/sync/archive_held_row_repository.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
+import 'package:speleoloc/services/sync/sync_future_stamp_cap.dart';
 import 'package:speleoloc/services/sync/sync_merge_state.dart';
 import 'package:speleoloc/services/sync/sync_merge_targets.dart';
 import 'package:speleoloc/services/sync/sync_row_merger.dart';
@@ -14,6 +15,7 @@ import 'package:speleoloc/services/sync/sync_table_handler.dart';
 import 'package:speleoloc/services/sync/sync_table_registry.dart';
 import 'package:speleoloc/services/sync/sync_tombstone_applier.dart';
 import 'package:speleoloc/services/sync/sync_user_remap.dart';
+import 'package:speleoloc/utils/clock.dart';
 
 /// Merges rows from another device into the local database: the change log
 /// and the deletions it carries first, then every synced table, parents
@@ -29,15 +31,24 @@ import 'package:speleoloc/services/sync/sync_user_remap.dart';
 /// The rows held by earlier merges are merged again each time, beside the
 /// archive: a newer version of one replaces it, one that no longer collides
 /// is written, and what still collides stays held.
+///
+/// Incoming stamps more than a day ahead of [Clock] are taken as a day ahead
+/// (see [SyncFutureStampCap]).
 class SyncMergeEngine {
-  SyncMergeEngine(this._db, this._logger, {ArchiveHeldRowRepository? heldRows})
-    : _registry = SyncTableRegistry(_db),
-      _heldRows = heldRows ?? ArchiveHeldRowRepository(_db);
+  SyncMergeEngine(
+    this._db,
+    this._logger, {
+    ArchiveHeldRowRepository? heldRows,
+    Clock clock = const SystemClock(),
+  }) : _registry = SyncTableRegistry(_db),
+       _heldRows = heldRows ?? ArchiveHeldRowRepository(_db),
+       _clock = clock;
 
   final AppDatabase _db;
   final ChangeLogger _logger;
   final SyncTableRegistry _registry;
   final ArchiveHeldRowRepository _heldRows;
+  final Clock _clock;
 
   static const _serializer = SyncValueSerializer();
 
@@ -65,6 +76,18 @@ class SyncMergeEngine {
         }
       }
     }
+
+    final cap = SyncFutureStampCap(nowMs: _clock.nowMs());
+    for (final MapEntry(key: table, value: rows) in tableRows.entries) {
+      cap.apply(table, rows, SyncFutureStampCap.rowStampColumns, warn);
+    }
+    cap.apply(
+      'change_log',
+      logRows,
+      SyncFutureStampCap.changeLogStampColumns,
+      warn,
+      idColumn: 'entity_uuid',
+    );
 
     final users = await SyncUserRemap.build(
       _db,
