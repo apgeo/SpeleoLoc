@@ -30,6 +30,7 @@ import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/end_trip_dialog.dart';
+import 'package:speleoloc/widgets/log_points_scanner.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/raster_map/raster_map_pins_gate.dart';
 import 'package:speleoloc/widgets/raster_map_nav_bar.dart';
@@ -788,6 +789,11 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
     if (mounted) unawaited(_load());
   }
 
+  Future<void> _logPoints() async {
+    final logged = await openLogPointsScanner(context);
+    if (logged > 0 && mounted) unawaited(_load());
+  }
+
   Future<void> _addPoint() async {
     final trip = _trip;
     if (trip == null) return;
@@ -864,6 +870,14 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
           ),
         );
       }
+      buttons.add(
+        _TripToolbarButton(
+          icon: Icons.qr_code_scanner,
+          label: LocServ.inst.t('log_points'),
+          color: Colors.teal,
+          onTap: _logPoints,
+        ),
+      );
     } else if (!_isOpenElsewhere) {
       buttons.add(
         _TripToolbarButton(

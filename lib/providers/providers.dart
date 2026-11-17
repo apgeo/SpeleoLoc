@@ -89,6 +89,7 @@ import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/state/app_notifiers.dart';
 import 'package:speleoloc/state/model_viewer_settings_notifier.dart';
 import 'package:speleoloc/utils/clock.dart';
+import 'package:speleoloc/widgets/log_points_scanner.dart';
 import 'package:speleoloc/widgets/qr_code_lookup_handler.dart';
 
 /// Central place that wires all app-wide dependencies via Riverpod.
@@ -707,6 +708,17 @@ final qrCodeLookupHandlerProvider = Provider<QrCodeLookupHandler>(
     ref.watch(definitionRepositoryProvider),
     ref.watch(caveRepositoryProvider),
     ref.watch(caveTripRepositoryProvider),
+    ref.watch(lastLocatedPlaceProvider),
+  ),
+);
+
+/// The scanner's "Log points" mode for the trip recording on this device.
+final logPointsScannerProvider = Provider<LogPointsScanner>(
+  (ref) => LogPointsScanner(
+    QrCodeLookupService(ref.watch(appDatabaseProvider)),
+    ref.watch(caveTripServiceProvider),
+    ref.watch(caveTripRepositoryProvider),
+    ref.watch(caveRepositoryProvider),
     ref.watch(lastLocatedPlaceProvider),
   ),
 );
