@@ -71,6 +71,10 @@ class _Import implements TripMediaImportService {
   int applyCalls = 0;
   Object? failWith;
 
+  /// Reported through `onProgress` before [hold] is awaited, when set.
+  (int, int)? progress;
+  Completer<void>? hold;
+
   @override
   Future<TripMediaImportOutcome> apply({
     required Uuid tripUuid,
@@ -84,6 +88,9 @@ class _Import implements TripMediaImportService {
     void Function(int done, int total)? onProgress,
   }) async {
     applyCalls++;
+    final reported = progress;
+    if (reported != null) onProgress?.call(reported.$1, reported.$2);
+    await hold?.future;
     final error = failWith;
     if (error != null) throw error;
     return TripMediaImportOutcome();
@@ -220,6 +227,29 @@ void main() {
     applyButton(tester)();
     await settle(tester);
     expect(import.applyCalls, 2);
+    expect(await result, isTrue);
+  });
+
+  testWidgets('the progress bar counts against the total the import reports', (
+    tester,
+  ) async {
+    source.fileGate.complete(null);
+    // The import counts what reached it, not what was ticked; the two
+    // differ once a reload drops a ticked item.
+    import.progress = (1, 2);
+    import.hold = Completer<void>();
+    final result = await openAndAssign(tester);
+
+    applyButton(tester)();
+    await settle(tester);
+
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(bar.value, 0.5);
+
+    import.hold!.complete();
+    await settle(tester);
     expect(await result, isTrue);
   });
 }

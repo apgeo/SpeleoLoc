@@ -551,8 +551,15 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
           newTripStart: newStart,
           newTripEnd: newEnd,
           logUpdate: logUpdate,
+          // The import's own total: it counts what reached it, which a
+          // reload may have made fewer than were ticked.
           onProgress: (done, total) {
-            if (mounted) setState(() => _applyDone = done);
+            if (mounted) {
+              setState(() {
+                _applyDone = done;
+                _applyTotal = total;
+              });
+            }
           },
         );
 
