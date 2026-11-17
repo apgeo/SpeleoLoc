@@ -269,6 +269,22 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
   Future<void> _loadThumbnails(int generation) async {
     final resolution = _resolution;
     if (resolution == null) return;
+    // Thumbnails arrive faster than frames on a long list; rebuilding the
+    // whole page for each one is what made scrolling stutter while they
+    // loaded. They are shown in batches instead.
+    final thumbnails = <String, Uint8List?>{};
+    final files = <String, File>{};
+    final sinceShown = Stopwatch()..start();
+    void show() {
+      setState(() {
+        _thumbnails.addAll(thumbnails);
+        _files.addAll(files);
+      });
+      thumbnails.clear();
+      files.clear();
+      sinceShown.reset();
+    }
+
     for (final item in List<TripMediaItem>.from(_items)) {
       if (!_isCurrent(generation)) return;
       if (_thumbnails.containsKey(item.id)) continue;
@@ -280,11 +296,11 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
         file = await resolution.source.file(item);
       }
       if (!_isCurrent(generation)) return;
-      setState(() {
-        _thumbnails[item.id] = bytes;
-        if (file != null) _files[item.id] = file;
-      });
+      thumbnails[item.id] = bytes;
+      if (file != null) files[item.id] = file;
+      if (sinceShown.elapsedMilliseconds >= 200) show();
     }
+    if (thumbnails.isNotEmpty && _isCurrent(generation)) show();
   }
 
   /// Reads QR labels out of the stills, filling in places as it goes.
