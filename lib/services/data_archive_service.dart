@@ -266,11 +266,6 @@ class DataArchiveService {
             db,
             adoptFtpProfiles: adoptFtpProfiles,
           );
-          await silexgisSignIns.applyTo(
-            db,
-            silexgisTokens,
-            signIns: silexgisSignInRegistry,
-          );
 
           // Copy all other files (documentation files, raster maps).
           onProgress?.call('Copying files...');
@@ -283,6 +278,15 @@ class DataArchiveService {
             db,
             tempDir.path,
             onProgress: onProgress,
+          );
+
+          // Last: the sign-ins it drops live in the keystore, which a failed
+          // swap does not put back, so a step failing after it would leave
+          // the restored profiles signed out.
+          await silexgisSignIns.applyTo(
+            db,
+            silexgisTokens,
+            signIns: silexgisSignInRegistry,
           );
         },
       );

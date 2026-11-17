@@ -15,6 +15,10 @@ import 'package:speleoloc/services/data_archive_service.dart';
 import 'package:speleoloc/services/data_export_import_repository.dart';
 import 'package:speleoloc/services/database_swap/database_file_validator.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
+import 'package:speleoloc/services/silexgis/auth/silexgis_secure_token_store.dart';
+import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
+import 'package:speleoloc/services/silexgis/silexgis_profile_repository.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/utils/constants.dart';
@@ -189,6 +193,61 @@ void main() {
       expect(leftovers, isEmpty);
     });
   }
+
+  test('a replace import that fails while copying files keeps the SilexGIS '
+      'sign-ins', () async {
+    // The keystore is outside the database the failed swap puts back, so a
+    // sign-in dropped before the failure would stay dropped, and signing in
+    // again asks for the second factor.
+    appDatabase = AppDatabase();
+    final tokens = InMemoryRefreshTokenStore();
+    SilexgisProfileRepository profiles(AppDatabase db) =>
+        SilexgisProfileRepository(
+          ConfigurationRepository(db),
+          tokens,
+          SilexgisLocalStateRepository(db),
+        );
+    await profiles(appDatabase).save(
+      const SilexgisProfile(
+        profileUuid: 'p-1',
+        displayName: 'Test Club',
+        baseUrl: 'https://speo.example.test',
+      ),
+    );
+    await tokens.write('p-1', 'invented-refresh-token');
+
+    // The archive's database names no profile, and one of its files cannot
+    // be written because a directory holds its name.
+    final sourceFile = File(p.join(tempDir.path, 'speleo_loc.sqlite'));
+    final source = AppDatabase.file(sourceFile);
+    await source.customSelect('SELECT 1').get();
+    await source.close();
+    final dbBytes = await sourceFile.readAsBytes();
+    final picture = utf8.encode('invented picture');
+    final zip = Archive()
+      ..addFile(ArchiveFile('speleo_loc.sqlite', dbBytes.length, dbBytes))
+      ..addFile(
+        ArchiveFile('raster_maps/blocked.png', picture.length, picture),
+      );
+    final zipPath = p.join(tempDir.path, 'blocked.zip');
+    await File(zipPath).writeAsBytes(ZipEncoder().encode(zip)!);
+    await Directory(
+      p.join(tempDir.path, 'docs', 'raster_maps', 'blocked.png'),
+    ).create(recursive: true);
+
+    await expectLater(
+      DataArchiveService(
+        DataExportImportRepository(appDatabase),
+      ).importArchiveReplace(zipPath: zipPath, silexgisTokens: tokens),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    expect(
+      (await profiles(appDatabase).list()).map((e) => e.profileUuid),
+      <String>['p-1'],
+    );
+    expect(await tokens.read('p-1'), 'invented-refresh-token');
+  });
 }
 
 class _NoTokens implements SilexgisRefreshTokenStore {
