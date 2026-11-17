@@ -103,7 +103,10 @@ class SafBridge(private val activity: Activity) : MethodChannel.MethodCallHandle
                 // The archive can be large — stream it off the UI thread.
                 runInBackground(result) {
                     try {
-                        activity.contentResolver.openOutputStream(uri, "wt")?.use { output ->
+                        // "w", not "wt": the document was just created, so
+                        // there is nothing to truncate, and some providers
+                        // (cloud drives among them) refuse "wt" outright.
+                        activity.contentResolver.openOutputStream(uri, "w")?.use { output ->
                             FileInputStream(File(sourcePath)).use { input ->
                                 input.copyTo(output)
                             }
