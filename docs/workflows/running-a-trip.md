@@ -47,9 +47,13 @@ and, set apart at the right end, a red stop button.
   if you bring one. Pictures can be turned into trip points afterwards,
   at the moments they were taken, and a wrong clock puts them in the
   wrong place on the route.
-- If you want a report the same evening, add a template first (see
-  [Export a report](#step-6--export-a-report)); the template screen is
-  only reachable from the export flow.
+- If you want a report the same evening, add a template first, in
+  **Settings → Trip log → Manage templates** (see
+  [Export a report](#step-6--export-a-report)).
+
+The start-trip dialog checks most of this for you: who the trip is
+recorded as, the camera permission, beacon detection, a report template,
+and when the phone last synced. See Step 1.
 
 ## Step 1 — Start the trip
 
@@ -59,14 +63,38 @@ From the cave:
 2. Open the **⋮** menu and choose **Start trip** (green play icon).
    If the item is missing, a trip is already running somewhere — stop
    it first.
-3. The **Start a new trip** dialog opens with **Trip title** already
+3. The **Start trip in** *cave* dialog opens with **Trip title** already
    filled in: the cave name and today's date, for example
    `Grotte de X 2026/04/22`. If a trip in that cave already has exactly
    that title the app appends a counter — ` [2]`, then ` [3]` — so two
    trips on the same day never collide. Replace the title with
    something more useful if you like; clearing the field keeps the
    suggestion.
-4. Confirm. The trip starts and the app opens the cave's
+4. Under the title, five lines say whether you are ready to go down.
+   Each shows its state with an icon and in words — a tick when it is
+   fine, a red mark when it needs a look — and, where something can be
+   done, a button for it. Tapping the line does the same.
+   - **Recording as:** *user*, with **Change**, which opens
+     **Settings → Users**. *No user chosen* means the trip would be
+     recorded under nobody in particular.
+   - **Camera allowed**, or **Camera not allowed** with **Allow now**,
+     which asks for the permission there and then. If the phone will no
+     longer ask, the button reads **Open Settings** and opens the app's
+     system settings.
+   - **Beacon detection running**; **Beacon detection off**, with
+     **Turn on**; or **Beacon detection on, but not running**, with
+     **Settings**, which opens the detection settings. Builds without
+     beacons leave this line out.
+   - **Report template ready**, or **No report template** with **Add**,
+     which opens the template list.
+   - **Last sync:** *today 08:14*, *yesterday 18:02* or a date, or
+     **Never synced**, with **Sync**: it starts the FTP/SFTP sync and
+     shows its progress, or opens the FTP/SFTP settings when no server is
+     set up yet. A sync older than a week is marked for a look.
+
+   When you come back from a fix, the lines are read again. None of
+   them stops you: **Start trip** always starts the trip.
+5. Tap **Start trip**. The trip starts and the app opens the cave's
    **Past / active trip(s)** screen, where the running trip appears as
    a green card. From now on it also appears as a card at the bottom of
    the **⋮** app menu, on every screen.
@@ -79,7 +107,7 @@ The same **Start trip** button sits at the top of the cave's
 You can run the whole thing without opening a menu. Scan the QR code of
 a place marked as a cave entrance and, with no trip running, the app
 asks *"You scanned a cave entrance. Would you like to start a new
-trip?"*, then shows the same title dialog.
+trip?"*, then shows the same start-trip dialog.
 
 If a trip is already running for a **different** cave, the app names
 that cave and asks whether to stop its trip; say yes and it then offers
@@ -269,9 +297,9 @@ as you wrote it and marks it out of date instead.
    its name. There is no format choice.
    - If you have no templates yet, the app says *"No templates
      available. Add a template first."* and offers **Manage
-     templates**. The same button sits under the template list. This is
-     the only way to reach the template screen — nothing in Home,
-     Settings or the app menu opens it.
+     templates**. The same button sits under the template list. The
+     template screen also opens from **Settings → Trip log → Manage
+     templates**, and from **Add** on the start-trip dialog.
    - If the trip log is empty the export is refused with *"No trip log
      to export"*. Open **Trip log** first.
 3. Choose where to save the file. The report is the template with the

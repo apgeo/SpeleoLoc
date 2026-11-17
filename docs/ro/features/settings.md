@@ -27,7 +27,7 @@ Lista respectă ordinea din aplicație.
 | Intrare | Ce cuprinde |
 |---|---|
 | **General** | Limba și preferințe generale |
-| **Jurnalul turei** | Dacă modificarea punctelor unei ture îi rescrie jurnalul |
+| **Jurnalul turei** | Dacă modificarea punctelor unei ture îi rescrie jurnalul; șabloane de raport |
 | **Compresie imagini** | Comprimă și redimensionează imaginile la import |
 | **Generare grafică cod QR** | Dimensiune QR, culori, corecția erorilor |
 | **Identificatori cod loc** | Strategie, reguli și mod generare pentru codurile locurilor din peșteri și coduri QR |
@@ -98,6 +98,10 @@ dezactivat implicit.
 Scanările și detectările de beaconuri din timpul unei ture în
 desfășurare nu sunt afectate. Vedeți
 [Ture → Când se modifică punctele](trips.md#when-the-points-change).
+
+Sub comutator, **Administrare șabloane** deschide șabloanele de raport,
+ca unul să poată fi adăugat înainte de tură, nu la cabană. Vedeți
+[Rapoarte de tură](trip-reports.md#reaching-the-template-screen).
 
 <a id="image-compression"></a>
 

@@ -56,13 +56,21 @@ There are three ways:
   app asks *"You scanned a cave entrance. Would you like to start a
   new trip?"*.
 
-All three open the **Start a new trip** dialog, with the **Trip
-title** already filled in: the cave name followed by today's date,
-for example `Grotte de X 2026/04/22`. If a trip in that cave already
-carries exactly that title, the app appends a counter — ` [2]`,
+All three open the same **Start trip in** *cave* dialog, with the
+**Trip title** already filled in: the cave name followed by today's
+date, for example `Grotte de X 2026/04/22`. If a trip in that cave
+already carries exactly that title, the app appends a counter — ` [2]`,
 ` [3]` and so on — so two trips on the same day never collide. Edit
 the title before confirming if you want something more descriptive;
 clearing the field keeps the suggestion.
+
+Under the title, the dialog shows whether you are ready to go down:
+who the trip is recorded as (**Change**), the camera permission
+(**Allow now**), beacon detection (**Turn on**), a report template
+(**Add**) and the last sync (**Sync**). Each line shows its state with
+an icon and in words, and a tap on it fixes what it can. Nothing on it
+stops the trip from starting. See
+[Running a trip](../workflows/running-a-trip.md#step-1--start-the-trip).
 
 ## Trip points
 

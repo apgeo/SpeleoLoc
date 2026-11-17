@@ -56,13 +56,21 @@ Există trei căi:
   aplicația întreabă *„Ai scanat o intrare în peșteră. Vrei să începi o
   tură nouă?”*.
 
-Toate trei deschid dialogul **Începe o tură nouă**, cu **Titlul turei**
+Toate trei deschid același dialog **Începe tura în** *peșteră*, cu **Titlul turei**
 deja completat: numele peșterii urmat de data de azi, de exemplu
 `Grotte de X 2026/04/22`. Dacă o tură din acea peșteră poartă deja exact
 același titlu, aplicația adaugă un contor — ` [2]`, ` [3]` și așa mai
 departe — astfel încât două ture din aceeași zi să nu se ciocnească
 niciodată. Modificați titlul înainte de a confirma dacă vreți ceva mai
 descriptiv; dacă goliți câmpul, rămâne sugestia.
+
+Sub titlu, dialogul arată dacă sunteți gata de coborâre: sub ce nume se
+înregistrează tura (**Schimbă**), permisiunea camerei (**Permite
+acum**), detectarea beaconurilor (**Pornește**), un șablon de raport
+(**Adaugă**) și ultima sincronizare (**Sincronizează**). Fiecare rând își
+arată starea printr-o pictogramă și în cuvinte, iar o apăsare pe el
+remediază ce se poate. Nimic de acolo nu împiedică pornirea turei.
+Vedeți [Desfășurarea unei ture](../workflows/running-a-trip.md#step-1--start-the-trip).
 
 ## Punctele turei
 

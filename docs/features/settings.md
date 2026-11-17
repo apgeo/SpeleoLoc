@@ -24,7 +24,7 @@ The list mirrors the order shown in the app.
 | Entry | What it covers |
 |---|---|
 | **General** | Language and general preferences |
-| **Trip log** | Whether editing a trip's points rewrites its log |
+| **Trip log** | Whether editing a trip's points rewrites its log; report templates |
 | **Image compression** | Compress and resize images on import |
 | **QR Code Generation** | QR code size, colors, error correction |
 | **Place code identifiers** | Strategy, rules, and QCRI mode for cave place codes |
@@ -89,6 +89,10 @@ One switch, **Regenerate the log when points change**, off by default.
 
 Scans and beacon detections during a running trip are not affected. See
 [Trips → When the points change](trips.md#when-the-points-change).
+
+Below the switch, **Manage templates** opens the report templates, so
+one can be added before a trip rather than at the hut. See
+[Trip reports](trip-reports.md#reaching-the-template-screen).
 
 ## Image compression
 

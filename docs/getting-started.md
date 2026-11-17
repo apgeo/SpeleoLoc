@@ -211,6 +211,10 @@ you had never seen them.
 4. **Try a scan above ground**, so the camera permission and the QR
    labels are known to work before you are standing in the dark. See
    [QR codes](features/qr-codes.md).
+5. **Read the start-trip dialog.** When you start a trip it shows who
+   the trip is recorded as, the camera permission, beacon detection, a
+   report template and the last sync, each with a one-tap fix. See
+   [Running a trip](workflows/running-a-trip.md#step-1--start-the-trip).
 
 ## Debug mode
 
