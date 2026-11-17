@@ -137,6 +137,12 @@ class QrCodeLookupHandler {
     Uuid? currentCaveId,
     required QrAmbiguityPolicy ambiguityPolicy,
   }) async {
+    // A scan started from a map viewer lands on a map viewer again; that
+    // viewer gives way to the new one, so a trip logged label by label does
+    // not leave one viewer per label to walk back through.
+    final fromViewer =
+        ModalRoute.of(context)?.settings.name == cavePlaceViewRoute;
+
     QrLookupResult selected;
     if (results.length == 1 || currentCaveId != null) {
       // Single match, or cave-scoped lookup (cannot be ambiguous across caves).
@@ -182,27 +188,31 @@ class QrCodeLookupHandler {
 
     if (!context.mounted) return cavePlace;
 
+    // Said on arrival: callers wait for the opened page to close, and a
+    // replaced viewer's context is gone by then.
+    if (bestMapUuid == null) {
+      SnackBarService.showWarning(
+        LocServ.inst.t('no_map_definition_for_place'),
+      );
+    }
+    SnackBarService.showSuccess(
+      '${LocServ.inst.t('cave_place_identified')}: "${cavePlace.title}"',
+    );
+
     if (bestMapUuid != null) {
-      await AppRoutes.pushCavePlaceView(
+      await AppRoutes.openCavePlaceView(
         context,
+        replace: fromViewer,
         cavePlaceUuid: cavePlace.uuid,
         caveUuid: cavePlace.caveUuid,
         initialRasterMapUuid: bestMapUuid,
       );
     } else {
-      SnackBarService.showWarning(
-        LocServ.inst.t('no_map_definition_for_place'),
-      );
-      await AppRoutes.pushCavePlace(
+      await AppRoutes.openCavePlace(
         context,
+        replace: fromViewer,
         caveUuid: cavePlace.caveUuid,
         cavePlaceUuid: cavePlace.uuid,
-      );
-    }
-
-    if (context.mounted) {
-      SnackBarService.showSuccess(
-        '${LocServ.inst.t('cave_place_identified')}: "${cavePlace.title}"',
       );
     }
 
