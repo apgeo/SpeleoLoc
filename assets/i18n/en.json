@@ -1915,5 +1915,13 @@
   "place_code_batch_failed": "Could not generate the place codes.",
   "cave_place_save_failed": "Could not save the cave place.",
   "places_export_failed": "Could not export the places.",
-  "places_import_failed": "Could not import the places."
+  "places_import_failed": "Could not import the places.",
+  "document_save_failed": "Could not save the document.",
+  "photo_pick_failed": "Could not pick the picture.",
+  "documents_import_failed": "Could not import the documents.",
+  "import_docs_open_failed": "Could not open the directory.",
+  "import_docs_scan_failed": "Could not read the directory.",
+  "silexgis_docs_download_failed": "Could not download the documents.",
+  "silexgis_caver_choose_failed": "Could not choose the caver.",
+  "silexgis_decision_failed": "Could not apply the decision."
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/services/silexgis/silexgis_exception.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -61,8 +63,17 @@ class SilexgisCaverPicker extends ConsumerWidget {
             await ref
                 .read(silexgisPeopleServiceProvider)
                 .choose(userUuid, caverId);
-          } on Exception catch (e) {
+          } on SilexgisException catch (e) {
+            // The server's own sentence, not a diagnosis this application
+            // invented.
             SnackBarService.showError(e);
+          } on Exception catch (e, st) {
+            AppLogger.of(
+              'SilexgisCaverPicker',
+            ).warning('caver not chosen', e, st);
+            SnackBarService.showError(
+              LocServ.inst.t('silexgis_caver_choose_failed'),
+            );
           }
           ref.invalidate(silexgisCaverChoiceProvider(userUuid));
         },

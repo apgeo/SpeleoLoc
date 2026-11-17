@@ -4,7 +4,9 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/silexgis_decision_card.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decision.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decisions_service.dart';
+import 'package:speleoloc/services/silexgis/silexgis_exception.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -62,8 +64,12 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
     try {
       final message = await action(profile);
       if (message != null) SnackBarService.showSuccess(message);
-    } on Exception catch (e) {
+    } on SilexgisException catch (e) {
+      // The server's own sentence, not a diagnosis this application invented.
       SnackBarService.showError(e);
+    } on Exception catch (e, st) {
+      log.warning('a decision could not be applied', e, st);
+      SnackBarService.showError(LocServ.inst.t('silexgis_decision_failed'));
     } finally {
       if (mounted) setState(() => _busy = false);
       await _reload();

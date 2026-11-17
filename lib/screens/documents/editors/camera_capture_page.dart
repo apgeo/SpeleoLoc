@@ -100,9 +100,10 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       final xFile = await _picker.pickImage(source: ImageSource.gallery);
       if (xFile == null) return;
       setState(() => _capturedFile = File(xFile.path));
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('picking a picture failed', e, st);
       if (mounted) {
-        SnackBarService.showError(e);
+        SnackBarService.showError(LocServ.inst.t('photo_pick_failed'));
       }
     }
   }
@@ -133,9 +134,10 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         parentLink: parentLink,
       );
       if (mounted) Navigator.pop(context, true);
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('saving the photo failed', e, st);
       if (mounted) {
-        SnackBarService.showError(e);
+        SnackBarService.showError(LocServ.inst.t('document_save_failed'));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

@@ -99,7 +99,7 @@ class _CaveDocumentImportPageState
       // must not strand the page on the scanning spinner.
       _log.warning('Failed to open import directory', e, st);
       if (!mounted) return;
-      SnackBarService.showError('${LocServ.inst.t('error')}: $e');
+      SnackBarService.showError(LocServ.inst.t('import_docs_open_failed'));
       Navigator.pop(context);
       return;
     }
@@ -143,7 +143,7 @@ class _CaveDocumentImportPageState
       _log.warning('Failed to scan import directory', e, st);
       if (!mounted) return;
       setState(() => _scanning = false);
-      SnackBarService.showError('${LocServ.inst.t('error')}: $e');
+      SnackBarService.showError(LocServ.inst.t('import_docs_scan_failed'));
     }
   }
 
@@ -259,7 +259,7 @@ class _CaveDocumentImportPageState
       _log.warning('Bulk import aborted', e, st);
       if (mounted) {
         setState(() => _importing = false);
-        SnackBarService.showError('${LocServ.inst.t('error')}: $e');
+        SnackBarService.showError(LocServ.inst.t('documents_import_failed'));
       }
       return;
     } finally {
