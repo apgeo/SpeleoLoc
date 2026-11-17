@@ -219,7 +219,7 @@ class DataArchiveService {
   }) async {
     _databaseSwap.ensureNoSyncRunning();
     onProgress?.call('Extracting archive...');
-    final (tempDir, _) = await _extractZip(zipPath);
+    final (tempDir, _, failed) = await _extractZip(zipPath);
 
     try {
       final importedDbFile = File('${tempDir.path}/speleo_loc.sqlite');
@@ -274,7 +274,7 @@ class DataArchiveService {
 
           // Copy all other files (documentation files, raster maps).
           onProgress?.call('Copying files...');
-          await _copyAllExtractedFiles(tempDir, docsDir);
+          await _copyAllExtractedFiles(tempDir, docsDir, failed);
 
           // Restore FTP passwords from the archive's ftp_credentials.json
           // into the OS keystore (flutter_secure_storage). This must run
@@ -311,7 +311,7 @@ class DataArchiveService {
     ProgressCallback? onProgress,
   }) async {
     onProgress?.call('Extracting archive...');
-    final (tempDir, unwritten) = await _extractZip(zipPath);
+    final (tempDir, unwritten, failed) = await _extractZip(zipPath);
 
     try {
       final importedDb = File('${tempDir.path}/speleo_loc.sqlite');
@@ -327,7 +327,11 @@ class DataArchiveService {
 
       onProgress?.call('Copying files...');
       report.warnings.addAll(unwritten);
-      final filesCopied = await _copyNewFiles(tempDir.path, report.warnings);
+      final filesCopied = await _copyNewFiles(
+        tempDir.path,
+        report.warnings,
+        failed,
+      );
 
       await _restoreFtpCredentialsIfAllowed(
         appDatabase,
@@ -370,11 +374,14 @@ class DataArchiveService {
   }
 
   /// Extract zip to a new temporary directory. Also returns a warning for
-  /// each entry that could not be written there; the import goes on
-  /// without them.
-  Future<(Directory, List<String>)> _extractZip(String zipPath) async {
+  /// each entry that could not be written there, and those entries' names;
+  /// the import goes on without them.
+  Future<(Directory, List<String>, Set<String>)> _extractZip(
+    String zipPath,
+  ) async {
     final tempDir = await Directory.systemTemp.createTemp('speleo_loc_import_');
     final unwritten = <String>[];
+    final failed = <String>{};
     try {
       final extraction = await extractZipFileInto(zipPath, tempDir.path);
       for (final name in extraction.outside) {
@@ -384,19 +391,22 @@ class DataArchiveService {
           in extraction.failures.entries) {
         _log.warning('could not extract archive entry $name: $error');
         unwritten.add('Skipped $name: $error');
+        failed.add(name);
       }
     } catch (_) {
       await tempDir.delete(recursive: true);
       rethrow;
     }
-    return (tempDir, unwritten);
+    return (tempDir, unwritten, failed);
   }
 
   /// Copy all extracted files (except DB & manifest) into [docsDir],
-  /// overwriting existing files.
+  /// overwriting existing files. An entry named in [failed] is never copied:
+  /// whatever its failed write left behind would replace a whole local file.
   Future<void> _copyAllExtractedFiles(
     Directory extractDir,
     Directory docsDir,
+    Set<String> failed,
   ) async {
     await for (final entity in extractDir.list(recursive: true)) {
       if (entity is File) {
@@ -405,7 +415,8 @@ class DataArchiveService {
             .replaceAll('\\', '/');
         if (relPath == 'speleo_loc.sqlite' ||
             relPath == 'manifest.json' ||
-            relPath == 'ftp_credentials.json') {
+            relPath == 'ftp_credentials.json' ||
+            failed.contains(relPath)) {
           continue;
         }
         final destPath = containedDocumentsPath(docsDir.path, relPath);
@@ -420,8 +431,13 @@ class DataArchiveService {
     }
   }
 
-  /// Copy only files that don't yet exist locally (for merge-import).
-  Future<int> _copyNewFiles(String extractDir, List<String> warnings) async {
+  /// Copy only files that don't yet exist locally (for merge-import). An
+  /// entry named in [failed] is never copied, as in [_copyAllExtractedFiles].
+  Future<int> _copyNewFiles(
+    String extractDir,
+    List<String> warnings,
+    Set<String> failed,
+  ) async {
     final docsDir = await getApplicationDocumentsDirectory();
     int copied = 0;
 
@@ -433,7 +449,8 @@ class DataArchiveService {
             .replaceAll('\\', '/');
         if (relPath == 'speleo_loc.sqlite' ||
             relPath == 'manifest.json' ||
-            relPath == 'ftp_credentials.json') {
+            relPath == 'ftp_credentials.json' ||
+            failed.contains(relPath)) {
           continue;
         }
         final destPath = containedDocumentsPath(docsDir.path, relPath);
