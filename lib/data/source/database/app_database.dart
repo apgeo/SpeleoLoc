@@ -371,22 +371,36 @@ class AppDatabase extends _$AppDatabase {
     return trips.map((t) => t.title).toList();
   }
 
-  Future<void> linkDocumentToTrip(
+  /// Binds [docUuid] to [tripUuid] and returns the new link's uuid, or null
+  /// when the two are linked already. Looked up first: the pair is a unique
+  /// key whose conflict clause would roll back the caller's transaction.
+  Future<Uuid?> linkDocumentToTrip(
     Uuid docUuid,
     Uuid tripUuid, {
     required Uuid authorUuid,
   }) async {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    await into(documentationFilesToCaveTrips).insertOnConflictUpdate(
+    final existing =
+        await (select(documentationFilesToCaveTrips)
+              ..where(
+                (t) =>
+                    t.documentationFileUuid.equalsValue(docUuid) &
+                    t.caveTripUuid.equalsValue(tripUuid),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    if (existing != null) return null;
+    final uuid = Uuid.v7();
+    await into(documentationFilesToCaveTrips).insert(
       DocumentationFilesToCaveTripsCompanion.insert(
-        uuid: Uuid.v7(),
+        uuid: uuid,
         documentationFileUuid: docUuid,
         caveTripUuid: tripUuid,
-        createdAt: Value(now),
+        createdAt: Value(DateTime.now().millisecondsSinceEpoch),
         createdByUserUuid: Value(authorUuid),
         lastModifiedByUserUuid: Value(authorUuid),
       ),
     );
+    return uuid;
   }
 
   Future<void> deleteCaveTrip(Uuid tripUuid) async {
