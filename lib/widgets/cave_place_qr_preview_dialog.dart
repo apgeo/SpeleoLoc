@@ -380,9 +380,16 @@ class _CavePlaceQrPreviewDialogState extends State<CavePlaceQrPreviewDialog> {
       }
       return;
     }
-    if (mounted) setState(() => _exporting = false);
-    if (!context.mounted) return;
+    // The export stays "in progress" until the file is written: unlocking it
+    // here would let a second tap open a second save dialog.
+    try {
+      if (context.mounted) await _offerSave(context, bytes);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
 
+  Future<void> _offerSave(BuildContext context, Uint8List bytes) async {
     final placeName = widget.cavePlace.title.replaceAll(
       RegExp(r'[^\w\-]'),
       '_',
