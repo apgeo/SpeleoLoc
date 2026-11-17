@@ -145,6 +145,32 @@ void main() {
       expect(after.log, before.log);
     });
 
+    testWidgets('tapping Keep twice keeps once', (tester) async {
+      final uuid = await staleTrip(tester);
+      final before = await trip(tester, uuid);
+      var kept = 0;
+      await LayoutHarness.renderAndCatch(
+        tester,
+        deviceProfiles[1],
+        () => scoped(
+          Scaffold(
+            body: TripLogStaleBanner(
+              trip: before,
+              onRegenerated: () {},
+              onKept: () => kept++,
+            ),
+          ),
+        ),
+      );
+
+      final keep = find.text(LocServ.inst.t('trip_log_keep_as_written'));
+      await tester.tap(keep);
+      await tester.tap(keep);
+      await settle(tester);
+
+      expect(kept, 1);
+    });
+
     testWidgets('regenerating asks first, then rewrites the log', (
       tester,
     ) async {
