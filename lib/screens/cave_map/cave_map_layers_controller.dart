@@ -31,7 +31,9 @@ class CaveMapLayersController extends ChangeNotifier {
        _scanMbTiles = scanMbTiles,
        _tileFailures = tileFailures ?? TileFailureMonitor();
 
-  static const String _userAgentPackageName = 'com.example.speleoloc';
+  // Tile servers such as OpenStreetMap's identify, and block, clients by
+  // this id, so it is the one the app is published under.
+  static const String _userAgentPackageName = 'ro.speosilex.speleoloc';
 
   final IConfigurationRepository _configRepository;
   final Future<List<MbTilesDescriptor>> Function() _scanMbTiles;

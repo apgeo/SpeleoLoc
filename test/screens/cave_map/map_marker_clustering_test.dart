@@ -1,4 +1,8 @@
+import 'dart:ui';
+
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:speleoloc/screens/cave_map/map_marker_clustering.dart';
 
 void main() {
@@ -37,6 +41,45 @@ void main() {
 
     test('empty input yields no groups', () {
       expect(clusterByGrid<int>(const []), isEmpty);
+    });
+  });
+
+  group('clusterGridOffset', () {
+    // Invented points a few hundred metres apart around one valley.
+    final points = [
+      for (var i = 0; i < 40; i++)
+        LatLng(45.5 + (i * 37 % 23) * 0.0004, 22.5 + (i * 53 % 29) * 0.0004),
+    ];
+
+    MapCamera camera(LatLng center, double zoom) => MapCamera(
+      crs: const Epsg3857(),
+      center: center,
+      zoom: zoom,
+      rotation: 0,
+      nonRotatedSize: const Size(400, 800),
+    );
+
+    Set<Set<int>> groups(MapCamera camera) => {
+      for (final group in clusterByGrid([
+        for (var i = 0; i < points.length; i++)
+          ClusterPoint(i, clusterGridOffset(camera, points[i])),
+      ]))
+        {for (final p in group) p.item},
+    };
+
+    test('panning the map does not regroup the places', () {
+      final before = groups(camera(const LatLng(45.505, 22.505), 15.4));
+      for (final shift in [0.0001, 0.00037, 0.0011, 0.0023]) {
+        final panned = camera(LatLng(45.505 + shift, 22.505 - shift), 15.4);
+        expect(groups(panned), before, reason: 'pan by $shift');
+      }
+    });
+
+    test('groups by whole zoom levels', () {
+      expect(
+        groups(camera(const LatLng(45.505, 22.505), 15.1)),
+        groups(camera(const LatLng(45.505, 22.505), 15.9)),
+      );
     });
   });
 }

@@ -119,9 +119,10 @@ not all fit.
 
 A trip still open on another phone — a teammate's recording received
 through SilexGIS — shows *"Open — not recording on this phone"* in its
-summary card and none of these three buttons. A trip left open that this
-phone recorded, or one that names no recording phone at all, shows the
-same line but offers **Stop trip**, so it can be closed; stopping it asks
+summary card and none of these three buttons, even though such a trip
+names no recording phone. A trip left open that this phone recorded, or
+one that names no recording phone and did not come through SilexGIS,
+shows the same line but offers **Stop trip**, so it can be closed; stopping it asks
 first and leaves the trip this phone is recording untouched. **Restart
 trip** is not offered while a trip is still open.
 
@@ -255,7 +256,9 @@ the summary card, opens a page with two fields:
 - **Details** — free text for anything else worth keeping about the
   trip: its aim, the weather, the equipment, what was found.
 
-Press **Save** to keep them (*"Trip details saved"*). Both travel to the
+Press **Save** to keep them (*"Trip details saved"*). Leaving the page
+with changes not saved asks first (*"Discard changes and leave without
+saving?"*). Both travel to the
 team with the trip. They are not written into the trip log, so they do
 not reach an exported report on their own — copy them into the log or
 the report template if you want them there.

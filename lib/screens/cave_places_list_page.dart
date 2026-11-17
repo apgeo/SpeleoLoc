@@ -14,6 +14,7 @@ import 'package:speleoloc/screens/geofeature_documents_page.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/constants.dart';
+import 'package:speleoloc/screens/cave_trip/cave_trip_history_list.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
 import 'package:speleoloc/services/documents_controller.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -304,12 +305,23 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
     }
   }
 
+  /// The trips the trips page shows for this cave: those its list holds,
+  /// and the one recording here. Counting ended trips only left the button
+  /// hidden while a cave's first trip was still open.
   Future<void> _loadTripCount() async {
     final trips = await ref
         .read(caveTripRepositoryProvider)
         .getCaveTrips(widget.caveUuid);
-    final ended = trips.where((t) => t.tripEndedAt != null).length;
-    if (mounted) setState(() => _pastTripsCount = ended);
+    final received = await ref
+        .read(silexgisTripOriginServiceProvider)
+        .received();
+    final active = _tripService.activeTripIdNotifier.value;
+    final shown = <Uuid>{
+      for (final trip in CaveTripHistoryList.listed(trips, received)) trip.uuid,
+      for (final trip in trips)
+        if (trip.uuid == active && trip.tripEndedAt == null) trip.uuid,
+    };
+    if (mounted) setState(() => _pastTripsCount = shown.length);
   }
 
   Future<void> _startTrip() async {

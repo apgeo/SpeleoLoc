@@ -14,6 +14,7 @@ import 'package:speleoloc/services/sync/ftp/ftp_host_key_store.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_progress.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_transfer_progress_throttle.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport_factory.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
@@ -672,12 +673,14 @@ class FtpSyncController extends ChangeNotifier {
           attempt++;
           downloadError = null;
           try {
+            final shown = FtpTransferProgressThrottle();
             await transport.downloadFile(
               entry.name,
               File(localPath),
               onProgress: (bytes, total) {
                 if (!isRunning) return;
                 final sample = _recordSample(bytes, total);
+                if (!shown.admit(bytes, total)) return;
                 _emit(
                   (s) => s.copyWith(
                     bytesTransferred: bytes,
@@ -1146,12 +1149,14 @@ class FtpSyncController extends ChangeNotifier {
       }
 
       final partName = '$archiveName$_partSuffix';
+      final shown = FtpTransferProgressThrottle();
       await transport.uploadFile(
         archiveFile,
         partName,
         onProgress: (bytes, total) {
           if (!isRunning) return;
           final sample = _recordSample(bytes, total);
+          if (!shown.admit(bytes, total)) return;
           _emit(
             (s) => s.copyWith(
               bytesTransferred: bytes,

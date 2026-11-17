@@ -46,6 +46,13 @@ bool _validPosition(double? lat, double? lon) =>
     lat.abs() <= 90 &&
     lon.abs() <= 180;
 
+/// An elevation, or null when absent or not finite: 'NaN' would otherwise
+/// be stored as one.
+double? _altitude(String? text) {
+  final value = double.tryParse(text ?? '');
+  return value != null && value.isFinite ? value : null;
+}
+
 List<GeoWaypoint> _parseGpx(XmlDocument document) {
   final waypoints = <GeoWaypoint>[];
   for (final wpt in _elementsNamed(document, 'wpt')) {
@@ -57,7 +64,7 @@ List<GeoWaypoint> _parseGpx(XmlDocument document) {
         name: _childText(wpt, 'name') ?? '',
         latitude: lat!,
         longitude: lon!,
-        altitude: double.tryParse(_childText(wpt, 'ele') ?? ''),
+        altitude: _altitude(_childText(wpt, 'ele')),
         description: _childText(wpt, 'desc') ?? _childText(wpt, 'cmt'),
       ),
     );
@@ -73,8 +80,14 @@ List<GeoWaypoint> _parseKml(XmlDocument document) {
     if (points.isEmpty) continue;
     final coordinates = _childText(points.first, 'coordinates');
     if (coordinates == null) continue;
-    // lon,lat[,ele]; tolerate stray whitespace/newlines inside the tag.
-    final parts = coordinates.split(RegExp(r'[\s]+')).first.split(',');
+    // lon,lat[,ele]; tolerate stray whitespace/newlines inside the tag. A
+    // space after a comma is common in hand-edited files, and would
+    // otherwise end the first tuple there.
+    final parts = coordinates
+        .replaceAll(RegExp(r',\s+'), ',')
+        .split(RegExp(r'\s+'))
+        .first
+        .split(',');
     if (parts.length < 2) continue;
     final lon = double.tryParse(parts[0]);
     final lat = double.tryParse(parts[1]);
@@ -84,7 +97,7 @@ List<GeoWaypoint> _parseKml(XmlDocument document) {
         name: _childText(placemark, 'name') ?? '',
         latitude: lat!,
         longitude: lon!,
-        altitude: parts.length > 2 ? double.tryParse(parts[2]) : null,
+        altitude: parts.length > 2 ? _altitude(parts[2]) : null,
         description: _childText(placemark, 'description'),
       ),
     );

@@ -184,10 +184,16 @@ class TripMediaTile extends StatelessWidget {
     if (bytes != null) {
       image = Image.memory(bytes, width: size, height: size, fit: BoxFit.cover);
     } else if (localFile != null && item.isPhoto) {
+      // A camera still decoded whole is tens of megabytes per row. Twice the
+      // tile's width still fills it sharply under cover for any picture up
+      // to 2:1, and the height follows the picture's own proportions.
+      final decodeWidth = (size * MediaQuery.devicePixelRatioOf(context) * 2)
+          .round();
       image = Image.file(
         localFile!,
         width: size,
         height: size,
+        cacheWidth: decodeWidth,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => _placeholder(context, size),
       );

@@ -68,6 +68,23 @@ class SilexgisTripStateRepository {
     };
   }
 
+  /// Whether any installation handed [recordingUuid] down as another phone's
+  /// recording. Read across every installation, not only the active one, so
+  /// switching the active server does not turn it into this device's own.
+  Future<bool> wasReceived(Uuid recordingUuid) async {
+    final row =
+        await (_db.select(_db.silexgisTripEntry)
+              ..where(
+                (t) =>
+                    t.entityUuid.equalsValue(recordingUuid) &
+                    t.isScan.equals(false) &
+                    t.received.equals(true),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
   /// Records that this device sent these rows. Whatever was known of where
   /// they came from stays.
   Future<void> recordSent(

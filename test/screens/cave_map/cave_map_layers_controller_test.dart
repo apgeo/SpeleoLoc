@@ -187,6 +187,17 @@ void main() {
     layers.dispose();
   });
 
+  test('online tiles are fetched under the app\'s published id', () async {
+    final layers = controller(const []);
+    await layers.load();
+
+    final agent = layers.buildBaseLayer()!.tileProvider.headers['User-Agent'];
+    expect(agent, contains('ro.speosilex.speleoloc'));
+    expect(agent, isNot(contains('com.example')));
+
+    layers.dispose();
+  });
+
   group('tile outage notice', () {
     // The layer's own callback is what flutter_map calls on a failed tile.
     void failTiles(CaveMapLayersController layers, int count) {

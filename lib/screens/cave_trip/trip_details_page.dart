@@ -30,10 +30,20 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
   bool _loading = true;
   bool _saving = false;
 
+  /// The texts as last loaded, to tell whether leaving would lose an edit.
+  String _loadedParticipants = '';
+  String _loadedDetails = '';
+
+  bool get _dirty =>
+      !_loading &&
+      (_participants.text != _loadedParticipants ||
+          _details.text != _loadedDetails);
+
   @override
   void initState() {
     super.initState();
     _participants.addListener(() => setState(() {}));
+    _details.addListener(() => setState(() {}));
     unawaited(_load());
   }
 
@@ -50,10 +60,31 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
         .findById(widget.tripUuid);
     if (!mounted) return;
     setState(() {
-      _participants.text = trip?.participants ?? '';
-      _details.text = trip?.description ?? '';
+      _participants.text = _loadedParticipants = trip?.participants ?? '';
+      _details.text = _loadedDetails = trip?.description ?? '';
       _loading = false;
     });
+  }
+
+  Future<bool> _confirmDiscard() async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(LocServ.inst.t('confirm')),
+        content: Text(LocServ.inst.t('discard_changes')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(LocServ.inst.t('cancel_no_dont_discard')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(LocServ.inst.t('yes_discard_changes')),
+          ),
+        ],
+      ),
+    );
+    return discard == true;
   }
 
   Future<void> _addParticipant() async {
@@ -94,6 +125,19 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final names = TripParticipants.parse(_participants.text);
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (await _confirmDiscard() && context.mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: _buildPage(names),
+    );
+  }
+
+  Widget _buildPage(List<String> names) {
     return Scaffold(
       appBar: AppBar(
         title: Text(LocServ.inst.t('trip_details_title')),

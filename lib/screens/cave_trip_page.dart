@@ -137,10 +137,16 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   /// device left open without tracking it.
   bool get _isOpenElsewhere => _trip?.tripEndedAt == null && !_isActive;
 
+  /// Whether an installation handed this trip down as another phone's.
+  bool _received = false;
+
   /// Not known to be another phone's recording, so ending it here cannot cut
   /// one short: this device recorded it, or no device was stored with it,
-  /// and then nobody but the caver here can close it.
+  /// and then nobody but the caver here can close it. A recording received
+  /// from an installation is stored with no device too, yet is another
+  /// phone's: ending it here would be sent up and end it there.
   bool get _notRecordedElsewhere {
+    if (_received) return false;
     final device = _trip?.deviceUuid;
     return device == null ||
         device == ref.read(currentUserServiceProvider).deviceUuid.value;
@@ -279,6 +285,10 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
       placesById = {for (var p in places) p.uuid: p};
     }
 
+    final received = await ref
+        .read(silexgisTripOriginServiceProvider)
+        .isReceived(trip.uuid);
+
     // Load raster maps for the cave
     List<RasterMap> rasterMaps = [];
     if (cave != null) {
@@ -290,6 +300,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
     if (mounted) {
       setState(() {
         _trip = trip;
+        _received = received;
         _cave = cave;
         _points = points;
         _placesById = placesById;

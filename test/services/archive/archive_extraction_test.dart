@@ -173,6 +173,29 @@ void main() {
     }
   });
 
+  test('an entry whose data is damaged leaves no half-written file', () {
+    final archive = Archive()
+      ..addFile(
+        ArchiveFile(
+          'documentation_files/video.mp4',
+          1 << 20,
+          List<int>.generate(1 << 20, (i) => (i * 131 + (i >> 9)) & 0xff),
+        ),
+      );
+    final bytes = ZipEncoder().encode(archive)!;
+    // Past the local header, inside the deflated data.
+    bytes.fillRange(80, 4000, 0xff);
+
+    expect(
+      () => extractArchiveInto(ZipDecoder().decodeBytes(bytes), dest),
+      throwsA(anything),
+    );
+    expect(
+      File(p.join(dest.path, 'documentation_files', 'video.mp4')).existsSync(),
+      isFalse,
+    );
+  });
+
   test('never materialises a symbolic-link entry', () async {
     final link = text('documentation_files/link.jpg', '../../speleo_loc.sqlite')
       ..isFile = false

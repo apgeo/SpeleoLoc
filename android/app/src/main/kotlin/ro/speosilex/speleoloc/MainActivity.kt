@@ -18,8 +18,14 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // A recreated activity still carries the launch intent; its link was
-        // already delivered by the first instance.
-        initialLink = if (savedInstanceState == null) linkOf(intent) else null
+        // already delivered by the first instance. So does one reopened from
+        // Recents after it was finished: Android hands back the intent that
+        // first started the task, and its link would open that place again
+        // unasked.
+        val fromHistory =
+            intent?.flags?.and(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) ?: 0
+        initialLink =
+            if (savedInstanceState == null && fromHistory == 0) linkOf(intent) else null
         super.onCreate(savedInstanceState)
     }
 

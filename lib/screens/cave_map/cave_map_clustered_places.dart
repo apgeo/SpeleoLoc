@@ -59,9 +59,9 @@ class CaveMapClusteredPlaces extends StatelessWidget {
       );
     }
 
-    // Cluster in screen space. Off-screen points (with a margin, so edge
-    // clusters keep their counts while panning) are dropped — the marker
-    // layer would cull them anyway.
+    // Off-screen points (with a margin, so edge clusters keep their counts
+    // while panning) are dropped — the marker layer would cull them anyway.
+    // The rest are grouped on a grid fixed to the world, not the screen.
     final screen = camera.nonRotatedSize;
     final points = <ClusterPoint<CaveMapPlaceItem>>[];
     for (final item in paintOrder) {
@@ -72,7 +72,7 @@ class CaveMapClusteredPlaces extends StatelessWidget {
           offset.dy > screen.height + 100) {
         continue;
       }
-      points.add(ClusterPoint(item, offset));
+      points.add(ClusterPoint(item, clusterGridOffset(camera, item.point)));
     }
 
     final markers = <Marker>[];

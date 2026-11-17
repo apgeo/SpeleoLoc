@@ -110,6 +110,39 @@ void main() {
       final parsed = parseWaypoints(gpx);
       expect(parsed.map((w) => w.name), ['good']);
     });
+
+    test('a non-finite elevation is dropped, the waypoint kept', () {
+      const gpx = '''
+<gpx version="1.1" creator="x" xmlns="http://www.topografix.com/GPX/1/1">
+  <wpt lat="45.5" lon="22.5"><ele>NaN</ele><name>a</name></wpt>
+</gpx>''';
+      const kml = '''
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+  <Placemark><name>b</name>
+    <Point><coordinates>22.5,45.5,Infinity</coordinates></Point>
+  </Placemark>
+</Document></kml>''';
+      for (final text in [gpx, kml]) {
+        final parsed = parseWaypoints(text).single;
+        expect(parsed.latitude, 45.5);
+        expect(parsed.altitude, isNull);
+      }
+    });
+
+    test('KML coordinates with a space after each comma still read', () {
+      const kml = '''
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+  <Placemark><name>spaced</name>
+    <Point><coordinates>
+      24.1, 45.2, 300
+    </coordinates></Point>
+  </Placemark>
+</Document></kml>''';
+      final parsed = parseWaypoints(kml).single;
+      expect(parsed.longitude, 24.1);
+      expect(parsed.latitude, 45.2);
+      expect(parsed.altitude, 300);
+    });
   });
 
   group('PlaceTransferService', () {
@@ -199,12 +232,7 @@ void main() {
     test('import → export round trip', () async {
       final cave = await caveRepo.addCave('Cave');
       await service.importWaypoints(cave, const [
-        GeoWaypoint(
-          name: 'P1',
-          latitude: 45.5,
-          longitude: 22.5,
-          altitude: 900,
-        ),
+        GeoWaypoint(name: 'P1', latitude: 45.5, longitude: 22.5, altitude: 900),
       ]);
 
       final exported = await service.collectWaypoints(caveUuids: {cave});
