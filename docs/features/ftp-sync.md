@@ -334,7 +334,11 @@ An archive whose files could not be written on this device — the phone's
 storage is full, for instance — also counts as failed. Its records are
 imported, but the photos and maps they point to are missing, so it is
 imported again on the next sync; files that did arrive are not written a
-second time. Free some space and sync again.
+second time. Free some space and sync again. If its files fail again on
+the next sync, the cause is one another sync does not change — a file
+name too long for this phone, say — so from then on it waits like an
+archive whose import failed: left alone for the next 4 syncs, and named
+in an orange line in the Log tab meanwhile.
 
 For a connection or sign-in failure, a changed SFTP host key or an FTPS
 profile, the red banner also carries an **Open Settings** button that

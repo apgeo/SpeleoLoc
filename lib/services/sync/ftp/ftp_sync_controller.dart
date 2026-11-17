@@ -834,17 +834,29 @@ class FtpSyncController extends ChangeNotifier {
           _logImportWarnings(entry.name, report.warnings);
           if (report.filesFailed > 0) {
             // The rows are in, but the files they point to are not. Left
-            // unseen, so the next run imports it again; files already
+            // unseen, so a later run imports it again; files already
             // written are not extracted twice.
             importErrors++;
             final reason =
                 '${report.filesFailed} file(s) could not be written on '
                 'this device';
             firstImportError ??= '${entry.name}: $reason';
+            final waits = deferrals.markFilesFailed(
+              entry.name,
+              entry.size,
+              appVersion: appVersion,
+              detail: reason,
+            );
             _appendLog(
               FtpSyncLogLevel.error,
-              'Imported ${entry.name} without its files: $reason. It will '
-              'be imported again on the next sync.',
+              waits
+                  ? 'Imported ${entry.name} without its files again: '
+                        '$reason. It is not downloaded again for the next '
+                        '${FtpArchiveDeferrals.failedImportSkippedRuns} '
+                        'sync(s), unless it changes on the server or the app '
+                        'is updated.'
+                  : 'Imported ${entry.name} without its files: $reason. It '
+                        'will be imported again on the next sync.',
             );
             _emit(
               (s) => s.copyWith(archivesProcessed: i + 1, stepProgress: 1.0),

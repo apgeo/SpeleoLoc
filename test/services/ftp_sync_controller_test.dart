@@ -1298,6 +1298,52 @@ void main() {
       expect(second.phase, FtpSyncPhase.completed, reason: second.errorMessage);
       expect(await seenArchives(h), contains(peerArchive));
     });
+
+    test('an archive whose files fail again waits a few runs, and the log '
+        'says why', () async {
+      final h = await _buildHarness();
+      final service = _ScriptedArchiveService(
+        h.db,
+        h.logger,
+        (_) async => _report(
+          filesFailed: 1,
+          warnings: ['asset extraction failed: file name too long'],
+        ),
+      );
+      final (controller, fake) = await makeController(
+        h,
+        archiveService: service,
+      );
+      fake.publish(peerArchive, [1, 2, 3]);
+
+      for (var run = 0; run < 2; run++) {
+        await controller.startDefault();
+        final failed = await _waitForTerminal(controller);
+        expect(failed.phase, FtpSyncPhase.failed, reason: 'run $run');
+      }
+      expect(service.imported, [peerArchive, peerArchive]);
+
+      for (
+        var run = 0;
+        run < FtpArchiveDeferrals.failedImportSkippedRuns;
+        run++
+      ) {
+        await controller.startDefault();
+        final held = await _waitForTerminal(controller);
+        expect(held.phase, FtpSyncPhase.completed, reason: 'run $run');
+        expect(held.warningMessage, contains(peerArchive));
+        expect(
+          logLines(held, FtpSyncLogLevel.warning),
+          contains(contains('could not be written')),
+        );
+      }
+      expect(service.imported, hasLength(2), reason: 'skipped meanwhile');
+      expect(await seenArchives(h), isNot(contains(peerArchive)));
+
+      await controller.startDefault();
+      await _waitForTerminal(controller);
+      expect(service.imported, hasLength(3), reason: 'tried again after');
+    });
   });
 
   group('unimportable archives', () {

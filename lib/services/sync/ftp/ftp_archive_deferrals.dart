@@ -161,6 +161,34 @@ class FtpArchiveDeferrals {
     detail: detail,
   );
 
+  /// Records that [name] was imported but some of its files could not be
+  /// written, and returns whether it now waits [failedImportSkippedRuns]
+  /// runs like a failed import. The first time it does not: a full disk is
+  /// freed and the next run should bring the files. Failing again the same
+  /// way points to a cause another run does not change — a file name too
+  /// long for this phone, a file where a folder must go — and downloading
+  /// the whole archive again on every run would not help.
+  bool markFilesFailed(
+    String name,
+    int size, {
+    required String appVersion,
+    required String detail,
+  }) {
+    final before = _entries[name];
+    final again =
+        before != null &&
+        before.size == size &&
+        before.reason == FtpDeferralReason.importFailed;
+    _entries[name] = FtpArchiveDeferral(
+      size: size,
+      reason: FtpDeferralReason.importFailed,
+      appVersion: appVersion,
+      runsLeft: again ? failedImportSkippedRuns : 0,
+      detail: detail,
+    );
+    return again;
+  }
+
   void clear(String name) => _entries.remove(name);
 
   static String _clean(String s) {

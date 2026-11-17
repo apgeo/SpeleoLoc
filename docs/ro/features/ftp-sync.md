@@ -350,7 +350,12 @@ exemplu pentru că memoria telefonului este plină — contează și ea ca
 eșuată. Înregistrările ei sunt importate, dar fotografiile și hărțile la
 care trimit lipsesc, așa că este importată din nou la următoarea
 sincronizare; fișierele care au ajuns nu sunt scrise a doua oară.
-Eliberați spațiu și sincronizați din nou.
+Eliberați spațiu și sincronizați din nou. Dacă fișierele ei eșuează din
+nou la sincronizarea următoare, cauza nu se schimbă de la o sincronizare
+la alta — de exemplu un nume de fișier prea lung pentru acest telefon —
+așa că de atunci așteaptă ca o arhivă al cărei import a eșuat: este
+lăsată deoparte la următoarele 4 sincronizări, iar între timp apare
+într-un rând portocaliu din fila Jurnal.
 
 La o eșuare de conexiune sau de autentificare, la o cheie de gazdă SFTP
 schimbată sau la un profil FTPS, bannerul roșu poartă și un buton
