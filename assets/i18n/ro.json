@@ -784,6 +784,7 @@
   "depth_out_of_range": "Adâncimea trebuie să fie între -5000 și +5000",
   "latitude_invalid": "Latitudinea trebuie să fie un număr între -90 și 90",
   "longitude_invalid": "Longitudinea trebuie să fie un număr între -180 și 180",
+  "value_between": "Introdu un număr între {min} și {max}",
   "altitude_invalid": "Altitudinea trebuie să fie un număr",
   "depth_outlier_confirm": "Valoarea adâncimii ({depth}) este în afara intervalului obișnuit (-1800 până la +1800). Sunteți sigur că este corectă?",
   "expand_description": "Extinde descrierea",
