@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:speleoloc/screens/settings/settings_group_header.dart';
 import 'package:speleoloc/screens/settings/settings_model_viewer_page.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -72,129 +73,29 @@ class _SettingsMainPageState extends State<SettingsMainPage>
         body: ListView(
           key: tourKeys['list'],
           children: [
-            _SettingsSection(
-              icon: Icons.tune,
-              title: LocServ.inst.t('settings_general'),
-              subtitle: LocServ.inst.t('settings_general_desc'),
-              onTap: () async {
-                final result = await Navigator.push<bool>(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SettingsGeneralPage(),
-                  ),
-                );
-                if (result == true) {
-                  shouldReloadUI = true;
-                  setState(() {});
-                }
-              },
-            ),
+            SettingsGroupHeader(title: LocServ.inst.t('settings_group_field')),
+            if (BuildConfig.beaconsEnabled)
+              _SettingsSection(
+                icon: Icons.bluetooth_searching,
+                title: LocServ.inst.t('settings_beacons'),
+                subtitle: LocServ.inst.t('settings_beacons_desc'),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const SettingsBeaconsPage(),
+                    ),
+                  );
+                },
+              ),
             _SettingsSection(
               icon: Icons.history_edu,
               title: LocServ.inst.t('trip_log_settings_title'),
               subtitle: LocServ.inst.t('trip_log_settings_desc'),
               onTap: () => AppRoutes.pushTripLogSettings(context),
             ),
-            _SettingsSection(
-              icon: Icons.photo_size_select_large,
-              title: LocServ.inst.t('image_compression'),
-              subtitle: LocServ.inst.t('image_compression_desc'),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SettingsImageCompressionPage(),
-                  ),
-                );
-              },
-            ),
-            _SettingsSection(
-              icon: Icons.qr_code,
-              title: LocServ.inst.t('settings_qr_generation'),
-              subtitle: LocServ.inst.t('settings_qr_generation_desc'),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SettingsQrGenerationPage(),
-                  ),
-                );
-              },
-            ),
-            _SettingsSection(
-              icon: Icons.tag,
-              title: LocServ.inst.t('settings_place_codes'),
-              subtitle: LocServ.inst.t('settings_place_codes_desc'),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SettingsPlaceCodesPage(),
-                  ),
-                );
-              },
-            ),
-            _SettingsSection(
-              icon: Icons.picture_as_pdf,
-              title: LocServ.inst.t('settings_pdf_output'),
-              subtitle: LocServ.inst.t('settings_pdf_output_desc'),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SettingsPdfOutputPage(),
-                  ),
-                );
-              },
-            ),
-            _SettingsSection(
-              icon: Icons.travel_explore,
-              title: LocServ.inst.t('settings_map'),
-              subtitle: LocServ.inst.t('settings_map_desc'),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const SettingsMapPage()),
-                );
-              },
-            ),
-            if (BuildConfig.model3dEnabled)
-              _SettingsSection(
-                icon: Icons.view_in_ar,
-                title: LocServ.inst.t('settings_model_viewer'),
-                subtitle: LocServ.inst.t('settings_model_viewer_desc'),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const SettingsModelViewerPage(),
-                    ),
-                  );
-                },
-              ),
-            _SettingsSection(
-              icon: Icons.storage,
-              title: LocServ.inst.t('settings_database'),
-              subtitle: LocServ.inst.t('settings_database_desc'),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SettingsDatabasePage(),
-                  ),
-                );
-              },
-            ),
-            _SettingsSection(
-              icon: Icons.people_outline,
-              title: LocServ.inst.t('settings_users'),
-              subtitle: LocServ.inst.t('settings_users_desc'),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const UsersPage()),
-                );
-              },
+            SettingsGroupHeader(
+              title: LocServ.inst.t('settings_group_data_exchange'),
             ),
             _SettingsSection(
               icon: Icons.sync,
@@ -247,20 +148,113 @@ class _SettingsMainPageState extends State<SettingsMainPage>
                 );
               },
             ),
-            if (BuildConfig.beaconsEnabled)
+            SettingsGroupHeader(title: LocServ.inst.t('settings_group_codes')),
+            _SettingsSection(
+              icon: Icons.tag,
+              title: LocServ.inst.t('settings_place_codes'),
+              subtitle: LocServ.inst.t('settings_place_codes_desc'),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const SettingsPlaceCodesPage(),
+                  ),
+                );
+              },
+            ),
+            _SettingsSection(
+              icon: Icons.qr_code,
+              title: LocServ.inst.t('settings_qr_generation'),
+              subtitle: LocServ.inst.t('settings_qr_generation_desc'),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const SettingsQrGenerationPage(),
+                  ),
+                );
+              },
+            ),
+            _SettingsSection(
+              icon: Icons.picture_as_pdf,
+              title: LocServ.inst.t('settings_pdf_output'),
+              subtitle: LocServ.inst.t('settings_pdf_output_desc'),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const SettingsPdfOutputPage(),
+                  ),
+                );
+              },
+            ),
+            _SettingsSection(
+              icon: Icons.photo_size_select_large,
+              title: LocServ.inst.t('image_compression'),
+              subtitle: LocServ.inst.t('image_compression_desc'),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const SettingsImageCompressionPage(),
+                  ),
+                );
+              },
+            ),
+            SettingsGroupHeader(title: LocServ.inst.t('settings_group_device')),
+            _SettingsSection(
+              icon: Icons.tune,
+              title: LocServ.inst.t('settings_general'),
+              subtitle: LocServ.inst.t('settings_general_desc'),
+              onTap: () async {
+                final result = await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const SettingsGeneralPage(),
+                  ),
+                );
+                if (result == true) {
+                  shouldReloadUI = true;
+                  setState(() {});
+                }
+              },
+            ),
+            _SettingsSection(
+              icon: Icons.travel_explore,
+              title: LocServ.inst.t('settings_map'),
+              subtitle: LocServ.inst.t('settings_map_desc'),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SettingsMapPage()),
+                );
+              },
+            ),
+            if (BuildConfig.model3dEnabled)
               _SettingsSection(
-                icon: Icons.bluetooth_searching,
-                title: LocServ.inst.t('settings_beacons'),
-                subtitle: LocServ.inst.t('settings_beacons_desc'),
+                icon: Icons.view_in_ar,
+                title: LocServ.inst.t('settings_model_viewer'),
+                subtitle: LocServ.inst.t('settings_model_viewer_desc'),
                 onTap: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const SettingsBeaconsPage(),
+                      builder: (_) => const SettingsModelViewerPage(),
                     ),
                   );
                 },
               ),
+            _SettingsSection(
+              icon: Icons.people_outline,
+              title: LocServ.inst.t('settings_users'),
+              subtitle: LocServ.inst.t('settings_users_desc'),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const UsersPage()),
+                );
+              },
+            ),
             ValueListenableBuilder<bool>(
               valueListenable: debugModeNotifier,
               builder: (context, isDebug, _) {
@@ -275,6 +269,23 @@ class _SettingsMainPageState extends State<SettingsMainPage>
                       MaterialPageRoute(builder: (_) => const DebugInfoPage()),
                     );
                   },
+                );
+              },
+            ),
+            SettingsGroupHeader(
+              title: LocServ.inst.t('settings_group_danger'),
+              danger: true,
+            ),
+            _SettingsSection(
+              icon: Icons.storage,
+              title: LocServ.inst.t('settings_database'),
+              subtitle: LocServ.inst.t('settings_database_desc'),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const SettingsDatabasePage(),
+                  ),
                 );
               },
             ),
