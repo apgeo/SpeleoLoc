@@ -13,7 +13,7 @@ libraries, so nothing here needs root beyond `apt-get`, and nothing collides wit
 |---|---|---|---|
 | Flutter SDK (stable) | 3.47.2 | ~1.5 GB after first run | everything |
 | Dart 3.13.2 | bundled with Flutter | — | `dart format`, `dart test` |
-| Linux desktop toolchain | clang, cmake, ninja, GTK 3 headers | ~400 MB | host tests (`flutter test`); **not** a runnable desktop build — see below |
+| Linux desktop toolchain | clang, cmake, ninja, GTK 3 headers | ~400 MB | host tests (`flutter test`) and the Linux desktop build — see below |
 | OpenJDK | 17 | ~350 MB | Android Gradle builds only |
 | Android command-line tools | 22.0 | ~180 MB | Android builds only |
 | Android platform + build-tools | android-36, build-tools 37.0.0 | ~1.5 GB | Android builds only |
@@ -23,19 +23,14 @@ HTTP client, database layer and archive logic can all be built and tested withou
 phone — widget tests included, which is how the screens are checked here. Install phase 2 when you
 reach the camera, BLE beacon or GPS code, which cannot be exercised on a desktop.
 
-⚠️ **`flutter run -d linux` does not work in this project, and an earlier revision of this file said
-it did.** The `linux/` directory exists, but `flutter_sound` ships no Linux implementation and its
-plugin CMake references a target that is never defined, so the build fails at the generate step:
-
-```
-$<TARGET_FILE:flutter_sound_plugin>
-  No target "flutter_sound_plugin"
-```
-
-Nothing short of dropping or replacing that dependency fixes it. Two smaller gaps sit in front of it
-and are worth fixing anyway, because they block the desktop build before it reaches this one — add
-`libsecret-1-dev libjsoncpp-dev` (for `flutter_secure_storage`) and `libcurl4-openssl-dev` (for
-`sentry-native`) to the apt line above if you want to get that far.
+**`flutter run -d linux` works**, and the integration suite drives the app through it (see
+`tool/ui_check.sh`), but it is a development aid, not a product target. `flutter_sound` ships only
+an empty Linux stub, so recording and playback do nothing there, and the 3D viewer shows a
+placeholder. The stub names its CMake target after its upstream package, which `linux/CMakeLists.txt`
+bridges with an alias and `linux/runner/shims/`; if a future `flutter_sound` release renames the
+target, the build fails at the generate step with `No target "flutter_sound_plugin"` and that alias is
+the place to look. Add `libsecret-1-dev libjsoncpp-dev` (for `flutter_secure_storage`) and
+`libcurl4-openssl-dev` (for `sentry-native`) to the apt line below to build it.
 
 ---
 
@@ -143,18 +138,23 @@ flutter pub get
 flutter analyze --no-fatal-infos
 dart format --output=none --set-exit-if-changed lib test tool
 bash tool/check_appdatabase_leakage.sh
-flutter test
+flutter test --exclude-tags live
 ```
 
-### Verified result on 2026-08-31 (Flutter 3.47.2 / Dart 3.13.2)
+When you change code, format **the files you touched, one by one** (`dart format <file>`), not a
+directory: the whole-tree command also rewrites unrelated files that drifted, and buries your diff.
+
+### Verified result on 2026-11-17 (Flutter 3.47.2 / Dart 3.13.2)
 
 | Step | Result |
 |---|---|
-| `flutter pub get` | ok — auto-migrated `analysis_options.yaml` to exclude `build/` and the platform directories |
-| `flutter analyze --no-fatal-infos` | **exit 0** — 156 issues, every one `info` (119 `prefer_const_constructors`, 13 `unnecessary_import`, 12 `prefer_const_declarations`, a few others); no warnings, no errors |
-| `dart format --set-exit-if-changed` | **exit 1 — 54 of 327 files would change.** See the trap below; nothing was reformatted |
+| `flutter pub get` | ok |
+| `flutter analyze --no-fatal-infos` | **exit 0** — 139 issues: 133 `info` (107 `prefer_const_constructors`, 12 `unnecessary_import`, 9 `prefer_const_declarations`, a few others) and 6 `unawaited_return_in_try_block` warnings; no errors |
+| `dart format --set-exit-if-changed` | **exit 1 — 39 of 889 files would change.** See the trap below; nothing was reformatted |
 | `tool/check_appdatabase_leakage.sh` | passed, no new call-sites |
-| `flutter test` | **536 passed, 2 skipped, 0 failed** — after the dependency bump below |
+| `flutter test --exclude-tags live` | **2317 passed, 5 skipped, 2 failed** — the two failures are the "larger than the memory it may use" streaming tests (`zip_file_writer_test.dart`, `data_archive_streaming_test.dart`) |
+
+The next section records a problem found on the first run of this gate, on 2026-08-31.
 
 ### One dependency needed a patch bump before the suite would even compile
 
