@@ -144,6 +144,7 @@ void main() {
       await DatabaseRestoreHelper.reinitializeDatabase(
         populateTestData: populate,
         swap: swap,
+        silexgisTokens: tokens,
         loadTestDatabaseBytes: seed.readAsBytes,
         copyTestResources: (db) async {},
       );
