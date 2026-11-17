@@ -137,6 +137,25 @@ void main() {
   });
 
   test(
+    'a sign-in that is granted no refresh token leaves none stored',
+    () async {
+      // The token an earlier account left is not this sign-in's: the next run
+      // would redeem it and carry on as someone else.
+      final store = InMemoryRefreshTokenStore();
+      await store.write(profile, 'earlier-account');
+      final client = signInScript(
+        token: tokenOk(refresh: null, scope: 'openid profile email roles'),
+      );
+      final service = build(client, store: store);
+
+      await service.signIn(email: 'a@b.c', password: 'secret');
+
+      expect(await store.read(profile), isNull);
+      expect(service.isSignedIn, isTrue);
+    },
+  );
+
+  test(
     'drives the redirect by hand and reads the code from the header',
     () async {
       final client = signInScript();

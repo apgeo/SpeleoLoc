@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/services/silexgis/model/sync_download_page.dart';
 import 'package:speleoloc/services/silexgis/model/sync_feature_row.dart';
+import 'package:speleoloc/services/silexgis/silexgis_contract.dart';
 
 import 'contract_fixtures.dart';
 
@@ -149,5 +150,13 @@ void main() {
     });
     expect(row.kind, 'somethingNewEntirely');
     expect(row.featureTypeCode, 'glacier_cave');
+  });
+
+  test('a scanned code is one path segment, whatever it contains', () {
+    expect(SilexgisContract.qrLookupPath('AB12'), '/api/v1/public/qr/AB12');
+    expect(
+      SilexgisContract.qrLookupPath('a/b?c#d e'),
+      '/api/v1/public/qr/a%2Fb%3Fc%23d%20e',
+    );
   });
 }

@@ -77,7 +77,12 @@ void main() {
     test('the directory\'s link replaces the phone\'s choice', () async {
       // That is how a mapping made in the browser arrives.
       await people.choose(profile, ana, 'caver-phone');
-      await people.recordSent(profile, ana, namesHash: 'h', linkSent: true);
+      await people.recordSent(
+        profile,
+        ana,
+        namesHash: 'h',
+        caverIdSent: 'caver-phone',
+      );
 
       await people.applyServerLinks(profile, <SyncPersonLink>[
         SyncPersonLink(deviceUserId: ana.toString(), caverId: 'caver-browser'),
@@ -90,7 +95,12 @@ void main() {
 
     test('the phone\'s own choice, confirmed, stays the phone\'s', () async {
       await people.choose(profile, ana, 'caver-1');
-      await people.recordSent(profile, ana, namesHash: 'h', linkSent: true);
+      await people.recordSent(
+        profile,
+        ana,
+        namesHash: 'h',
+        caverIdSent: 'caver-1',
+      );
 
       await people.applyServerLinks(profile, <SyncPersonLink>[
         SyncPersonLink(deviceUserId: ana.toString(), caverId: 'caver-1'),
@@ -112,6 +122,37 @@ void main() {
       final link = (await people.readLink(profile, ana))!;
       expect(link.caverId, 'caver-new');
       expect(link.choicePending, isTrue);
+    });
+
+    test('a choice made while another was in flight still goes', () async {
+      await people.choose(profile, ana, 'caver-sent');
+      // The caver chooses again before the answer to the batch comes back.
+      await people.choose(profile, ana, 'caver-later');
+
+      await people.recordSent(
+        profile,
+        ana,
+        namesHash: 'h1',
+        caverIdSent: 'caver-sent',
+      );
+
+      final link = (await people.readLink(profile, ana))!;
+      expect(link.caverId, 'caver-later');
+      expect(link.choicePending, isTrue);
+      expect(link.sentNamesHash, 'h1');
+    });
+
+    test('the choice that was sent is no longer pending', () async {
+      await people.choose(profile, ana, 'caver-sent');
+
+      await people.recordSent(
+        profile,
+        ana,
+        namesHash: 'h1',
+        caverIdSent: 'caver-sent',
+      );
+
+      expect((await people.readLink(profile, ana))!.choicePending, isFalse);
     });
   });
 

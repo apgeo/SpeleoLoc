@@ -97,7 +97,7 @@ final class _Replay extends _Mode {
 
   final List<String> stations;
   final List<String> labels;
-  final List<double> atLength;
+  final List<double?> atLength;
   final double length;
 }
 
@@ -399,7 +399,16 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     ModelSplayOffset? splay,
   }) async {
     final mapping = _mapping!;
-    await mapping.map(place, station, splay: splay);
+    try {
+      await mapping.map(place, station, splay: splay);
+    } on Exception catch (e, st) {
+      // Left waiting for a station, the screen would keep asking for one it
+      // can no longer record.
+      _log.warning('mapping ${place.title} to $station failed', e, st);
+      SnackBarService.showWarning(LocServ.inst.t('model_map_failed'));
+      if (mounted) setState(() => _mode = const _Browse());
+      return;
+    }
     SnackBarService.showSuccess(
       LocServ.inst.t('model_mapped_done', {
         'place': place.title,
@@ -468,9 +477,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     );
     if (title == null || title.trim().isEmpty || !mounted) return;
     double? depth;
-    final entrance = mapping.mappedPlaces
-        .where((p) => p.isMainEntrance == 1 || p.isEntrance == 1)
-        .firstOrNull;
+    final entrance = mapping.referenceEntrance;
     final z = station.z;
     if (entrance != null && z != null) {
       final info = await _askStation(mapping.mappingOf(entrance.uuid)!.station);
@@ -677,7 +684,10 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   void _replayStep(int index) {
     final mode = _mode;
     if (mode is! _Replay || index >= mode.atLength.length) return;
-    _send(SetModelTrailProgress('trip', mode.atLength[index] / mode.length));
+    // A stop whose station the model lacks has nowhere to show.
+    final at = mode.atLength[index];
+    if (at == null) return;
+    _send(SetModelTrailProgress('trip', at / mode.length));
     _send(
       SetModelPerson(
         id: 'trip',

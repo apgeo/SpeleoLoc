@@ -72,7 +72,7 @@ sealed class ModelViewerEvent {
         gaps: (json['gaps'] as num?)?.toInt() ?? 0,
         atLength: [
           for (final v in (json['atLength'] as List?) ?? const [])
-            if (v is num) v.toDouble(),
+            v is num ? v.toDouble() : null,
         ],
       ),
       _ => null,
@@ -179,7 +179,8 @@ final class ModelSplayPickerEmpty extends ModelViewerEvent {
 
 /// A route drawn by [SetModelTrail]: its length along the survey, how many
 /// pairs of stations the survey could not join, and how far along it each
-/// given station lies.
+/// given station lies — null for a station the survey does not have, so that
+/// an index here is the index of the station given.
 final class ModelTrailInfo extends ModelViewerEvent {
   const ModelTrailInfo({
     required this.id,
@@ -191,5 +192,5 @@ final class ModelTrailInfo extends ModelViewerEvent {
   final String id;
   final double lengthMetres;
   final int gaps;
-  final List<double> atLength;
+  final List<double?> atLength;
 }

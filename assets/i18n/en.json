@@ -1844,6 +1844,7 @@
   "model_done": "Done",
   "model_make_default": "Make this the cave's default model",
   "model_mapped_at": "Mapped at {station}",
+  "model_map_failed": "The place could not be mapped.",
   "model_mapped_done": "{place} mapped to {station}",
   "model_mapped_missing": "Not in this model",
   "model_mapped_places": "Mapped places",
