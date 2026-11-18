@@ -20,9 +20,11 @@ coordinates nowhere else. It is three numbers:
 Any place can carry one, not only entrances, and every place that has
 one is drawn on the [cave map](surface-map.md).
 
-The three fields sit on the cave-place form but are hidden until you
-tick **Show/Hide GPS coordinates** in the ⋮ menu of the place. The
-choice is not remembered between visits — see
+The three fields sit on the cave-place form. They show at once for an
+entrance and for any place in a cave that already has an entrance with
+a position; for other places they stay hidden until you tick
+**Show/Hide GPS coordinates** in the ⋮ menu of the place. The choice is
+not remembered between visits — see
 [Cave places](cave-places.md).
 
 **Nothing is written to the place until you save it.** The recorder,

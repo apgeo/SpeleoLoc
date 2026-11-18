@@ -202,6 +202,14 @@ oricând turul unui ecran din **⋮ → Tur de ghidare**, iar
 **Setări → General → Resetează tururile de ghidare** face ca toate să se
 comporte ca și cum nu le-ați fi văzut niciodată.
 
+Tururile nu pornesc niciodată de la sine cât timp o tură este deschisă
+sau detectarea beaconurilor este pornită, nici pe ecranele pe care le
+întâlniți prima dată în peșteră — scanerul, vizualizatorul de hărți,
+ecranele turei, pagina locului, documentele, camera și reportofonul;
+acestea își păstrează turul în **⋮ → Tur de ghidare**. Ca să le opriți
+peste tot înainte de prima tură, dezactivați **Setări → General →
+Tururi de ghidare automate**.
+
 ## Înainte de a coborî în subteran
 
 1. **Spuneți cine sunteți.** La prima pornire aplicația întreabă **Cine
@@ -223,6 +231,11 @@ comporte ca și cum nu le-ați fi văzut niciodată.
 4. **Încercați o scanare la suprafață**, ca să știți că permisiunea
    camerei și etichetele QR funcționează înainte de a sta în întuneric.
    Vedeți [Coduri QR](features/qr-codes.md).
+5. **Citiți dialogul de începere a turei.** Când începeți o tură, el
+   arată sub ce nume se înregistrează tura, permisiunea camerei,
+   detectarea beaconurilor, un șablon de raport și ultima sincronizare,
+   fiecare cu o remediere dintr-o apăsare. Vedeți
+   [Desfășurarea unei ture](workflows/running-a-trip.md#step-1--start-the-trip).
 
 ## Modul de depanare
 

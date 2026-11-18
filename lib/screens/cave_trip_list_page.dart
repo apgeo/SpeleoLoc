@@ -14,7 +14,7 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
-import 'package:speleoloc/widgets/text_prompt_dialog.dart';
+import 'package:speleoloc/widgets/start_trip/start_trip_dialog.dart';
 
 class CaveTripListPage extends ConsumerStatefulWidget {
   const CaveTripListPage({super.key, required this.caveUuid});
@@ -133,15 +133,12 @@ class _CaveTripListPageState extends ConsumerState<CaveTripListPage>
       existingTitles,
     );
     if (!mounted) return;
-    final enteredTitle = await showTextPromptDialog(
+    final title = await showStartTripDialog(
       context,
-      title: LocServ.inst.t('trip_name_dialog_title'),
-      label: LocServ.inst.t('trip_title_hint'),
-      confirmLabel: LocServ.inst.t('ok'),
-      initialText: suggestedTitle,
+      caveTitle: caveName,
+      suggestedTitle: suggestedTitle,
     );
-    if (enteredTitle != null && mounted) {
-      final title = enteredTitle.isNotEmpty ? enteredTitle : suggestedTitle;
+    if (title != null && mounted) {
       try {
         await ref
             .read(caveTripServiceProvider)

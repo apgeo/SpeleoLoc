@@ -3,6 +3,7 @@ import 'package:tutorial_coach_mark/tutorial_coach_mark.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/tour_auto_start_scope.dart';
 
 export 'package:tutorial_coach_mark/tutorial_coach_mark.dart'
     show ContentAlign, ShapeLightFocus;
@@ -104,11 +105,27 @@ const List<String> allTourIds = [
   'data_export_import',
 ];
 
+/// Screens usually first opened underground — after a scan, during a trip,
+/// with gloves on. Their tours never start by themselves; they stay one tap
+/// away under ⋮ → Help tour.
+const Set<String> inCaveTourIds = {
+  'scanner',
+  'map_viewer',
+  'cave_trip',
+  'cave_trip_list',
+  'cave_trip_log',
+  'geofeature_documents',
+  'camera_capture',
+  'sound_recorder',
+  'cave_place',
+};
+
 /// Mixin that adds product tour / feature walkthrough capability to any screen.
 ///
 /// Screens override [tourId], [tourKeys], and [tourSteps] to define their tour.
 /// The tour is started via [startScreenTour] (called from Help button or
-/// auto-started on first visit).
+/// auto-started on first visit — except on [inCaveTourIds] screens, and
+/// never while a [TourAutoStartScope] above says the caver is in the field).
 ///
 /// Usage:
 /// ```dart
@@ -150,6 +167,7 @@ mixin ProductTourMixin<T extends StatefulWidget> on State<T> {
   Future<void> _checkAutoStartTour() async {
     if (_tourAutoStartChecked) return;
     _tourAutoStartChecked = true;
+    if (inCaveTourIds.contains(tourId) || _inTheField()) return;
     final autoDisabled = await areAutoToursDisabled();
     if (autoDisabled) return;
     final seen = await SettingsHelper.loadStringConfig(
@@ -159,9 +177,14 @@ mixin ProductTourMixin<T extends StatefulWidget> on State<T> {
       // Small delay to ensure layout is fully complete
       await Future.delayed(const Duration(milliseconds: 400));
       await beforeAutoTour();
-      if (mounted) startScreenTour();
+      // Asked again: a trip can start while the screen waits for its own
+      // prompts. The tour is not marked seen, so it comes back on a later
+      // visit made above ground.
+      if (mounted && !_inTheField()) startScreenTour();
     }
   }
+
+  bool _inTheField() => mounted && TourAutoStartScope.inTheFieldAt(context);
 
   /// Starts the sequential product tour for this screen.
   void startScreenTour() {

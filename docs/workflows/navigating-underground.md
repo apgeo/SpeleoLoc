@@ -44,14 +44,17 @@ recorded when a trip is running in that cave.
 |---|---|
 | Home screen | **Scan QR**, the first button of the action toolbar — or in the top bar when that toolbar is hidden |
 | A cave's places list | **Scan QR**, first button of the toolbar across the top |
+| The map viewer | The large **scan** button at the right end of the bar under the map |
 | Anywhere, through the ⋮ menu | **Scan** |
 
 1. Tap it. A plain camera view titled **Scan QR** opens.
 2. Hold the label in the frame. Detection is automatic and the scanner
-   closes itself — there is no shutter button.
+   closes itself once it has found the place — there is no shutter
+   button.
 3. The **flash** button in the scanner's top bar switches the phone
    torch on, which is usually what makes a muddy or low-contrast label
-   readable. Switch it off again once the code is read.
+   readable. The scanner remembers it: if you leave the torch on, it is
+   on again the next time the scanner opens, until you switch it off.
 
 What happens next depends on what was read:
 
@@ -60,8 +63,12 @@ What happens next depends on what was read:
 | A label belonging to one cave place | The map viewer opens on the first map that already holds a point for that place, zoomed onto the pin, and a message confirms **Cave place has been identified** with the place title |
 | A place that has no point on any map | The message *No map has a point defined for this cave place*, then the cave place's own page |
 | A code that exists in more than one cave | A **Choose point / cave** dialog lists every match with its cave, so you pick the right one |
-| A code that is in no cave on this device | *Cave place not found*, quoting the code that was read |
-| Anything that cannot be reduced to an identifier | *Invalid QR code (not parsable per rules)* |
+| A code that is in no cave on this device | The scanner stays open and says *Cave place not found*, quoting the code that was read. Tap **Retry** to read again |
+| Anything that cannot be reduced to an identifier | The scanner stays open and says *Invalid QR code (not parsable per rules)*, with **Retry** |
+
+When a scan is started from the map viewer, the place it finds opens in
+place of that viewer instead of on top of it, so after a dozen scans one
+**Back** still takes you out of the map.
 
 A scan started from inside a cave's places list only ever searches that
 cave, so the chooser never appears there. Which map you land on follows
@@ -84,7 +91,17 @@ button on the message.
 ### When the label will not scan
 
 Labels get muddy, torn or wet, and a camera will not always focus on
-them. Every code can be typed instead:
+them. Every code can be typed instead, right where you are: the scanner
+has a **Type code** button under the camera. It opens the same
+**Manual QR code search** box as the places list, and what you type is
+looked up exactly as a scanned code. If the code matches nothing, the
+scanner stays open so you can try again.
+
+If the camera itself will not start — another app is holding it, or its
+permission was taken back — the scanner says *The camera could not
+start* and offers **Type code** in the middle of the screen.
+
+The places list keeps its own search box:
 
 1. In the cave's places list, tap **Manual QR code search** in the
    toolbar.
@@ -113,7 +130,9 @@ phone onto the label is awkward.
 Turn it on in **Settings → Beacon detection → Detect beacons
 automatically**, or with the **Beacon detection** switch at the bottom
 of the ⋮ menu, which is the same switch and can be flicked without
-leaving the screen you are on. It is off until you turn it on.
+leaving the screen you are on. It is off until you turn it on. While it
+is on, a line at the top of every screen says **Detection on** — or,
+during a trip, a Bluetooth sign on the trip's status strip.
 
 Walking into range then gives you:
 

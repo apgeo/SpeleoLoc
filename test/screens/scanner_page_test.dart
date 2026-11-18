@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:speleoloc/screens/scanner/scanner_camera_failure.dart';
 import 'package:speleoloc/screens/scanner_page.dart';
-import 'package:speleoloc/widgets/scanner_camera_error.dart';
 
 /// A frame that is still being analysed when the camera is told to stop
 /// delivers one more detection, and one scan must not become two lookups or
@@ -112,14 +112,14 @@ void main() {
 
     testWidgets('a camera that fails to start offers a retry', (tester) async {
       await showError(tester, MobileScannerErrorCode.genericError);
-      expect(find.byType(ScannerCameraError), findsOneWidget);
-      expect(find.text('scanner_camera_failed'), findsOneWidget);
+      expect(find.byType(ScannerCameraFailure), findsOneWidget);
+      expect(find.text('scanner_camera_failed_body'), findsOneWidget);
       expect(find.text('retry'), findsOneWidget);
     });
 
     testWidgets('a refused camera leads to the settings', (tester) async {
       await showError(tester, MobileScannerErrorCode.permissionDenied);
-      expect(find.text('camera_permission_denied'), findsOneWidget);
+      expect(find.text('scanner_camera_failed_permission'), findsOneWidget);
       expect(find.text('open_settings'), findsOneWidget);
       expect(find.text('retry'), findsNothing);
     });

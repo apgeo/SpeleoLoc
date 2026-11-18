@@ -22,25 +22,49 @@ așa că o echipă poate folosi în comun aceeași schemă de numerotare.
 
 ## Lista de setări
 
-Lista respectă ordinea din aplicație.
+Lista este grupată sub titluri, în ordinea în care aveți nevoie de ele:
+întâi ce folosiți în teren, la urmă uneltele pentru date.
+
+**În teren**
 
 | Intrare | Ce cuprinde |
 |---|---|
-| **General** | Limba și preferințe generale |
-| **Jurnalul turei** | Dacă modificarea punctelor unei ture îi rescrie jurnalul |
-| **Compresie imagini** | Comprimă și redimensionează imaginile la import |
-| **Generare grafică cod QR** | Dimensiune QR, culori, corecția erorilor |
-| **Identificatori cod loc** | Strategie, reguli și mod generare pentru codurile locurilor din peșteri și coduri QR |
-| **Ieșire PDF** | Aranjare grilă, șablon etichetă |
-| **Hartă** | Straturile hărții de suprafață și fișierele MBTiles offline |
-| **Baza de date** | Reinițializare, export baza de date |
-| **Utilizatori** | Gestionează utilizatorii și selectează utilizatorul curent |
+| **Detectare beaconuri** | Detectare automată a locurilor prin beaconuri BLE, praguri, diagnostic |
+| **Jurnalul turei** | Dacă modificarea punctelor unei ture îi rescrie jurnalul; șabloane de raport |
+
+**Schimb de date**
+
+| Intrare | Ce cuprinde |
+|---|---|
 | **Sincronizare manuală** | Schimbă date cu alte dispozitive prin fișiere arhivă |
 | **Sincronizare FTP / SFTP** | Sincronizează printr-un server FTP sau SFTP partajat |
 | **Server de club (SilexGIS)** | Sincronizează peșterile cu o instalare SilexGIS a clubului |
 | **Export / Import Date** | Exportă sau importă toate datele aplicației |
-| **Detectare beaconuri** | Detectare automată a locurilor prin beaconuri BLE, praguri, diagnostic |
+
+**Coduri și tipărire**
+
+| Intrare | Ce cuprinde |
+|---|---|
+| **Identificatori cod loc** | Strategie, reguli și mod generare pentru codurile locurilor din peșteri și coduri QR |
+| **Generare grafică cod QR** | Dimensiune QR, culori, corecția erorilor |
+| **Ieșire PDF** | Aranjare grilă, șablon etichetă |
+| **Compresie imagini** | Comprimă și redimensionează imaginile la import |
+
+**Dispozitiv**
+
+| Intrare | Ce cuprinde |
+|---|---|
+| **General** | Limba și preferințe generale |
+| **Hartă** | Straturile hărții de suprafață și fișierele MBTiles offline |
+| **Modele 3D** | Puncte pe model, culori, descărcări |
+| **Utilizatori** | Gestionează utilizatorii și selectează utilizatorul curent |
 | **Informații depanare** *(doar în modul depanare)* | Calea bazei de date, directorul de date, tabela configurații |
+
+**Zonă periculoasă**
+
+| Intrare | Ce cuprinde |
+|---|---|
+| **Baza de date** | Export, restaurare, reinițializare a bazei de date |
 
 > 📷 [Întreaga listă de setări](../screenshots/07-settings.md#settings-main-full) — Meniul Setări complet, toate cele douăsprezece categorii într-o singură captură.
 
@@ -77,6 +101,13 @@ Lista respectă ordinea din aplicație.
 - **Selectează peștera la deep link ambiguu** — aceeași regulă pentru
   linkurile `sp://` deschise din afara aplicației. Vedeți
   [Linkuri directe](deep-links.md).
+- **Tururi de ghidare automate** — pornit implicit: turul unui ecran
+  pornește de la sine prima dată când se deschide ecranul. Oprit,
+  tururile pornesc doar din **⋮ → Tur de ghidare**. Chiar pornit, niciun
+  tur nu pornește de la sine în timpul unei ture, cât timp detectarea
+  beaconurilor este pornită sau pe ecranele folosite în peșteră. Butonul
+  **Dezactivează tururile automate** din interiorul unui tur oprește
+  acest comutator.
 - **Resetează tururile de ghidare** — șterge marcajul „deja afișat" al
   fiecărui tur de ghidare, astfel încât explicațiile de la prima vizită
   apar din nou data viitoare când deschideți fiecare ecran. Un mesaj
@@ -98,6 +129,10 @@ dezactivat implicit.
 Scanările și detectările de beaconuri din timpul unei ture în
 desfășurare nu sunt afectate. Vedeți
 [Ture → Când se modifică punctele](trips.md#when-the-points-change).
+
+Sub comutator, **Administrare șabloane** deschide șabloanele de raport,
+ca unul să poată fi adăugat înainte de tură, nu la cabană. Vedeți
+[Rapoarte de tură](trip-reports.md#reaching-the-template-screen).
 
 <a id="image-compression"></a>
 
@@ -256,19 +291,11 @@ MBTiles](../workflows/mbtiles-layers.md).
 
 ## Baza de date
 
-Uneltele brutale. Tot ce se află aici, în afară de **Exportă baza de
-date**, distruge date care nu sunt salvate în altă parte.
+Uneltele brutale, de la cea sigură la cele distructive. Tot ce se află
+aici, în afară de **Exportă baza de date**, distruge date care nu sunt
+salvate în altă parte, de aceea **Restaurează baza de date din fișier** și
+**Reinițializați baza de date** au contur roșu.
 
-- **Reinițializați baza de date** — șterge tot și lasă o bază de date
-  goală. (Versiunile pentru dezvoltatori au deasupra un al doilea buton,
-  **Reinițializează baza de date cu date de test**, care șterge tot și
-  umple baza de date cu setul de date exemplu inclus; nu se află în
-  aplicația publicată.)
-- **Restaurează baza de date din fișier** — înlocuiește baza de date
-  curentă cu un fișier `.sqlite` sau `.db` ales de dumneavoastră. Fișierul
-  este verificat întâi: unul care nu este o bază de date SpeleoLoc, este
-  deteriorat sau a fost salvat de o versiune mai nouă a aplicației
-  (actualizați întâi aplicația) este refuzat și nu se înlocuiește nimic.
 - **Exportă baza de date** — salvează o copie a fișierului bazei de date
   prin dialogul de salvare al dispozitivului, propusă cu numele
   `speleo_loc_export.sqlite` (pe iOS, într-un folder ales de
@@ -277,12 +304,26 @@ date**, distruge date care nu sunt salvate în altă parte.
   **Restaurează baza de date din fișier**. Conține doar baza de date:
   fotografiile, documentele și imaginile hărților nu sunt în ea, așa că
   pentru o copie de siguranță completă folosiți Export / Import Date.
+- **Restaurează baza de date din fișier** — înlocuiește baza de date
+  curentă cu un fișier `.sqlite` sau `.db` ales de dumneavoastră. Fișierul
+  este verificat întâi: unul care nu este o bază de date SpeleoLoc, este
+  deteriorat sau a fost salvat de o versiune mai nouă a aplicației
+  (actualizați întâi aplicația) este refuzat și nu se înlocuiește nimic.
+- **Reinițializați baza de date** — șterge tot și lasă o bază de date
+  goală. (Versiunile pentru dezvoltatori au dedesubt un al doilea buton,
+  **Reinițializează baza de date cu date de test**, care șterge tot și
+  umple baza de date cu setul de date exemplu inclus; nu se află în
+  aplicația publicată.)
 - **Deschide executant comenzi SQL** *(versiuni pentru dezvoltatori, cu
   modul depanare pornit)* — rulează comenzi SQL direct pe baza de date
   locală. Nimic de aici nu este verificat și nimic nu se poate anula,
   iar aplicația publicată nu îl include.
 
-Reinițializarea cere confirmarea de **două ori**. Restaurarea întreabă
+Fiecare confirmare pentru Restaurare și Reinițializare are un buton
+**Exportă mai întâi o copie**. Acesta rulează **Exportă baza de date**, apoi
+vă readuce la aceeași întrebare, ca să puteți salva un instantaneu și să
+decideți după aceea. Nu se cere nicio confirmare tastată. Reinițializarea
+cere confirmarea de **două ori**. Restaurarea întreabă
 **o singură dată** și apoi deschide selectorul de fișiere — așa că o
 restaurare este mai ușor de declanșat decât o reinițializare și este la
 fel de ireversibilă. Prima confirmare a fiecăreia dintre aceste acțiuni

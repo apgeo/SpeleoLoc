@@ -56,13 +56,21 @@ Există trei căi:
   aplicația întreabă *„Ai scanat o intrare în peșteră. Vrei să începi o
   tură nouă?”*.
 
-Toate trei deschid dialogul **Începe o tură nouă**, cu **Titlul turei**
+Toate trei deschid același dialog **Începe tura în** *peșteră*, cu **Titlul turei**
 deja completat: numele peșterii urmat de data de azi, de exemplu
 `Grotte de X 2026/04/22`. Dacă o tură din acea peșteră poartă deja exact
 același titlu, aplicația adaugă un contor — ` [2]`, ` [3]` și așa mai
 departe — astfel încât două ture din aceeași zi să nu se ciocnească
 niciodată. Modificați titlul înainte de a confirma dacă vreți ceva mai
 descriptiv; dacă goliți câmpul, rămâne sugestia.
+
+Sub titlu, dialogul arată dacă sunteți gata de coborâre: sub ce nume se
+înregistrează tura (**Schimbă**), permisiunea camerei (**Permite
+acum**), detectarea beaconurilor (**Pornește**), un șablon de raport
+(**Adaugă**) și ultima sincronizare (**Sincronizează**). Fiecare rând își
+arată starea printr-o pictogramă și în cuvinte, iar o apăsare pe el
+remediază ce se poate. Nimic de acolo nu împiedică pornirea turei.
+Vedeți [Desfășurarea unei ture](../workflows/running-a-trip.md#step-1--start-the-trip).
 
 ## Punctele turei
 
@@ -101,8 +109,10 @@ construi din fotografiile și filmările făcute în subteran — vedeți
 
 ## Ecranul turei
 
-Deschideți o tură din cardul turei aflat în meniul lateral **⋮**, sau
-apăsând-o în ecranul **Ture trecute / active** al peșterii. Ecranul are
+Deschideți o tură atingând banda de stare din partea de sus a oricărui
+ecran cât timp ea este deschisă, din cardul turei aflat în meniul
+lateral **⋮**, sau apăsând-o în ecranul **Ture trecute / active** al
+peșterii. Ecranul are
 sus un rând de butoane de acțiune și se deschide în vedere listă. Pe un
 telefon ținut orizontal butoanele se reduc doar la pictograme — apăsați
 lung pe una ca să îi vedeți numele — iar rândul se derulează lateral
@@ -415,8 +425,9 @@ sunt legate de tură. O scanare sau o detectare în timpul pauzei răspunde
 cu *„Tură în pauză — punctul nu a fost înregistrat”*, în portocaliu, cu
 un buton **Continuă**, în loc de *„Punct adăugat la tură”*; în fundal,
 notificarea spune același lucru. **Continuă** repornește înregistrarea. Pauza și
-continuarea se află în ecranul turei, în ecranul **Ture trecute /
-active** al peșterii și pe cardul turei din meniul ⋮.
+continuarea se află pe banda de stare din partea de sus a fiecărui
+ecran, în ecranul turei, în ecranul **Ture trecute / active** al
+peșterii și pe cardul turei din meniul ⋮.
 
 Două lucruri merită știute înainte să vă bazați pe ea:
 

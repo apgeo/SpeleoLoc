@@ -154,7 +154,10 @@ data** mode without offering the choice.
 ### Replace all data
 
 One confirmation, then the archive's database takes the place of yours and
-its media files overwrite anything of the same name. The app restarts.
+its media files overwrite anything of the same name. The app restarts. The
+confirmation has an **Export a copy first** button, which exports a full
+archive of what is on the device now (ignoring the "changes only" switch)
+and then returns to the question.
 
 **This is destructive and there is no undo.** Everything currently on the
 device is gone. Export an archive first if you are not certain.
@@ -283,7 +286,7 @@ profiles are not touched, because those steps run after the records.
 ## Restoring a raw database file
 
 **Settings → Database → Restore database from file**. It asks for
-confirmation first, then opens a file picker that accepts `.sqlite` and
+confirmation first (with an **Export a copy first** button), then opens a file picker that accepts `.sqlite` and
 `.db` files only — an archive zip cannot be selected here. To restore
 everything from an archive, use **Data Export / Import → Import Archive →
 Replace all data** instead.
@@ -338,14 +341,15 @@ database would lose your data and not help the app start.
 
 ## Reinitializing the database
 
-One button at the top of **Settings → Database** — **Reinitialize
-database**, which wipes everything and leaves an empty database. Developer
-builds add a second one above it, **Reinitialize database with test
-data**, which wipes everything and loads the bundled sample dataset.
+The last button of **Settings → Database**, outlined in red —
+**Reinitialize database**, wipes everything and leaves an empty database.
+Developer builds add a second one below it, **Reinitialize database with
+test data**, which wipes everything and loads the bundled sample dataset.
 
 Each asks twice: a first confirmation, then a bluntly worded second one
-warning that all data will be erased. After that the app restarts. Nothing
-is backed up on your behalf. The app language and your FTP server profiles
+warning that all data will be erased. Both have an **Export a copy first**
+button that saves a database snapshot and returns to the question. After
+that the app restarts. Nothing is backed up unless you use that button. The app language and your FTP server profiles
 are kept. In a developer build that was not given the sample dataset, the
 test-data button says so and leaves your data alone; a reinitialize that
 fails part-way puts your previous database back.

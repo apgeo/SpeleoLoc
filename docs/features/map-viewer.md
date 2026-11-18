@@ -166,6 +166,7 @@ reordered and deleted.
 | **Quick add cave place** | *Place positions on map* only | Creates a new cave place at the spot you tap. |
 | **Open cave place** | Everywhere, once a place is selected | Opens that place's full page. |
 | **Documents** | Everywhere, once a place is selected | Opens the photos and files attached to that place. |
+| **Scan** (large, at the right end) | Map viewer only | Opens the scanner. The place found opens in place of this viewer, so scans do not stack viewers. |
 
 On the view-only screens — the map viewer and the trip map — the four
 editing buttons are simply not there, leaving the legend toggle and the two

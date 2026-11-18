@@ -7,7 +7,8 @@ import 'package:speleoloc/services/database_restore_helper.dart';
 import 'package:speleoloc/services/storage/database_file_export_service.dart';
 import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/utils/localization.dart';
-import 'package:speleoloc/screens/dialogs/confirm_dialog.dart';
+import 'package:speleoloc/screens/dialogs/confirm_with_export_dialog.dart';
+import 'package:speleoloc/screens/settings/danger_outlined_button.dart';
 import 'package:speleoloc/screens/settings/database_file_error_text.dart';
 import 'package:speleoloc/screens/settings/sql_command_runner.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
@@ -17,7 +18,7 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 
-/// Database management settings: reinitialize, export.
+/// Database management settings: export, restore, reinitialize.
 class SettingsDatabasePage extends ConsumerStatefulWidget {
   const SettingsDatabasePage({super.key});
 
@@ -63,36 +64,41 @@ class _SettingsDatabasePageState extends ConsumerState<SettingsDatabasePage>
         key: tourKeys['list'],
         padding: const EdgeInsets.all(16),
         children: [
-          // Dev tooling: the loader reads test_data/* assets that store
-          // builds do not bundle, so the button is compiled out with the
-          // dev-tools switch.
-          if (BuildConfig.devToolsEnabled) ...[
-            ElevatedButton.icon(
-              onPressed: () =>
-                  _reinitializeDatabase(context, populateTestData: true),
-              icon: const Icon(Icons.refresh),
-              label: Text(LocServ.inst.t('reinitialize_db_with_test_data')),
+          // Safest first: the export is what the two buttons below it, which
+          // replace the data on the device, ask to have been done.
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
             ),
-            const SizedBox(height: 8),
-          ],
-          ElevatedButton.icon(
-            onPressed: () =>
-                _reinitializeDatabase(context, populateTestData: false),
-            icon: const Icon(Icons.refresh_outlined),
-            label: Text(LocServ.inst.t('reinitialize_db')),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: () => _restoreDatabaseFromExternalFile(context),
-            icon: const Icon(Icons.restore_page),
-            label: Text(LocServ.inst.t('restore_db_from_file')),
-          ),
-          const SizedBox(height: 8),
-          ElevatedButton.icon(
             onPressed: () => _exportDatabase(context),
             icon: const Icon(Icons.upload_file),
             label: Text(LocServ.inst.t('export_db')),
           ),
+          const SizedBox(height: 24),
+          DangerOutlinedButton(
+            onPressed: () => _restoreDatabaseFromExternalFile(context),
+            icon: Icons.restore_page,
+            label: LocServ.inst.t('restore_db_from_file'),
+          ),
+          const SizedBox(height: 8),
+          DangerOutlinedButton(
+            onPressed: () =>
+                _reinitializeDatabase(context, populateTestData: false),
+            icon: Icons.refresh_outlined,
+            label: LocServ.inst.t('reinitialize_db'),
+          ),
+          // Dev tooling: the loader reads test_data/* assets that store
+          // builds do not bundle, so the button is compiled out with the
+          // dev-tools switch.
+          if (BuildConfig.devToolsEnabled) ...[
+            const SizedBox(height: 8),
+            DangerOutlinedButton(
+              onPressed: () =>
+                  _reinitializeDatabase(context, populateTestData: true),
+              icon: Icons.refresh,
+              label: LocServ.inst.t('reinitialize_db_with_test_data'),
+            ),
+          ],
           const SizedBox(height: 16),
           ValueListenableBuilder<bool>(
             valueListenable: debugModeNotifier,
@@ -134,7 +140,10 @@ class _SettingsDatabasePageState extends ConsumerState<SettingsDatabasePage>
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => ConfirmDialog(text: LocServ.inst.t(confirmKey)),
+      builder: (_) => ConfirmWithExportDialog(
+        text: LocServ.inst.t(confirmKey),
+        exportCopy: () => _exportDatabase(context),
+      ),
     );
 
     if (confirmed != true) return;
@@ -142,7 +151,10 @@ class _SettingsDatabasePageState extends ConsumerState<SettingsDatabasePage>
     if (!context.mounted) return;
     final confirmed2 = await showDialog<bool>(
       context: context,
-      builder: (context) => ConfirmDialog(text: LocServ.inst.t(reconfirmKey)),
+      builder: (_) => ConfirmWithExportDialog(
+        text: LocServ.inst.t(reconfirmKey),
+        exportCopy: () => _exportDatabase(context),
+      ),
     );
 
     if (confirmed == true && confirmed2 == true) {
@@ -205,8 +217,9 @@ class _SettingsDatabasePageState extends ConsumerState<SettingsDatabasePage>
     if (_refuseWhileSyncRuns()) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => ConfirmDialog(
+      builder: (_) => ConfirmWithExportDialog(
         text: LocServ.inst.t('confirm_restore_database_from_file'),
+        exportCopy: () => _exportDatabase(context),
       ),
     );
     if (confirmed != true) return;
@@ -271,7 +284,7 @@ class _SettingsDatabasePageState extends ConsumerState<SettingsDatabasePage>
     return true;
   }
 
-  void _exportDatabase(BuildContext context) async {
+  Future<void> _exportDatabase(BuildContext context) async {
     try {
       final saved = await const DatabaseFileExportService().exportSnapshot(
         ref.read(appDatabaseProvider),

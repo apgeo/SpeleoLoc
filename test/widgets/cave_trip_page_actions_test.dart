@@ -283,4 +283,25 @@ void main() {
     expect(service.activeTripIdNotifier.value, running);
     expect((await row(tester, ended)).tripEndedAt, isNotNull);
   });
+
+  testWidgets('the trip recording here offers Log points', (tester) async {
+    await seedCave(tester);
+    final mine = await run(tester, () => service.startTrip(caveUuid, 'Mine'));
+
+    await open(tester, mine);
+
+    expect(find.text(LocServ.inst.t('log_points')), findsOneWidget);
+  });
+
+  testWidgets('another phone\'s open recording offers no Log points', (
+    tester,
+  ) async {
+    await seedCave(tester);
+    await run(tester, () => service.startTrip(caveUuid, 'Mine'));
+    final other = await openElsewhere(tester);
+
+    await open(tester, other);
+
+    expect(find.text(LocServ.inst.t('log_points')), findsNothing);
+  });
 }

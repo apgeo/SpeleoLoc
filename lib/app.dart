@@ -21,6 +21,9 @@ import 'package:speleoloc/utils/deep_link_handler.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/material_locales.dart';
 import 'package:speleoloc/utils/navigator_key.dart';
+import 'package:speleoloc/widgets/field_status/field_status_frame.dart';
+import 'package:speleoloc/widgets/field_status/field_status_navigator.dart';
+import 'package:speleoloc/widgets/field_tour_gate.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/system_bars_inset_guard.dart';
 import 'package:speleoloc/utils/uuid.dart';
@@ -38,6 +41,8 @@ class SpeleoLocApp extends StatefulWidget {
 
 class _SpeleoLocAppState extends State<SpeleoLocApp>
     with WidgetsBindingObserver {
+  final _fieldStatus = FieldStatusNavigator(navigatorKey);
+
   @override
   void initState() {
     super.initState();
@@ -102,6 +107,7 @@ class _SpeleoLocAppState extends State<SpeleoLocApp>
         useMaterial3: true,
       ),
       initialRoute: homeRoute,
+      navigatorObservers: [_fieldStatus],
       // PR 9 follow-up: use `onGenerateRoute` instead of `routes:` so each
       // route is built as a `MaterialPageRoute<T>` whose `T` matches what
       // the page actually pops. The `routes:` map always produces
@@ -191,7 +197,16 @@ class _SpeleoLocAppState extends State<SpeleoLocApp>
       },
       builder: (context, child) => Stack(
         children: [
-          SizedBox.expand(child: SystemBarsInsetGuard(child: child!)),
+          SizedBox.expand(
+            child: SystemBarsInsetGuard(
+              child: FieldStatusFrame(
+                onOpenTrip: _fieldStatus.openTrip,
+                onOpenDetection: _fieldStatus.openDetectionSettings,
+                onLogPoints: _fieldStatus.openLogPoints,
+                child: FieldTourGate(child: child!),
+              ),
+            ),
+          ),
           const AppToastHost(),
         ],
       ),

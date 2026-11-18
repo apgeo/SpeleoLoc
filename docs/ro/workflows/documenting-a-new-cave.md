@@ -162,9 +162,13 @@ Patru căi de intrare; combinați-le liber.
    cod QR** sau lăsați-le pentru pasul 8.
 4. Folosiți intrarea **⋮ → Arată/Ascunde coordonate GPS** ca să
    dezvăluiți **Latitudine**, **Longitudine** și **Altitudine**, dacă
-   locul are o poziție cunoscută.
+   locul are o poziție cunoscută. Sunt deja afișate pentru o intrare și
+   pentru orice loc dintr-o peșteră care are deja o intrare cu poziție.
 5. Activați **Intrare în peșteră** și **Intrarea principală** acolo unde
-   se aplică, apoi salvați cu pictograma de salvare din bara de sus.
+   se aplică, apoi salvați cu pictograma de salvare din bara de sus. Un
+   loc nou rămâne deschis după salvare, cu **Fă o fotografie**,
+   **Înregistrare audio** și **Gata**, ca să îi atașați imediat o
+   fotografie sau o notă.
 
 Dacă numiți un loc exact *Intrare* și nu l-ați marcat, la salvare vi se
 cere să confirmați dacă să fie marcat ca intrare în peșteră; dacă este

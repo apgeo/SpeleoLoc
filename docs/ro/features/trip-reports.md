@@ -145,17 +145,20 @@ aterizează jurnalul.
 
 Aplicația nu vine cu niciun șablon exemplu.
 
+<a id="reaching-the-template-screen"></a>
+
 ### Ajungerea la ecranul șabloanelor
 
-Deschideți o tură, apăsați **Export raport**, apoi **Administrare
-șabloane** în dialogul de șabloane. **Aceasta este singura cale de
-intrare** — nu există nicio intrare pentru șabloane din ecranul
-principal sau din Setări.
+Trei căi duc la el:
 
-Prima dată când faceți asta nu veți avea niciun șablon, așa că în loc
-de un selector primiți **Nu există șabloane. Adăugați un șablon mai
-întâi.** cu un buton **Administrare șabloane** lângă **Anulează**. Acel
-buton este calea prevăzută.
+- **Setări → Jurnalul turei → Administrare șabloane** — cea de folosit
+  înainte de tură, când nu există încă nicio tură.
+- **Adaugă** pe rândul *Niciun șablon de raport* din dialogul de
+  începere a turei.
+- Dintr-o tură: **Export raport**, apoi **Administrare șabloane** în
+  dialogul de șabloane. Prima dată nu veți avea niciun șablon, așa că în
+  loc de un selector primiți **Nu există șabloane. Adăugați un șablon
+  mai întâi.** cu un buton **Administrare șabloane** lângă **Anulează**.
 
 Ecranul se numește **Șabloane documente**. Fiecare rând arată numele
 șablonului, formatul lui și dimensiunea fișierului, de exemplu

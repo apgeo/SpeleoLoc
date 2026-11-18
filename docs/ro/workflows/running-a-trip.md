@@ -31,10 +31,21 @@ câte una pentru fiecare peșteră. Cât timp o tură este în desfășurare:
 - ecranul **Ture trecute / active** al altei peșteri arată în
   continuare tura în desfășurare, deși ea aparține unei alte peșteri.
 
-Ca să reluați tura de oriunde, deschideți meniul **⋮** al aplicației
-(sertarul care intră dinspre marginea dreaptă) și derulați până jos.
-Cardul turei de acolo conține **Vezi tura**, **Pauză** / **Continuă**
-și, separat, la capătul din dreapta, un buton roșu de oprire.
+Cât timp o tură este deschisă, o **bandă de stare** stă în partea de
+sus a fiecărui ecran, deasupra barei de titlu a ecranului. Ea afișează
+**Se înregistrează** — verde, cu un punct rotund — sau **În pauză** —
+galben-portocalie, cu semnul de pauză — urmat de cât timp a înregistrat
+tura și câte puncte are. Un semn Bluetooth la capătul ei înseamnă că
+detectarea beaconurilor este pornită. Atingeți banda ca să deschideți
+tura. În capătul ei din dreapta sunt două butoane mari: semnul de
+scaner este **Înregistrează puncte** (vedeți mai jos), iar ultimul este
+**Pauză** / **Continuă**. Banda rămâne cât timp tura este deschisă și nu poate fi
+ascunsă.
+
+Meniul **⋮** al aplicației (sertarul care intră dinspre marginea
+dreaptă) are aceleași comenzi jos: cardul turei conține **Vezi tura**,
+**Pauză** / **Continuă** și, separat, la capătul din dreapta, un buton
+roșu de oprire.
 
 ## Înainte de coborâre
 
@@ -49,9 +60,16 @@ Cardul turei de acolo conține **Vezi tura**, **Pauză** / **Continuă**
   rezistent la apă, dacă luați unul. Pozele pot fi transformate ulterior
   în puncte de tură, la momentele în care au fost făcute, iar un ceas
   greșit le pune în locul greșit pe traseu.
-- Dacă vreți raportul chiar în aceeași seară, adăugați întâi un șablon
-  (vedeți [Exportarea unui raport](#step-6--export-a-report)); ecranul
-  cu șabloane se poate deschide doar din fluxul de export.
+- Dacă vreți raportul chiar în aceeași seară, adăugați întâi un șablon,
+  din **Setări → Jurnalul turei → Administrare șabloane** (vedeți
+  [Exportarea unui raport](#step-6--export-a-report)).
+
+Dialogul de începere a turei verifică pentru dumneavoastră cea mai mare
+parte din acestea: sub ce nume se înregistrează tura, permisiunea
+camerei, detectarea beaconurilor, un șablon de raport și când s-a
+sincronizat ultima dată telefonul. Vedeți Pasul 1.
+
+<a id="step-1--start-the-trip"></a>
 
 ## Pasul 1 — Începeți tura
 
@@ -62,14 +80,39 @@ Din peșteră:
 2. Deschideți meniul **⋮** și alegeți **Începe tura** (pictograma verde
    de redare). Dacă opțiunea lipsește, o tură este deja în desfășurare
    undeva — opriți-o mai întâi.
-3. Se deschide dialogul **Începe o tură nouă**, cu **Titlul turei** deja
+3. Se deschide dialogul **Începe tura în** *peșteră*, cu **Titlul turei** deja
    completat: numele peșterii și data de azi, de exemplu
    `Grotte de X 2026/04/22`. Dacă o tură din acea peșteră are deja exact
    acel titlu, aplicația adaugă un contor — ` [2]`, apoi ` [3]` — așa
    încât două ture din aceeași zi nu se ciocnesc niciodată. Înlocuiți
    titlul cu unul mai util dacă doriți; dacă goliți câmpul, rămâne
    sugestia.
-4. Confirmați. Tura începe și aplicația deschide ecranul
+4. Sub titlu, cinci rânduri arată dacă sunteți gata de coborâre. Fiecare
+   își arată starea printr-o pictogramă și în cuvinte — o bifă când e în
+   regulă, un semn roșu când trebuie verificat — și, unde se poate face
+   ceva, un buton pentru asta. Apăsarea rândului face același lucru.
+   - **Înregistrezi ca:** *utilizator*, cu **Schimbă**, care deschide
+     **Setări → Utilizatori**. *Niciun utilizator ales* înseamnă că tura
+     s-ar înregistra pe numele nimănui anume.
+   - **Camera e permisă**, sau **Camera nu e permisă** cu
+     **Permite acum**, care cere permisiunea pe loc. Dacă telefonul nu
+     mai întreabă, butonul devine **Deschide setări** și deschide setările
+     de sistem ale aplicației.
+   - **Detectarea beaconurilor rulează**; **Detectarea beaconurilor e
+     oprită**, cu **Pornește**; sau **Detectarea beaconurilor e pornită,
+     dar nu rulează**, cu **Setări**, care deschide setările detectării.
+     Versiunile fără beaconuri nu afișează acest rând.
+   - **Șablon de raport pregătit**, sau **Niciun șablon de raport** cu
+     **Adaugă**, care deschide lista de șabloane.
+   - **Ultima sincronizare:** *azi, 08:14*, *ieri, 18:02* sau o dată, ori
+     **Nicio sincronizare încă**, cu **Sincronizează**: pornește
+     sincronizarea FTP/SFTP și îi arată progresul, sau deschide setările
+     FTP/SFTP când niciun server nu e configurat încă. O sincronizare mai
+     veche de o săptămână e marcată pentru verificare.
+
+   Când reveniți după o remediere, rândurile sunt citite din nou. Niciunul
+   nu vă oprește: **Începe tura** pornește întotdeauna tura.
+5. Apăsați **Începe tura**. Tura începe și aplicația deschide ecranul
    **Ture trecute / active** al peșterii, unde tura în desfășurare apare
    ca un card verde. De acum înainte apare și ca un card la baza
    meniului **⋮** al aplicației, pe fiecare ecran.
@@ -82,7 +125,7 @@ Același buton **Începe tura** se află în partea de sus a ecranului
 Puteți face totul fără să deschideți vreun meniu. Scanați codul QR al
 unui loc marcat ca intrare în peșteră și, dacă nu rulează nicio tură,
 aplicația întreabă *„Ai scanat o intrare în peșteră. Vrei să începi o
-tură nouă?”*, apoi afișează același dialog de titlu.
+tură nouă?”*, apoi afișează același dialog de începere a turei.
 
 Dacă o tură este deja în desfășurare pentru o **altă** peșteră,
 aplicația numește acea peșteră și întreabă dacă îi opriți tura;
@@ -114,6 +157,33 @@ Același loc poate fi înregistrat de mai multe ori — fiecare scanare sau
 detectare este un punct propriu, așa că un traseu dus-întors arată
 ambele treceri.
 
+### Înregistrarea punctelor etichetă după etichetă
+
+Când înregistrați traseul etichetă cu etichetă, apăsați **Înregistrează
+puncte** pe rândul de butoane al ecranului turei sau semnul de scaner de
+pe banda de stare, din orice ecran. Scanerul se deschide
+și rămâne deschis: fiecare etichetă ținută în fața lui este înregistrată
+imediat, iar vederea camerei arată locul și numărul lui în tură —
+*„Sala 3 · punctul 8”* — cam două secunde, apoi așteaptă eticheta
+următoare. Nu se deschide nimic altceva, așa că o serie întreagă de
+puncte nu costă nicio navigare. Apăsați **Înapoi** când ați terminat.
+
+În acest mod se caută numai locurile din peștera turei. O etichetă care
+nu se potrivește cu niciunul, sau una citită cât tura e pe pauză, este
+semnalată în scaner cu **Reîncearcă** (și **Continuă** cât tura e pe
+pauză); nu se înregistrează nimic. O etichetă rămasă în fața camerei
+după ce a fost înregistrată nu este înregistrată a doua oară, nici două
+etichete alăturate pe care camera le citește pe rând; o etichetă
+înregistrează un punct nou abia după ce a stat cam opt secunde în afara
+camerei, ca atunci când reveniți în același loc. Un cod scris cu
+**Scrie codul** este înregistrat întotdeauna. Scanarea
+intrării întreabă dacă ieșiți, ca mai jos; încheierea turei acolo
+închide și scanerul.
+
+Dacă scanați în schimb din vizualizatorul de hărți, fiecare loc se
+deschide în locul vizualizatorului din care ați scanat, așa că ecranele
+nu se adună în urma dumneavoastră.
+
 Acolo unde scanarea e incomodă — mănuși, noroi, o etichetă prea sus ca
 să ajungeți la ea cu telefonul — o fotografie a etichetei este o soluție
 de rezervă bună: după tură, **Puncte din poze** citește etichetele din
@@ -132,17 +202,20 @@ sincronizarea și cu exportul. Vedeți
 
 ### Verificarea progresului fără a lăsa din mână ce faceți
 
-Deschideți meniul **⋮** al aplicației și priviți cardul de jos. Arată
+Priviți banda de stare din partea de sus a ecranului: arată dacă tura
+înregistrează, de cât timp și câte puncte are. Pentru mai mult,
+deschideți meniul **⋮** al aplicației și priviți cardul de jos. Arată
 titlul turei, peștera, de cât timp sunteți în subteran, numărul total de
 puncte și ultimele cinci, cu ora la care au fost înregistrate.
 
 ### Pauza
 
-Apăsați **Pauză** — pe cardul turei, pe rândul de butoane al ecranului
-turei sau pe ecranul **Ture trecute / active** — ca să opriți
-înregistrarea în timpul unei pauze la suprafață sau al unei galerii
-laterale pe care nu o vreți pe traseu. Cardul și eticheta de rezumat
-devin portocalii și afișează **Tură în pauză**. **Continuă** repornește
+Apăsați **Pauză** — pe banda de stare, pe cardul turei, pe rândul de
+butoane al ecranului turei sau pe ecranul **Ture trecute / active** — ca
+să opriți înregistrarea în timpul unei pauze la suprafață sau al unei
+galerii laterale pe care nu o vreți pe traseu. Banda devine
+galben-portocalie și afișează **În pauză**; cardul și eticheta de
+rezumat devin portocalii și afișează **Tură în pauză**. **Continuă** repornește
 înregistrarea. Scanările și detectările de beaconuri din timpul pauzei
 răspund cu *„Tură în pauză — punctul nu a fost înregistrat”*, cu un
 buton **Continuă** pe mesaj, așa că o pauză uitată se vede la
@@ -290,9 +363,9 @@ generat, un punct nou lasă jurnalul așa cum l-ați scris și îl marchează
    - Dacă nu aveți încă niciun șablon, aplicația spune *„Nu există
      șabloane. Adăugați un șablon mai întâi.”* și oferă
      **Administrare șabloane**. Același buton se află sub lista de
-     șabloane. Aceasta este singura cale către ecranul cu șabloane —
-     nimic din **Pagina principală**, **Setări** sau meniul aplicației
-     nu îl deschide.
+     șabloane. Ecranul cu șabloane se deschide și din **Setări →
+     Jurnalul turei → Administrare șabloane**, și din **Adaugă** în
+     dialogul de începere a turei.
    - Dacă jurnalul turei este gol, exportul este refuzat cu *„Nu există
      jurnal de excursie de exportat”*. Deschideți întâi **Jurnal**.
 3. Alegeți unde salvați fișierul. Raportul este șablonul cu textul

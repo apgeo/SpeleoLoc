@@ -282,6 +282,13 @@ from the menu." The **Help tour** button at the bottom of the ⋮ menu
 replays the hints for whichever screen you are on, whether or not automatic
 tours are off.
 
+Tours never start by themselves while a trip is open or beacon detection
+is on, nor on the screens you first meet in the cave — the scanner, the
+map viewer, the trip screens, the place page, documents, the camera and
+the sound recorder; those keep their tour under **⋮ → Help tour**. To
+stop them everywhere before a first trip, switch off **Settings →
+General → Automatic help tours**.
+
 ## Debug mode
 
 Tapping the app title nine times, with no more than about three seconds

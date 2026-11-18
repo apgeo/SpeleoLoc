@@ -30,8 +30,11 @@ void main() {
 
     await tester.tap(find.text(t('trip_start')).first);
     await driver.settle();
-    await tester.enterText(find.byType(TextField).last, _title);
-    await tester.tap(find.widgetWithText(TextButton, t('ok')));
+    await tester.enterText(
+      find.byKey(const ValueKey('start_trip_title')),
+      _title,
+    );
+    await tester.tap(find.byKey(const ValueKey('start_trip_start')));
     await driver.pumpUntil(
       () => find.text(t('trip_stop')).evaluate().isNotEmpty,
       reason: 'the toolbar to offer Stop once the trip has started',

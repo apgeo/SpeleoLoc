@@ -10,6 +10,7 @@ import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/state/app_notifiers.dart';
+import 'package:speleoloc/providers/trip_readiness_providers.dart';
 import 'package:speleoloc/state/coordinate_format_notifier.dart';
 import 'package:speleoloc/state/model_viewer_settings_notifier.dart';
 import 'package:speleoloc/utils/clock.dart';
@@ -104,6 +105,8 @@ void main() {
     'tripMediaImportServiceProvider': tripMediaImportServiceProvider,
     'caveTripRepositoryProvider': caveTripRepositoryProvider,
     'qrCodeLookupHandlerProvider': qrCodeLookupHandlerProvider,
+    'logPointsScannerProvider': logPointsScannerProvider,
+    'scannerTorchMemoryProvider': scannerTorchMemoryProvider,
     'lastLocatedPlaceProvider': lastLocatedPlaceProvider,
     'documentationRepositoryProvider': documentationRepositoryProvider,
     'mbTilesRegistryProvider': mbTilesRegistryProvider,
@@ -124,6 +127,8 @@ void main() {
     'caveDefaultModelRepositoryProvider': caveDefaultModelRepositoryProvider,
     'caveModelLocatorProvider': caveModelLocatorProvider,
     'serverSurveyModelFetcherProvider': serverSurveyModelFetcherProvider,
+    'lastSyncTimeProvider': lastSyncTimeProvider,
+    'tripReadinessServiceProvider': tripReadinessServiceProvider,
   };
 
   test('every synchronous provider builds from the database and the clock', () {
@@ -187,6 +192,7 @@ void main() {
       'lib/providers/model_viewer_providers.dart',
       'lib/providers/database_swap_providers.dart',
       'lib/providers/active_trip_reconciler_provider.dart',
+      'lib/providers/trip_readiness_providers.dart',
     ]) {
       for (final m in RegExp(
         r'^final (\w+Provider)\b',

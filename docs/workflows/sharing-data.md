@@ -277,8 +277,12 @@ released app has no such section at all — no button and no notice. See
 | **Restore database from file** | replaces the database with a `.sqlite` or `.db` file you pick, after one confirmation, then restarts the app. It cannot take a zip — restore a whole archive from **Data Export / Import** instead. A file saved by a newer app version is refused and your data stays as it was. |
 | **Reinitialize database** | erases everything and leaves an empty app. |
 
+The buttons are listed in that order, the last two outlined in red. Each
+confirmation has an **Export a copy first** button that runs the export
+and returns to the question.
+
 Developer builds add a **Reinitialize database with test data** button
-above it, which erases everything and fills the app with sample data
+below it, which erases everything and fills the app with sample data
 instead; the released app does not have it.
 
 Reinitializing is **irreversible**, asks twice, and restarts the app

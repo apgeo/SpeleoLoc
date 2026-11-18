@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:speleoloc/services/location/last_located_place.dart';
 import 'package:speleoloc/services/map/best_raster_map_finder.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/screens/scanner/scan_verdict.dart';
 import 'package:speleoloc/screens/settings/settings_general_page.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
@@ -13,9 +14,10 @@ import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/end_trip_dialog.dart';
+import 'package:speleoloc/widgets/manual_qr_code_dialog.dart';
 import 'package:speleoloc/widgets/qr_scanner_launcher.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
-import 'package:speleoloc/widgets/text_prompt_dialog.dart';
+import 'package:speleoloc/widgets/start_trip/start_trip_dialog.dart';
 import 'package:speleoloc/widgets/trip_record_feedback.dart';
 
 /// What to do when a QR code matches places in multiple caves.
@@ -113,11 +115,34 @@ class QrCodeLookupHandler {
     final results = await _service.lookup(code, currentCaveId: currentCaveId);
 
     if (results.isEmpty) {
-      SnackBarService.showWarning(
-        '${LocServ.inst.t('cave_place_not_found')}: \'$rawCode\'',
-      );
+      SnackBarService.showWarning(_notFoundMessage(rawCode));
       return null;
     }
+    if (!context.mounted) return null;
+    return _openMatch(
+      context,
+      results,
+      currentCaveId: currentCaveId,
+      ambiguityPolicy: ambiguityPolicy,
+    );
+  }
+
+  static String _notFoundMessage(String code) =>
+      '${LocServ.inst.t('cave_place_not_found')}: \'$code\'';
+
+  /// Everything after a code matched [results]: choosing between caves,
+  /// entrance prompts, the trip point, and opening the place.
+  Future<CavePlace?> _openMatch(
+    BuildContext context,
+    List<QrLookupResult> results, {
+    Uuid? currentCaveId,
+    required QrAmbiguityPolicy ambiguityPolicy,
+  }) async {
+    // A scan started from a map viewer lands on a map viewer again; that
+    // viewer gives way to the new one, so a trip logged label by label does
+    // not leave one viewer per label to walk back through.
+    final fromViewer =
+        ModalRoute.of(context)?.settings.name == cavePlaceViewRoute;
 
     QrLookupResult selected;
     if (results.length == 1 || currentCaveId != null) {
@@ -164,27 +189,31 @@ class QrCodeLookupHandler {
 
     if (!context.mounted) return cavePlace;
 
+    // Said on arrival: callers wait for the opened page to close, and a
+    // replaced viewer's context is gone by then.
+    if (bestMapUuid == null) {
+      SnackBarService.showWarning(
+        LocServ.inst.t('no_map_definition_for_place'),
+      );
+    }
+    SnackBarService.showSuccess(
+      '${LocServ.inst.t('cave_place_identified')}: "${cavePlace.title}"',
+    );
+
     if (bestMapUuid != null) {
-      await AppRoutes.pushCavePlaceView(
+      await AppRoutes.openCavePlaceView(
         context,
+        replace: fromViewer,
         cavePlaceUuid: cavePlace.uuid,
         caveUuid: cavePlace.caveUuid,
         initialRasterMapUuid: bestMapUuid,
       );
     } else {
-      SnackBarService.showWarning(
-        LocServ.inst.t('no_map_definition_for_place'),
-      );
-      await AppRoutes.pushCavePlace(
+      await AppRoutes.openCavePlace(
         context,
+        replace: fromViewer,
         caveUuid: cavePlace.caveUuid,
         cavePlaceUuid: cavePlace.uuid,
-      );
-    }
-
-    if (context.mounted) {
-      SnackBarService.showSuccess(
-        '${LocServ.inst.t('cave_place_identified')}: "${cavePlace.title}"',
       );
     }
 
@@ -408,19 +437,14 @@ class QrCodeLookupHandler {
     );
 
     if (!context.mounted) return;
-    final enteredTitle = await showTextPromptDialog(
+    final title = await showStartTripDialog(
       context,
-      title: LocServ.inst.t('trip_name_dialog_title'),
-      label: LocServ.inst.t('trip_title_hint'),
-      confirmLabel: LocServ.inst.t('ok'),
-      initialText: suggestedTitle,
+      caveTitle: cave?.title ?? '',
+      suggestedTitle: suggestedTitle,
     );
-    if (enteredTitle != null) {
+    if (title != null) {
       try {
-        await _tripService.startTrip(
-          caveUuid,
-          enteredTitle.isNotEmpty ? enteredTitle : suggestedTitle,
-        );
+        await _tripService.startTrip(caveUuid, title);
       } on ValidationException {
         SnackBarService.showWarning(LocServ.inst.t('trip_start_other_running'));
       }
@@ -438,9 +462,9 @@ class QrCodeLookupHandler {
 
   /// Canonical entry point for "scan QR" actions.
   ///
-  /// Checks camera permission, opens the scanner, then runs the full lookup
-  /// flow via [handleScannedCode]. The ambiguity policy is read from
-  /// [qrScanAmbiguityPolicyKey].
+  /// Checks camera permission, opens the scanner, then runs the same flow
+  /// as [handleScannedCode] on the place found. The ambiguity policy is read
+  /// from [qrScanAmbiguityPolicyKey].
   ///
   /// [currentCaveId] scopes the lookup to a single cave when the caller has
   /// that context (e.g. CavePlacesListPage).
@@ -448,18 +472,28 @@ class QrCodeLookupHandler {
     BuildContext context, {
     Uuid? currentCaveId,
   }) async {
-    final scannedCode = await openQrScanner(context);
-    if (scannedCode == null || !context.mounted) return null;
+    // The lookup runs while the scanner is still open, so a label that
+    // matches nothing leaves the caver in front of the camera with Retry
+    // instead of back on the previous screen.
+    List<QrLookupResult>? matches;
+    await openQrScanner(
+      context,
+      onCode: (_, code) async {
+        final found = await _service.lookup(code, currentCaveId: currentCaveId);
+        if (found.isEmpty) return ScanVerdict.retry(_notFoundMessage(code));
+        matches = found;
+        return const ScanVerdict.done();
+      },
+    );
+    final found = matches;
+    if (found == null || !context.mounted) return null;
     final policy = await loadQrAmbiguityPolicy(QrLookupSource.scan);
     if (!context.mounted) return null;
-    return handleScannedCode(
+    return _openMatch(
       context,
-      scannedCode,
+      found,
       currentCaveId: currentCaveId,
       ambiguityPolicy: policy,
-      // ScannerPage already runs qrScanService.process on the code it
-      // delivers, but the handler's process step is idempotent.
-      preprocessPayload: false,
     );
   }
 
@@ -473,16 +507,8 @@ class QrCodeLookupHandler {
     BuildContext context, {
     Uuid? currentCaveId,
   }) async {
-    final confirmed = await showTextPromptDialog(
-      context,
-      title: LocServ.inst.t('manual_qr_search'),
-      label: LocServ.inst.t('qr_code_identifier'),
-      confirmLabel: LocServ.inst.t('search_place_by_qr_code_by_identifier'),
-      submitOnEnter: true,
-    );
-    if (confirmed == null || confirmed.isEmpty || !context.mounted) {
-      return null;
-    }
+    final confirmed = await showManualQrCodeDialog(context);
+    if (confirmed == null || !context.mounted) return null;
     final policy = await loadQrAmbiguityPolicy(QrLookupSource.scan);
     if (!context.mounted) return null;
     return handleScannedCode(

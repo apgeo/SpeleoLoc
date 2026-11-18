@@ -48,15 +48,24 @@ pentru ce sunt cei doi identificatori și cum alegeți între ei.
 |---|---|
 | Ecranul principal | **Scanează QR** în bara de sus — sau primul buton din bara de acțiuni, când **Afișează bara de acțiuni** este activat |
 | Lista de locuri a unei peșteri | **Scanează QR**, primul buton din bara de sus |
+| Vizualizatorul de hărți | butonul mare de scanare de la capătul din dreapta al barei de sub hartă |
 | Meniul aplicației | **Scanează** |
+| O tură care se înregistrează | **Înregistrează puncte** pe ecranul turei — vedeți [Desfășurarea unei ture](../workflows/running-a-trip.md) |
 | Formularul locului din peșteră | butonul de scanare de pe rândul **Identificator resursă cod QR** — acesta *completează câmpul*, nu navighează nicăieri |
 
 Scanerul este o simplă vizualizare a camerei, intitulată **Scanează
 QR**, cu un buton de lanternă în bara de sus care aprinde și stinge
 lanterna telefonului fără a părăsi camera. În subteran, lanterna este de
 obicei cea care face lizibilă o etichetă murdară sau cu contrast slab —
-dar consumă rapid bateria, așa că stingeți-o la loc. Scanerul se închide
-singur în momentul în care detectează un cod.
+dar consumă rapid bateria, așa că stingeți-o la loc. Scanerul ține minte
+lanterna: se deschide cu lanterna așa cum ați lăsat-o ultima dată.
+
+Scanerul se închide singur după ce codul citit a găsit un loc. Un cod
+care nu se potrivește cu nimic, sau care nu poate fi citit deloc ca un
+cod, este semnalat în scaner cu **Reîncearcă**, iar camera merge mai
+departe. **Scrie codul**, sub cameră, deschide căutarea manuală
+descrisă mai jos fără a părăsi scanerul. Dacă nu poate porni camera,
+scanerul spune asta și oferă în schimb **Scrie codul**.
 
 ### Ce face aplicația cu ce a citit
 
@@ -129,7 +138,8 @@ singur pe măsură ce scanați.
 ### Tastarea unui cod în loc de scanare
 
 Când o etichetă este deteriorată sau camera nu focalizează pe o
-suprafață udă, puteți introduce codul manual:
+suprafață udă, puteți introduce codul manual. În scaner, **Scrie codul**
+face asta pe loc. Din lista de locuri:
 
 1. Deschideți lista de locuri a peșterii și apăsați **Căutare manuală
    cod QR** din bara ei de sus.

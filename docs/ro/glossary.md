@@ -255,6 +255,15 @@ produc puncte identice și niciuna nu adaugă vreunul cât timp tura este în
 pauză.
 Vedeți [Ture](features/trips.md).
 
+### Bandă de stare
+Linia din partea de sus a fiecărui ecran cât timp o tură este deschisă:
+**Se înregistrează** sau **În pauză**, de cât timp, câte puncte, un semn
+Bluetooth când detectarea beaconurilor este pornită, un buton
+**Înregistrează puncte** și un buton **Pauză** / **Continuă**. Atingerea ei deschide tura. Fără tură deschisă,
+dar cu detectarea pornită, o linie mai subțire afișează **Detecție
+pornită**.
+Vedeți [Desfășurarea unei ture](workflows/running-a-trip.md).
+
 ### Jurnalul turei
 Relatarea în text a unei ture, regenerată din evenimentele înregistrate —
 începută, punct adăugat, repornită, încheiată. Se deschide cu **Jurnal** de
@@ -422,7 +431,10 @@ Vedeți [Liste: filtrare, sortare și selecție](features/lists-filter-sort-sele
 Suprapunerea care evidențiază și explică, pornită prima dată când deschideți
 majoritatea ecranelor. Îl reluați din intrarea **Tur de ghidare** din meniul
 ⋮ al acelui ecran sau readuceți toate tururile cu **Resetează tururile de
-ghidare** din **Setări → General**.
+ghidare** din **Setări → General**. Tururile nu pornesc de la sine în
+timpul unei ture, cât timp detectarea este pornită sau pe ecranele
+folosite în peșteră, iar **Tururi de ghidare automate**, în același loc,
+le oprește peste tot.
 Vedeți [Setări](features/settings.md).
 
 ## Vezi și

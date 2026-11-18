@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/screens/scanner/scan_verdict.dart';
 import 'package:speleoloc/screens/scanner_page.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -11,7 +14,60 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 /// permission always ends in an explanation (and a way to the system
 /// settings when the denial is permanent) instead of the scanner library's
 /// bare error view.
-Future<String?> openQrScanner(BuildContext context) async {
+///
+/// [onCode], [title] and [hint] are passed to [ScannerPage]: with [onCode]
+/// the scanner stays open until a verdict says it is done, and the code
+/// returned is the one it closed on.
+Future<String?> openQrScanner(
+  BuildContext context, {
+  ScanCodeHandler? onCode,
+  String? title,
+  String? hint,
+}) async {
+  // A gloved tap often lands twice, and the second arrives while the first
+  // is still asking about the camera; whichever button started it, no
+  // scanner opens over a scanner. A page opened over the scanner may still
+  // start its own scan.
+  final navigator = Navigator.of(context);
+  final showing = _scanners[navigator];
+  if (showing != null && showing.blocksAnother) return null;
+  final scanner = _OpenScanner();
+  _scanners[navigator] = scanner;
+  try {
+    return await _open(
+      context,
+      scanner,
+      onCode: onCode,
+      title: title,
+      hint: hint,
+    );
+  } finally {
+    if (identical(_scanners[navigator], scanner)) _scanners[navigator] = null;
+  }
+}
+
+/// The name the scanner's route carries, for whoever must not open a page
+/// or another scanner over it.
+const String qrScannerRouteName = 'qr_scanner';
+
+/// Kept per navigator: a navigator torn down with its scanner still open
+/// never completes the scanner's route, and must not block the next one.
+final _scanners = Expando<_OpenScanner>();
+
+class _OpenScanner {
+  /// Null while the camera permission is being asked for.
+  Route<void>? route;
+
+  bool get blocksAnother => route?.isCurrent ?? true;
+}
+
+Future<String?> _open(
+  BuildContext context,
+  _OpenScanner scanner, {
+  required ScanCodeHandler? onCode,
+  required String? title,
+  required String? hint,
+}) async {
   var status = await Permission.camera.status;
   if (!status.isGranted) {
     status = await Permission.camera.request();
@@ -19,13 +75,23 @@ Future<String?> openQrScanner(BuildContext context) async {
   if (!context.mounted) return null;
 
   if (status.isGranted) {
-    String? scannedCode;
-    await Navigator.push<void>(
+    final torchMemory = ProviderScope.containerOf(
       context,
-      MaterialPageRoute(
-        builder: (_) => ScannerPage(onScan: (code) => scannedCode = code),
+      listen: false,
+    ).read(scannerTorchMemoryProvider);
+    String? scannedCode;
+    final route = MaterialPageRoute<void>(
+      settings: const RouteSettings(name: qrScannerRouteName),
+      builder: (_) => ScannerPage(
+        onScan: (code) => scannedCode = code,
+        onCode: onCode,
+        title: title,
+        hint: hint,
+        torchMemory: torchMemory,
       ),
     );
+    scanner.route = route;
+    await Navigator.push<void>(context, route);
     return scannedCode;
   }
 

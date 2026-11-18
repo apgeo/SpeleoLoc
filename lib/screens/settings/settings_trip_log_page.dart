@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 /// How a trip's written log follows changes to its recorded points.
@@ -70,6 +71,18 @@ class _SettingsTripLogPageState extends ConsumerState<SettingsTripLogPage> {
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
+                ),
+                const Divider(),
+                // Otherwise reachable only from a finished trip's export,
+                // which is after the trip, often at a hut with no network to
+                // fetch a template file.
+                ListTile(
+                  key: const ValueKey('trip_log_templates'),
+                  leading: const Icon(Icons.description_outlined),
+                  title: Text(LocServ.inst.t('manage_templates')),
+                  subtitle: Text(LocServ.inst.t('trip_log_templates_desc')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => AppRoutes.pushTripReportTemplates(context),
                 ),
               ],
             ),

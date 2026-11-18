@@ -34,7 +34,7 @@ import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
-import 'package:speleoloc/widgets/text_prompt_dialog.dart';
+import 'package:speleoloc/widgets/start_trip/start_trip_dialog.dart';
 import 'package:speleoloc/utils/build_config.dart';
 
 class CavePlacesListPage extends ConsumerStatefulWidget {
@@ -336,21 +336,16 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
       existingTitles,
     );
     if (!mounted) return;
-    final enteredTitle = await showTextPromptDialog(
+    final title = await showStartTripDialog(
       context,
-      title: LocServ.inst.t('trip_name_dialog_title'),
-      label: LocServ.inst.t('trip_title_hint'),
-      confirmLabel: LocServ.inst.t('ok'),
-      initialText: suggestedTitle,
+      caveTitle: _cave?.title ?? '',
+      suggestedTitle: suggestedTitle,
     );
-    if (enteredTitle != null && mounted) {
+    if (title != null && mounted) {
       try {
         await ref
             .read(caveTripServiceProvider)
-            .startTrip(
-              widget.caveUuid,
-              enteredTitle.isNotEmpty ? enteredTitle : suggestedTitle,
-            );
+            .startTrip(widget.caveUuid, title);
       } on ValidationException {
         SnackBarService.showWarning(LocServ.inst.t('trip_start_other_running'));
         return;

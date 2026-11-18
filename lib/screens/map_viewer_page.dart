@@ -20,6 +20,7 @@ import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/widgets/scan_place_button.dart';
 
 class MapViewerPage extends ConsumerStatefulWidget {
   const MapViewerPage({
@@ -397,6 +398,7 @@ class _MapViewerPageState extends ConsumerState<MapViewerPage>
           if (_cavePlace?.caveUuid ?? widget.caveUuid case final cave?)
             ViewInModelButton(caveUuid: cave, cavePlaceUuid: place),
         ],
+        trailingActions: const [ScanPlaceButton()],
         onSortCavePlacesRequested: _showCavePlacesSortDialog,
         onSortRasterMapsRequested: _showSortDialog,
         onManageRasterMapsRequested: _openRasterMapsPage,

@@ -56,13 +56,21 @@ There are three ways:
   app asks *"You scanned a cave entrance. Would you like to start a
   new trip?"*.
 
-All three open the **Start a new trip** dialog, with the **Trip
-title** already filled in: the cave name followed by today's date,
-for example `Grotte de X 2026/04/22`. If a trip in that cave already
-carries exactly that title, the app appends a counter — ` [2]`,
+All three open the same **Start trip in** *cave* dialog, with the
+**Trip title** already filled in: the cave name followed by today's
+date, for example `Grotte de X 2026/04/22`. If a trip in that cave
+already carries exactly that title, the app appends a counter — ` [2]`,
 ` [3]` and so on — so two trips on the same day never collide. Edit
 the title before confirming if you want something more descriptive;
 clearing the field keeps the suggestion.
+
+Under the title, the dialog shows whether you are ready to go down:
+who the trip is recorded as (**Change**), the camera permission
+(**Allow now**), beacon detection (**Turn on**), a report template
+(**Add**) and the last sync (**Sync**). Each line shows its state with
+an icon and in words, and a tap on it fixes what it can. Nothing on it
+stops the trip from starting. See
+[Running a trip](../workflows/running-a-trip.md#step-1--start-the-trip).
 
 ## Trip points
 
@@ -100,7 +108,8 @@ the photos and videos you took underground — see
 
 ## The trip screen
 
-Open a trip from the trip card in the **⋮** end-drawer menu, or by
+Open a trip by tapping the status strip at the top of any screen while
+it is open, from the trip card in the **⋮** end-drawer menu, or by
 tapping it on the cave's **Past / active trip(s)** screen. The screen
 has a row of action buttons at the top and opens in list view. On a
 phone held in landscape the buttons shrink to icons only — long-press
@@ -385,8 +394,9 @@ A scan or detection during a pause answers *"Trip paused — point not
 recorded"* in amber, with a **Resume trip** button, instead of *"Point
 added to trip"*; in the background the notification says the same.
 **Resume trip** switches recording back on. Pause and resume are on
-the trip screen, on the cave's **Past / active trip(s)** screen, and on
-the trip card in the ⋮ menu.
+the status strip at the top of every screen, on the trip screen, on the
+cave's **Past / active trip(s)** screen, and on the trip card in the ⋮
+menu.
 
 Two things are worth knowing before you rely on it:
 
