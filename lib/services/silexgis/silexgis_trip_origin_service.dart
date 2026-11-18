@@ -41,6 +41,11 @@ class SilexgisTripOriginService {
   final SilexgisTripStateRepository _trips;
   final SilexgisPeopleRepository _people;
 
+  /// Whether [recording] came from an installation as another phone's. Such a
+  /// recording is stored with no device of its own, so its device cannot say
+  /// whose it is.
+  Future<bool> isReceived(Uuid recording) => _trips.wasReceived(recording);
+
   /// Null when there is no active installation, or nothing came from it.
   Future<SilexgisReceivedTrips?> received() async {
     final profile = await _profiles.getDefaultProfile();

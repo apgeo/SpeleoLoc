@@ -518,19 +518,14 @@ class CaveTripService {
     if (isPausedNotifier.value) return TripRecordOutcome.paused;
     try {
       final author = await _currentUser.currentOrSystem();
-      await _db.linkDocumentToTrip(docUuid, id, authorUuid: author);
-      // linkDocumentToTrip upserts and does not return the row uuid; fetch
-      // it for the audit entry.
-      final link =
-          await (_db.select(_db.documentationFilesToCaveTrips)..where(
-                (l) =>
-                    l.documentationFileUuid.equalsValue(docUuid) &
-                    l.caveTripUuid.equalsValue(id),
-              ))
-              .getSingleOrNull();
-      if (link != null) {
-        await _logger.logInsert('documentation_files_to_cave_trips', link.uuid);
-      }
+      final link = await _db.linkDocumentToTrip(
+        docUuid,
+        id,
+        authorUuid: author,
+      );
+      // Already linked: nothing happened that the log or a sync should see.
+      if (link == null) return TripRecordOutcome.recorded;
+      await _logger.logInsert('documentation_files_to_cave_trips', link);
       await _appendForNewEvent(id);
       return TripRecordOutcome.recorded;
     } catch (e, st) {

@@ -134,6 +134,9 @@ class _RasterMapPictureViewState extends State<RasterMapPictureView> {
       enableRotation: false,
       basePosition: Alignment.topLeft,
       disableGestures: true,
+      // The picture is aligned to the top, so a wide map leaves room below
+      // it; PhotoView would paint that black, unlike the rest of the page.
+      backgroundDecoration: const BoxDecoration(color: Colors.transparent),
       child: Image(
         image: rasterMapDisplayPicture(widget.picture),
         fit: BoxFit.fill,

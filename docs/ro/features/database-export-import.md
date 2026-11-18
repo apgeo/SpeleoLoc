@@ -16,7 +16,7 @@ Etichetele folosite mai jos sunt cele în limba română. Aplicația pornește
 Aplicația are două moduri destul de diferite de a muta datele, iar ele nu
 sunt interschimbabile.
 
-| | **Export / Import Date** | **Sinc. man.** |
+| | **Export / Import Date** | **Sincronizare manuală** |
 |---|---|---|
 | Arhiva conține | o copie a întregii baze de date, plus fișierele media | câte o linie pentru fiecare înregistrare, plus istoricul modificărilor |
 | Reconstruirea unui dispozitiv de la zero | da — **Înlocuire totală** | nu |
@@ -242,7 +242,7 @@ dumneavoastră este păstrată.
 O înregistrare nouă al cărei nume îl are deja o înregistrare *diferită*
 de-a dumneavoastră — același titlu de loc în aceeași peșteră, creat separat
 pe două telefoane — nu este nici adăugată, nici pierdută: este reținută, cu
-tot ce atârnă de ea, până decideți în **Sinc. man. → Arhivă sincronizare →
+tot ce atârnă de ea, până decideți în **Sincronizare manuală → Arhivă sincronizare →
 Necesită o decizie** (vedeți [Când o înregistrare de aici are deja
 numele](sync-and-change-log.md#când-o-înregistrare-de-aici-are-deja-numele)).
 Restul arhivei este îmbinat.
@@ -294,7 +294,7 @@ Când o îmbinare se termină, un dialog **Import Complet** raportează patru
 numere: **Înregistrări importate** (adăugate), **Înregistrări omise**
 (neschimbate, păstrate local sau neaduse pentru că ce le conține a
 dispărut), **Înregistrări suprascrise** (actualizate) și **Fișiere
-copiate** — plus un al cincilea, **Așteaptă o decizie (Sinc. man.)**, când
+copiate** — plus un al cincilea, **Așteaptă o decizie (Sincronizare manuală)**, când
 există înregistrări reținute pentru dumneavoastră. Dacă ceva a mers prost
 pe parcurs — un fișier care nu s-a putut copia, un utilizator potrivit cu
 unul de-al dumneavoastră după numele de utilizator — dedesubt sunt listate
@@ -350,8 +350,9 @@ pornire. Spune pe înțeles ce nu a mers, cu detaliile tehnice ascunse sub
   pe care o aveați înainte, cea pe care aplicația încearcă să o pună la loc.
 - **Reîncearcă** — încearcă din nou pornirea, de exemplu după ce ați
   eliberat spațiu.
-- **Resetează datele aplicației** — oferit doar când baza de date însăși
-  nu se deschide. Șterge baza de date, iar aplicația
+- **Resetează datele aplicației** — oferit doar când fișierul bazei de
+  date este deteriorat sau nu este deloc o bază de date. Șterge baza de
+  date, iar aplicația
   pornește goală. Întreabă întâi, spune ce se va șterge și oferă
   **Exportă întâi**. Fotografiile și documentele deja salvate pe
   dispozitiv nu se șterg și nici o bază de date anterioară lăsată în
@@ -361,9 +362,13 @@ pornire. Spune pe înțeles ce nu a mers, cu detaliile tehnice ascunse sub
   păstrează întotdeauna.
 
 O bază de date salvată de o versiune mai nouă a aplicației are propriul
-mesaj: actualizați aplicația și baza de date se deschide așa cum este.
-**Resetează datele aplicației** nu este oferit atunci, nici când memoria
-este plină sau altceva decât baza de date a oprit pornirea: ștergerea
+mesaj: actualizați aplicația și baza de date se deschide așa cum este. O
+bază de date care nu este deteriorată, dar nu a putut fi deschisă sau adusă
+la zi pentru această versiune, are și ea unul: nu s-a modificat nimic în
+ea, iar o versiune ulterioară a aplicației ar putea să o deschidă.
+**Resetează datele aplicației** nu este oferit în niciunul dintre aceste
+cazuri, nici când memoria este plină sau altceva decât baza de date a oprit
+pornirea: ștergerea
 bazei de date v-ar pierde datele fără să ajute aplicația să pornească.
 
 ## Reinițializarea bazei de date

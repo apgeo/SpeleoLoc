@@ -7,6 +7,8 @@ import 'package:speleoloc/services/sync/archive_sync_decision.dart';
 import 'package:speleoloc/services/sync/archive_sync_decision_errors.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/services/sync/sync_merge_engine.dart';
+import 'package:speleoloc/services/sync/sync_merge_state.dart';
+import 'package:speleoloc/services/sync/sync_serializer.dart';
 
 import '../support/sync_device.dart';
 
@@ -412,6 +414,113 @@ void main() {
       await b.sendTo(a, tmp, 'b1.zip');
       expect(await a.uuidsOf('cave_areas'), {y});
       expect(await areaOf(a, place), y.toString());
+    });
+  });
+
+  group('names traded between records here', () {
+    late Uuid x;
+    late Uuid y;
+
+    setUp(() async {
+      x = await a.caves.addCaveArea(cave, 'Alpha');
+      y = await a.caves.addCaveArea(cave, 'Beta');
+      await tick();
+      await a.sendTo(b, tmp, 'a1.zip');
+      await tick();
+    });
+
+    Future<String?> titleOn(SyncTestDevice d, Uuid area) async =>
+        (await d.caves.findCaveAreaById(area))?.title;
+
+    Future<void> rename(Uuid area, String from, String to) async {
+      await a.caves.updateCaveAreaTitle(
+        uuid: area,
+        newTitle: to,
+        oldTitle: from,
+      );
+      await tick();
+    }
+
+    test('as a swap, apply on the other phone without a decision', () async {
+      await rename(x, 'Alpha', 'Swap');
+      await rename(y, 'Beta', 'Alpha');
+      await rename(x, 'Swap', 'Beta');
+
+      final report = await a.sendTo(b, tmp, 'a2.zip');
+
+      expect(report.decisionsPending, 0);
+      expect(await b.held.readAll(), isEmpty);
+      expect(await titleOn(b, x), 'Beta');
+      expect(await titleOn(b, y), 'Alpha');
+    });
+
+    test(
+      'along a chain, apply on the other phone without a decision',
+      () async {
+        await rename(y, 'Beta', 'Gamma');
+        await rename(x, 'Alpha', 'Beta');
+
+        final report = await a.sendTo(b, tmp, 'a2.zip');
+
+        expect(report.decisionsPending, 0);
+        expect(await b.held.readAll(), isEmpty);
+        expect(await titleOn(b, x), 'Beta');
+        expect(await titleOn(b, y), 'Gamma');
+      },
+    );
+
+    test(
+      'as a swap held by an earlier merge, apply once merged again',
+      () async {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        Future<Map<String, dynamic>> swapped(Uuid area, String title) async {
+          final row = (await b.caves.findCaveAreaById(
+            area,
+          ))!.toJson(serializer: const SyncValueSerializer());
+          return row
+            ..['title'] = title
+            ..['updated_at'] = now;
+        }
+
+        await b.held.replaceAll(<SyncHeldRow>[
+          SyncHeldRow(
+            table: 'cave_areas',
+            uuid: x,
+            group: x,
+            collidesWith: y,
+            row: await swapped(x, 'Beta'),
+          ),
+          SyncHeldRow(
+            table: 'cave_areas',
+            uuid: y,
+            group: y,
+            collidesWith: x,
+            row: await swapped(y, 'Alpha'),
+          ),
+        ]);
+        expect(await b.held.countDecisions(), 2);
+
+        await SyncMergeEngine(b.db, b.logger, heldRows: b.held).merge();
+
+        expect(await b.held.readAll(), isEmpty);
+        expect(await titleOn(b, x), 'Beta');
+        expect(await titleOn(b, y), 'Alpha');
+      },
+    );
+
+    test('a swap that would clash with a third record here stays held, and '
+        'the local records keep their names', () async {
+      await rename(x, 'Alpha', 'Swap');
+      await rename(y, 'Beta', 'Alpha');
+      await rename(x, 'Swap', 'Gamma');
+      await b.caves.addCaveArea(cave, 'Gamma');
+      await tick();
+
+      final report = await a.sendTo(b, tmp, 'a2.zip');
+
+      expect(report.decisionsPending, 2);
+      expect(await titleOn(b, x), 'Alpha');
+      expect(await titleOn(b, y), 'Beta');
     });
   });
 

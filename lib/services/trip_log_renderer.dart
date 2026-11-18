@@ -48,7 +48,6 @@ class TripLogRenderer {
 
   static final _absFmt = DateFormat('yyyy/MM/dd HH:mm:ss');
   static final _shortTimeFmt = DateFormat('HH:mm');
-  static final _dateLongFmt = DateFormat('d MMMM yyyy');
 
   /// Loads all structured events for [tripUuid] and returns them in
   /// chronological order. The list always begins with a [start] (or a
@@ -341,7 +340,10 @@ class TripLogRenderer {
       paragraphs.add(
         LocServ.inst.t('trip_log_narrative_opening', {
           'title': startEv.title ?? '',
-          'date': _dateLongFmt.format(startEv.at),
+          'date': DateFormat(
+            'd MMMM yyyy',
+            LocServ.inst.dateLocale,
+          ).format(startEv.at),
           'time': _shortTimeFmt.format(startEv.at),
         }),
       );

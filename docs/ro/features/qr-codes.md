@@ -157,6 +157,11 @@ vă duce în setările de sistem ale aplicației, ca să o puteți acorda. Un
 refuz care nu este definitiv produce doar mesajul „Permisiune pentru
 cameră refuzată". Acordați-o la suprafață, înainte de a coborî.
 
+Dacă, odată deschis scanerul, camera nu poate fi folosită, scanerul spune
+de ce în locul imaginii camerei: o cameră care nu a pornit (de obicei
+pentru că o ține ocupată altă aplicație) vine cu **Reîncearcă**, iar o
+permisiune retrasă între timp cu **Deschide setări**.
+
 ## Printarea etichetelor
 
 ### Pentru o singură peșteră
@@ -242,6 +247,12 @@ excepția grilei, care este în **Setări → Ieșire PDF**.
 | **Adresa de destinație pentru etichetele tipărite** | Goală implicit. O setați și codul poartă acea adresă plus identificatorul în loc de `sp://`, așa că o poate deschide în browser camera unui necunoscut. |
 | **Spațiere cod QR în PDF (pt)** | **Spațiere orizontală** și **Spațiere verticală** în jurul fiecărui cod, în celula lui de grilă — asta decide cât de mare se printează un cod. |
 | **Coduri QR pe pagină** (Ieșire PDF) | **Coloane** (1–10) × **Rânduri** (1–20) pe o pagină A4. Implicit 4 × 5. |
+
+Câmpurile de dimensiune acceptă doar numere într-un interval rezonabil —
+dimensiune QR între 32 și 4000, spațiu imagine între 0 și 500, DPI între 72 și
+1200, dimensiune font etichetă între 4 și 120. O valoare în afara intervalului
+este semnalată sub câmp și nu se salvează, așa că rămâne în uz ultima valoare
+bună.
 
 Modulele QR și cele trei repere din colțuri sunt printate întotdeauna ca
 pătrate nete; nu există opțiune de formă.

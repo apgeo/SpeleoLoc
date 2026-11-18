@@ -73,6 +73,56 @@ void main() {
     expect(again.map((c) => c.createdAt), everyElement(millis));
   });
 
+  test(
+    'a trip dated in the early 1970s keeps its dates across a reopen',
+    () async {
+      // A caver may document an old expedition. Its dates are the caver's, not
+      // the app's: a value small enough to look like seconds is a real date.
+      final started = DateTime.utc(1971, 3, 15, 9).millisecondsSinceEpoch;
+      final ended = DateTime.utc(1971, 3, 15, 17).millisecondsSinceEpoch;
+      final scanned = DateTime.utc(1971, 3, 15, 11).millisecondsSinceEpoch;
+      expect(started, lessThan(100000000000));
+      final file = File(p.join(tempDir.path, 'db.sqlite'));
+      var db = AppDatabase.forTesting(NativeDatabase(file));
+      final cave = Uuid.v7();
+      final trip = Uuid.v7();
+      await db
+          .into(db.caves)
+          .insert(CavesCompanion.insert(uuid: cave, title: 'Invented Cave'));
+      await db
+          .into(db.caveTrips)
+          .insert(
+            CaveTripsCompanion.insert(
+              uuid: trip,
+              caveUuid: cave,
+              title: '1971 expedition',
+              tripStartedAt: started,
+              tripEndedAt: Value(ended),
+            ),
+          );
+      await db
+          .into(db.caveTripPoints)
+          .insert(
+            CaveTripPointsCompanion.insert(
+              uuid: Uuid.v7(),
+              caveTripUuid: trip,
+              scannedAt: scanned,
+            ),
+          );
+      await db.close();
+
+      db = AppDatabase.forTesting(NativeDatabase(file));
+      addTearDown(db.close);
+      final row = await db.select(db.caveTrips).getSingle();
+      expect(row.tripStartedAt, started);
+      expect(row.tripEndedAt, ended);
+      expect(
+        (await db.select(db.caveTripPoints).getSingle()).scannedAt,
+        scanned,
+      );
+    },
+  );
+
   test('a synced row in seconds is stored in milliseconds', () async {
     Future<(AppDatabase, CaveRepository, SyncArchiveService)> device() async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());

@@ -65,6 +65,11 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
   String? _error;
   PdfControllerPinch? _pdfController;
 
+  /// Counts the runs of [_generate]: returning from a settings page starts a
+  /// new one while an older run may still be going, and only the latest may
+  /// publish its result.
+  int _generation = 0;
+
   @override
   void initState() {
     super.initState();
@@ -78,6 +83,8 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
   }
 
   Future<void> _generate() async {
+    final generation = ++_generation;
+    bool isStale() => !mounted || generation != _generation;
     setState(() {
       _isGenerating = true;
       _error = null;
@@ -175,7 +182,7 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
         returnZip: true,
       );
 
-      if (!mounted) return;
+      if (isStale()) return;
 
       // Set up inline PDF viewer if there's a PDF file
       final pdfFile = result.files
@@ -183,6 +190,7 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
           .firstOrNull;
       if (pdfFile != null) {
         final tmpPath = await _writeTempFile(pdfFile.name, pdfFile.bytes);
+        if (isStale()) return;
         _pdfController = PdfControllerPinch(
           document: PdfDocument.openFile(tmpPath),
         );
@@ -193,7 +201,7 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
         _isGenerating = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (isStale()) return;
       setState(() {
         _error = e.toString();
         _isGenerating = false;

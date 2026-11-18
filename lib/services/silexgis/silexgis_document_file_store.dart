@@ -75,6 +75,9 @@ class SilexgisDocumentFileStore {
             _sameType(suffix, extension))) {
       ext = '.$suffix';
       stem = stem.substring(0, stem.length - ext.length);
+      if (extension != null && !_viewersOpen(suffix, extension)) {
+        ext = '.$extension';
+      }
     }
     if (ext.isEmpty && extension != null) ext = '.$extension';
     if (!rendition.isOriginal) {
@@ -112,6 +115,18 @@ class SilexgisDocumentFileStore {
     'mp4': <String>{'m4v'},
     'txt': <String>{'text'},
   };
+
+  /// The other spellings above that a viewer here is chosen by. A file named
+  /// with any other one would open with none, so it takes the usual
+  /// extension instead.
+  static const Set<String> _spellingsViewersOpen = <String>{'jpeg', 'm4v'};
+
+  /// Whether a viewer here opens a file whose name ends in [suffix], one
+  /// spelling of the usual [extension].
+  static bool _viewersOpen(String suffix, String extension) {
+    final lower = suffix.toLowerCase();
+    return lower == extension || _spellingsViewersOpen.contains(lower);
+  }
 
   /// The usual extension for [mimeType], or null for one not known here.
   static String? extensionFor(String? mimeType) {

@@ -87,4 +87,37 @@ void main() {
     expect(received.recordings, hasLength(3));
     expect(received.recordedBy, isEmpty);
   });
+
+  test('tells a received recording from this device\'s own, on any '
+      'installation', () async {
+    final sentOnly = Uuid.v7();
+    final elsewhere = Uuid.v7();
+    final scan = Uuid.v7();
+    await trips.recordSent(profile, <SilexgisTripState>[
+      SilexgisTripState(entityUuid: sentOnly, recordingUuid: sentOnly),
+    ]);
+    await trips.recordDownloaded(
+      'p-other',
+      SilexgisTripState(
+        entityUuid: elsewhere,
+        recordingUuid: elsewhere,
+        received: true,
+      ),
+    );
+    await trips.recordDownloaded(
+      profile,
+      SilexgisTripState(
+        entityUuid: scan,
+        recordingUuid: sentOnly,
+        isScan: true,
+        received: true,
+      ),
+    );
+
+    expect(await origin.isReceived(named), isTrue);
+    expect(await origin.isReceived(elsewhere), isTrue);
+    expect(await origin.isReceived(sentOnly), isFalse);
+    expect(await origin.isReceived(scan), isFalse);
+    expect(await origin.isReceived(Uuid.v7()), isFalse);
+  });
 }

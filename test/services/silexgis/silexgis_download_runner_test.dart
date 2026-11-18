@@ -202,6 +202,23 @@ void main() {
     expect(client.sent.single.url.queryParameters['pageSize'], '10');
   });
 
+  test('names no page size when the ceiling was not announced', () async {
+    // A missing ceiling reads as zero, and a size of zero is not a size.
+    final client = ScriptedClient(<ScriptedResponse>[
+      pageOf(features: const <Map<String, Object?>>[]),
+    ]);
+    await runnerFor(client).run(
+      setId,
+      capabilities: const SilexgisCapabilities(
+        contractVersion: 1,
+        pageSizeMax: 0,
+        uploadRowsMax: 500,
+        features: <String>['download'],
+      ),
+    );
+    expect(client.sent.single.url.queryParameters, isNot(contains('pageSize')));
+  });
+
   group('a refused position', () {
     ScriptedResponse refusal(String code, int status) =>
         ScriptedResponse.problem(

@@ -100,15 +100,11 @@ Future<ZipEntriesExtraction> extractZipEntriesTo(
         missing.add(name);
         continue;
       }
-      final dest = File(destPath);
-      final existed = dest.existsSync();
       try {
-        _writeEntry(entry, raw, dest);
+        _writeEntry(entry, raw, File(destPath));
         written++;
       } catch (e) {
         failures[name] = '$e';
-        // A half-written new file would pass for the whole one later.
-        if (!existed) _deleteQuietly(dest);
       }
     }
     return ZipEntriesExtraction(
@@ -164,27 +160,36 @@ T _withZip<T>(String zipPath, T Function(Archive archive) read) {
 
 const int _chunkBytes = 1 << 20;
 
+/// Writes [entry] to [dest]. Once [dest] is opened its earlier content is
+/// gone, so a write that fails after that removes the file: a half-written
+/// one would later pass for the whole entry, and be copied on as one.
 void _writeEntry(ArchiveFile entry, InputStreamBase raw, File dest) {
   final method = entry.compressionType;
-  if (method != ArchiveFile.STORE && method != ArchiveFile.DEFLATE) {
-    // Methods this app never writes (bzip2 from another tool) go through
-    // the package, whole.
-    dest.writeAsBytesSync(entry.content as List<int>);
-    return;
-  }
+  final whole = method != ArchiveFile.STORE && method != ArchiveFile.DEFLATE
+      // Methods this app never writes (bzip2 from another tool) go through
+      // the package, whole.
+      ? entry.content as List<int>
+      : null;
   final out = dest.openSync(mode: FileMode.write);
+  var complete = false;
   try {
-    final sink = _FileSink(out);
-    final Sink<List<int>> target = method == ArchiveFile.DEFLATE
-        ? ZLibDecoder(raw: true).startChunkedConversion(sink)
-        : sink;
-    raw.reset();
-    while (!raw.isEOS) {
-      target.add(raw.readBytes(_chunkBytes).toUint8List());
+    if (whole != null) {
+      out.writeFromSync(whole);
+    } else {
+      final sink = _FileSink(out);
+      final Sink<List<int>> target = method == ArchiveFile.DEFLATE
+          ? ZLibDecoder(raw: true).startChunkedConversion(sink)
+          : sink;
+      raw.reset();
+      while (!raw.isEOS) {
+        target.add(raw.readBytes(_chunkBytes).toUint8List());
+      }
+      target.close();
     }
-    target.close();
+    complete = true;
   } finally {
     out.closeSync();
+    if (!complete) _deleteQuietly(dest);
   }
 }
 

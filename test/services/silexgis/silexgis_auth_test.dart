@@ -137,6 +137,25 @@ void main() {
   });
 
   test(
+    'a sign-in that is granted no refresh token leaves none stored',
+    () async {
+      // The token an earlier account left is not this sign-in's: the next run
+      // would redeem it and carry on as someone else.
+      final store = InMemoryRefreshTokenStore();
+      await store.write(profile, 'earlier-account');
+      final client = signInScript(
+        token: tokenOk(refresh: null, scope: 'openid profile email roles'),
+      );
+      final service = build(client, store: store);
+
+      await service.signIn(email: 'a@b.c', password: 'secret');
+
+      expect(await store.read(profile), isNull);
+      expect(service.isSignedIn, isTrue);
+    },
+  );
+
+  test(
     'drives the redirect by hand and reads the code from the header',
     () async {
       final client = signInScript();
@@ -913,6 +932,28 @@ void main() {
         expect(await auth.restore(), isTrue);
         store.failing = false;
         expect(await store.read(profile), 'refresh-2');
+        expect(await auth.accessToken(), 'access-2');
+      });
+
+      test('one caller\'s failed keystore read does not end the sign-in the '
+          'others share', () async {
+        // A model fetch restores while a sync is using the same sign-in.
+        final store = _FailsReadsAfter(3);
+        await store.write(profile, 'refresh-1');
+        final client = ScriptedClient(<ScriptedResponse>[
+          tokenOk(access: 'access-2', refresh: 'refresh-2'),
+        ]);
+        final auth = registryOn(store, client).forProfile(club);
+        expect(await auth.restore(), isTrue);
+
+        expect(await auth.restore(), isTrue);
+        expect(await auth.accessToken(), 'access-2');
+        // A refresh whose read fails too keeps what it holds for the next.
+        expect(await auth.refresh(), isFalse);
+        expect(await auth.accessToken(), 'access-2');
+
+        store.failing = false;
+        expect(await auth.restore(), isTrue);
         expect(await auth.accessToken(), 'access-2');
       });
 

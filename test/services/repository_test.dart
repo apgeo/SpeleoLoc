@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
@@ -250,6 +251,26 @@ void main() {
       expect(hit!.title, 'Beta');
       final miss = await cavePlaceRepo.findCavePlaceByTitle(caveUuid, 'Gamma');
       expect(miss, isNull);
+    });
+
+    test('findCavePlaceByTitle answers when areas of the cave share a title, '
+        'as they may', () async {
+      final caveUuid = await caveRepo.addCave('C');
+      final east = await caveRepo.addCaveArea(caveUuid, 'East');
+      final west = await caveRepo.addCaveArea(caveUuid, 'West');
+      for (final area in [east, west]) {
+        await cavePlaceRepo.addCavePlaceFromCompanion(
+          CavePlacesCompanion.insert(
+            uuid: Uuid.v7(),
+            title: 'Pillar',
+            caveUuid: caveUuid,
+            caveAreaUuid: Value(area),
+          ),
+        );
+      }
+
+      final hit = await cavePlaceRepo.findCavePlaceByTitle(caveUuid, 'Pillar');
+      expect(hit?.title, 'Pillar');
     });
 
     test('findByIds returns rows in the requested set', () async {

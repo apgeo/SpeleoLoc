@@ -80,9 +80,11 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         source: ImageSource.camera,
         imageQuality: 90,
       );
+      if (!mounted) return;
       if (xFile == null) {
-        // User cancelled the camera.
-        if (mounted) Navigator.pop(context);
+        // Cancelling the first shot leaves; cancelling a retake keeps the
+        // photo already taken.
+        if (_capturedFile == null) Navigator.pop(context);
         return;
       }
       setState(() => _capturedFile = File(xFile.path));
@@ -98,7 +100,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   Future<void> _pickFromGallery() async {
     try {
       final xFile = await _picker.pickImage(source: ImageSource.gallery);
-      if (xFile == null) return;
+      if (xFile == null || !mounted) return;
       setState(() => _capturedFile = File(xFile.path));
     } catch (e) {
       if (mounted) {
@@ -127,7 +129,9 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
             caveAreaUuid: widget.caveAreaUuid,
           );
       await DocumentationFileHelper.insertRecord(
-        title: 'Photo ${DateTime.now().toIso8601String().substring(0, 19)}',
+        title: LocServ.inst.t('photo_default_title', {
+          'at': DateTime.now().toIso8601String().substring(0, 19),
+        }),
         savedFile: saved,
         fileType: 'photo',
         parentLink: parentLink,
@@ -232,17 +236,17 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
                       OutlinedButton.icon(
-                        onPressed: _takePhoto,
+                        onPressed: _isSaving ? null : _takePhoto,
                         icon: const Icon(Icons.camera_alt),
                         label: Text(LocServ.inst.t('retake')),
                       ),
                       FilledButton.icon(
-                        onPressed: _openInEditor,
+                        onPressed: _isSaving ? null : _openInEditor,
                         icon: const Icon(Icons.edit),
                         label: Text(LocServ.inst.t('edit_in_editor')),
                       ),
                       FilledButton.icon(
-                        onPressed: _saveDirectly,
+                        onPressed: _isSaving ? null : _saveDirectly,
                         icon: const Icon(Icons.save),
                         label: Text(LocServ.inst.t('save')),
                       ),

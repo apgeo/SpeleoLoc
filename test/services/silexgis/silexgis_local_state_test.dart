@@ -1,6 +1,8 @@
+import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/silexgis/model/sync_download_page.dart';
 import 'package:speleoloc/services/silexgis/model/sync_feature_row.dart';
 import 'package:speleoloc/services/silexgis/model/sync_stream.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
@@ -266,6 +268,31 @@ void main() {
       expect(await repo.readDeferredRows(profile, setId), isEmpty);
       expect(await repo.readDeferredRows(profile, 'set-2'), hasLength(1));
     });
+
+    test('keep waiting tombstones apart from waiting rows, even for the same '
+        'identifier', () async {
+      final waiting = row('Sala Mare');
+      final removal = SyncTombstone(
+        id: waiting.id,
+        deletedAt: '2026-08-30T09:00:00.000Z',
+      );
+      await repo.writeDeferredRows(
+        profile,
+        setId,
+        <SyncFeatureRow>[waiting],
+        removals: <SyncTombstone>[removal],
+      );
+
+      expect(
+        (await repo.readDeferredRows(profile, setId)).single.id,
+        waiting.id,
+      );
+      final removals = await repo.readDeferredRemovals(profile, setId);
+      expect(removals.single.toJson(), removal.toJson());
+
+      await repo.dropCursor(profile, setId);
+      expect(await repo.readDeferredRemovals(profile, setId), isEmpty);
+    });
   });
 
   group('uploads waiting for their answer', () {
@@ -522,6 +549,20 @@ void main() {
           ),
         );
 
+    for (final owner in <String>[profile, other]) {
+      await db
+          .into(db.silexgisSurveyModel)
+          .insert(
+            SilexgisSurveyModelCompanion.insert(
+              profileUuid: owner,
+              modelId: Uuid.v7(),
+              caveId: Uuid.v7(),
+              documentId: Uuid.v7(),
+              format: 'glb',
+            ),
+          );
+    }
+
     await repo.writeDeferredRows(profile, setId, <SyncFeatureRow>[
       SyncFeatureRow(
         id: Uuid.v7().toString(),
@@ -538,6 +579,26 @@ void main() {
     );
 
     await repo.forgetProfile(profile);
+
+    // Every table that names a profile, found by its columns so that a table
+    // added later cannot be left out unnoticed.
+    final perProfile = <String>[
+      for (final table in db.allTables)
+        if (table.actualTableName.startsWith('silexgis_') &&
+            table.$columns.any((c) => c.$name == 'profile_uuid'))
+          table.actualTableName,
+    ];
+    expect(perProfile, contains('silexgis_survey_model'));
+    for (final name in perProfile) {
+      final left = await db
+          .customSelect(
+            'SELECT COUNT(*) AS n FROM $name WHERE profile_uuid = ?',
+            variables: <Variable<Object>>[const Variable<String>(profile)],
+          )
+          .getSingle();
+      expect(left.read<int>('n'), 0, reason: name);
+    }
+    expect(await db.select(db.silexgisSurveyModel).get(), hasLength(1));
 
     expect((await repo.readSetState(profile, setId)).cursor, isNull);
     expect(await repo.readDeferredRows(profile, setId), isEmpty);

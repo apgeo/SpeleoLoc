@@ -67,7 +67,7 @@ class _CavePlaceAreaRowState extends State<CavePlaceAreaRow> {
             key: widget.depthFieldKey,
             controller: form.depth,
             decoration: InputDecoration(
-              labelText: "Depth '+/-'",
+              labelText: "${LocServ.inst.t('depth')} '+/-'",
               filled: form.depthModified,
               fillColor: form.depthModified
                   ? Colors.green.withValues(alpha: 0.06)

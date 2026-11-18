@@ -7,6 +7,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_trip_page.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
 import 'package:speleoloc/services/service_locator.dart';
+import 'package:speleoloc/services/silexgis/silexgis_trip_state_repository.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 
@@ -52,19 +53,24 @@ void main() {
         (await container.read(caveTripRepositoryProvider).findById(uuid))!,
   );
 
-  /// Another phone's recording, received still open.
-  Future<Uuid> openElsewhere(WidgetTester tester) => run(
-    tester,
-    () async => db.insertCaveTrip(
+  /// Another phone's recording, received still open through an installation.
+  /// Received rows are stored with no device of their own, as the SilexGIS
+  /// download stores them.
+  Future<Uuid> openElsewhere(WidgetTester tester) => run(tester, () async {
+    final uuid = await db.insertCaveTrip(
       caveUuid: caveUuid,
       title: 'Other phone',
       startedAt: DateTime(2026, 10, 1, 9).millisecondsSinceEpoch,
       authorUuid: await container
           .read(currentUserServiceProvider)
           .currentOrSystem(),
-      deviceUuid: Uuid.v7(),
-    ),
-  );
+    );
+    await SilexgisTripStateRepository(db).recordDownloaded(
+      'invented-profile',
+      SilexgisTripState(entityUuid: uuid, recordingUuid: uuid, received: true),
+    );
+    return uuid;
+  });
 
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 6; i++) {
@@ -100,6 +106,29 @@ void main() {
     expect(find.text(LocServ.inst.t('trip_stop')), findsNothing);
     expect(find.text(LocServ.inst.t('trip_pause')), findsNothing);
     expect(find.text(LocServ.inst.t('trip_restart')), findsNothing);
+    expect(find.text(LocServ.inst.t('trip_open_not_here')), findsOneWidget);
+  });
+
+  testWidgets('an open trip another phone is named as recording offers no '
+      'Stop', (tester) async {
+    await seedCave(tester);
+    await run(tester, () => service.startTrip(caveUuid, 'Mine'));
+    final other = await run(
+      tester,
+      () async => db.insertCaveTrip(
+        caveUuid: caveUuid,
+        title: 'Other device',
+        startedAt: DateTime(2026, 10, 1, 9).millisecondsSinceEpoch,
+        authorUuid: await container
+            .read(currentUserServiceProvider)
+            .currentOrSystem(),
+        deviceUuid: Uuid.v7(),
+      ),
+    );
+
+    await open(tester, other);
+
+    expect(find.text(LocServ.inst.t('trip_stop')), findsNothing);
     expect(find.text(LocServ.inst.t('trip_open_not_here')), findsOneWidget);
   });
 

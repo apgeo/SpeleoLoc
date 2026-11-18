@@ -150,6 +150,11 @@ takes you to the app's system settings so you can grant it. A refusal
 that is not permanent produces only the message "Camera permission
 denied". Grant this on the surface, before you are underground.
 
+If the camera cannot be used once the scanner is open, the scanner says
+why in place of the camera picture: a camera that would not start (often
+because another app holds it) comes with **Retry**, and a permission
+withdrawn meanwhile with **Open Settings**.
+
 ## Printing labels
 
 ### For one cave
@@ -233,6 +238,11 @@ the grid, which is under **Settings → PDF Output**.
 | **Landing address for printed labels** | Empty by default. Set it and the code carries that address plus the identifier instead of `sp://`, so a stranger's camera can open it in a browser. |
 | **PDF QR code padding (pt)** | **Horizontal padding** and **Vertical padding** around each code inside its grid cell — this is what decides how big a code is printed. |
 | **QR codes per page** (PDF Output) | **Columns** (1–10) × **Rows** (1–20) on an A4 page. 4 × 5 by default. |
+
+The size fields accept whole numbers in a sensible range only — QR size 32 to
+4000, image padding 0 to 500, DPI 72 to 1200, label font size 4 to 120. A value
+outside it is flagged under the field and not saved, so the last good value
+stays in use.
 
 QR modules and the three corner markers are always printed as sharp
 squares; there is no shape option to choose.

@@ -124,7 +124,7 @@ class SilexgisPeopleUploadPart implements SilexgisUploadPart {
             _profileUuid,
             userUuid,
             namesHash: hash,
-            linkSent: item.caverId != null,
+            caverIdSent: item.caverId,
           );
         case SyncRowStatus.rejected
             when answer.code == SilexgisCodes.personNotListed:

@@ -14,6 +14,7 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/text_prompt_dialog.dart';
 
 class CaveTripListPage extends ConsumerStatefulWidget {
   const CaveTripListPage({super.key, required this.caveUuid});
@@ -51,6 +52,11 @@ class _CaveTripListPageState extends ConsumerState<CaveTripListPage>
   Cave? _cave;
   List<CaveTrip> _listedTrips = [];
   Map<Uuid, int> _pointCounts = {};
+
+  /// Every trip of this cave, including the ones the list leaves out: the
+  /// device records one trip at a time, so Stop belongs here only when that
+  /// trip is one of these.
+  Set<Uuid> _caveTripUuids = {};
   SilexgisReceivedTrips? _received;
 
   // Kept from initState rather than read again in dispose: by the time
@@ -108,6 +114,7 @@ class _CaveTripListPageState extends ConsumerState<CaveTripListPage>
       setState(() {
         _cave = cave;
         _listedTrips = listed;
+        _caveTripUuids = {for (final trip in allTrips) trip.uuid};
         _pointCounts = counts;
         _received = received;
       });
@@ -125,35 +132,16 @@ class _CaveTripListPageState extends ConsumerState<CaveTripListPage>
       defaultTitle,
       existingTitles,
     );
-    final controller = TextEditingController(text: suggestedTitle);
     if (!mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('trip_name_dialog_title')),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: LocServ.inst.t('trip_title_hint'),
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(LocServ.inst.t('ok')),
-          ),
-        ],
-      ),
+    final enteredTitle = await showTextPromptDialog(
+      context,
+      title: LocServ.inst.t('trip_name_dialog_title'),
+      label: LocServ.inst.t('trip_title_hint'),
+      confirmLabel: LocServ.inst.t('ok'),
+      initialText: suggestedTitle,
     );
-    if (confirmed == true && mounted) {
-      final title = controller.text.trim().isNotEmpty
-          ? controller.text.trim()
-          : suggestedTitle;
+    if (enteredTitle != null && mounted) {
+      final title = enteredTitle.isNotEmpty ? enteredTitle : suggestedTitle;
       try {
         await ref
             .read(caveTripServiceProvider)
@@ -201,7 +189,8 @@ class _CaveTripListPageState extends ConsumerState<CaveTripListPage>
         .activeTripIdNotifier
         .value;
     final isPaused = ref.read(caveTripServiceProvider).isPausedNotifier.value;
-    final isActiveForThisCave = activeTripId != null;
+    final isActiveForThisCave =
+        activeTripId != null && _caveTripUuids.contains(activeTripId);
 
     final buttons = <_ToolbarBtn>[];
 

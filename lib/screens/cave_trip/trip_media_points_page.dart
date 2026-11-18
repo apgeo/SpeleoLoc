@@ -120,14 +120,28 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
   }
 
   Future<void> _bootstrap() async {
+    try {
+      await _loadScreen();
+    } on Exception catch (e) {
+      if (!mounted) return;
+      SnackBarService.showError(e);
+      // Without the trip there is nothing to show; later steps keep the
+      // screen, which has its own way to retry.
+      if (_trip == null) Navigator.pop(context, false);
+    }
+  }
+
+  Future<void> _loadScreen() async {
     final trip = await ref
         .read(caveTripRepositoryProvider)
         .findById(widget.tripUuid);
+    if (!mounted) return;
     if (trip == null) {
-      if (mounted) Navigator.pop(context, false);
+      Navigator.pop(context, false);
       return;
     }
     final cave = await ref.read(caveRepositoryProvider).findById(trip.caveUuid);
+    if (!mounted) return;
     final places = await ref
         .read(cavePlaceRepositoryProvider)
         .getCavePlaces(trip.caveUuid);
@@ -269,6 +283,22 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
   Future<void> _loadThumbnails(int generation) async {
     final resolution = _resolution;
     if (resolution == null) return;
+    // Thumbnails arrive faster than frames on a long list; rebuilding the
+    // whole page for each one is what made scrolling stutter while they
+    // loaded. They are shown in batches instead.
+    final thumbnails = <String, Uint8List?>{};
+    final files = <String, File>{};
+    final sinceShown = Stopwatch()..start();
+    void show() {
+      setState(() {
+        _thumbnails.addAll(thumbnails);
+        _files.addAll(files);
+      });
+      thumbnails.clear();
+      files.clear();
+      sinceShown.reset();
+    }
+
     for (final item in List<TripMediaItem>.from(_items)) {
       if (!_isCurrent(generation)) return;
       if (_thumbnails.containsKey(item.id)) continue;
@@ -280,11 +310,11 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
         file = await resolution.source.file(item);
       }
       if (!_isCurrent(generation)) return;
-      setState(() {
-        _thumbnails[item.id] = bytes;
-        if (file != null) _files[item.id] = file;
-      });
+      thumbnails[item.id] = bytes;
+      if (file != null) files[item.id] = file;
+      if (sinceShown.elapsedMilliseconds >= 200) show();
     }
+    if (thumbnails.isNotEmpty && _isCurrent(generation)) show();
   }
 
   /// Reads QR labels out of the stills, filling in places as it goes.
@@ -309,6 +339,9 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     // starting together would otherwise each build a detector, and the
     // first one's scanner would never be released.
     final config = await QrScanConfig.load();
+    // Left or superseded while the config loaded: a detector built now would
+    // outlive the page's dispose.
+    if (!_isCurrent(generation)) return;
     final detector = _detector ??= MediaQrDetector(
       QrCodeLookupService(ref.read(appDatabaseProvider)),
       config: config,
@@ -435,8 +468,9 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
       log.warning('applying the media import failed', e, st);
       if (mounted) SnackBarService.showError(e);
     } finally {
-      // A page that closed after a successful run stays locked through its
-      // exit transition; any other end, a cancel or a failure, unlocks it.
+      // A page that closed after the import ran stays locked through its
+      // exit transition; any other end, a cancel or a failure before the
+      // import wrote anything, unlocks it.
       if (!closed && mounted) {
         setState(() {
           _applyStarted = false;
@@ -538,23 +572,43 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
       return false;
     }
 
-    final outcome = await ref
-        .read(tripMediaImportServiceProvider)
-        .apply(
-          tripUuid: trip.uuid,
-          commits: commits,
-          importFiles: _importFiles,
-          // `true` defers to the user's own image-compression settings,
-          // which is what every other import path in the app does.
-          compressImages: true,
-          deletePointUuids: deletePointUuids,
-          newTripStart: newStart,
-          newTripEnd: newEnd,
-          logUpdate: logUpdate,
-          onProgress: (done, total) {
-            if (mounted) setState(() => _applyDone = done);
-          },
-        );
+    final TripMediaImportOutcome outcome;
+    try {
+      outcome = await ref
+          .read(tripMediaImportServiceProvider)
+          .apply(
+            tripUuid: trip.uuid,
+            commits: commits,
+            importFiles: _importFiles,
+            // `true` defers to the user's own image-compression settings,
+            // which is what every other import path in the app does.
+            compressImages: true,
+            deletePointUuids: deletePointUuids,
+            newTripStart: newStart,
+            newTripEnd: newEnd,
+            logUpdate: logUpdate,
+            // The import's own total: it counts what reached it, which a
+            // reload may have made fewer than were ticked.
+            onProgress: (done, total) {
+              if (mounted) {
+                setState(() {
+                  _applyDone = done;
+                  _applyTotal = total;
+                });
+              }
+            },
+          );
+    } catch (e, st) {
+      // Part of the run may be stored already. The same worksheet applied
+      // again would store its pictures a second time and settle the log
+      // twice, so the page hands back to the trip, which shows what is
+      // there now.
+      log.warning('the media import stopped part way', e, st);
+      if (!mounted) return false;
+      SnackBarService.showError(LocServ.inst.t('trip_media_apply_partial'));
+      Navigator.pop(context, true);
+      return true;
+    }
 
     if (!mounted) return false;
     _reportOutcome(outcome);

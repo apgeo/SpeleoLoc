@@ -130,7 +130,7 @@ class _SyncPageState extends ConsumerState<SyncPage>
                   color: Theme.of(context).colorScheme.error,
                 ),
                 title: Text(
-                  LocServ.inst.t('archive_decisions_waiting', {
+                  LocServ.inst.plural('archive_decisions_waiting', count, {
                     'count': '$count',
                   }),
                 ),
@@ -330,7 +330,7 @@ class _SyncPageState extends ConsumerState<SyncPage>
             '-${report.deletesApplied} '
             '(${report.changeLogMerged} ${LocServ.inst.t('change_log')}, '
             '${report.filesCopied} ${LocServ.inst.t('files')})'
-            '${report.decisionsPending == 0 ? '' : '\n${LocServ.inst.t('archive_decisions_waiting', {'count': '${report.decisionsPending}'})}'}';
+            '${report.decisionsPending == 0 ? '' : '\n${LocServ.inst.plural('archive_decisions_waiting', report.decisionsPending, {'count': '${report.decisionsPending}'})}'}';
       });
     } on SyncImportCancelledException {
       if (!mounted) return;

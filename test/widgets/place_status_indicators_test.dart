@@ -47,7 +47,10 @@ void main() {
       expect(find.byIcon(Icons.place), findsOneWidget);
       expect(
         find.bySemanticsLabel(
-          t('place_status_maps_some', {'count': '1', 'total': '3'}),
+          LocServ.inst.plural('place_status_maps_some', 3, {
+            'count': '1',
+            'total': '3',
+          }),
         ),
         findsOneWidget,
       );
@@ -58,9 +61,63 @@ void main() {
       );
       expect(find.byIcon(Icons.where_to_vote), findsOneWidget);
       expect(
-        find.bySemanticsLabel(t('place_status_maps_all', {'total': '3'})),
+        find.bySemanticsLabel(
+          LocServ.inst.plural('place_status_maps_all', 3, {'count': '3'}),
+        ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('the sentence read aloud agrees with the number of maps', (
+      tester,
+    ) async {
+      addTearDown(() => LocServ.inst.setLocale('ro'));
+      String label() => tester
+          .widget<Semantics>(
+            find.descendant(
+              of: find.byType(PlaceMapStatusChip),
+              matching: find.byWidgetPredicate(
+                (w) => w is Semantics && w.properties.label != null,
+              ),
+            ),
+          )
+          .properties
+          .label!;
+
+      await LocServ.inst.setLocale('en');
+      await show(
+        tester,
+        PlaceMapStatusChip(count: 1, totalMaps: 1, onTap: () {}),
+      );
+      expect(label(), isNot(contains('1 maps')));
+      expect(label(), isNot(contains('all 1')));
+      expect(find.byIcon(Icons.where_to_vote), findsOneWidget);
+      expect(
+        label(),
+        LocServ.inst.plural('place_status_maps_all', 1, {'count': '1'}),
+      );
+
+      await LocServ.inst.setLocale('ro');
+      await show(
+        tester,
+        PlaceMapStatusChip(count: 1, totalMaps: 1, onTap: () {}),
+      );
+      expect(label(), isNot(contains('1 hărți')));
+      await show(
+        tester,
+        PlaceMapStatusChip(count: 20, totalMaps: 20, onTap: () {}),
+      );
+      expect(label(), contains('20 de hărți'));
+      await show(
+        tester,
+        PlaceMapStatusChip(count: 3, totalMaps: 20, onTap: () {}),
+      );
+      expect(label(), contains('20 de hărți'));
+      await show(
+        tester,
+        PlaceMapStatusChip(count: 3, totalMaps: 4, onTap: () {}),
+      );
+      expect(label(), contains('4 hărți'));
     });
 
     testWidgets('is a full-size touch target and reports taps', (tester) async {

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/widgets/add_cave_place_popup.dart';
 
 import '../support/cave_repository_fixture.dart';
@@ -49,12 +50,17 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> openPopup(WidgetTester tester) async {
+  Future<void> openPopup(
+    WidgetTester tester, {
+    ICavePlaceRepository? places,
+  }) async {
     final caves = await buildCaveRepository(db);
     final container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         caveRepositoryProvider.overrideWithValue(caves),
+        if (places != null)
+          cavePlaceRepositoryProvider.overrideWithValue(places),
       ],
     );
     addTearDown(container.dispose);
@@ -113,4 +119,27 @@ void main() {
     expect(find.text('camera_permission_required'), findsNothing);
     expect(find.byType(AddCavePlacePopup), findsOneWidget);
   });
+
+  testWidgets('a failure while checking the title ends the save and says so', (
+    tester,
+  ) async {
+    await openPopup(tester, places: _FailingPlaces());
+    await tester.enterText(find.byType(TextField).first, 'Entrance');
+
+    await tester.tap(find.byType(ElevatedButton));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(
+      tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
+      isNotNull,
+    );
+  });
+}
+
+/// Every call fails, as when the database went away under the dialog.
+class _FailingPlaces implements ICavePlaceRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw StateError('gone');
 }

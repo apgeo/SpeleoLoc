@@ -53,9 +53,11 @@ class ArchiveSyncDecisionCard extends StatelessWidget {
             if (decision.waiting.isNotEmpty) ...<Widget>[
               const SizedBox(height: 4),
               Text(
-                LocServ.inst.t('archive_decision_waiting', {
-                  'count': '${decision.waiting.length}',
-                }),
+                LocServ.inst.plural(
+                  'archive_decision_waiting',
+                  decision.waiting.length,
+                  {'count': '${decision.waiting.length}'},
+                ),
               ),
             ],
             const SizedBox(height: 8),

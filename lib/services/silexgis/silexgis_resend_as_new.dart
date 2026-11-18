@@ -30,16 +30,19 @@ class SilexgisResendAsNew {
       profileUuid,
       held.entityTable,
       held.entityUuid,
+      // With the renaming, so no new root is left unmarked.
+      alongside: (renamed) async {
+        final fresh = renamed[held.entityUuid];
+        if (fresh == null) return;
+        await _heldRows.recordResentAsNew(
+          profileUuid,
+          fresh,
+          entityTable: held.entityTable,
+          wireKind: held.wireKind,
+        );
+      },
     );
-    final fresh = renamed[held.entityUuid];
-    if (fresh == null) return null;
-    await _heldRows.recordResentAsNew(
-      profileUuid,
-      fresh,
-      entityTable: held.entityTable,
-      wireKind: held.wireKind,
-    );
-    return fresh;
+    return renamed[held.entityUuid];
   }
 
   /// Sends again as new each kept row that the caver has edited since

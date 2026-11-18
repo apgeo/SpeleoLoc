@@ -27,6 +27,8 @@ void main() {
   late SilexgisLocalStateRepository localState;
   late SilexgisHeldRowRepository heldRows;
   late SilexgisDownloadApplier applier;
+  // A later run, resuming from the stored position, has an applier of its own.
+  late SilexgisDownloadApplier Function() nextRunApplier;
 
   final clock = FakeClock(DateTime.utc(2026, 9, 1, 12));
 
@@ -43,7 +45,7 @@ void main() {
     logger = loggerRef = ChangeLogger(db, currentUser, clock: clock);
     localState = SilexgisLocalStateRepository(db, clock: clock);
     heldRows = SilexgisHeldRowRepository(db, clock: clock);
-    applier = SilexgisDownloadApplier(
+    nextRunApplier = () => SilexgisDownloadApplier(
       db: db,
       logger: logger,
       localState: localState,
@@ -52,6 +54,7 @@ void main() {
       places: CavePlaceRepository(db, currentUser, logger, clock: clock),
       profileUuid: profile,
     );
+    applier = nextRunApplier();
   });
   tearDown(() => db.close());
 
@@ -1020,6 +1023,305 @@ void main() {
       expect(await builder().build(), isEmpty);
     });
 
+    test('keeps what a kept cave holds, though the server sent tombstones for '
+        'that too', () async {
+      // A removal there takes the subtree, so its tombstones name the
+      // places and areas inside as well, children first.
+      final areaPlace = Uuid.v7();
+      await applier.applyPage(
+        page(<Map<String, Object?>>[
+          feature(
+            id: areaId.toString(),
+            kind: 'generic',
+            featureTypeCode: 'cave_area',
+            name: 'Galeria',
+            parentId: caveId.toString(),
+          ),
+          feature(
+            id: areaPlace.toString(),
+            kind: 'generic',
+            featureTypeCode: 'cave_place',
+            name: 'In the gallery',
+            parentId: areaId.toString(),
+          ),
+        ]),
+        setId: setId,
+      );
+      final newPlace = Uuid.v7();
+      await db
+          .into(db.cavePlaces)
+          .insert(
+            CavePlace(
+              uuid: newPlace,
+              title: 'Found today',
+              caveUuid: caveId,
+              isEntrance: 0,
+              isMainEntrance: 0,
+              updatedAt: clock.nowMs(),
+            ),
+          );
+
+      final report = await applier.applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[
+            tombstone(areaPlace),
+            tombstone(placeId),
+            tombstone(areaId),
+            tombstone(caveId),
+          ],
+        ),
+        setId: setId,
+      );
+
+      expect(report.deleted, 0);
+      for (final place in <Uuid>[placeId, areaPlace, newPlace]) {
+        expect(await holds(db.cavePlaces, place), isTrue);
+      }
+      expect(await holds(db.caveAreas, areaId), isTrue);
+      expect(await holds(db.caves, caveId), isTrue);
+      // The cave's one decision speaks for everything inside it.
+      final decisions = await heldRows.readAll(profile);
+      expect(decisions.single.entityUuid, caveId);
+      expect(decisions.single.isDeletedOnServer, isTrue);
+      // Nothing of it is there any more to write to.
+      expect(await localState.readRevisions(profile), isEmpty);
+      expect(await builder().build(), isEmpty);
+    });
+
+    test('keeps a place whose cave an earlier page kept', () async {
+      final newPlace = Uuid.v7();
+      await db
+          .into(db.cavePlaces)
+          .insert(
+            CavePlace(
+              uuid: newPlace,
+              title: 'Found today',
+              caveUuid: caveId,
+              isEntrance: 0,
+              isMainEntrance: 0,
+              updatedAt: clock.nowMs(),
+            ),
+          );
+      await applier.applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[tombstone(caveId)],
+        ),
+        setId: setId,
+      );
+
+      final report = await applier.applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[tombstone(placeId)],
+        ),
+        setId: setId,
+      );
+
+      expect(report.deleted, 0);
+      expect(await holds(db.cavePlaces, placeId), isTrue);
+      expect(await decisionFor(placeId), isNull);
+      expect(await localState.readRevision(profile, placeId), isNull);
+    });
+
+    test('keeps a place whose cave\'s tombstone comes a page later', () async {
+      // A subtree's tombstones come children first, and a page can end
+      // between a place's and its cave's.
+      await db
+          .into(db.cavePlaceBeacons)
+          .insert(
+            CavePlaceBeaconsCompanion.insert(
+              uuid: Uuid.v7(),
+              cavePlaceUuid: placeId,
+              caveUuid: caveId,
+            ),
+          );
+      final cleanPlace = Uuid.v7();
+      await applier.applyPage(
+        page(<Map<String, Object?>>[
+          feature(
+            id: cleanPlace.toString(),
+            kind: 'generic',
+            featureTypeCode: 'cave_place',
+            name: 'Agreed by both',
+            parentId: caveId.toString(),
+          ),
+        ]),
+        setId: setId,
+      );
+
+      await applier.applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[tombstone(cleanPlace)],
+          hasMore: true,
+        ),
+        setId: setId,
+      );
+      final report = await applier.applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[
+            tombstone(placeId),
+            tombstone(caveId),
+          ],
+          cursor: 'cursor-3',
+        ),
+        setId: setId,
+      );
+
+      expect(report.deleted, 0);
+      expect(await holds(db.cavePlaces, cleanPlace), isTrue);
+      expect(await decisionFor(cleanPlace), isNull);
+      expect(await localState.readRevision(profile, cleanPlace), isNull);
+      expect((await decisionFor(caveId))!.isDeletedOnServer, isTrue);
+    });
+
+    test('removes a place the server removed alone, once the read has ended '
+        'without its cave', () async {
+      await db
+          .into(db.cavePlaceBeacons)
+          .insert(
+            CavePlaceBeaconsCompanion.insert(
+              uuid: Uuid.v7(),
+              cavePlaceUuid: placeId,
+              caveUuid: caveId,
+            ),
+          );
+      final cleanPlace = Uuid.v7();
+      await applier.applyPage(
+        page(<Map<String, Object?>>[
+          feature(
+            id: cleanPlace.toString(),
+            kind: 'generic',
+            featureTypeCode: 'cave_place',
+            name: 'Agreed by both',
+            parentId: caveId.toString(),
+          ),
+        ]),
+        setId: setId,
+      );
+
+      await applier.applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[tombstone(cleanPlace)],
+          hasMore: true,
+        ),
+        setId: setId,
+      );
+      expect(await holds(db.cavePlaces, cleanPlace), isTrue);
+      final report = await applier.applyPage(
+        page(const <Map<String, Object?>>[], cursor: 'cursor-3'),
+        setId: setId,
+      );
+
+      expect(report.deleted, 1);
+      expect(await holds(db.cavePlaces, cleanPlace), isFalse);
+      expect(await holds(db.caves, caveId), isTrue);
+      expect(await localState.readRevision(profile, cleanPlace), isNull);
+    });
+
+    test('removes a place the server removed alone when a read cut short '
+        'after its tombstone is resumed and ends without its cave', () async {
+      // The stored cursor is already past the place's tombstone, so the
+      // resumed read never hands it over again.
+      await db
+          .into(db.cavePlaceBeacons)
+          .insert(
+            CavePlaceBeaconsCompanion.insert(
+              uuid: Uuid.v7(),
+              cavePlaceUuid: placeId,
+              caveUuid: caveId,
+            ),
+          );
+      final cleanPlace = Uuid.v7();
+      await applier.applyPage(
+        page(<Map<String, Object?>>[
+          feature(
+            id: cleanPlace.toString(),
+            kind: 'generic',
+            featureTypeCode: 'cave_place',
+            name: 'Agreed by both',
+            parentId: caveId.toString(),
+          ),
+        ]),
+        setId: setId,
+      );
+      await applier.applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[tombstone(cleanPlace)],
+          hasMore: true,
+        ),
+        setId: setId,
+      );
+      expect(await holds(db.cavePlaces, cleanPlace), isTrue);
+
+      final report = await nextRunApplier().applyPage(
+        page(const <Map<String, Object?>>[], cursor: 'cursor-3'),
+        setId: setId,
+      );
+
+      expect(report.deleted, 1);
+      expect(await holds(db.cavePlaces, cleanPlace), isFalse);
+      expect(await holds(db.caves, caveId), isTrue);
+      expect(await localState.readRevision(profile, cleanPlace), isNull);
+      expect(await localState.readDeferredRemovals(profile, setId), isEmpty);
+    });
+
+    test('keeps a place waiting on its cave when a read cut short after its '
+        'tombstone is resumed and the cave stays', () async {
+      await db
+          .into(db.cavePlaceBeacons)
+          .insert(
+            CavePlaceBeaconsCompanion.insert(
+              uuid: Uuid.v7(),
+              cavePlaceUuid: placeId,
+              caveUuid: caveId,
+            ),
+          );
+      final cleanPlace = Uuid.v7();
+      await applier.applyPage(
+        page(<Map<String, Object?>>[
+          feature(
+            id: cleanPlace.toString(),
+            kind: 'generic',
+            featureTypeCode: 'cave_place',
+            name: 'Agreed by both',
+            parentId: caveId.toString(),
+          ),
+        ]),
+        setId: setId,
+      );
+      await applier.applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[tombstone(cleanPlace)],
+          hasMore: true,
+        ),
+        setId: setId,
+      );
+
+      final report = await nextRunApplier().applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[
+            tombstone(placeId),
+            tombstone(caveId),
+          ],
+          cursor: 'cursor-3',
+        ),
+        setId: setId,
+      );
+
+      expect(report.deleted, 0);
+      expect(await holds(db.cavePlaces, cleanPlace), isTrue);
+      expect(await localState.readRevision(profile, cleanPlace), isNull);
+      expect((await decisionFor(caveId))!.isDeletedOnServer, isTrue);
+    });
+
     test('keeps a place carrying a beacon registration', () async {
       // No server holds a registration; only the caver can let it go.
       await db
@@ -1291,4 +1593,227 @@ void main() {
       expect(kept.title, 'Sala Mare');
     },
   );
+
+  group('a collision on a key the schema rolls back on', () {
+    // Several unique keys say ON CONFLICT ROLLBACK, which would end the whole
+    // page transaction: the rows before the collision would be lost, the rows
+    // after it and the page's position written outside it. A collision has to
+    // cost only its own row.
+    Future<bool> holds<T extends Table, D>(
+      TableInfo<T, D> table,
+      Uuid uuid,
+    ) async =>
+        (await db
+                .customSelect(
+                  'SELECT 1 FROM ${table.actualTableName} WHERE uuid = ?',
+                  variables: <Variable<Object>>[
+                    Variable<Uint8List>(uuid.bytes),
+                  ],
+                )
+                .get())
+            .isNotEmpty;
+
+    Future<String?> cursor() async =>
+        (await localState.readSetState(profile, setId)).cursor;
+
+    Map<String, Object?> anArea(String name) => feature(
+      id: areaId.toString(),
+      kind: 'generic',
+      featureTypeCode: 'cave_area',
+      name: name,
+      parentId: caveId.toString(),
+    );
+
+    Map<String, Object?> anotherCave(Uuid id) =>
+        feature(id: id.toString(), kind: 'cave', name: 'Other cave');
+
+    test(
+      'a new cave area keeps the rest of the page and its position',
+      () async {
+        await applier.applyPage(
+          page(<Map<String, Object?>>[aCave()]),
+          setId: setId,
+        );
+        final localHall = Uuid.v7();
+        await db
+            .into(db.caveAreas)
+            .insert(
+              CaveAreasCompanion.insert(
+                uuid: localHall,
+                title: 'Hall',
+                caveUuid: caveId,
+              ),
+            );
+        final before = Uuid.v7();
+        final after = Uuid.v7();
+
+        final report = await applier.applyPage(
+          page(<Map<String, Object?>>[
+            anotherCave(before),
+            anArea('Hall'),
+            feature(
+              id: after.toString(),
+              kind: 'generic',
+              featureTypeCode: 'cave_place',
+              name: 'After',
+              parentId: caveId.toString(),
+            ),
+          ], cursor: 'cursor-2'),
+          setId: setId,
+        );
+
+        expect(report.skipped[SilexgisSkipReason.uniqueCollision], 1);
+        expect(report.inserted, 2);
+        expect(await holds(db.caves, before), isTrue);
+        expect(await holds(db.cavePlaces, after), isTrue);
+        expect(await holds(db.caveAreas, areaId), isFalse);
+        expect(await holds(db.caveAreas, localHall), isTrue);
+        expect(await cursor(), 'cursor-2');
+      },
+    );
+
+    test(
+      'an edit taking a local row\'s name keeps the rest of the page',
+      () async {
+        await applier.applyPage(
+          page(<Map<String, Object?>>[aCave(), anArea('Upper')]),
+          setId: setId,
+        );
+        await db
+            .into(db.caveAreas)
+            .insert(
+              CaveAreasCompanion.insert(
+                uuid: Uuid.v7(),
+                title: 'Hall',
+                caveUuid: caveId,
+              ),
+            );
+        final before = Uuid.v7();
+
+        final report = await applier.applyPage(
+          page(<Map<String, Object?>>[
+            anotherCave(before),
+            anArea('Hall'),
+          ], cursor: 'cursor-2'),
+          setId: setId,
+        );
+
+        expect(report.skipped[SilexgisSkipReason.uniqueCollision], 1);
+        expect(await holds(db.caves, before), isTrue);
+        final area = await (db.select(
+          db.caveAreas,
+        )..where((t) => t.uuid.equalsValue(areaId))).getSingle();
+        expect(area.title, 'Upper');
+        expect(await cursor(), 'cursor-2');
+      },
+    );
+
+    test('a place inside an area keeps the rest of the page', () async {
+      await applier.applyPage(
+        page(<Map<String, Object?>>[aCave(), anArea('Upper')]),
+        setId: setId,
+      );
+      await db
+          .into(db.cavePlaces)
+          .insert(
+            CavePlace(
+              uuid: Uuid.v7(),
+              title: 'Sala Mare',
+              caveUuid: caveId,
+              caveAreaUuid: areaId,
+              isEntrance: 0,
+              isMainEntrance: 0,
+            ),
+          );
+      final before = Uuid.v7();
+
+      final report = await applier.applyPage(
+        page(<Map<String, Object?>>[
+          anotherCave(before),
+          aPlace(parent: areaId.toString()),
+        ], cursor: 'cursor-2'),
+        setId: setId,
+      );
+
+      expect(report.skipped[SilexgisSkipReason.uniqueCollision], 1);
+      expect(await holds(db.caves, before), isTrue);
+      expect(await holds(db.cavePlaces, placeId), isFalse);
+      expect(await cursor(), 'cursor-2');
+    });
+
+    test('a cave inside a surface area keeps the rest of the page', () async {
+      final surfaceId = Uuid.v7();
+      await applier.applyPage(
+        page(<Map<String, Object?>>[
+          feature(
+            id: surfaceId.toString(),
+            kind: 'generic',
+            featureTypeCode: 'surface_area',
+            name: 'Karst plateau',
+          ),
+        ]),
+        setId: setId,
+      );
+      await db
+          .into(db.caves)
+          .insert(
+            CavesCompanion.insert(
+              uuid: Uuid.v7(),
+              title: 'Peștera Mică',
+              surfaceAreaUuid: Value(surfaceId),
+            ),
+          );
+      final before = Uuid.v7();
+
+      final report = await applier.applyPage(
+        page(<Map<String, Object?>>[
+          anotherCave(before),
+          aCave(parent: surfaceId.toString()),
+        ], cursor: 'cursor-2'),
+        setId: setId,
+      );
+
+      expect(report.skipped[SilexgisSkipReason.uniqueCollision], 1);
+      expect(await holds(db.caves, before), isTrue);
+      expect(await holds(db.caves, caveId), isFalse);
+      expect(await cursor(), 'cursor-2');
+    });
+
+    test('a page that cannot be written leaves nothing behind, its position '
+        'included', () async {
+      // Only a collision is the business of the row alone. Any other
+      // refusal means the page is not something this device can store as
+      // it is, so it is read again rather than stepped over.
+      await applier.applyPage(
+        page(<Map<String, Object?>>[aCave()]),
+        setId: setId,
+      );
+      await db.customStatement(
+        'CREATE TEMP TRIGGER refuse_place BEFORE INSERT ON cave_places '
+        "WHEN NEW.title = 'Refused' BEGIN SELECT RAISE(ABORT, 'refused'); "
+        'END',
+      );
+      final before = Uuid.v7();
+
+      await expectLater(
+        applier.applyPage(
+          page(<Map<String, Object?>>[
+            anotherCave(before),
+            feature(
+              id: Uuid.v7().toString(),
+              kind: 'generic',
+              featureTypeCode: 'cave_place',
+              name: 'Refused',
+              parentId: caveId.toString(),
+            ),
+          ], cursor: 'cursor-2'),
+          setId: setId,
+        ),
+        throwsA(anything),
+      );
+
+      expect(await holds(db.caves, before), isFalse);
+      expect(await cursor(), 'cursor-1');
+    });
+  });
 }

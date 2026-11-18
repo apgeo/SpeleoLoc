@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show Listenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
@@ -8,6 +9,7 @@ import 'package:speleoloc/providers/active_trip_reconciler_provider.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/state/app_notifiers.dart';
 import 'package:speleoloc/state/coordinate_format_notifier.dart';
 import 'package:speleoloc/state/model_viewer_settings_notifier.dart';
 import 'package:speleoloc/utils/clock.dart';
@@ -110,10 +112,6 @@ void main() {
     'sessionPrefsProvider': sessionPrefsProvider,
     'networkKindProbeProvider': networkKindProbeProvider,
     'locationServiceProvider': locationServiceProvider,
-    'debugModeProvider': debugModeProvider,
-    'homePageRefreshProvider': homePageRefreshProvider,
-    'activeTripIdProvider': activeTripIdProvider,
-    'tripPausedProvider': tripPausedProvider,
     'activeTripSyncReconcilerProvider': activeTripSyncReconcilerProvider,
     'liveDatabaseSwapProvider': liveDatabaseSwapProvider,
     'databaseFileRestoreProvider': databaseFileRestoreProvider,
@@ -138,6 +136,34 @@ void main() {
       }
     }
     expect(failures, isEmpty);
+  });
+
+  test('letting go of every provider leaves the app-wide notifiers alive', () {
+    // A provider that hands out an app-wide notifier as its own value
+    // disposes it with its container, and the next listener throws.
+    final reader = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(FakeClock(DateTime.utc(2026, 1, 2))),
+      ],
+    );
+    for (final provider in providers.values) {
+      try {
+        reader.read(provider);
+      } on Object catch (_) {
+        // Building is the other test's concern.
+      }
+    }
+    reader.dispose();
+
+    void listener() {}
+    for (final notifier in <Listenable>[
+      debugModeNotifier,
+      homePageRefreshNotifier,
+    ]) {
+      expect(() => notifier.addListener(listener), returnsNormally);
+      notifier.removeListener(listener);
+    }
   });
 
   test('the asynchronous providers resolve without an error', () async {

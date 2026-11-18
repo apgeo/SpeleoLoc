@@ -63,7 +63,7 @@ class _TripPointTimeDialogState extends State<TripPointTimeDialog> {
       firstDate: _firstDate,
       lastDate: _lastDate,
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       _value = DateTime(
         picked.year,
@@ -81,7 +81,7 @@ class _TripPointTimeDialogState extends State<TripPointTimeDialog> {
       context: context,
       initialTime: TimeOfDay.fromDateTime(_value),
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       // Seconds are dropped: the picker has no second field, and keeping the
       // original ones would silently reintroduce a value the user can't see.

@@ -32,6 +32,9 @@ class SilexgisCaverPicker extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: DropdownButtonFormField<String>(
+        // A fresh read of the choice rebuilds the field, so a pick that could
+        // not be saved does not stay on screen as if it had been.
+        key: ObjectKey(choice),
         initialValue: listed ? choice.caverId : null,
         isExpanded: true,
         decoration: InputDecoration(
@@ -64,6 +67,7 @@ class SilexgisCaverPicker extends ConsumerWidget {
           } on Exception catch (e) {
             SnackBarService.showError(e);
           }
+          if (!context.mounted) return;
           ref.invalidate(silexgisCaverChoiceProvider(userUuid));
         },
       ),

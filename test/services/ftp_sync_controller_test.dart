@@ -569,6 +569,22 @@ void main() {
     );
   });
 
+  test('a second start while the first still reads the profile joins the '
+      'first run instead of starting another', () async {
+    final h = await _buildHarness();
+    await h.caveRepo.addCave('Alpha');
+    final (controller, fake) = await makeController(h);
+
+    final first = controller.startDefault();
+    final second = controller.startDefault();
+    await Future.wait([first, second]);
+    await _waitForTerminal(controller);
+
+    expect(fake.connectCalls, 1);
+    expect(controller.progress.phase, FtpSyncPhase.completed);
+    expect(_zipsOnly(fake.store.keys), hasLength(1));
+  });
+
   test('uploads a fresh archive when the remote is empty', () async {
     final h = await _buildHarness();
     await h.caveRepo.addCave('Alpha');
@@ -1298,6 +1314,52 @@ void main() {
       expect(second.phase, FtpSyncPhase.completed, reason: second.errorMessage);
       expect(await seenArchives(h), contains(peerArchive));
     });
+
+    test('an archive whose files fail again waits a few runs, and the log '
+        'says why', () async {
+      final h = await _buildHarness();
+      final service = _ScriptedArchiveService(
+        h.db,
+        h.logger,
+        (_) async => _report(
+          filesFailed: 1,
+          warnings: ['asset extraction failed: file name too long'],
+        ),
+      );
+      final (controller, fake) = await makeController(
+        h,
+        archiveService: service,
+      );
+      fake.publish(peerArchive, [1, 2, 3]);
+
+      for (var run = 0; run < 2; run++) {
+        await controller.startDefault();
+        final failed = await _waitForTerminal(controller);
+        expect(failed.phase, FtpSyncPhase.failed, reason: 'run $run');
+      }
+      expect(service.imported, [peerArchive, peerArchive]);
+
+      for (
+        var run = 0;
+        run < FtpArchiveDeferrals.failedImportSkippedRuns;
+        run++
+      ) {
+        await controller.startDefault();
+        final held = await _waitForTerminal(controller);
+        expect(held.phase, FtpSyncPhase.completed, reason: 'run $run');
+        expect(held.warningMessage, contains(peerArchive));
+        expect(
+          logLines(held, FtpSyncLogLevel.warning),
+          contains(contains('could not be written')),
+        );
+      }
+      expect(service.imported, hasLength(2), reason: 'skipped meanwhile');
+      expect(await seenArchives(h), isNot(contains(peerArchive)));
+
+      await controller.startDefault();
+      await _waitForTerminal(controller);
+      expect(service.imported, hasLength(3), reason: 'tried again after');
+    });
   });
 
   group('unimportable archives', () {
@@ -1616,6 +1678,65 @@ void main() {
         );
       },
     );
+
+    Future<void> expectLeftAside(
+      _Harness h,
+      FtpSyncProgress end,
+      _ScriptedArchiveService service,
+    ) async {
+      expect(end.phase, FtpSyncPhase.completed, reason: end.errorMessage);
+      expect(end.pendingDeletions, isNull);
+      expect(end.warningMessage, contains(peerArchive));
+      expect(
+        logLines(end, FtpSyncLogLevel.warning),
+        contains(contains('not answered')),
+      );
+      expect(service.heldBack, [true], reason: 'nothing deleted');
+      expect(await seenArchives(h), isNot(contains(peerArchive)));
+    }
+
+    test('a question left on screen is taken as not now, and the run '
+        'finishes', () async {
+      final h = await _buildHarness();
+      final (controller, _, service) = await build(h);
+
+      unawaited(controller.startDefault());
+      await waitForQuestion(controller);
+      controller.leavePendingDeletionsUnanswered();
+
+      await expectLeftAside(h, await _waitForTerminal(controller), service);
+    });
+
+    test('a question pending when the app goes to the background is taken '
+        'as not now, and the run finishes', () async {
+      final h = await _buildHarness();
+      final (controller, _, service) = await build(h);
+
+      unawaited(controller.startDefault());
+      await waitForQuestion(controller);
+      controller.setAttended(false);
+
+      await expectLeftAside(h, await _waitForTerminal(controller), service);
+    });
+
+    test('while the app is in the background, no question is asked', () async {
+      final h = await _buildHarness();
+      final (controller, _, service) = await build(h);
+      controller.setAttended(false);
+
+      await controller.startDefault();
+      await expectLeftAside(h, await _waitForTerminal(controller), service);
+
+      // Back in front, the next sync asks again.
+      controller.setAttended(true);
+      unawaited(controller.startDefault());
+      await waitForQuestion(controller);
+      controller.applyPendingDeletions();
+      expect(
+        (await _waitForTerminal(controller)).phase,
+        FtpSyncPhase.completed,
+      );
+    });
   });
 
   group('SFTP host key', () {

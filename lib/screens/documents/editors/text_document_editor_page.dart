@@ -207,9 +207,7 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
           fileHash: savedFile.fileHash,
         );
         if (dupes.isNotEmpty && mounted) {
-          SnackBarService.showWarning(
-            'Similar file(s) already present (size+hash match).',
-          );
+          SnackBarService.showWarning(LocServ.inst.t('similar_files_present'));
         }
 
         final parentLink = await ref

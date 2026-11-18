@@ -250,6 +250,57 @@ void main() {
     expect(client.sent.where((r) => r.url.path.endsWith('/upload')), isEmpty);
   });
 
+  test('a run starts from nothing of the one before it', () async {
+    await profiles.save(profile);
+    await tokens.write('p-1', 'refresh-1');
+    final client = ScriptedClient(<ScriptedResponse>[
+      refreshed(),
+      capabilities(contractVersion: 99),
+      refreshed(),
+      capabilities(),
+      ScriptedResponse.json(
+        path: SilexgisContract.downloadPath(setId),
+        json: <String, Object?>{
+          'setRevision': 3,
+          'settings': const <String, Object?>{},
+          'features': <Object?>[
+            <String, Object?>{
+              'id': Uuid.v7().toString(),
+              'kind': 'cave',
+              'name': 'Invented',
+              'updatedAt': '2026-08-28T09:00:00.000Z',
+              'properties': const <String, Object?>{},
+              'parents': const <Object?>[],
+            },
+          ],
+          'tombstones': const <Object?>[],
+          'nextCursor': 'c1',
+          'hasMore': false,
+        },
+      ),
+      refreshed(),
+      capabilities(),
+      emptyPage(),
+    ]);
+    final controller = controllerFor(client);
+
+    await controller.syncDefault();
+    expect(controller.progress.code, SilexgisCodes.contractUnsupported);
+
+    await controller.syncDefault();
+    // The failure of the first run is not the second run's.
+    expect(controller.progress.phase, SilexgisSyncPhase.completed);
+    expect(controller.progress.action, isNull);
+    expect(controller.progress.code, isNull);
+    expect(controller.progress.rowsApplied, 1);
+
+    await controller.syncDefault();
+    // Nor are its counts: a run that changed nothing says so.
+    expect(controller.progress.phase, SilexgisSyncPhase.completed);
+    expect(controller.progress.rowsApplied, 0);
+    expect(controller.progress.download?.setRevision, 1);
+  });
+
   test('a whole run reports what it did', () async {
     await profiles.save(profile);
     await tokens.write('p-1', 'refresh-1');

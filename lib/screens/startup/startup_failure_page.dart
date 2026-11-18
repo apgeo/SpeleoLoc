@@ -40,6 +40,7 @@ class _StartupFailurePageState extends State<StartupFailurePage> {
     StartupFailureKind.databaseTooNew => 'startup_failed_database_too_new',
     StartupFailureKind.databaseUnreadable =>
       'startup_failed_database_unreadable',
+    StartupFailureKind.databaseError => 'startup_failed_database_error',
     StartupFailureKind.storage => 'startup_failed_storage',
     StartupFailureKind.unknown => 'startup_failed_unknown',
   });
@@ -157,10 +158,10 @@ class _StartupFailurePageState extends State<StartupFailurePage> {
               icon: const Icon(Icons.refresh),
               label: Text(LocServ.inst.t('startup_retry')),
             ),
-            // Starting over is offered only when the database itself does
-            // not open: a full disk or another failure would delete the
-            // caver's data and still not start, and data from a newer app
-            // opens as it is once the app is updated.
+            // Starting over is offered only when the database file is
+            // damaged: a full disk, a refused upgrade step or another failure
+            // would delete the caver's data and still not start, and data
+            // from a newer app opens as it is once the app is updated.
             if (_kind == StartupFailureKind.databaseUnreadable) ...[
               const SizedBox(height: 8),
               TextButton.icon(

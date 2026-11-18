@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -12,6 +13,20 @@ import 'package:speleoloc/services/raster_map_repository.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+
+/// Holds the add open until the test lets it through, as a slow database
+/// would, so the form can be closed while the write is under way.
+class _GatedRasterMaps extends RasterMapRepository {
+  _GatedRasterMaps(super.db, super.currentUser, super.logger);
+
+  final gate = Completer<void>();
+
+  @override
+  Future<void> addRasterMap(RasterMapsCompanion companion) async {
+    await gate.future;
+    await super.addRasterMap(companion);
+  }
+}
 
 /// Writes that always fail, as a locked or full database would.
 class _FailingRasterMaps extends RasterMapRepository {
@@ -37,13 +52,16 @@ void main() {
   late Uuid caveUuid;
   late List<String> pickQueue;
   bool failWrites = false;
+  bool gateWrites = false;
   _FailingRasterMaps? failing;
+  _GatedRasterMaps? gated;
 
   setUp(() async {
     docs = await Directory.systemTemp.createTemp('speleoloc_rm_docs_');
     source = await Directory.systemTemp.createTemp('speleoloc_rm_picks_');
     pickQueue = [];
     failWrites = false;
+    gateWrites = false;
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(
@@ -62,6 +80,12 @@ void main() {
         rasterMapRepositoryProvider.overrideWith(
           (ref) => failWrites
               ? failing = _FailingRasterMaps(
+                  db,
+                  ref.read(currentUserServiceProvider),
+                  ref.read(changeLoggerProvider),
+                )
+              : gateWrites
+              ? gated = _GatedRasterMaps(
                   db,
                   ref.read(currentUserServiceProvider),
                   ref.read(changeLoggerProvider),
@@ -199,6 +223,54 @@ void main() {
 
     expect(await result, isNull);
     expect(storedImages(), isEmpty, reason: 'nothing was saved');
+  });
+
+  testWidgets('leaving while the save is written keeps the stored picture', (
+    tester,
+  ) async {
+    gateWrites = true;
+    await openForm(tester);
+    await pick(tester, 'a.png');
+
+    saveAction(tester)();
+    await settle(tester);
+    // Back, or a jump through the app menu, while the write is under way.
+    navigator.currentState!.pop();
+    await settle(tester);
+    gated!.gate.complete();
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    final maps = await tester.runAsync(
+      () => container.read(rasterMapRepositoryProvider).getRasterMaps(caveUuid),
+    );
+    expect(maps, hasLength(1));
+    expect(storedImages(), hasLength(1), reason: 'the map keeps its picture');
+    expect(File('${docs.path}/${maps!.single.fileName}').existsSync(), isTrue);
+  });
+
+  testWidgets('Back is held while the save is written', (tester) async {
+    gateWrites = true;
+    await openForm(tester);
+    await pick(tester, 'a.png');
+
+    saveAction(tester)();
+    await settle(tester);
+    expect(
+      tester
+          .widget<PopScope>(
+            find.descendant(
+              of: find.byType(RasterMapForm),
+              matching: find.byWidgetPredicate((w) => w is PopScope),
+            ),
+          )
+          .canPop,
+      isFalse,
+    );
+
+    gated!.gate.complete();
+    await settle(tester);
+    expect(await result, isTrue);
   });
 
   testWidgets('a cancelled picker changes nothing', (tester) async {

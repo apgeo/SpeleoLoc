@@ -6,6 +6,7 @@ import 'package:speleoloc/app.dart';
 import 'package:speleoloc/app_bootstrap.dart';
 import 'package:speleoloc/providers/active_trip_reconciler_provider.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
+import 'package:speleoloc/providers/ftp_sync_attendance_provider.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/documents/document_format_registry.dart';
 import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
@@ -18,6 +19,7 @@ import 'package:speleoloc/services/sync/ftp/ftp_profile_seed.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_start_counter.dart';
 import 'package:speleoloc/utils/constants.dart';
+import 'package:speleoloc/utils/crash_reporting_options.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/navigator_key.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
@@ -31,12 +33,10 @@ const _sentryDsn = String.fromEnvironment('SENTRY_DSN');
 void main() async {
   const sentryDsn = _sentryDsn;
 
-  await SentryFlutter.init((options) {
-    options.dsn = sentryDsn;
-    // Only capture events in release builds to avoid noise during development.
-    options.environment = kReleaseMode ? 'production' : 'development';
-    options.tracesSampleRate = kReleaseMode ? 0.2 : 0.0;
-  }, appRunner: () => _runApp());
+  await SentryFlutter.init(
+    (options) => configureCrashReporting(options, dsn: sentryDsn),
+    appRunner: () => _runApp(),
+  );
 }
 
 Future<void> _runApp() async {
@@ -136,6 +136,7 @@ Future<void> _startServices(
 
   await container.read(caveTripServiceProvider).initActiveTrip();
   container.read(activeTripSyncReconcilerProvider);
+  container.read(ftpSyncAttendanceProvider);
 
   // Builds that bake in a shared sync endpoint install it here; a build
   // without one does nothing. Failure must not block startup — the user can

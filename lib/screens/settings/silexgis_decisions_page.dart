@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/screens/settings/silexgis_after_sync_hint.dart';
 import 'package:speleoloc/screens/settings/silexgis_decision_card.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decision.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decisions_service.dart';
@@ -55,9 +58,20 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
     });
   }
 
+  /// A run builds what it sends from the held entries and settles them with
+  /// its answers; a choice made in between would be undone by those answers,
+  /// or undo them.
+  bool get _runInProgress =>
+      ref.read(silexgisSyncControllerProvider).progress.isRunning;
+
   Future<void> _act(Future<String?> Function(SilexgisProfile) action) async {
     final profile = _profile;
     if (profile == null || _busy) return;
+    // A run may have started while a confirmation was open.
+    if (_runInProgress) {
+      SnackBarService.showInfo(LocServ.inst.t('silexgis_available_after_sync'));
+      return;
+    }
     setState(() => _busy = true);
     try {
       final message = await action(profile);
@@ -65,8 +79,12 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
     } on Exception catch (e) {
       SnackBarService.showError(e);
     } finally {
-      if (mounted) setState(() => _busy = false);
-      await _reload();
+      // The page may have closed while the choice was carried out; there is
+      // nothing left to show it on.
+      if (mounted) {
+        setState(() => _busy = false);
+        await _reload();
+      }
     }
   }
 
@@ -217,6 +235,17 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
 
   @override
   Widget build(BuildContext context) {
+    final running = ref
+        .watch(silexgisSyncControllerProvider)
+        .progress
+        .isRunning;
+    // What a run settled shows once it ends.
+    ref.listen<bool>(
+      silexgisSyncControllerProvider.select((c) => c.progress.isRunning),
+      (wasRunning, running) {
+        if (wasRunning == true && !running) unawaited(_reload());
+      },
+    );
     return Scaffold(
       key: appMenuScaffoldKey,
       endDrawer: buildAppMenuEndDrawer(),
@@ -231,10 +260,11 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
           : ListView(
               padding: const EdgeInsets.all(16),
               children: <Widget>[
+                if (running) const SilexgisAfterSyncHint(),
                 for (final decision in _decisions)
                   SilexgisDecisionCard(
                     decision: decision,
-                    enabled: !_busy,
+                    enabled: !_busy && !running,
                     onUseServer: () => _useServer(decision),
                     onKeepMine: () => _keepMine(decision),
                     onSendMine: () => _sendMine(decision),

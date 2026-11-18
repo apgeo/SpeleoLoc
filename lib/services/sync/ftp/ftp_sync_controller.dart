@@ -14,6 +14,7 @@ import 'package:speleoloc/services/sync/ftp/ftp_host_key_store.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_progress.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_transfer_progress_throttle.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport_factory.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
@@ -90,6 +91,9 @@ class FtpSyncController extends ChangeNotifier {
   CancelToken? _cancelToken;
   Completer<void>? _runCompleter;
 
+  /// The start in progress, from the call until the run is over.
+  Future<void>? _starting;
+
   /// Set while a pause is pending so the outer cancel handler routes to the
   /// `paused` terminal phase instead of `cancelled`.
   bool _pauseRequested = false;
@@ -139,11 +143,24 @@ class FtpSyncController extends ChangeNotifier {
   ///
   /// Safe to call when already running: the call is ignored and the existing
   /// run's completion future is returned.
-  Future<void> startDefault() async {
+  Future<void> startDefault() {
     if (isRunning) {
       _log.info('startDefault(): already running — ignoring');
-      return _runCompleter?.future;
+      return _runCompleter?.future ?? Future<void>.value();
     }
+    // The run only counts as running once the profile and password are read,
+    // so a second call in that window must join the first.
+    final starting = _starting;
+    if (starting != null) {
+      _log.info('startDefault(): already starting — ignoring');
+      return starting;
+    }
+    final started = _startDefault().whenComplete(() => _starting = null);
+    _starting = started;
+    return started;
+  }
+
+  Future<void> _startDefault() async {
     final profile = await _profileRepo.getDefaultProfile();
     if (profile == null) {
       _fail('no_default_profile');
@@ -205,6 +222,32 @@ class FtpSyncController extends ChangeNotifier {
     _answerDeletions(apply: false);
   }
 
+  /// Takes [FtpSyncProgress.pendingDeletions] as "not now" when nobody
+  /// answered it — the page asking was left. Nothing is deleted: the
+  /// archive is left aside, as [skipPendingDeletions] does, and the run
+  /// finishes rather than holding off restores and later syncs while it
+  /// waits for someone who has moved on.
+  void leavePendingDeletionsUnanswered() {
+    final answer = _deletionAnswer;
+    if (answer == null || answer.isCompleted) return;
+    _appendLog(
+      FtpSyncLogLevel.warning,
+      'The question about deletions was not answered: taken as not now.',
+    );
+    _answerDeletions(apply: false);
+  }
+
+  bool _attended = true;
+
+  /// Whether the app is in front of someone. While it is not — sent to the
+  /// background, the screen off — a question about deletions is not asked,
+  /// and one already asked is taken as "not now"
+  /// ([leavePendingDeletionsUnanswered]).
+  void setAttended(bool attended) {
+    _attended = attended;
+    if (!attended) leavePendingDeletionsUnanswered();
+  }
+
   void _answerDeletions({required bool apply}) {
     final answer = _deletionAnswer;
     if (answer != null && !answer.isCompleted) answer.complete(apply);
@@ -218,6 +261,15 @@ class FtpSyncController extends ChangeNotifier {
     SyncImportReport preview,
     CancelToken token,
   ) async {
+    if (!_attended) {
+      _appendLog(
+        FtpSyncLogLevel.warning,
+        'Importing $archiveName would delete ${preview.deletesApplied} '
+        'record(s) on this device. The question was not answered, as the '
+        'app is in the background: taken as not now.',
+      );
+      return false;
+    }
     final answer = Completer<bool>();
     _deletionAnswer = answer;
     _appendLog(
@@ -637,12 +689,14 @@ class FtpSyncController extends ChangeNotifier {
           attempt++;
           downloadError = null;
           try {
+            final shown = FtpTransferProgressThrottle();
             await transport.downloadFile(
               entry.name,
               File(localPath),
               onProgress: (bytes, total) {
                 if (!isRunning) return;
                 final sample = _recordSample(bytes, total);
+                if (!shown.admit(bytes, total)) return;
                 _emit(
                   (s) => s.copyWith(
                     bytesTransferred: bytes,
@@ -827,24 +881,36 @@ class FtpSyncController extends ChangeNotifier {
             _appendLog(
               FtpSyncLogLevel.warning,
               '${report.decisionsPending} record(s) from other devices wait '
-              'for a decision: Man. sync → Archive sync → Needs a decision',
+              'for a decision: Manual sync → Archive sync → Needs a decision',
             );
           }
           importWarnings += report.warnings.length;
           _logImportWarnings(entry.name, report.warnings);
           if (report.filesFailed > 0) {
             // The rows are in, but the files they point to are not. Left
-            // unseen, so the next run imports it again; files already
+            // unseen, so a later run imports it again; files already
             // written are not extracted twice.
             importErrors++;
             final reason =
                 '${report.filesFailed} file(s) could not be written on '
                 'this device';
             firstImportError ??= '${entry.name}: $reason';
+            final waits = deferrals.markFilesFailed(
+              entry.name,
+              entry.size,
+              appVersion: appVersion,
+              detail: reason,
+            );
             _appendLog(
               FtpSyncLogLevel.error,
-              'Imported ${entry.name} without its files: $reason. It will '
-              'be imported again on the next sync.',
+              waits
+                  ? 'Imported ${entry.name} without its files again: '
+                        '$reason. It is not downloaded again for the next '
+                        '${FtpArchiveDeferrals.failedImportSkippedRuns} '
+                        'sync(s), unless it changes on the server or the app '
+                        'is updated.'
+                  : 'Imported ${entry.name} without its files: $reason. It '
+                        'will be imported again on the next sync.',
             );
             _emit(
               (s) => s.copyWith(archivesProcessed: i + 1, stepProgress: 1.0),
@@ -1099,12 +1165,14 @@ class FtpSyncController extends ChangeNotifier {
       }
 
       final partName = '$archiveName$_partSuffix';
+      final shown = FtpTransferProgressThrottle();
       await transport.uploadFile(
         archiveFile,
         partName,
         onProgress: (bytes, total) {
           if (!isRunning) return;
           final sample = _recordSample(bytes, total);
+          if (!shown.admit(bytes, total)) return;
           _emit(
             (s) => s.copyWith(
               bytesTransferred: bytes,

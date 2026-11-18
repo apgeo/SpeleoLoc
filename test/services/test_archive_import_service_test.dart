@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:speleoloc/services/test_archive_import_service.dart';
 
 void main() {
@@ -28,6 +29,36 @@ void main() {
       TestArchiveImportService.fetchArchiveBytes('   '),
       throwsA(isA<Exception>()),
     );
+  });
+
+  test('a failed download names neither in the log nor in the error the '
+      'address it came from', () async {
+    // The address can carry an access token; logs and error texts are
+    // shown and shared.
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) {
+      request.response
+        ..statusCode = HttpStatus.notFound
+        ..close();
+    });
+    const secret = 'invented-token-7f3a';
+    final url = 'http://127.0.0.1:${server.port}/$secret/archive.zip';
+    final logged = <String>[];
+    final records = Logger.root.onRecord.listen((r) => logged.add(r.message));
+    addTearDown(records.cancel);
+
+    Object? error;
+    try {
+      await TestArchiveImportService.fetchArchiveBytes(url);
+    } on Exception catch (e) {
+      error = e;
+    }
+
+    expect(error, isNotNull);
+    expect('$error', contains('404'));
+    expect('$error', isNot(contains(secret)));
+    expect(logged, isNot(contains(contains(secret))));
   });
 
   test('isRemoteUrl distinguishes URLs from local paths', () {

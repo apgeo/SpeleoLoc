@@ -50,7 +50,7 @@ class DatabaseFileRestore {
 
     await _swap.replaceWith(
       picked,
-      afterOpen: (db) async {
+      beforeInstall: (db) async {
         DatabaseRestoreHelper.logMigrationIfAny(
           source: 'external-database-restore',
         );

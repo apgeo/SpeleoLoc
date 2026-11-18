@@ -108,6 +108,7 @@ class SyncTombstoneApplier {
     }
     if (plan is! _Cascade) {
       _state.skipped++;
+      _state.deletionsKeptBack.add(uuid);
       return;
     }
     for (final (childTable, child, column) in plan.detach) {

@@ -121,8 +121,10 @@ când butoanele nu încap toate.
 O tură încă deschisă pe alt telefon — înregistrarea unui coechipier
 primită prin SilexGIS — afișează în cardul de rezumat *„Deschisă — nu
 se înregistrează pe acest telefon”* și niciunul dintre aceste trei
-butoane. O tură lăsată deschisă pe care a înregistrat-o acest telefon,
-sau una care nu numește niciun telefon, afișează același rând, dar oferă
+butoane, chiar dacă o astfel de tură nu numește niciun telefon. O tură
+lăsată deschisă pe care a înregistrat-o acest telefon, sau una care nu
+numește niciun telefon și nu a venit prin SilexGIS, afișează același
+rând, dar oferă
 **Oprește**, ca să poată fi închisă; oprirea întreabă întâi și nu
 atinge tura pe care o înregistrează acest telefon. **Repornește**
 nu este oferit cât timp tura este încă deschisă.
@@ -275,7 +277,9 @@ din cardul rezumat, deschide o pagină cu două câmpuri:
   tură: scopul, vremea, echipamentul, ce s-a găsit.
 
 Apăsați **Salvează** ca să le păstrați (*„Detaliile turei au fost
-salvate”*). Amândouă ajung la echipă împreună cu tura. Nu sunt scrise în
+salvate”*). Dacă părăsiți pagina cu modificări nesalvate, aplicația
+întreabă întâi (*„Renunți la modificări și ieși fără salvare?”*).
+Amândouă ajung la echipă împreună cu tura. Nu sunt scrise în
 jurnalul turei, așa că nu ajung singure într-un raport exportat —
 copiați-le în jurnal sau în șablonul de raport dacă le vreți acolo.
 
@@ -375,7 +379,10 @@ Punctele sunt apoi adăugate, cu o linie de progres, iar ecranul se
 închide cu un rezumat ca *„7 punct(e) adăugate · 2 deja înregistrate ·
 7 poză(e) salvate”*. O poză al cărei loc este deja înregistrat exact în
 acel moment nu adaugă un al doilea punct, dar este totuși legată de cel
-existent. Cât timp se adaugă punctele, ecranul nu poate fi părăsit.
+existent. Cât timp se adaugă punctele, ecranul nu poate fi părăsit. Dacă
+adăugarea se oprește la jumătate, ecranul se închide oricum, cu un mesaj
+care spune asta: unele puncte sau poze pot fi deja pe tură, așa că
+verificați-o înainte să adăugați din nou aceleași poze.
 
 ## Urmărirea unei ture în desfășurare de oriunde
 

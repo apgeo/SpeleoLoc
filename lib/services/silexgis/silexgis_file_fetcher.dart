@@ -60,9 +60,20 @@ class SilexgisFileFetcher {
   /// The absolute address of [url]. A base address may carry a path prefix of
   /// its own — an installation behind a reverse proxy — and the two are
   /// joined rather than the address replacing it.
+  ///
+  /// An absolute address is followed only on the installation's own host: the
+  /// signed token in it is the whole credential for the file, and a server
+  /// that names another host would have it handed over.
   Uri resolve(String url) {
     final parsed = Uri.parse(url);
-    if (parsed.hasScheme) return parsed;
+    if (parsed.hasScheme) {
+      if (parsed.host != _baseUri.host) {
+        throw const SilexgisTransportException(
+          'The server named a file on another host',
+        );
+      }
+      return parsed;
+    }
     final prefix = _baseUri.path.endsWith('/')
         ? _baseUri.path.substring(0, _baseUri.path.length - 1)
         : _baseUri.path;

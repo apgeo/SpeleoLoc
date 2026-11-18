@@ -8,6 +8,13 @@ enum FtpDeferralReason {
 
   /// Its import failed: retried once this app changes or a few runs pass.
   importFailed,
+
+  /// Imported, but some of its files could not be written: retried on the
+  /// next run, and like [importFailed] once that fails the same way. Kept
+  /// apart from [importFailed] so a whole import failing earlier does not
+  /// count as the files failing before. An older app does not know it and
+  /// drops the entry, which only costs a download.
+  filesFailed,
 }
 
 /// What is remembered about one archive that is not downloaded again.
@@ -112,7 +119,7 @@ class FtpArchiveDeferrals {
     return switch (d.reason) {
       FtpDeferralReason.unreadable => d,
       FtpDeferralReason.tooNew => d.appVersion == appVersion ? d : null,
-      FtpDeferralReason.importFailed =>
+      FtpDeferralReason.importFailed || FtpDeferralReason.filesFailed =>
         d.appVersion == appVersion && d.runsLeft > 0 ? d : null,
     };
   }
@@ -160,6 +167,34 @@ class FtpArchiveDeferrals {
     runsLeft: failedImportSkippedRuns,
     detail: detail,
   );
+
+  /// Records that [name] was imported but some of its files could not be
+  /// written, and returns whether it now waits [failedImportSkippedRuns]
+  /// runs like a failed import. The first time it does not: a full disk is
+  /// freed and the next run should bring the files. Failing again the same
+  /// way points to a cause another run does not change — a file name too
+  /// long for this phone, a file where a folder must go — and downloading
+  /// the whole archive again on every run would not help.
+  bool markFilesFailed(
+    String name,
+    int size, {
+    required String appVersion,
+    required String detail,
+  }) {
+    final before = _entries[name];
+    final again =
+        before != null &&
+        before.size == size &&
+        before.reason == FtpDeferralReason.filesFailed;
+    _entries[name] = FtpArchiveDeferral(
+      size: size,
+      reason: FtpDeferralReason.filesFailed,
+      appVersion: appVersion,
+      runsLeft: again ? failedImportSkippedRuns : 0,
+      detail: detail,
+    );
+    return again;
+  }
 
   void clear(String name) => _entries.remove(name);
 

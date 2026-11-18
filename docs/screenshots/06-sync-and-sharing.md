@@ -18,11 +18,11 @@ Manual archive exchange, the change history, and FTP/SFTP sync from profile to f
 
 *The Archive sync tab: export settings, conflict resolution and the import action.*
 
-The Archive sync tab of the Man. sync dashboard, where a device-to-device sync archive is produced or read back in. Under Export Settings the Include documentation files and Include raster map images switches decide what goes into the zip, and Export sync archive writes it out. Conflict resolution selects between Automatic (last writer wins), which silently overwrites older entries using the updated_at timestamp, and Manual (review each conflict), which prompts per differing row; Import sync archive then merges a received archive using that rule.
+The Archive sync tab of the Manual sync dashboard, where a device-to-device sync archive is produced or read back in. Under Export Settings the Include documentation files and Include raster map images switches decide what goes into the zip, and Export sync archive writes it out. Conflict resolution selects between Automatic (last writer wins), which silently overwrites older entries using the updated_at timestamp, and Manual (review each conflict), which prompts per differing row; Import sync archive then merges a received archive using that rule.
 
 <details><summary>On-screen wording (Romanian → English)</summary>
 
-- Sinc. man. — Man. sync (app bar title)
+- Sincronizare manuală — Manual sync (app bar title)
 - Arhivă sincronizare — Archive sync (selected tab)
 - Istoric modificări — Change log (tab)
 - Setări export — Export Settings (section heading)
@@ -35,7 +35,7 @@ The Archive sync tab of the Man. sync dashboard, where a device-to-device sync a
 - Manual (revizuiește fiecare conflict) — Manual (review each conflict) (radio)
 - Cere confirmare pentru fiecare rând ale cărui câmpuri diferă de cel local. — Prompt for each row whose fields differ from the local copy. (radio subtitle)
 - Importă arhivă de sincronizare — Import sync archive (button)
-- Intro paragraph (sync_description) explaining last-writer-wins on updated_at
+- Intro paragraph (sync_description) explaining that the newer edit wins unless manual review is chosen, and that deletions and name clashes wait for a decision
 
 </details>
 
@@ -51,11 +51,11 @@ The Archive sync tab of the Man. sync dashboard, where a device-to-device sync a
 
 *The Change log tab listing recent record changes with author and timestamp.*
 
-The Change log tab of the Man. sync dashboard, a read-only audit trail of every record change recorded on this device. Each row names the operation — Added with a green plus icon, Edited with a blue pencil — followed by the affected table and record, then the timestamp and the author after by. Rows marked Edited carry an expand chevron that opens the changed fields with their old and new values.
+The Change log tab of the Manual sync dashboard, a read-only audit trail of every record change recorded on this device. Each row names the operation — Added with a green plus icon, Edited with a blue pencil — followed by the affected table and record, then the timestamp and the author after by. Rows marked Edited carry an expand chevron that opens the changed fields with their old and new values.
 
 <details><summary>On-screen wording (Romanian → English)</summary>
 
-- Sinc. man. — Man. sync (app bar title)
+- Sincronizare manuală — Manual sync (app bar title)
 - Istoric modificări — Change log (selected tab)
 - Arhivă sincronizare — Archive sync (tab)
 - Adăugat — Added (row label, green plus icon)

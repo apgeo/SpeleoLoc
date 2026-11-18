@@ -292,14 +292,55 @@ class CavePlaceRepository implements ICavePlaceRepository {
   @override
   Future<CavePlace?> findCavePlaceByTitle(Uuid caveUuid, String title) async {
     try {
-      return await (_database.select(_database.cavePlaces)..where(
-            (cp) => cp.caveUuid.equalsValue(caveUuid) & cp.title.equals(title),
-          ))
-          .getSingleOrNull();
+      // A title is unique per cave area, so places in different areas of
+      // one cave may share it.
+      final rows =
+          await (_database.select(_database.cavePlaces)
+                ..where(
+                  (cp) =>
+                      cp.caveUuid.equalsValue(caveUuid) &
+                      cp.title.equals(title),
+                )
+                ..orderBy([(cp) => OrderingTerm.asc(cp.uuid)])
+                ..limit(1))
+              .get();
+      return rows.firstOrNull;
     } catch (e, st) {
       _log.severe('Failed to find cave place by title', e, st);
       throw DbException(
         'Failed to find cave place by title',
+        cause: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  @override
+  Future<CavePlace?> findTitleHolder(
+    Uuid caveUuid,
+    String title, {
+    Uuid? caveAreaUuid,
+    Uuid? excludeUuid,
+  }) async {
+    try {
+      return await (_database.select(_database.cavePlaces)
+            ..where((cp) {
+              var match =
+                  cp.caveUuid.equalsValue(caveUuid) & cp.title.equals(title);
+              match &= caveAreaUuid == null
+                  ? cp.caveAreaUuid.isNull()
+                  : cp.caveAreaUuid.equalsValue(caveAreaUuid);
+              if (excludeUuid != null) {
+                match &= cp.uuid.equalsValue(excludeUuid).not();
+              }
+              return match;
+            })
+            ..limit(1))
+          .getSingleOrNull();
+    } catch (e, st) {
+      _log.severe('Failed to look up a cave place title', e, st);
+      throw DbException(
+        'Failed to look up a cave place title',
         cause: e,
         stackTrace: st,
       );

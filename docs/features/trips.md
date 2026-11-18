@@ -119,9 +119,10 @@ not all fit.
 
 A trip still open on another phone — a teammate's recording received
 through SilexGIS — shows *"Open — not recording on this phone"* in its
-summary card and none of these three buttons. A trip left open that this
-phone recorded, or one that names no recording phone at all, shows the
-same line but offers **Stop trip**, so it can be closed; stopping it asks
+summary card and none of these three buttons, even though such a trip
+names no recording phone. A trip left open that this phone recorded, or
+one that names no recording phone and did not come through SilexGIS,
+shows the same line but offers **Stop trip**, so it can be closed; stopping it asks
 first and leaves the trip this phone is recording untouched. **Restart
 trip** is not offered while a trip is still open.
 
@@ -255,7 +256,9 @@ the summary card, opens a page with two fields:
 - **Details** — free text for anything else worth keeping about the
   trip: its aim, the weather, the equipment, what was found.
 
-Press **Save** to keep them (*"Trip details saved"*). Both travel to the
+Press **Save** to keep them (*"Trip details saved"*). Leaving the page
+with changes not saved asks first (*"Discard changes and leave without
+saving?"*). Both travel to the
 team with the trip. They are not written into the trip log, so they do
 not reach an exported report on their own — copy them into the log or
 the report template if you want them there.
@@ -350,7 +353,10 @@ The points are then added, with a progress line, and the screen closes
 with a summary such as *"7 point(s) added · 2 already recorded · 7
 picture(s) stored"*. A picture whose place is already recorded at that
 exact moment adds no second point, but is still bound to the existing
-one. While points are being added the screen cannot be left.
+one. While points are being added the screen cannot be left. If adding
+stops part way, the screen closes all the same with a message saying so:
+some points or pictures may already be on the trip, so check it before
+adding the same pictures again.
 
 ## Following a running trip from anywhere
 

@@ -21,6 +21,10 @@ import 'package:speleoloc/data/source/database/migrations/schema_migration.dart'
 /// Drift calls this for a file stamped above [to] as well; such a file comes
 /// from a newer app and is refused with [DatabaseTooNewException] before
 /// anything is written, so drift does not stamp it down.
+///
+/// Drift does not call it for a file already stamped [to]; the app calls it
+/// then too, for the one such file that still needs steps, and nothing is
+/// written for any other.
 Future<void> upgradeSchema(
   AppDatabase db,
   Migrator migrator, {
@@ -30,13 +34,32 @@ Future<void> upgradeSchema(
   if (from > to) {
     throw DatabaseTooNewException(fileVersion: from, supportedVersion: to);
   }
+  final start = await _versionToUpgradeFrom(db, from);
+  if (start == to) return;
   await db.customStatement('PRAGMA foreign_keys = OFF');
   await db.transaction(() async {
     for (final m in schemaMigrations) {
-      if (m.shouldApply(from)) {
+      if (m.shouldApply(start)) {
         await m.apply(db, migrator);
       }
     }
     await db.customStatement('PRAGMA user_version = $to');
   });
+}
+
+/// Development builds stamped 37 for a few hours before the steps from 35 to
+/// 38 were folded into the one step to 37, so a file can carry 37 without
+/// the table of archive rows held for a decision, which only the last of
+/// those steps made, and without other parts of the folded step. Such a file
+/// is upgraded as one at 36: the folded step does nothing a second time, so
+/// running it again completes the file.
+Future<int> _versionToUpgradeFrom(AppDatabase db, int stamped) async {
+  if (stamped != 37) return stamped;
+  final heldRows = await db
+      .customSelect(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+        "AND name = 'archive_held_row'",
+      )
+      .get();
+  return heldRows.isEmpty ? 36 : stamped;
 }

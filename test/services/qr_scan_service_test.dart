@@ -33,6 +33,13 @@ void main() {
       expect(r.hadDeepLinkPrefix, true);
     });
 
+    test('the deep-link scheme is matched in any case', () {
+      // QR alphanumeric mode, the densest, has upper-case letters only.
+      final r = service.process('SP://CAVE-1');
+      expect(r.qcri, 'CAVE-1');
+      expect(r.hadDeepLinkPrefix, true);
+    });
+
     test('non-deep-link payload reports hadDeepLinkPrefix=false', () {
       final r = service.process('plain-value');
       expect(r.hadDeepLinkPrefix, false);
@@ -50,6 +57,13 @@ void main() {
     test('= delimiter wins over / when it appears later', () {
       final r = service.process('https://example.com/x/y?q=p-99');
       expect(r.qcri, 'p-99');
+      expect(r.hadUrlStrip, true);
+    });
+
+    test('the URL scheme is matched in any case', () {
+      // QR alphanumeric mode, the densest, has upper-case letters only.
+      final r = service.process('HTTPS://EXAMPLE.COM/CAVE/P-42');
+      expect(r.qcri, 'P-42');
       expect(r.hadUrlStrip, true);
     });
 

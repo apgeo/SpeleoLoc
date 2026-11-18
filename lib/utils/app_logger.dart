@@ -62,14 +62,14 @@ class AppLogger {
       // the app embed user content (cave/place names, file paths), which must
       // not be uploaded to a third party without consent (finding 6.5). We
       // report the structured error object when present, or a content-free
-      // placeholder otherwise, and group events by their source (logger +
-      // level) rather than by message text.
+      // placeholder otherwise; see [sentryFingerprintOf] for the grouping.
       if (record.level >= Level.WARNING && !kDebugMode) {
         Sentry.captureException(
           record.error ?? _LoggedWarning(record.loggerName, record.level.name),
           stackTrace: record.stackTrace,
           withScope: (scope) {
-            scope.fingerprint = [record.loggerName, record.level.name];
+            final fingerprint = sentryFingerprintOf(record);
+            if (fingerprint != null) scope.fingerprint = fingerprint;
           },
         );
       }
@@ -82,6 +82,16 @@ class AppLogger {
           : Level.INFO;
     });
   }
+
+  /// How the crash reporter groups the event for [record]. One with no error
+  /// object is sent as a content-free placeholder, so it is grouped by where
+  /// it was logged rather than by message text. A real error keeps the
+  /// reporter's own grouping by exception and stack: grouped by logger and
+  /// level, every distinct failure one class reports would fold into a
+  /// single issue.
+  @visibleForTesting
+  static List<String>? sentryFingerprintOf(LogRecord record) =>
+      record.error == null ? [record.loggerName, record.level.name] : null;
 
   /// Obtain a tagged [Logger]. Prefer [AppLoggerX.log] on objects when
   /// appropriate.

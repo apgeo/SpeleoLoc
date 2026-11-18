@@ -136,7 +136,7 @@ class _CSVImportPageState extends State<CSVImportPage>
         type: FileType.custom,
         allowedExtensions: ['csv', 'txt'],
       );
-      if (result == null || result.files.isEmpty) return;
+      if (result == null || result.files.isEmpty || !mounted) return;
 
       final path = result.files.single.path;
       if (path == null) return;
@@ -148,6 +148,7 @@ class _CSVImportPageState extends State<CSVImportPage>
 
       final file = File(path);
       final content = await file.readAsString(encoding: utf8);
+      if (!mounted) return;
       final csvData = parseCsvText(content);
 
       if (csvData.isEmpty) {
@@ -168,6 +169,7 @@ class _CSVImportPageState extends State<CSVImportPage>
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
         _errorMessage = '${LocServ.inst.t('error')}: $e';

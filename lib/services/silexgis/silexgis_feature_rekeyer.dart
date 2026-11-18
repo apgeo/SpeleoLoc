@@ -111,11 +111,17 @@ class SilexgisFeatureRekeyer {
 
   /// Gives [uuid] of [table] and its subtree new identifiers. Returns the old
   /// identifier of each row with its new one; empty when the row is gone.
+  ///
+  /// The renaming, the bookkeeping that follows it and [alongside], given
+  /// the same map, happen together or not at all: a device stopped in
+  /// between would hold rows under new identifiers with nothing recording
+  /// why.
   Future<Map<Uuid, Uuid>> rekey(
     String profileUuid,
     String table,
-    Uuid uuid,
-  ) async {
+    Uuid uuid, {
+    Future<void> Function(Map<Uuid, Uuid> renamed)? alongside,
+  }) async {
     final rows = await subtree(table, uuid);
     if (rows.isEmpty) return const <Uuid, Uuid>{};
     final renamed = <Uuid, Uuid>{for (final row in rows) row.uuid: Uuid.v7()};
@@ -162,12 +168,13 @@ class SilexgisFeatureRekeyer {
         );
         await _logger.logInsert(row.table, fresh);
       }
-    });
 
-    final old = renamed.keys.toList(growable: false);
-    await _localState.forgetRevisions(profileUuid, old);
-    await _heldRows.clear(profileUuid, SyncUploadSection.rows, old);
-    await _serverLinks.forgetTargets(profileUuid, old);
+      final old = renamed.keys.toList(growable: false);
+      await _localState.forgetRevisions(profileUuid, old);
+      await _heldRows.clear(profileUuid, SyncUploadSection.rows, old);
+      await _serverLinks.forgetTargets(profileUuid, old);
+      await alongside?.call(renamed);
+    });
     return renamed;
   }
 

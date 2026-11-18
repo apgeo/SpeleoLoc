@@ -153,7 +153,7 @@ class SilexgisAuthService implements SilexgisTokenSource {
     // password must still be kept, or its predecessor is the stored one and
     // already spent.
     _generation++;
-    await _adopt(tokens);
+    await _adopt(tokens, replacesStored: true);
     return tokens;
   }
 
@@ -181,16 +181,17 @@ class SilexgisAuthService implements SilexgisTokenSource {
   /// their password again — which is never a reason to discard or re-download
   /// anything, because the local database is the source of truth regardless.
   ///
-  /// The store is read every time, because the sign-in can end elsewhere —
-  /// the profile forgotten, moved to another server, or dropped with a
-  /// replaced database — and a client still holding an access token would
-  /// otherwise carry on as if nothing had happened.
+  /// The store is read every time, so a sign-in made or refreshed elsewhere
+  /// is picked up. One ended elsewhere — the profile forgotten, moved to
+  /// another server, or dropped with a replaced database — retires this
+  /// service, which lets go of what it holds.
+  ///
+  /// An empty read keeps what is held: the keystore reports a failed read as
+  /// nothing, and this sign-in is shared, so letting go here would end it for
+  /// a run that is using it at the moment.
   Future<bool> restore() async {
     final stored = await _store.read(_profileUuid);
-    if (stored == null || stored.isEmpty) {
-      _tokens = null;
-      return false;
-    }
+    if (stored == null || stored.isEmpty) return _tokens != null;
     final tokens = _tokens;
     if (tokens != null && tokens.refreshToken == stored) return true;
     return refresh();
@@ -240,10 +241,8 @@ class SilexgisAuthService implements SilexgisTokenSource {
   Future<bool> _doRefresh() async {
     if (_retired) return false;
     final stored = await _store.read(_profileUuid);
-    if (stored == null || stored.isEmpty) {
-      _tokens = null;
-      return false;
-    }
+    // Nothing to present; what is held stays, as in [restore].
+    if (stored == null || stored.isEmpty) return false;
     return _redeem(stored);
   }
 
@@ -335,11 +334,21 @@ class SilexgisAuthService implements SilexgisTokenSource {
   /// response after reading the access token out of it leaves the client
   /// holding a token that has already been redeemed. Held here only once
   /// stored, so the store is never behind what this client uses.
-  Future<void> _adopt(SilexgisTokens tokens) async {
+  ///
+  /// A new sign-in that was granted no refresh token ([replacesStored]) clears
+  /// the store: what it holds belongs to an earlier sign-in, and the next run
+  /// would redeem it as if it were this one's. A refresh that returns none
+  /// keeps the stored token, which then still belongs to the same sign-in.
+  Future<void> _adopt(
+    SilexgisTokens tokens, {
+    bool replacesStored = false,
+  }) async {
     if (_retired) return;
     final refreshToken = tokens.refreshToken;
     if (refreshToken != null) {
       await _store.write(_profileUuid, refreshToken);
+    } else if (replacesStored) {
+      await _store.delete(_profileUuid);
     }
     _tokens = tokens;
   }

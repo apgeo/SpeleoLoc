@@ -99,4 +99,21 @@ void main() {
     expect(result.failures.keys, ['assets/a.bin']);
     expect(File(out).existsSync(), isFalse);
   });
+
+  test('a damaged entry over an existing file leaves no half-written file '
+      'either', () async {
+    final archive = Archive()
+      ..addFile(ArchiveFile('assets/a.bin', 1 << 20, pattern(1 << 20)));
+    final bytes = Uint8List.fromList(ZipEncoder().encode(archive)!);
+    bytes.fillRange(80, 4000, 0xff);
+    final zip = p.join(dir.path, 'damaged.zip');
+    await File(zip).writeAsBytes(bytes);
+    final out = p.join(dir.path, 'a.bin');
+    await File(out).writeAsString('an older invented copy');
+
+    final result = await extractZipEntriesTo(zip, {'assets/a.bin': out});
+
+    expect(result.failures.keys, ['assets/a.bin']);
+    expect(File(out).existsSync(), isFalse);
+  });
 }

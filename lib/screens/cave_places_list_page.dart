@@ -14,6 +14,7 @@ import 'package:speleoloc/screens/geofeature_documents_page.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/constants.dart';
+import 'package:speleoloc/screens/cave_trip/cave_trip_history_list.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
 import 'package:speleoloc/services/documents_controller.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -33,6 +34,7 @@ import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/text_prompt_dialog.dart';
 import 'package:speleoloc/utils/build_config.dart';
 
 class CavePlacesListPage extends ConsumerStatefulWidget {
@@ -304,12 +306,23 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
     }
   }
 
+  /// The trips the trips page shows for this cave: those its list holds,
+  /// and the one recording here. Counting ended trips only left the button
+  /// hidden while a cave's first trip was still open.
   Future<void> _loadTripCount() async {
     final trips = await ref
         .read(caveTripRepositoryProvider)
         .getCaveTrips(widget.caveUuid);
-    final ended = trips.where((t) => t.tripEndedAt != null).length;
-    if (mounted) setState(() => _pastTripsCount = ended);
+    final received = await ref
+        .read(silexgisTripOriginServiceProvider)
+        .received();
+    final active = _tripService.activeTripIdNotifier.value;
+    final shown = <Uuid>{
+      for (final trip in CaveTripHistoryList.listed(trips, received)) trip.uuid,
+      for (final trip in trips)
+        if (trip.uuid == active && trip.tripEndedAt == null) trip.uuid,
+    };
+    if (mounted) setState(() => _pastTripsCount = shown.length);
   }
 
   Future<void> _startTrip() async {
@@ -322,34 +335,15 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
       defaultTitle,
       existingTitles,
     );
-    final controller = TextEditingController(text: suggestedTitle);
     if (!mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('trip_name_dialog_title')),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: LocServ.inst.t('trip_title_hint'),
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(LocServ.inst.t('ok')),
-          ),
-        ],
-      ),
+    final enteredTitle = await showTextPromptDialog(
+      context,
+      title: LocServ.inst.t('trip_name_dialog_title'),
+      label: LocServ.inst.t('trip_title_hint'),
+      confirmLabel: LocServ.inst.t('ok'),
+      initialText: suggestedTitle,
     );
-    final enteredTitle = controller.text.trim();
-    controller.dispose();
-    if (confirmed == true && mounted) {
+    if (enteredTitle != null && mounted) {
       try {
         await ref
             .read(caveTripServiceProvider)

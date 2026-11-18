@@ -78,6 +78,22 @@ void main() {
     expect(await service.linkDocument(doc), TripRecordOutcome.recorded);
   });
 
+  test('a document linked a second time stays linked once', () async {
+    final trip = await service.startTrip(caveUuid, 'Trip');
+    final doc = await document();
+    expect(await service.linkDocument(doc), TripRecordOutcome.recorded);
+    final logged = await db.select(db.changeLog).get();
+
+    expect(await service.linkDocument(doc), TripRecordOutcome.recorded);
+
+    final links = await (db.select(
+      db.documentationFilesToCaveTrips,
+    )..where((l) => l.caveTripUuid.equalsValue(trip))).get();
+    expect(links, hasLength(1));
+    // Nothing new happened, so nothing new goes out with the next sync.
+    expect(await db.select(db.changeLog).get(), hasLength(logged.length));
+  });
+
   test(
     'a scan or document whose active trip row is gone says failed',
     () async {

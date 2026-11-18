@@ -18,12 +18,12 @@ mai frecvent mod în care un schimb de date eșuează.
 
 | | Arhivă de sincronizare | Arhivă completă |
 |---|---|---|
-| Se face în | **Sinc. man. → Arhivă sincronizare** și prin sincronizare FTP | **Export / Import Date** |
+| Se face în | **Sincronizare manuală → Arhivă sincronizare** și prin sincronizare FTP | **Export / Import Date** |
 | Nume fișier | `speleo_loc_sync_1756738327000.zip` | `speleo_loc_2026-09-01_14-32-07.zip` |
 | Conținut | câte o linie pentru fiecare înregistrare, fiecare marcată cu momentul ultimei modificări, plus istoricul modificărilor | o copie a întregii baze de date, plus fișierele media |
 | Îmbinare | automată, **câștigă modificarea cea mai nouă**, fără nicio întrebare (dacă nu le cereți) | **Îmbinare cu datele existente** îmbină la fel, dar vă întreabă la fiecare înregistrare al cărei conținut diferă; **Înlocuire totală** schimbă întreaga bază de date |
 | Ștergeri | **rejucate** pe dispozitivul dumneavoastră | **rejucate** de o îmbinare — iar **Înlocuire totală** șterge ce se află deja pe telefon |
-| Se importă în | **Sinc. man. → Importă arhivă de sincronizare** | **Export / Import Date → Importă Arhivă** |
+| Se importă în | **Sincronizare manuală → Importă arhivă de sincronizare** | **Export / Import Date → Importă Arhivă** |
 
 Importați fiecare fel de arhivă pe ecranul care a produs-o. O arhivă de
 sincronizare dată lui **Importă Arhivă** eșuează pentru că înăuntru nu
@@ -42,10 +42,10 @@ telefoanele lor și vor să ajungă amândoi cu ambele jumătăți.
 
 Trei căi către acest ecran, toate în același loc:
 
-- **Setări → Sinc. man.**
+- **Setări → Sincronizare manuală**
 - pictograma simplă cu săgeți circulare de **sincronizare** din bara de
   unelte a ecranului principal
-- **Sinc. man.** din meniul aplicației (butonul ⋮ din colțul din dreapta
+- **Sincronizare manuală** din meniul aplicației (butonul ⋮ din colțul din dreapta
   sus al majorității ecranelor)
 
 Atenție la pictograma **nor** aflată lângă pictograma de sincronizare din
@@ -56,7 +56,7 @@ pornește imediat o sincronizare FTP (vezi ruta 2).
 
 ### Export
 
-1. Deschideți **Sinc. man.** și rămâneți pe fila **Arhivă sincronizare**.
+1. Deschideți **Sincronizare manuală** și rămâneți pe fila **Arhivă sincronizare**.
 2. La **Setări export**, hotărâți dacă puneți în arhivă **Include fișiere
    documentație** (fotografii, schițe, notițe) și **Include imagini
    hărți**. Ambele sunt pornite implicit; oprindu-le obțineți un zip mult
@@ -72,7 +72,7 @@ pornește imediat o sincronizare FTP (vezi ruta 2).
 
 ### Import
 
-1. Pe telefonul care primește, deschideți **Sinc. man. → Arhivă
+1. Pe telefonul care primește, deschideți **Sincronizare manuală → Arhivă
    sincronizare**.
 2. Alegeți un mod la **Rezolvarea conflictelor**:
    - **Automat (ultima modificare câștigă)** — modificarea mai nouă a
@@ -260,7 +260,7 @@ de la o versiune mai nouă a aplicației este refuzată înainte să se
 înlocuiască ceva.
 
 **Îmbinare cu datele existente** — îmbină arhiva exact așa cum o face
-[Sinc. man.](../features/sync-and-change-log.md):
+[Sincronizare manuală](../features/sync-and-change-log.md):
 
 1. Înregistrările pe care nu le aveți sunt adăugate. Înregistrările sunt
    potrivite după identitatea lor ascunsă, nu după titlu, așa că aceeași
@@ -333,7 +333,7 @@ acoperă.
 
 | Vreți să… | Folosiți |
 |---|---|
-| schimbați cu un coleg munca de cartare a unei ture | Sinc. man. sau sincronizare FTP |
+| schimbați cu un coleg munca de cartare a unei ture | Sincronizare manuală sau sincronizare FTP |
 | țineți un club întreg la zi fără să pasați fișiere | sincronizare FTP |
 | țineți peșterile la zi cu un registru pe care clubul dumneavoastră îl are deja, editat atât în interfața lui web, cât și în aplicație | Server de club (SilexGIS) — are nevoie de un cont acolo și de o selecție de peșteri aleasă acolo |
 | mutați fotografii, hărți, ture, beaconuri sau istoricul modificărilor | orice, numai serverul de club nu: el duce doar peșteri, zone și locuri |

@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/data/source/database/sqlite_failure.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/services/silexgis/model/sync_download_page.dart';
@@ -141,6 +142,13 @@ class SilexgisDownloadApplier {
   /// Rows held for a reviewer, read once per page with [_agreed].
   Set<Uuid> _held = const <Uuid>{};
 
+  /// Tombstones of rows inside a container that holds the caver's unsent
+  /// work, waiting for the container's own tombstone or for the end of the
+  /// read; see [_applyTombstones]. Stored with each page's cursor, which is
+  /// already past them, like [_pending]: a resumed read never hands them over
+  /// again, and a row whose tombstone was let go would stay here for good.
+  final List<SyncTombstone> _waitingRemovals = <SyncTombstone>[];
+
   /// Applies one page and stores the position it hands back, in one
   /// transaction: a page that is written but whose cursor is lost would be
   /// re-read, and one whose cursor is stored without the rows would not.
@@ -158,7 +166,10 @@ class SilexgisDownloadApplier {
       };
       _pending.removeWhere((mapped) => gone.contains(mapped.row.id));
       report = await _applyRows(page.features, settles: !page.hasMore);
-      final tombstones = await _applyTombstones(page.tombstones);
+      final tombstones = await _applyTombstones(
+        page.tombstones,
+        settles: !page.hasMore,
+      );
       report = SilexgisApplyReport(
         inserted: report.inserted,
         updated: report.updated,
@@ -183,13 +194,17 @@ class SilexgisDownloadApplier {
       );
       // A read that has reached its end keeps nothing back: a row still
       // waiting then sits inside a cave this account may not read, and is
-      // reported rather than carried into the next run.
+      // reported rather than carried into the next run; a tombstone has been
+      // applied or kept by then.
       await _localState.writeDeferredRows(
         _profileUuid,
         setId,
         page.hasMore
             ? <SyncFeatureRow>[for (final mapped in _pending) mapped.row]
             : const <SyncFeatureRow>[],
+        removals: page.hasMore
+            ? List<SyncTombstone>.of(_waitingRemovals)
+            : const <SyncTombstone>[],
       );
     });
     return report;
@@ -200,11 +215,12 @@ class SilexgisDownloadApplier {
   /// follows carries every live row of the set again.
   void discardDeferred() {
     _pending.clear();
+    _waitingRemovals.clear();
     _deferredOf = null;
   }
 
   /// Takes up what an earlier read of [setId], cut short, was still waiting to
-  /// place, before this run's first page is applied.
+  /// place or remove, before this run's first page is applied.
   Future<void> _restoreDeferred(String setId) async {
     if (_deferredOf == setId) return;
     _deferredOf = setId;
@@ -213,6 +229,9 @@ class SilexgisDownloadApplier {
       final mapped = _mapper.read(row);
       if (mapped is! UnmappedFeature) _pending.add(mapped);
     }
+    _waitingRemovals
+      ..clear()
+      ..addAll(await _localState.readDeferredRemovals(_profileUuid, setId));
   }
 
   /// Writes rows that did not come on a page — the server's own version of a
@@ -580,14 +599,24 @@ class SilexgisDownloadApplier {
   ///
   /// It does not remove what the server never had. A row that holds the
   /// caver's unsent work, or contains any, is kept and put to the caver
-  /// instead; see [SilexgisTombstoneGuard].
+  /// instead; see [SilexgisTombstoneGuard]. What is inside a row kept that way
+  /// stays with it, under the row's one decision.
   ///
   /// The repositories do the removal, inside the same suspended block, because
   /// they also detach the map bindings, trip points, document links and beacon
   /// registrations that hang off a place.
+  ///
+  /// The tombstones of a removed subtree come children first, and a page can
+  /// end between a row's and its container's. So a row inside a container the
+  /// same rule would keep waits until that container's tombstone comes, or
+  /// until the read [settles] without it — the server then removed the row
+  /// alone.
   Future<({int deleted, int kept})> _applyTombstones(
-    List<SyncTombstone> tombstones,
-  ) async {
+    List<SyncTombstone> pageTombstones, {
+    required bool settles,
+  }) async {
+    final tombstones = <SyncTombstone>[..._waitingRemovals, ...pageTombstones];
+    _waitingRemovals.clear();
     if (tombstones.isEmpty) return (deleted: 0, kept: 0);
     // Read afresh: this page's rows have stored revisions since it began.
     final agreed = await _localState.readRevisions(_profileUuid);
@@ -603,6 +632,46 @@ class SilexgisDownloadApplier {
       for (final item in held)
         if (item.isDeletedOnServer) item.entityUuid,
     };
+    final onThisPage = <Uuid>{
+      for (final tombstone in tombstones) ?Uuid.tryParse(tombstone.id),
+    };
+    final keepsByRule = <Uuid, bool>{};
+    // A row removed here before its container's turn is a clean one, and
+    // takes nothing the container's verdict counts.
+    Future<bool> keptByRule(String table, Uuid uuid) async =>
+        keepsByRule[uuid] ??= (await guard.scan(table, uuid)).holdsUnsentWork;
+    // A removal there takes the container's whole subtree, so its tombstones
+    // name what is inside as well. A row inside a container that stays, stays
+    // with it: the caver's one decision on the container — send it again as
+    // new with everything inside, or let it go here too — speaks for all of
+    // it.
+    Future<bool> insideKeptContainer(String table, Uuid uuid) async {
+      for (final (containerTable, container) in await guard.containersOf(
+        table,
+        uuid,
+      )) {
+        if (alreadyAsked.contains(container)) return true;
+        if (onThisPage.contains(container) &&
+            await keptByRule(containerTable, container)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // A container still here, with no tombstone yet, that would stay if one
+    // came.
+    Future<bool> insideContainerThatMayStay(String table, Uuid uuid) async {
+      for (final (containerTable, container) in await guard.containersOf(
+        table,
+        uuid,
+      )) {
+        if (onThisPage.contains(container)) continue;
+        if (await keptByRule(containerTable, container)) return true;
+      }
+      return false;
+    }
+
     var deleted = 0;
     var kept = 0;
     for (final tombstone in tombstones) {
@@ -625,6 +694,17 @@ class SilexgisDownloadApplier {
       if (scan.holdsUnsentWork) {
         await _keepRemovedThere(table, uuid, wireKind: agreed[uuid]?.wireKind);
         kept++;
+        continue;
+      }
+      if (await insideKeptContainer(table, uuid)) {
+        // Nothing of it is left there to write to, and no decision of its own
+        // is opened: the container's covers it.
+        await _localState.forgetRevisions(_profileUuid, scan.rows);
+        kept++;
+        continue;
+      }
+      if (!settles && await insideContainerThatMayStay(table, uuid)) {
+        _waitingRemovals.add(tombstone);
         continue;
       }
       try {
@@ -725,14 +805,24 @@ class SilexgisDownloadApplier {
 
   // ---------------------------------------------------------------- plumbing
 
+  /// Every write states its own conflict clause, ABORT. Several unique keys
+  /// of these tables say ON CONFLICT ROLLBACK in the schema, which would end
+  /// the page's transaction on a collision: the rows written before it would
+  /// be lost while the rest of the page, and its position, were written
+  /// outside it, so the lost rows would never be read again. A statement's
+  /// own clause overrides the table's and undoes that statement alone.
+  ///
+  /// Only a collision is the row's own business. Any other refusal fails the
+  /// page, which then stores nothing and is read again.
   Future<_Outcome> _insert<T extends Table, D>(
     TableInfo<T, D> table,
     Insertable<D> row,
   ) async {
     try {
-      await _db.into(table).insert(row);
+      await _db.into(table).insert(row, mode: InsertMode.insertOrAbort);
       return _Outcome.inserted;
     } on Exception catch (e) {
+      if (!isUniqueKeyCollision(e)) rethrow;
       // A different local row already holds this one's unique key — two
       // devices that named the same chamber before they ever met. Keep the
       // local row: one collision must never sink a page.
@@ -744,18 +834,32 @@ class SilexgisDownloadApplier {
     }
   }
 
+  /// Written as [_insert] explains; drift's own update statement takes no
+  /// conflict clause, hence the SQL.
   Future<_Outcome> _update<T extends Table, D>(
     TableInfo<T, D> table,
     Insertable<D> row,
   ) async {
+    final columns = row.toColumns(false);
+    final key = columns.remove('uuid')!;
     try {
       // By primary key, never insert-or-replace: SQLite's REPLACE deletes
       // every row conflicting on any unique index before re-inserting, so an
       // incoming edit whose new key collided with an unrelated local row would
       // silently destroy that row and orphan its children.
-      await _db.update(table).replace(row);
+      await _db.customUpdate(
+        'UPDATE OR ABORT ${table.actualTableName} SET '
+        '${columns.keys.map((c) => '$c = ?').join(', ')} WHERE uuid = ?',
+        variables: <Variable<Object>>[
+          for (final value in columns.values) value as Variable<Object>,
+          key as Variable<Object>,
+        ],
+        updates: <TableInfo<T, D>>{table},
+        updateKind: UpdateKind.update,
+      );
       return _Outcome.updated;
     } on Exception catch (e) {
+      if (!isUniqueKeyCollision(e)) rethrow;
       _log.warning(
         'unique-constraint collision updating ${table.actualTableName}; '
         'keeping the local row: $e',

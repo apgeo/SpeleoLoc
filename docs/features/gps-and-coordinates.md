@@ -57,8 +57,8 @@ readings arrive:
 
 | Line | What it shows |
 | --- | --- |
-| **Latitude** / **Longitude** | The average of every fix taken since the screen opened, to seven decimals |
-| **Altitude** | The average altitude, in metres, over the fixes that reported one |
+| **Latitude** / **Longitude** | The average of every fix taken since the screen opened, to seven decimals. Each fix counts by the accuracy it reports, so a fix ten times less precise counts a hundred times less |
+| **Altitude** | The average altitude, in metres, over the fixes that reported one, weighted the same way by their vertical accuracy |
 | **Accuracy** | `±n m` for the **latest single fix** — not for the average |
 | **Samples** | How many fixes have gone into the average so far |
 

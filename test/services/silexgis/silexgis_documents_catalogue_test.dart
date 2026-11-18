@@ -87,13 +87,14 @@ void main() {
     List<Map<String, Object?>> links = const <Map<String, Object?>>[],
     List<Map<String, Object?>> tombstones = const <Map<String, Object?>>[],
     String cursor = 'documents-c2',
+    bool hasMore = false,
   }) => <String, Object?>{
     'setRevision': 1,
     'settings': const <String, Object?>{},
     'links': links,
     'tombstones': tombstones,
     'nextCursor': cursor,
-    'hasMore': false,
+    'hasMore': hasMore,
   };
 
   Map<String, Object?> link(
@@ -652,6 +653,68 @@ void main() {
         (await serverLinks.readAll(profileUuid)).keys,
         contains((documentId, caveId)),
       );
+    });
+
+    test('the caver\'s own document keeps every link when its tombstones '
+        'come over two pages', () async {
+      final otherCave = Uuid.v7();
+      await document(fetched: false);
+      await hungAndSent(caveId, 'link-1');
+      await hungAndSent(otherCave, 'link-2');
+      await read(<Map<String, Object?>>[
+        page(
+          links: <Map<String, Object?>>[
+            link('link-1'),
+            link('link-2', target: otherCave),
+          ],
+        ),
+      ]);
+
+      final report = await read(<Map<String, Object?>>[
+        page(
+          tombstones: <Map<String, Object?>>[tombstone('link-1')],
+          hasMore: true,
+        ),
+        page(
+          tombstones: <Map<String, Object?>>[tombstone('link-2')],
+          cursor: 'documents-c3',
+        ),
+      ]);
+
+      expect(report.unlinked, 0);
+      expect(await links(), hasLength(2));
+    });
+
+    test('the caver\'s own document stays hung where its link was hung '
+        'again later in the read', () async {
+      final otherCave = Uuid.v7();
+      await document(fetched: false);
+      await hungAndSent(caveId, 'link-1');
+      await hungAndSent(otherCave, 'link-2');
+      await read(<Map<String, Object?>>[
+        page(
+          links: <Map<String, Object?>>[
+            link('link-1'),
+            link('link-2', target: otherCave),
+          ],
+        ),
+      ]);
+
+      await read(<Map<String, Object?>>[
+        page(
+          tombstones: <Map<String, Object?>>[tombstone('link-1')],
+          hasMore: true,
+        ),
+        page(
+          links: <Map<String, Object?>>[link('link-3')],
+          cursor: 'documents-c3',
+        ),
+      ]);
+
+      expect(await links(), hasLength(2));
+      // Named as the installation now names it, for whatever comes next.
+      final held = await serverLinks.readAll(profileUuid);
+      expect(held[(documentId, caveId)]!.linkId, 'link-3');
     });
 
     test('a link hung again under another identifier stays', () async {

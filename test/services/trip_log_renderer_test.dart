@@ -112,6 +112,19 @@ void main() {
       expect(out, contains('\n\n'));
     });
 
+    test('names the month in the language the app shows', () async {
+      addTearDown(() => LocServ.inst.setLocale('en'));
+      final events = [ev(TripLogEventKind.start, start, title: 'T')];
+
+      await LocServ.inst.setLocale('en');
+      expect(r.render(events, TripLogMethod.narrative), contains('April'));
+
+      await LocServ.inst.setLocale('ro');
+      final ro = r.render(events, TripLogMethod.narrative);
+      expect(ro, contains('aprilie'));
+      expect(ro, isNot(contains('April')));
+    });
+
     test('groups three consecutive points into one paragraph', () {
       final events = [
         ev(TripLogEventKind.start, start, title: 'T'),

@@ -151,8 +151,6 @@ class CavePlaceQrController {
       return;
     }
 
-    _rebuild(() => _form.markQcriTouched());
-
     final qcriDups = await _cavePlaceRepository.findByQrCodeResourceIdentifier(
       qr,
       excludeUuid: _cavePlaceId(),
@@ -162,7 +160,7 @@ class CavePlaceQrController {
     if (existing != null) {
       if (!_mounted) return;
       SnackBarService.showWarning(
-        'QR code ${LocServ.inst.t('already_used_for')}: "${existing.title}"',
+        LocServ.inst.t('qr_code_already_used_for', {'title': existing.title}),
       );
       return;
     }
@@ -191,7 +189,10 @@ class CavePlaceQrController {
     }
 
     if (!_mounted) return;
+    // Touched only once the code is accepted: a refused code must not leave
+    // the form looking edited.
     _rebuild(() {
+      _form.markQcriTouched();
       _setQcriEditable(true);
       _form.qcri.text = qr;
     });

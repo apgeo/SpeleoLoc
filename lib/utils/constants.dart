@@ -135,6 +135,10 @@ const String autoAddEntrancePlaceKey = 'auto_add_entrance_place';
 // Allow bulk deletion of top-level objects (caves or others) via selection mode
 const String allowMainObjectBulkDeletesKey = 'allow_main_object_bulk_deletes';
 
+/// What the bulk-delete setting reads as before anyone has changed it; the
+/// home screen and the settings switch must agree on it.
+const String allowMainObjectBulkDeletesDefault = 'true';
+
 // QR scan ambiguity policy: when a scanned code matches places in multiple
 // caves, either show a disambiguation dialog ('dialog', default) or silently
 // open the match from the last-opened cave ('prefer_last_cave').

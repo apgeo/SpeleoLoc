@@ -180,8 +180,12 @@ class _GeofeatureDocumentsPageState
   //  Data loading & filtering
   // -----------------------------------------------------------------------
 
+  /// Shows the full-page spinner on the first read only; a reload after an
+  /// edit refreshes the list in place rather than blanking the page.
   Future<void> _loadDocuments() async {
-    setState(() => _isLoading = true);
+    if (_controller.documents.isEmpty && _controller.error == null) {
+      setState(() => _isLoading = true);
+    }
     try {
       await _controller.loadDocuments();
     } catch (e) {
@@ -190,6 +194,29 @@ class _GeofeatureDocumentsPageState
     _applyFilter();
     if (mounted) setState(() => _isLoading = false);
   }
+
+  /// A read that failed, said as such: an empty list would pass for a place
+  /// with no documents.
+  Widget _buildLoadError() => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            LocServ.inst.t('documents_load_failed'),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            icon: const Icon(Icons.refresh),
+            label: Text(LocServ.inst.t('retry')),
+            onPressed: () => unawaited(_loadDocuments()),
+          ),
+        ],
+      ),
+    ),
+  );
 
   void _applyFilter() {
     final query = _searchCtrl.text.toLowerCase().trim();
@@ -1024,6 +1051,8 @@ class _GeofeatureDocumentsPageState
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
+          : _controller.error != null
+          ? _buildLoadError()
           : Column(
               children: [
                 if (_showDocumentToolbar &&

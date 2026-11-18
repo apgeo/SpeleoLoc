@@ -3,14 +3,16 @@ import 'package:drift/drift.dart';
 /// Very old data stored some of these timestamps in seconds; everything
 /// written since uses milliseconds. Left as they are, such values lose every
 /// newest-wins comparison and show dates in 1970.
+///
+/// Only the audit columns, which the app alone stamps with the present time.
+/// The dates of a trip and of its points are the caver's, and an old
+/// expedition dated before 1973 is a real date in milliseconds that the
+/// seconds test below would take for seconds and move a thousandfold.
 const Set<String> legacyTimestampColumns = {
   'created_at',
   'updated_at',
   'deleted_at',
   'changed_at',
-  'scanned_at',
-  'trip_started_at',
-  'trip_ended_at',
 };
 
 /// A millisecond timestamp below this would fall before 1973, so a smaller

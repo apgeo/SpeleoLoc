@@ -90,6 +90,24 @@ class _BeaconTagEditPageState extends ConsumerState<BeaconTagEditPage> {
   }
 
   Future<void> _removePhoto() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(LocServ.inst.t('confirm')),
+        content: Text(LocServ.inst.t('tag_photo_remove_confirm')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(LocServ.inst.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(LocServ.inst.t('yes')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
     try {
       await BeaconPhotoStore.delete(widget.item.beacon.uuid);
       if (mounted) setState(() => _photo = null);
@@ -136,11 +154,7 @@ class _BeaconTagEditPageState extends ConsumerState<BeaconTagEditPage> {
           if (photo != null)
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Image.file(
-                photo,
-                height: 200,
-                fit: BoxFit.cover,
-              ),
+              child: Image.file(photo, height: 200, fit: BoxFit.cover),
             )
           else
             Container(

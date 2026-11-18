@@ -46,7 +46,7 @@ The main Settings screen lists every configuration area as a tappable row with a
 
 *Settings scrolled down to the data-sharing and beacon entries.*
 
-The same Settings screen scrolled to its lower half, where the data-sharing and hardware entries live. From here the user opens Map, Database, Users, Man. sync (archive-file exchange with other devices), FTP / SFTP sync, Data Export / Import, and Beacon detection. Beacon detection is the last row of the list in a release build; a Debug info row appears below it only when debug mode is on.
+The same Settings screen scrolled to its lower half, where the data-sharing and hardware entries live. From here the user opens Map, Database, Users, Manual sync (archive-file exchange with other devices), FTP / SFTP sync, Data Export / Import, and Beacon detection. Beacon detection is the last row of the list in a release build; a Debug info row appears below it only when debug mode is on.
 
 <details><summary>On-screen wording (Romanian → English)</summary>
 
@@ -54,7 +54,7 @@ The same Settings screen scrolled to its lower half, where the data-sharing and 
 - Hartă — Map / Straturile hărții de suprafață și fișierele MBTiles offline — Surface map layers and offline MBTiles files
 - Baza de date — Database / Reinițializare, export baza de date — Reinitialize, export database
 - Utilizatori — Users / Gestionează utilizatorii și selectează utilizatorul curent — Manage users and select the current one
-- Sinc. man. — Man. sync / Schimbă date cu alte dispozitive prin fișiere arhivă — Exchange data with other devices via archive files
+- Sincronizare manuală — Manual sync / Schimbă date cu alte dispozitive prin fișiere arhivă — Exchange data with other devices via archive files
 - Sincronizare FTP / SFTP — FTP / SFTP sync / Sincronizează printr-un server FTP sau SFTP partajat — Sync with a shared FTP or SFTP server
 - Export / Import Date — Data Export / Import / Exportă sau importă toate datele aplicației — Export or import all application data
 - Detectare beaconuri — Beacon detection / Detectare automată a locurilor prin beaconuri BLE, praguri, diagnostic — Automatic place detection via BLE beacons, thresholds, diagnostics
@@ -73,7 +73,7 @@ The same Settings screen scrolled to its lower half, where the data-sharing and 
 
 *The complete Settings menu, all twelve categories in one capture.*
 
-A full-height scrolling capture of the Settings screen showing every category at once, in the order the app presents them: General, Image compression, QR Code Generation, Place code identifiers, PDF Output, Map, Database, Users, Man. sync, FTP / SFTP sync, Data Export / Import and Beacon detection. Each row carries an icon, a title and a one-line description of what that subpage configures, and a chevron indicating it opens a further screen. This is the best single image for an overview of where each setting lives.
+A full-height scrolling capture of the Settings screen showing every category at once, in the order the app presents them: General, Image compression, QR Code Generation, Place code identifiers, PDF Output, Map, Database, Users, Manual sync, FTP / SFTP sync, Data Export / Import and Beacon detection. Each row carries an icon, a title and a one-line description of what that subpage configures, and a chevron indicating it opens a further screen. This is the best single image for an overview of where each setting lives.
 
 <details><summary>On-screen wording (Romanian → English)</summary>
 
@@ -86,7 +86,7 @@ A full-height scrolling capture of the Settings screen showing every category at
 - Hartă — Map / Straturile hărții de suprafață și fișierele MBTiles offline — Surface map layers and offline MBTiles files
 - Baza de date — Database / Reinițializare, export baza de date — Reinitialize, export database
 - Utilizatori — Users / Gestionează utilizatorii și selectează utilizatorul curent — Manage users and select the current one
-- Sinc. man. — Man. sync / Schimbă date cu alte dispozitive prin fișiere arhivă — Exchange data with other devices via archive files
+- Sincronizare manuală — Manual sync / Schimbă date cu alte dispozitive prin fișiere arhivă — Exchange data with other devices via archive files
 - Sincronizare FTP / SFTP — FTP / SFTP sync / Sincronizează printr-un server FTP sau SFTP partajat — Sync with a shared FTP or SFTP server
 - Export / Import Date — Data Export / Import / Exportă sau importă toate datele aplicației — Export or import all application data
 - Detectare beaconuri — Beacon detection / Detectare automată a locurilor prin beaconuri BLE, praguri, diagnostic — Automatic place detection via BLE beacons, thresholds, diagnostics

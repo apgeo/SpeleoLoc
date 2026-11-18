@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
@@ -40,6 +42,10 @@ class _SilexgisSyncSettingsPageState
   SilexgisProfile? _profile;
   bool _loading = true;
 
+  /// Forget is removing the profile. A run started meanwhile would sign in
+  /// with what is being removed, so none is offered until it is done.
+  bool _forgetting = false;
+
   @override
   void initState() {
     super.initState();
@@ -60,6 +66,14 @@ class _SilexgisSyncSettingsPageState
   @override
   Widget build(BuildContext context) {
     final progress = ref.watch(silexgisSyncControllerProvider).progress;
+    // A run records what it learnt in the profile, wherever it was started;
+    // the page's copy is read again once it ends.
+    ref.listen<bool>(
+      silexgisSyncControllerProvider.select((c) => c.progress.isRunning),
+      (wasRunning, running) {
+        if (wasRunning == true && !running) unawaited(_reload());
+      },
+    );
     // A run holds the profile it started with and keeps writing its
     // credential and state under it, so nothing that changes the profile
     // or its sign-in is offered until it ends.
@@ -85,7 +99,9 @@ class _SilexgisSyncSettingsPageState
                     profile: profile,
                     onEdit: running ? null : () => _editProfile(profile),
                     onSignIn: running ? null : () => _signIn(profile),
-                    onForget: running ? null : () => _forget(profile),
+                    onForget: running || _forgetting
+                        ? null
+                        : () => _forget(profile),
                   ),
                   const SizedBox(height: 12),
                   _SelectionCard(
@@ -94,9 +110,11 @@ class _SilexgisSyncSettingsPageState
                     onCarryOwnChanged: running
                         ? null
                         : (value) async {
-                            await ref
-                                .read(silexgisProfileRepositoryProvider)
-                                .save(profile.copyWith(uploadsNewRoots: value));
+                            await _saveCurrent(
+                              profile,
+                              (current) =>
+                                  current.copyWith(uploadsNewRoots: value),
+                            );
                             await _reload();
                           },
                   ),
@@ -105,10 +123,8 @@ class _SilexgisSyncSettingsPageState
                     profile: profile,
                     onChanged: running
                         ? null
-                        : (changed) async {
-                            await ref
-                                .read(silexgisProfileRepositoryProvider)
-                                .save(changed);
+                        : (change) async {
+                            await _saveCurrent(profile, change);
                             await _reload();
                           },
                   ),
@@ -116,8 +132,10 @@ class _SilexgisSyncSettingsPageState
                   _RunCard(
                     profile: profile,
                     progress: progress,
-                    onSync: () => _sync(),
-                    onFullRead: () => _sync(fromBeginning: true),
+                    onSync: _forgetting ? null : () => _sync(),
+                    onFullRead: _forgetting
+                        ? null
+                        : () => _sync(fromBeginning: true),
                   ),
                   if (progress.needsAttention) ...<Widget>[
                     const SizedBox(height: 12),
@@ -162,7 +180,17 @@ class _SilexgisSyncSettingsPageState
       return;
     }
     try {
-      await ref.read(silexgisProfileRepositoryProvider).save(edited);
+      if (existing == null) {
+        await ref.read(silexgisProfileRepositoryProvider).save(edited);
+      } else {
+        await _saveCurrent(
+          existing,
+          (current) => current.copyWith(
+            displayName: edited.displayName,
+            baseUrl: edited.baseUrl,
+          ),
+        );
+      }
     } on IoException catch (e) {
       if (mounted) SnackBarService.showError(e.message);
     }
@@ -320,10 +348,15 @@ class _SilexgisSyncSettingsPageState
         ],
       ),
     );
-    if (confirmed != true) return;
-    await ref
-        .read(silexgisProfileRepositoryProvider)
-        .delete(profile.profileUuid);
+    if (confirmed != true || !mounted) return;
+    setState(() => _forgetting = true);
+    try {
+      await ref
+          .read(silexgisProfileRepositoryProvider)
+          .delete(profile.profileUuid);
+    } finally {
+      if (mounted) setState(() => _forgetting = false);
+    }
     await _reload();
   }
 }
@@ -477,8 +510,10 @@ class _RunCard extends StatelessWidget {
 
   final SilexgisProfile profile;
   final SilexgisSyncProgress progress;
-  final VoidCallback onSync;
-  final VoidCallback onFullRead;
+
+  /// Null while neither may start, which greys both buttons out.
+  final VoidCallback? onSync;
+  final VoidCallback? onFullRead;
 
   @override
   Widget build(BuildContext context) {

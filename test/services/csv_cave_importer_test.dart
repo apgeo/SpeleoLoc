@@ -248,6 +248,28 @@ void main() {
       expect(await db.select(db.surfaceAreas).get(), hasLength(1));
       expect(await db.select(db.caves).get(), hasLength(1));
     });
+
+    test('a name typed with the cedilla s and t matches the one stored with '
+        'the comma below', () async {
+      // Invented names: "Țarina" and "Peștera Mică" with ș ț (comma below)
+      // stored, ş ţ (cedilla) in the file.
+      final area = await insertArea('Țarina');
+      await insertCave('Peștera Mică', areaUuid: area);
+
+      final rows = importer.parseRows(
+        csv([
+          ['Peştera Mică', '', '', 'Ţarina', ''],
+        ]),
+        config,
+      );
+      final result = await importer.importRows(rows, config);
+
+      expect(result.cavesCreated, 0);
+      expect(result.surfaceAreasCreated, 0);
+      expect(result.skippedDuplicates, 1);
+      expect(await db.select(db.caves).get(), hasLength(1));
+      expect(await db.select(db.surfaceAreas).get(), hasLength(1));
+    });
   });
 
   group('importRows cave local index', () {

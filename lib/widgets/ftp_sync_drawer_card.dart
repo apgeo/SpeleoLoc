@@ -247,9 +247,11 @@ class _FtpSyncDrawerCardState extends ConsumerState<FtpSyncDrawerCard> {
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
-                    LocServ.inst.t('ftp_deletions_waiting', {
-                      'deletes': '${pending.deletes}',
-                    }),
+                    LocServ.inst.plural(
+                      'ftp_deletions_waiting',
+                      pending.deletes,
+                      {'deletes': '${pending.deletes}'},
+                    ),
                     style: const TextStyle(fontSize: 10, color: Colors.orange),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,

@@ -16,12 +16,12 @@ most common way a data exchange fails.
 
 | | Sync archive | Full archive |
 |---|---|---|
-| Made on | **Man. sync → Archive sync**, and by FTP sync | **Data Export / Import** |
+| Made on | **Manual sync → Archive sync**, and by FTP sync | **Data Export / Import** |
 | File name | `speleo_loc_sync_1756738327000.zip` | `speleo_loc_2026-09-01_14-32-07.zip` |
 | Contents | one line per record, each stamped with the time it was last edited, plus the change history | a copy of the whole database, plus the media files |
 | Merging | automatic, **newest edit wins**, no questions asked (unless you ask for them) | **Merge with existing data** merges the same way, but asks about every record whose contents differ; **Replace all data** swaps the whole database |
 | Deletions | **replayed** on your device | **replayed** by a merge — and **Replace all data** wipes what is already on the phone |
-| Import it on | **Man. sync → Import sync archive** | **Data Export / Import → Import Archive** |
+| Import it on | **Manual sync → Import sync archive** | **Data Export / Import → Import Archive** |
 
 Import each kind on the screen that produced it. A sync archive fed to
 **Import Archive** fails because there is no database inside it; a full
@@ -38,9 +38,9 @@ their own phones and want to end up with both halves.
 
 Three ways to the screen, all the same place:
 
-- **Settings → Man. sync**
+- **Settings → Manual sync**
 - the plain circular-arrows **sync** icon in the home toolbar
-- **Man. sync** in the app menu (the ⋮ button at the top right of most
+- **Manual sync** in the app menu (the ⋮ button at the top right of most
   screens)
 
 Careful with the **cloud** icon sitting next to the sync icon in the home
@@ -51,7 +51,7 @@ toolbar: it does not open this screen, it starts an FTP sync immediately
 
 ### Export
 
-1. Open **Man. sync** and stay on the **Archive sync** tab.
+1. Open **Manual sync** and stay on the **Archive sync** tab.
 2. Under **Export Settings**, decide whether to include
    **Include documentation files** (photos, sketches, notes) and
    **Include raster map images**. Both are on by default; turning them
@@ -65,7 +65,7 @@ toolbar: it does not open this screen, it starts an FTP sync immediately
 
 ### Import
 
-1. On the receiving phone, open **Man. sync → Archive sync**.
+1. On the receiving phone, open **Manual sync → Archive sync**.
 2. Choose a **Conflict resolution** mode:
    - **Automatic (last writer wins)** — the newer edit of any record
      silently wins. This is the normal choice.
@@ -230,7 +230,7 @@ rather than adopting the sender's. An archive from a newer app version is
 refused before anything is replaced.
 
 **Merge with existing data** — merges the archive exactly as
-[Man. sync](../features/sync-and-change-log.md) does:
+[Manual sync](../features/sync-and-change-log.md) does:
 
 1. Records you do not have are added. Records are matched by their hidden
    identity, not by title, so the same cave passed between phones is
@@ -296,7 +296,7 @@ command can destroy data no backup covers.
 
 | You want to… | Use |
 |---|---|
-| swap a trip's worth of survey work with a team-mate | Man. sync, or FTP sync |
+| swap a trip's worth of survey work with a team-mate | Manual sync, or FTP sync |
 | keep a whole club in step without passing files | FTP sync |
 | keep your caves in step with a registry your club already runs, edited in its web interface as well as in the app | Club server (SilexGIS) — needs an account there and a selection of caves chosen there |
 | move photos, maps, trips, beacons or the change log | anything but the club server: it carries only caves, areas and places |

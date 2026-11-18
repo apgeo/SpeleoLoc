@@ -97,7 +97,7 @@ final class _Replay extends _Mode {
 
   final List<String> stations;
   final List<String> labels;
-  final List<double> atLength;
+  final List<double?> atLength;
   final double length;
 }
 
@@ -209,7 +209,10 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
       _phase = _Phase.loading;
     });
     // A page that never answers (a script that did not parse stops all of
-    // its own error reporting) must not leave the spinner up for good.
+    // its own error reporting) must not leave the spinner up for good. Only
+    // its coming up is timed: the model is read after that, which can take
+    // minutes for a large one on a phone, and the page reports its own
+    // failures from then on.
     _loadTimer = Timer(ref.read(modelViewerLoadTimeoutProvider), () {
       _log.warning('viewer did not load in time');
       _fail(LocServ.inst.t('model_viewer_cannot_show'));
@@ -246,6 +249,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     switch (event) {
       case ModelViewerReady():
         _log.info('viewer ${event.engine} ${event.engineVersion} ready');
+        _loadTimer?.cancel();
       case ModelViewerLoaded():
         _log.info('model drawn, ${event.stations} stations');
         _loadTimer?.cancel();
@@ -288,6 +292,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   Future<void> _onModelShown() async {
     _pushMarks();
     await _pushMedia();
+    if (!mounted) return;
     _showWhereIAm();
     if (widget.replayTripUuid case final trip?) await _startReplay(trip);
     final focus = widget.focusPlaceUuid;
@@ -325,15 +330,21 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     _send(command);
   }
 
+  /// Counts the media pushes: the mapping can change while a push is still
+  /// reading photos place by place, and only the latest may reach the viewer.
+  int _mediaGeneration = 0;
+
   /// The photos of each mapped place, shown on its station.
   Future<void> _pushMedia() async {
     final mapping = _mapping;
     final server = _server;
     if (_phase != _Phase.shown || mapping == null || server == null) return;
+    final generation = ++_mediaGeneration;
     final documents = ref.read(documentationRepositoryProvider);
     final media = <String, List<ModelStationPhoto>>{};
     if (_mappingOn) {
       for (final place in mapping.mappedPlaces) {
+        if (!mounted || generation != _mediaGeneration) return;
         final station = mapping.mappingOf(place.uuid)?.station;
         if (station == null) continue;
         final photos = (await documents.getDocumentationFiles(
@@ -352,7 +363,9 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
         }
       }
     }
-    if (mounted) _send(SetModelStationMedia(media));
+    if (mounted && generation == _mediaGeneration) {
+      _send(SetModelStationMedia(media));
+    }
   }
 
   void _showWhereIAm() {
@@ -399,7 +412,16 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     ModelSplayOffset? splay,
   }) async {
     final mapping = _mapping!;
-    await mapping.map(place, station, splay: splay);
+    try {
+      await mapping.map(place, station, splay: splay);
+    } on Exception catch (e, st) {
+      // Left waiting for a station, the screen would keep asking for one it
+      // can no longer record.
+      _log.warning('mapping ${place.title} to $station failed', e, st);
+      SnackBarService.showWarning(LocServ.inst.t('model_map_failed'));
+      if (mounted) setState(() => _mode = const _Browse());
+      return;
+    }
     SnackBarService.showSuccess(
       LocServ.inst.t('model_mapped_done', {
         'place': place.title,
@@ -468,9 +490,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     );
     if (title == null || title.trim().isEmpty || !mounted) return;
     double? depth;
-    final entrance = mapping.mappedPlaces
-        .where((p) => p.isMainEntrance == 1 || p.isEntrance == 1)
-        .firstOrNull;
+    final entrance = mapping.referenceEntrance;
     final z = station.z;
     if (entrance != null && z != null) {
       final info = await _askStation(mapping.mappingOf(entrance.uuid)!.station);
@@ -484,7 +504,32 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   }
 
   Future<void> _unmap(CavePlace place) async {
-    await _mapping!.unmap(place);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(LocServ.inst.t('confirm')),
+        content: Text(
+          LocServ.inst.t('model_unmap_confirm', {'place': place.title}),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(LocServ.inst.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(LocServ.inst.t('yes')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _mapping!.unmap(place);
+    } on Exception catch (e) {
+      SnackBarService.showError(e);
+      return;
+    }
     SnackBarService.showInfo(
       LocServ.inst.t('model_unmapped_done', {'place': place.title}),
     );
@@ -677,7 +722,10 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   void _replayStep(int index) {
     final mode = _mode;
     if (mode is! _Replay || index >= mode.atLength.length) return;
-    _send(SetModelTrailProgress('trip', mode.atLength[index] / mode.length));
+    // A stop whose station the model lacks has nowhere to show.
+    final at = mode.atLength[index];
+    if (at == null) return;
+    _send(SetModelTrailProgress('trip', at / mode.length));
     _send(
       SetModelPerson(
         id: 'trip',

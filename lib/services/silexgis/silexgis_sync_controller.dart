@@ -233,11 +233,13 @@ class SilexgisSyncController extends ChangeNotifier {
   }) async {
     final session = (_sessionBuilder ?? _defaultSession)(profile);
 
+    // Nothing of the previous run carries over: its counts, reports and
+    // failure belong to it, and a copy would add to them or report them as
+    // this run's.
     _emit(
-      _progress.copyWith(
+      SilexgisSyncProgress(
         phase: SilexgisSyncPhase.authenticating,
         message: 'Signing in to ${profile.displayName}',
-        unavailable: const <SilexgisUnavailablePart>[],
       ),
     );
     if (!await session.auth.restore()) {
