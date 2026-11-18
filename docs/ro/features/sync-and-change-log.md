@@ -209,6 +209,17 @@ ce atârnă de ea în arhivă: locurile din acea „Sala”, punctele de tură
 care ar redenumi o înregistrare cu numele pe care îl are deja aici o altă
 înregistrare.
 
+La fel este reținută o peșteră când o altă peșteră din aceeași arie de
+suprafață are deja aici **indexul ei de peșteră** — numărul din codurile
+locurilor ei. Două telefoane care generează fiecare coduri pentru o
+peșteră nouă din aceeași arie înainte să se sincronizeze pot alege același
+index. Cardul ei arată indexul, iar **Păstrează-le pe amândouă** nu apare.
+Dacă sunt peșteri diferite, dați uneia dintre ele alt **Index local
+peșteră** pe ecranul de editare a peșterii: peștera reținută este adăugată
+atunci la următoarea sincronizare sau imediat ce deschideți **Necesită o
+decizie**. Codurile generate deja cu vechiul index îl păstrează până le
+generați din nou.
+
 Fila **Arhivă sincronizare** afișează atunci *N înregistrări de pe alte
 dispozitive așteaptă decizia ta*. Apăsați pe ea ca să deschideți
 **Necesită o decizie**, unde fiecare înregistrare reținută are un card: ce

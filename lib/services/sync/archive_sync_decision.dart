@@ -10,6 +10,7 @@ class ArchiveSyncDecision {
     this.title,
     this.localTitle,
     this.caveTitle,
+    this.caveIndex,
   });
 
   /// The incoming record whose unique key a local record already holds.
@@ -30,6 +31,10 @@ class ArchiveSyncDecision {
 
   /// The cave the incoming record belongs to, for a record inside one.
   final String? caveTitle;
+
+  /// For a cave held because a different cave of its surface area here
+  /// already has its cave index, rather than its title: that index.
+  final String? caveIndex;
 
   String get table => root.table;
 

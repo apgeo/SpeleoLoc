@@ -10,6 +10,7 @@ class SilexgisFilesReport {
     this.tooLarge = 0,
     this.typeRefused = 0,
     this.missing = 0,
+    this.notMatching = 0,
     this.failed = 0,
   });
 
@@ -31,6 +32,12 @@ class SilexgisFilesReport {
   /// Files whose bytes are no longer on this device.
   final int missing;
 
+  /// Files whose bytes are not the ones their row records. Rows also arrive
+  /// from other devices, and one naming another document's file must not get
+  /// that file sent under its own identity; such a file stays until the row
+  /// and the file agree again.
+  final int notMatching;
+
   /// Files whose transfer stopped, or whose bytes came out different. The next
   /// run resumes or sends them again.
   final int failed;
@@ -42,6 +49,7 @@ class SilexgisFilesReport {
       tooLarge +
       typeRefused +
       missing +
+      notMatching +
       failed;
 
   bool get isEmpty => staged == 0 && held == 0;
@@ -53,6 +61,7 @@ class SilexgisFilesReport {
     tooLarge: tooLarge + other.tooLarge,
     typeRefused: typeRefused + other.typeRefused,
     missing: missing + other.missing,
+    notMatching: notMatching + other.notMatching,
     failed: failed + other.failed,
   );
 }

@@ -303,10 +303,12 @@ următoarea lui sincronizare își observă propria arhivă datată după ceasul
 lui, încarcă una datată corect chiar fără modificări noi și o șterge pe
 cea veche, ca celelalte dispozitive să-i primească în continuare
 încărcările. Modificările făcute cât timp ceasul mergea înainte sunt
-încărcate o singură dată; fila Jurnal și bannerul le numără, pentru că
-până trece data lor ele câștigă în fața oricărei editări a acelorași
-înregistrări, pe fiecare dispozitiv. Corectați manual acele înregistrări
-dacă e nevoie.
+încărcate o singură dată; fila Jurnal și bannerul le numără. Un telefon
+care primește o astfel de modificare o ia ca datată cel mult cu o zi după
+propriul ceas, iar fila lui Jurnal o spune, așa că modificarea câștigă în
+fața editărilor făcute în altă parte cel mult o zi. Pe telefonul care le-a
+făcut, modificările câștigă până trece data lor; corectați acolo manual
+acele înregistrări dacă e nevoie.
 
 ## Cum se încheie o rulare
 

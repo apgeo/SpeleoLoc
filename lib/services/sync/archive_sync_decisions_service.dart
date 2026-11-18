@@ -55,19 +55,23 @@ class ArchiveSyncDecisionsService {
     for (final root in held.where((h) => h.isRoot)) {
       final title = root.row['title'];
       final collidesWith = root.collidesWith;
+      final localTitle = title is String && collidesWith != null
+          ? await _titleOf(root.table, collidesWith)
+          : null;
       decisions.add(
         ArchiveSyncDecision(
           root: root,
           waiting: waiting[root.uuid] ?? const <SyncHeldRow>[],
           isEdit: await _exists(root.table, root.uuid),
           title: title is String ? title : null,
-          localTitle: title is String && collidesWith != null
-              ? await _titleOf(root.table, collidesWith)
-              : null,
+          localTitle: localTitle,
           caveTitle: switch (Uuid.tryParse(root.row['cave_uuid'] as String?)) {
             final cave? => await _titleOf('caves', cave),
             null => null,
           },
+          caveIndex: root.table == 'caves' && title != localTitle
+              ? await _sharedCaveIndex(root.row, collidesWith)
+              : null,
         ),
       );
     }
@@ -190,6 +194,22 @@ class ArchiveSyncDecisionsService {
           )
           .getSingleOrNull()) !=
       null;
+
+  /// The cave index [row] shares with the local cave [local], if any.
+  Future<String?> _sharedCaveIndex(
+    Map<String, dynamic> row,
+    Uuid? local,
+  ) async {
+    final index = row['cave_local_index'];
+    if (index is! String || local == null) return null;
+    final here = await _db
+        .customSelect(
+          'SELECT cave_local_index FROM caves WHERE uuid = ?',
+          variables: [Variable<Uint8List>(local.bytes)],
+        )
+        .getSingleOrNull();
+    return here?.read<String?>('cave_local_index') == index ? index : null;
+  }
 
   Future<String?> _titleOf(String table, Uuid uuid) async {
     final row = await _db

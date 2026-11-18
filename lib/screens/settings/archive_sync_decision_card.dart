@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:speleoloc/services/sync/archive_sync_decision.dart';
 import 'package:speleoloc/utils/localization.dart';
 
-/// One record a sync held because a different record here has its name:
-/// what it is, what it clashes with, what waits with it, and the choices.
+/// One record a sync held because a different record here has its name, or
+/// a different cave of its area its cave index: what it is, what it clashes
+/// with, what waits with it, and the choices.
 class ArchiveSyncDecisionCard extends StatelessWidget {
   const ArchiveSyncDecisionCard({
     required this.decision,
@@ -26,6 +27,7 @@ class ArchiveSyncDecisionCard extends StatelessWidget {
     final kind = kindLabel(decision.table);
     final cave = decision.caveTitle;
     final local = decision.localTitle;
+    final index = decision.caveIndex;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -41,13 +43,15 @@ class ArchiveSyncDecisionCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              decision.isEdit
-                  ? LocServ.inst.t('archive_decision_clash_edit', {
-                      'local': local ?? kind,
-                    })
-                  : LocServ.inst.t('archive_decision_clash_new', {
-                      'local': local ?? kind,
-                    }),
+              LocServ.inst.t(
+                switch ((index != null, decision.isEdit)) {
+                  (true, true) => 'archive_decision_clash_index_edit',
+                  (true, false) => 'archive_decision_clash_index_new',
+                  (false, true) => 'archive_decision_clash_edit',
+                  (false, false) => 'archive_decision_clash_new',
+                },
+                {'local': local ?? kind, 'index': ?index},
+              ),
               style: TextStyle(color: theme.colorScheme.error),
             ),
             if (decision.waiting.isNotEmpty) ...<Widget>[

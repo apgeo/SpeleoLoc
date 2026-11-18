@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/silexgis/model/silexgis_problem.dart';
@@ -22,6 +21,7 @@ import 'package:speleoloc/services/silexgis/silexgis_upload_part.dart';
 import 'package:speleoloc/services/silexgis/silexgis_upload_runner.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/contained_path.dart';
+import 'package:speleoloc/utils/file_digest.dart';
 
 /// The `documents` section: documentation files new to the installation,
 /// edited here, or removed here.
@@ -96,6 +96,7 @@ class SilexgisDocumentsUploadPart implements SilexgisUploadPart {
     final plan = _run.plan = await _planner.plan(context);
 
     var missing = 0;
+    var notMatching = 0;
     final needBytes = <SilexgisPlannedDocument>[];
     Directory? base;
     for (final document in plan.documents.where((d) => d.sendsBytes)) {
@@ -114,6 +115,18 @@ class SilexgisDocumentsUploadPart implements SilexgisUploadPart {
         _run.keptBack.add(document.id);
         continue;
       }
+      final digest = await FileDigest.of(path);
+      final recorded = document.row!.fileHash?.toLowerCase();
+      if (recorded != null &&
+          recorded.isNotEmpty &&
+          recorded != digest.sha256Hex) {
+        _log.warning(
+          'a file to send is not the one its row records; it is not sent',
+        );
+        notMatching++;
+        _run.keptBack.add(document.id);
+        continue;
+      }
       needBytes.add(document);
       _requests[document.id.toString()] = SilexgisStageRequest(
         documentUuid: document.id,
@@ -121,8 +134,8 @@ class SilexgisDocumentsUploadPart implements SilexgisUploadPart {
         fileName: SilexgisDocumentRowComposer.fileNameOf(
           document.row!.fileName,
         ),
-        sha256: (await sha256.bind(file.openRead()).first).toString(),
-        sizeBytes: await file.length(),
+        sha256: digest.sha256Hex,
+        sizeBytes: digest.size,
       );
     }
 
@@ -181,6 +194,7 @@ class SilexgisDocumentsUploadPart implements SilexgisUploadPart {
       tooLarge: tooLarge,
       typeRefused: typeRefused,
       missing: missing,
+      notMatching: notMatching,
       failed: failed,
     );
 

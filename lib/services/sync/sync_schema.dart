@@ -18,15 +18,24 @@ class SyncForeignKey {
 }
 
 /// A uniqueness rule of a synced table other than its primary key: a UNIQUE
-/// constraint or a unique index, which may be partial.
+/// constraint or a unique index, which may be partial, or a rule only the
+/// merge keeps.
 class SyncUniqueKey {
-  const SyncUniqueKey({required this.columns, this.where});
+  const SyncUniqueKey({
+    required this.columns,
+    this.where,
+    this.keptByMerge = false,
+  });
 
   final List<String> columns;
 
   /// The partial index's condition as the schema states it; null when the
   /// rule covers every row.
   final String? where;
+
+  /// The database does not enforce this rule, so rows already here may break
+  /// it; an edit that leaves a record's key as it was is never held over it.
+  final bool keptByMerge;
 }
 
 /// How the synced tables hang together and what they keep unique, read
@@ -50,6 +59,21 @@ class SyncSchema {
   final Map<String, _TableShape> _tables;
 
   static const _authorTable = 'users';
+
+  /// Rules the database does not enforce that a merge still must not break.
+  /// A cave's index in its surface area is part of every place code made in
+  /// the cave, and each phone picks a free one among the caves it has, so
+  /// two phones that each add a cave to one area before syncing can pick the
+  /// same; written as it is, the second cave would mint the first one's
+  /// codes.
+  static const _mergeKeys = <String, List<SyncUniqueKey>>{
+    'caves': <SyncUniqueKey>[
+      SyncUniqueKey(
+        columns: <String>['surface_area_uuid', 'cave_local_index'],
+        keptByMerge: true,
+      ),
+    ],
+  };
 
   static Future<SyncSchema> read(
     AppDatabase db,
@@ -100,6 +124,9 @@ class SyncSchema {
           where = _partialCondition(sql?.read<String?>('sql'));
         }
         keys.add(SyncUniqueKey(columns: cols, where: where));
+      }
+      for (final key in _mergeKeys[table] ?? const <SyncUniqueKey>[]) {
+        if (key.columns.every(columns.containsKey)) keys.add(key);
       }
       shapes[table] = _TableShape(columns, text, parents, keys);
     }
@@ -163,17 +190,29 @@ class SyncSchema {
   /// The uuid of a local row, other than [own] and [ignore], that holds the
   /// unique key [values] would claim, with the uniqueness rule it collides
   /// on; null when the row could be written. [values] maps column names to
-  /// SQL values.
+  /// SQL values; [current], for an edit, the values [own] has here now.
+  ///
+  /// Rows already here that a merge moves or detaches are checked against
+  /// the database's own rules only ([withMergeRules] false): a merge carried
+  /// over from another device must succeed here as it did there.
   Future<(Uuid, SyncUniqueKey)?> findCollision(
     String table,
     Map<String, Object?> values,
     Uuid own, {
     Set<Uuid> ignore = const <Uuid>{},
+    Map<String, Object?>? current,
+    bool withMergeRules = true,
   }) async {
     final others = <Uuid>[own, ...ignore];
     for (final key in _tables[table]!.keys) {
       // NULLs never collide in a unique rule.
       if (key.columns.any((c) => values[c] == null)) continue;
+      if (key.keptByMerge &&
+          (!withMergeRules ||
+              (current != null &&
+                  key.columns.every((c) => _same(values[c], current[c]))))) {
+        continue;
+      }
       final where = key.where;
       if (where != null && !await _matches(table, where, values)) continue;
       final row = await _db
@@ -238,6 +277,16 @@ class SyncSchema {
         )
         .getSingleOrNull();
     return row != null;
+  }
+
+  /// Whether two SQL values are the same; uuids come as byte lists.
+  static bool _same(Object? a, Object? b) {
+    if (a is! Uint8List || b is! Uint8List) return a == b;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   /// [value] bound as SQLite stores it.

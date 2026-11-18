@@ -291,9 +291,12 @@ If this phone uploaded while its clock ran ahead, its next sync notices
 its own archive dated after its clock, uploads a correctly dated one even
 without new changes, and removes the old one, so the other devices keep
 receiving its uploads. Changes made while the clock ran ahead are
-uploaded once; the Log tab and the banner count them, because until their
-date has passed they win over any edit of the same records on every
-device. Correct those records by hand if needed.
+uploaded once; the Log tab and the banner count them. A phone that
+receives such a change takes it as dated at most a day after its own
+clock, and its Log tab says so, so the change wins over edits made
+elsewhere for a day at most. On the phone that made them, the changes win
+until their date has passed; correct those records there by hand if
+needed.
 
 ## How a run ends
 

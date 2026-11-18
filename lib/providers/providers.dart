@@ -181,6 +181,7 @@ final syncMergeEngineProvider = Provider<SyncMergeEngine>(
     ref.watch(appDatabaseProvider),
     ref.watch(changeLoggerProvider),
     heldRows: ref.watch(archiveHeldRowRepositoryProvider),
+    clock: ref.watch(clockProvider),
   ),
 );
 

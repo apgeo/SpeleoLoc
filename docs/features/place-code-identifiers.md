@@ -159,8 +159,12 @@ The index picked this way is saved like any other edit of the cave, so it
 reaches your other devices with the next sync. The free number is looked
 up only among the caves on the phone doing the generating, though: if two
 phones generate codes for two new caves in the same area before they
-sync, both can pick the same index. Sync before generating codes for new
-caves, or set the index by hand.
+sync, both can pick the same index. The phone that imports the other's
+cave then holds it for your decision rather than let two caves of one
+area share an index (see [When a record here already has the
+name](sync-and-change-log.md#when-a-record-here-already-has-the-name)).
+To avoid it, sync before generating codes for new caves, or set the index
+by hand.
 
 ### Per-cave sequential
 

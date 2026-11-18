@@ -102,7 +102,7 @@ class SyncTestDevice {
         db: db,
         logger: logger,
         currentUser: currentUser,
-        engine: SyncMergeEngine(db, logger, heldRows: held),
+        engine: SyncMergeEngine(db, logger, heldRows: held, clock: clock),
         heldRows: held,
         clock: clock,
       ),

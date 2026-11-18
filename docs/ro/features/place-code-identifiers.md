@@ -175,8 +175,12 @@ ajunge la celelalte dispozitive la următoarea sincronizare. Numărul liber
 este însă căutat doar printre peșterile de pe telefonul care generează:
 dacă două telefoane generează coduri pentru două peșteri noi din aceeași
 zonă înainte să se sincronizeze, pot alege amândouă același index.
-Sincronizați înainte de a genera coduri pentru peșteri noi sau setați
-indexul manual.
+Telefonul care importă peștera celuilalt o reține atunci pentru decizia
+dumneavoastră, ca două peșteri din aceeași zonă să nu aibă același index
+(vedeți [Când o înregistrare de aici are deja
+numele](sync-and-change-log.md#când-o-înregistrare-de-aici-are-deja-numele)).
+Ca să evitați asta, sincronizați înainte de a genera coduri pentru peșteri
+noi sau setați indexul manual.
 
 ### Secvențial per peșteră
 

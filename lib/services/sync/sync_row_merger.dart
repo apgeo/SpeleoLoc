@@ -185,7 +185,12 @@ class SyncRowMerger {
         // conflicting on any unique index before re-inserting, which would
         // silently destroy an unrelated local row and orphan its children.
         final values = sqlValuesOf(incoming);
-        final clash = await _schema.findCollision(name, values, uuid);
+        final clash = await _schema.findCollision(
+          name,
+          values,
+          uuid,
+          current: sqlValuesOf(local),
+        );
         if (clash != null) {
           if (_neverHeld.contains(name)) {
             skipped++;
