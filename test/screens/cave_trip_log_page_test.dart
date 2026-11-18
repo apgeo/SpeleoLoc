@@ -82,7 +82,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.save));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('database is locked'), findsOneWidget);
+    expect(find.text('trip_log_save_failed'), findsOneWidget);
+    expect(find.textContaining('database is locked'), findsNothing);
     expect(find.byType(CaveTripLogPage), findsOneWidget);
     expect(find.text('what happened'), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));

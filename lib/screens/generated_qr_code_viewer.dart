@@ -200,10 +200,11 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
         _result = result;
         _isGenerating = false;
       });
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.of('GeneratedQrCodeViewer').warning('generation failed', e, st);
       if (isStale()) return;
       setState(() {
-        _error = e.toString();
+        _error = LocServ.inst.t('qr_generate_failed');
         _isGenerating = false;
       });
     }
@@ -299,10 +300,7 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
-          child: Text(
-            '${LocServ.inst.t('error')}: $_error',
-            style: const TextStyle(color: Colors.red),
-          ),
+          child: Text(_error!, style: const TextStyle(color: Colors.red)),
         ),
       );
     }
@@ -335,8 +333,9 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
           ),
         ),
       );
-    } catch (e) {
-      SnackBarService.showError(e);
+    } catch (e, st) {
+      AppLogger.of('GeneratedQrCodeViewer').warning('PDF not opened', e, st);
+      SnackBarService.showError(LocServ.inst.t('pdf_open_failed'));
     }
   }
 
@@ -383,9 +382,10 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
           SnackBarService.showSuccess(LocServ.inst.t('files_saved'));
         }
       }
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.of('GeneratedQrCodeViewer').warning('files not saved', e, st);
       if (context.mounted) {
-        SnackBarService.showError(e);
+        SnackBarService.showError(LocServ.inst.t('files_save_failed'));
       }
     }
   }

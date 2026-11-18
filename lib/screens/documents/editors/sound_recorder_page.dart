@@ -561,9 +561,10 @@ class _SoundRecorderPageState extends ConsumerState<SoundRecorderPage>
       if (!mounted) return false;
       Navigator.pop(context, true);
       return true;
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('saving the recording failed', e, st);
       if (mounted) {
-        SnackBarService.showError(e);
+        SnackBarService.showError(LocServ.inst.t('document_save_failed'));
       }
       return false;
     }

@@ -88,7 +88,7 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
       );
     } catch (e, st) {
       _log.warning('Ruuvi history download failed', e, st);
-      SnackBarService.showError(e);
+      SnackBarService.showError(LocServ.inst.t('ruuvi_download_failed'));
     } finally {
       if (mounted) {
         setState(() {
@@ -147,7 +147,7 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
       );
     } catch (e, st) {
       _log.warning('Ruuvi history export failed', e, st);
-      SnackBarService.showError(e);
+      SnackBarService.showError(LocServ.inst.t('ruuvi_history_export_failed'));
     }
   }
 
@@ -172,8 +172,9 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
     if (confirmed != true || !mounted) return;
     try {
       await ref.read(ruuviHistoryRepositoryProvider).clearHistory(_mac);
-    } catch (e) {
-      SnackBarService.showError(e);
+    } catch (e, st) {
+      _log.warning('Ruuvi history clearing failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('ruuvi_history_clear_failed'));
     }
   }
 
@@ -315,7 +316,13 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
           Expanded(
             child: historyAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('$e')),
+              error: (e, st) {
+                // Fine, not warning: a build runs this again on every rebuild.
+                _log.fine('Ruuvi history not loaded', e, st);
+                return Center(
+                  child: Text(LocServ.inst.t('ruuvi_history_load_failed')),
+                );
+              },
               data: (rows) {
                 final ranged = _applyRange(rows);
                 if (ranged.isEmpty) {

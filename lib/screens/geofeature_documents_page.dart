@@ -611,7 +611,7 @@ class _GeofeatureDocumentsPageState
       ref.read(changeLoggerProvider),
     );
     CaveDirImportOutcome? outcome;
-    Object? error;
+    var failed = false;
     try {
       outcome = await service.importFilesToGeofeature(
         link: link,
@@ -619,16 +619,17 @@ class _GeofeatureDocumentsPageState
         compressImages: true,
         onFileDone: () => progress.value++,
       );
-    } catch (e) {
-      error = e;
+    } catch (e, st) {
+      log.warning('importing the files failed', e, st);
+      failed = true;
     } finally {
       if (mounted) Navigator.of(context).pop(); // dismiss progress dialog
       progress.dispose();
     }
 
     if (!mounted) return;
-    if (error != null) {
-      SnackBarService.showError('${LocServ.inst.t('error')}: $error');
+    if (failed) {
+      SnackBarService.showError(LocServ.inst.t('documents_import_failed'));
       return;
     }
     await _loadDocuments();

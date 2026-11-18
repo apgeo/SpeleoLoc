@@ -11,6 +11,7 @@ import 'package:speleoloc/services/geo_transfer/geo_waypoint.dart';
 import 'package:speleoloc/services/geo_transfer/geo_waypoint_reader.dart';
 import 'package:speleoloc/services/geo_transfer/gpx_writer.dart';
 import 'package:speleoloc/services/geo_transfer/kml_writer.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -74,9 +75,10 @@ Future<void> exportPlacesFlow(
         '${loc.t('files_saved')}: ${waypoints.length}',
       );
     }
-  } catch (e) {
+  } catch (e, st) {
+    AppLogger.of('PlaceTransfer').warning('export failed', e, st);
     if (context.mounted) {
-      SnackBarService.showError('${loc.t('error')}: $e');
+      SnackBarService.showError(loc.t('places_export_failed'));
     }
   }
 }
@@ -90,8 +92,9 @@ Future<bool> importPlacesFlow(BuildContext context, WidgetRef ref) async {
   try {
     // FileType.any: Android's picker may not know the gpx/kml MIME types.
     picked = await FilePicker.platform.pickFiles(allowMultiple: false);
-  } catch (e) {
-    SnackBarService.showError('${loc.t('error')}: $e');
+  } catch (e, st) {
+    AppLogger.of('PlaceTransfer').warning('file not picked', e, st);
+    SnackBarService.showError(loc.t('error_opening_file'));
     return false;
   }
   final path = picked?.files.single.path;
@@ -146,9 +149,10 @@ Future<bool> importPlacesFlow(BuildContext context, WidgetRef ref) async {
       );
     }
     return result.created > 0;
-  } catch (e) {
+  } catch (e, st) {
+    AppLogger.of('PlaceTransfer').warning('import failed', e, st);
     if (context.mounted) {
-      SnackBarService.showError('${loc.t('error')}: $e');
+      SnackBarService.showError(loc.t('places_import_failed'));
     }
     return false;
   }

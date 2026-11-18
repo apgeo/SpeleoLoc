@@ -118,9 +118,10 @@ class _ImageEditorPageState extends ConsumerState<ImageEditorPage> {
         _savePopped = true;
         Navigator.pop(context, true);
       }
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('saving the edited image failed', e, st);
       if (mounted) {
-        SnackBarService.showError(e);
+        SnackBarService.showError(LocServ.inst.t('document_save_failed'));
       }
     } finally {
       if (mounted) setState(() => _isEditing = false);

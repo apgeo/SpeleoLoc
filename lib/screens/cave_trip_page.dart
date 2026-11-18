@@ -477,9 +477,12 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
       }
 
       await TripReportExportService.instance.openWithSystem(finalPath);
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.of(
+        'CaveTripPage',
+      ).warning('exporting the trip report failed', e, st);
       if (mounted) {
-        SnackBarService.showError(e);
+        SnackBarService.showError(LocServ.inst.t('trip_export_failed'));
       }
     }
   }
@@ -794,8 +797,12 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
             logUpdate: logUpdate,
           );
       SnackBarService.showSuccess(LocServ.inst.t('trip_window_saved'));
-    } catch (e) {
+    } on ValidationException catch (e) {
+      // The rule it broke is the message: an end before the start, say.
       SnackBarService.showError(e);
+    } catch (e, st) {
+      log.warning('saving the trip window failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('trip_window_save_failed'));
     }
     if (mounted) unawaited(_load());
   }

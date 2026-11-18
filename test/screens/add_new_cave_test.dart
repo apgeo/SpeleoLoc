@@ -105,7 +105,8 @@ void main() {
     await tester.tap(find.text('add'));
     await settle(tester);
     expect(find.byType(CaveFormPage), findsOneWidget);
-    expect(find.textContaining('database is locked'), findsOneWidget);
+    expect(find.text('cave_save_failed'), findsOneWidget);
+    expect(find.textContaining('database is locked'), findsNothing);
     await tester.pump(const Duration(seconds: 10));
 
     await tester.tap(find.text('add'));

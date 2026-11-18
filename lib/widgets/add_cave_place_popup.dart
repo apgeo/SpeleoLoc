@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/cave_place/cave_place_form_utils.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/qr_scanner_launcher.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -111,8 +112,8 @@ class _AddCavePlacePopupState extends ConsumerState<AddCavePlacePopup> {
     try {
       titleOk = await _validateTitle();
       qrOk = await _validateQr();
-    } catch (e) {
-      _showSaveError(e);
+    } catch (e, st) {
+      _showSaveError(e, st);
       return;
     }
     if (!mounted) return;
@@ -165,15 +166,16 @@ class _AddCavePlacePopupState extends ConsumerState<AddCavePlacePopup> {
       if (mounted) {
         Navigator.pop(context, newUuid);
       }
-    } catch (e) {
-      _showSaveError(e);
+    } catch (e, st) {
+      _showSaveError(e, st);
     }
   }
 
-  void _showSaveError(Object error) {
+  void _showSaveError(Object error, StackTrace stack) {
+    AppLogger.of('AddCavePlacePopup').warning('place not saved', error, stack);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${LocServ.inst.t('error')}: $error')),
+      SnackBar(content: Text(LocServ.inst.t('cave_place_save_failed'))),
     );
     setState(() => _isSaving = false);
   }

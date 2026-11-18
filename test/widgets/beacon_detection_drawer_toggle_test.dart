@@ -29,7 +29,8 @@ void main() {
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('database is locked'), findsOneWidget);
+    expect(find.text('beacon_detection_switch_failed'), findsOneWidget);
+    expect(find.textContaining('database is locked'), findsNothing);
     expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNotNull);
     // Let the toast expire so no timer outlives the test.
     await tester.pump(const Duration(seconds: 10));

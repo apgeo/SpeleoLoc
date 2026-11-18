@@ -5,6 +5,8 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/silexgis/model/sync_file_links.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_downloader.dart';
 import 'package:speleoloc/services/silexgis/silexgis_documents_service.dart';
+import 'package:speleoloc/services/silexgis/silexgis_exception.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/format_bytes.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/silexgis_download_size_dialog.dart';
@@ -226,8 +228,14 @@ class _SilexgisServerDocumentsSectionState
           SilexgisDocumentsBlock.noProfile => 'silexgis_docs_not_served',
         }),
       );
-    } on Exception catch (e) {
+    } on SilexgisException catch (e) {
+      // The server's own sentence, not a diagnosis this application invented.
       SnackBarService.showError(e);
+    } on Exception catch (e, st) {
+      log.warning('downloading the server documents failed', e, st);
+      SnackBarService.showError(
+        LocServ.inst.t('silexgis_docs_download_failed'),
+      );
     }
     if (!mounted) return;
     setState(() {

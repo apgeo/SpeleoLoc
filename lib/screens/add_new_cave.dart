@@ -181,7 +181,7 @@ class _CaveFormPageState extends ConsumerState<CaveFormPage>
     } catch (e, st) {
       log.severe('_save error', e, st);
       if (mounted) {
-        SnackBarService.showError(e);
+        SnackBarService.showError(LocServ.inst.t('cave_save_failed'));
       }
     } finally {
       if (mounted) setState(() => _saving = false);

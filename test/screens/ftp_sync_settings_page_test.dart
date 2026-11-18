@@ -326,7 +326,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.save).first);
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('keystore refused the write'), findsOneWidget);
+    expect(find.text('ftp_profile_save_failed'), findsOneWidget);
+    expect(find.textContaining('keystore refused the write'), findsNothing);
     expect(find.text('ftp_edit_profile'), findsOneWidget);
     final saveButton = tester.widget<IconButton>(
       find.widgetWithIcon(IconButton, Icons.save),
@@ -383,7 +384,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('database is locked'), findsOneWidget);
+    expect(find.text('ftp_profile_delete_failed'), findsOneWidget);
+    expect(find.textContaining('database is locked'), findsNothing);
     expect(find.text(sftp.displayName), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();

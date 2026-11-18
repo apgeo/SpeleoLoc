@@ -5,6 +5,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/ruuvi_live_page.dart';
 import 'package:speleoloc/services/beacon/beacon_repository.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/beacon_picker_dialog.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -93,8 +94,9 @@ class _CavePlaceBeaconSectionState
       // Race with another registration (the picker already greys out known
       // identities) — name the cause instead of the generic DB error.
       SnackBarService.showWarning(LocServ.inst.t('beacon_already_registered'));
-    } catch (e) {
-      SnackBarService.showError(e);
+    } catch (e, st) {
+      log.warning('registering the beacon failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('beacon_register_failed'));
     }
   }
 
@@ -127,8 +129,9 @@ class _CavePlaceBeaconSectionState
       await ref.read(beaconRepositoryProvider).unregisterBeacon(beacon.uuid);
       SnackBarService.showSuccess(LocServ.inst.t('beacon_unregistered'));
       await _load();
-    } catch (e) {
-      SnackBarService.showError(e);
+    } catch (e, st) {
+      log.warning('unregistering the beacon failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('beacon_unregister_failed'));
     }
   }
 

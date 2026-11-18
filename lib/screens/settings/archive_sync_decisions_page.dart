@@ -49,8 +49,11 @@ class _ArchiveSyncDecisionsPageState
   Future<void> _open() async {
     try {
       await _service.refresh();
-    } on Exception catch (e) {
-      SnackBarService.showError(e);
+    } on Exception catch (e, st) {
+      log.warning('refreshing the held archive rows failed', e, st);
+      SnackBarService.showError(
+        LocServ.inst.t('archive_decisions_refresh_failed'),
+      );
     }
     if (!mounted) return;
     await _reload();
@@ -93,8 +96,9 @@ class _ArchiveSyncDecisionsPageState
       SnackBarService.showError(
         LocServ.inst.t('archive_decision_merge_blocked'),
       );
-    } on Exception catch (e) {
-      SnackBarService.showError(e);
+    } on Exception catch (e, st) {
+      log.warning('an archive decision failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('archive_decision_failed'));
     } finally {
       // The page may have closed while the choice was carried out; there is
       // nothing left to show it on.

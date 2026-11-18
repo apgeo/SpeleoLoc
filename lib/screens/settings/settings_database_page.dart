@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:speleoloc/services/database_restore_helper.dart';
 import 'package:speleoloc/services/storage/database_file_export_service.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/screens/dialogs/confirm_with_export_dialog.dart';
@@ -201,12 +202,12 @@ class _SettingsDatabasePageState extends ConsumerState<SettingsDatabasePage>
         }
 
         await DatabaseRestoreHelper.restartApplication();
-      } catch (e) {
+      } catch (e, st) {
+        log.warning('reinitializing the database failed', e, st);
         if (context.mounted) {
           if (progressShown) Navigator.pop(context);
           SnackBarService.showError(
-            '${LocServ.inst.t('error_reinitializing_database')}: '
-            '${databaseFileErrorText(e)}',
+            databaseFileFailureText('error_reinitializing_database', e),
           );
         }
       }
@@ -263,14 +264,14 @@ class _SettingsDatabasePageState extends ConsumerState<SettingsDatabasePage>
       }
 
       await DatabaseRestoreHelper.restartApplication();
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('restoring the database failed', e, st);
       if (context.mounted) {
         // The picker can throw before the progress dialog is up, and a pop
         // then would close this page instead.
         if (progressShown) Navigator.pop(context);
         SnackBarService.showError(
-          '${LocServ.inst.t('database_restore_failed')}: '
-          '${databaseFileErrorText(e)}',
+          databaseFileFailureText('database_restore_failed', e),
         );
       }
     }
@@ -300,11 +301,10 @@ class _SettingsDatabasePageState extends ConsumerState<SettingsDatabasePage>
       if (context.mounted) {
         SnackBarService.showWarning(LocServ.inst.t('database_file_not_found'));
       }
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('exporting the database failed', e, st);
       if (context.mounted) {
-        SnackBarService.showError(
-          '${LocServ.inst.t('database_export_failed')}: $e',
-        );
+        SnackBarService.showError(LocServ.inst.t('database_export_failed'));
       }
     }
   }

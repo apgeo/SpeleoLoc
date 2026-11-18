@@ -769,7 +769,7 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
       }
     } catch (e, st) {
       AppLogger.of('CavePlacesList').warning('place not deleted', e, st);
-      SnackBarService.showError(e);
+      SnackBarService.showError(LocServ.inst.t('cave_place_delete_failed'));
     } finally {
       unawaited(_loadCavePlaces());
     }

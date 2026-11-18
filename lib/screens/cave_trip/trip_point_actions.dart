@@ -4,6 +4,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_trip/trip_log_update_prompt.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/cave_place_picker_dialog.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -152,8 +153,9 @@ class TripPointActions {
     } on DuplicateEntryException {
       SnackBarService.showWarning(LocServ.inst.t('trip_point_duplicate'));
       return false;
-    } catch (e) {
-      SnackBarService.showError(e);
+    } catch (e, st) {
+      log.warning('changing a trip point failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('trip_point_change_failed'));
       return false;
     }
   }

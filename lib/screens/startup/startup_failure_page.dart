@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:speleoloc/services/startup/startup_failure.dart';
 import 'package:speleoloc/services/startup/startup_recovery.dart';
 import 'package:speleoloc/services/storage/database_file_export_service.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 enum _ResetChoice { exportFirst, delete }
@@ -61,8 +62,9 @@ class _StartupFailurePageState extends State<StartupFailurePage> {
       }
     } on DatabaseFileMissingException {
       if (mounted) _show(LocServ.inst.t('database_file_not_found'));
-    } catch (e) {
-      if (mounted) _show('${LocServ.inst.t('database_export_failed')}: $e');
+    } catch (e, st) {
+      AppLogger.of('StartupFailure').warning('database export failed', e, st);
+      if (mounted) _show(LocServ.inst.t('database_export_failed'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

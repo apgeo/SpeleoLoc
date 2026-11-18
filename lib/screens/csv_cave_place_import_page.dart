@@ -4,6 +4,7 @@ import 'package:speleoloc/data/source/database/app_database.dart' show Uuid;
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/csv_import_page.dart';
 import 'package:speleoloc/services/csv_cave_place_importer.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -167,9 +168,10 @@ class _CSVCavePlacesImportPageState
       if (!mounted) return;
       // Step 4: Show results
       await _showImportResultDialog(importResult);
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('importing the places from CSV failed', e, st);
       setState(() => _isProcessing = false);
-      _showMessage('${LocServ.inst.t('error')}: $e');
+      _showMessage(LocServ.inst.t('csv_import_failed'));
       if (mounted) Navigator.pop(context);
     }
   }

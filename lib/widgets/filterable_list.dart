@@ -533,7 +533,7 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
       // Some items may be gone already; the selection stays so the caver can
       // see what is left and try again.
       AppLogger.of('FilterableList').warning('bulk delete failed', e, st);
-      SnackBarService.showError(e);
+      SnackBarService.showError(LocServ.inst.t('bulk_delete_failed'));
       return;
     } finally {
       _bulkDeleting = false;

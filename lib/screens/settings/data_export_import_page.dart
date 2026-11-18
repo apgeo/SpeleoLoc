@@ -230,10 +230,11 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
             ? FtpProfileRepository(ref.read(appDatabaseProvider))
             : null,
       );
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('building the export archive failed', e, st);
       if (context.mounted) {
         Navigator.pop(context);
-        SnackBarService.showError('${LocServ.inst.t('export_failed')}: $e');
+        SnackBarService.showError(LocServ.inst.t('export_failed'));
       }
       return;
     }
@@ -262,9 +263,10 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
           '${LocServ.inst.t('export_success')}: $saved',
         );
       }
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('saving the export archive failed', e, st);
       if (context.mounted) {
-        SnackBarService.showError('${LocServ.inst.t('export_failed')}: $e');
+        SnackBarService.showError(LocServ.inst.t('export_failed'));
       }
     } finally {
       if (await archive.exists()) await archive.delete();
@@ -383,12 +385,11 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       }
 
       await DatabaseRestoreHelper.restartApplication();
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('importing the database failed', e, st);
       if (context.mounted) {
         Navigator.pop(context);
-        SnackBarService.showError(
-          '${LocServ.inst.t('import_failed')}: ${databaseFileErrorText(e)}',
-        );
+        SnackBarService.showError(databaseFileFailureText('import_failed', e));
       }
     }
   }
@@ -429,10 +430,11 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
         Navigator.pop(context);
         SnackBarService.showWarning(LocServ.inst.t('import_cancelled'));
       }
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('importing the archive failed', e, st);
       if (context.mounted) {
         Navigator.pop(context);
-        SnackBarService.showError('${LocServ.inst.t('import_failed')}: $e');
+        SnackBarService.showError(LocServ.inst.t('import_failed'));
       }
     }
   }
@@ -490,11 +492,12 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       );
       if (context.mounted) Navigator.pop(context);
       await DatabaseRestoreHelper.restartApplication();
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('loading the test archive failed', e, st);
       if (context.mounted) {
         Navigator.pop(context);
         SnackBarService.showError(
-          '${LocServ.inst.t('error_downloading_test_archive')}: $e',
+          LocServ.inst.t('error_downloading_test_archive'),
         );
       }
     } finally {

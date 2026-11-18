@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/beacon/beacon_photo_store.dart';
 import 'package:speleoloc/services/beacon/beacon_repository.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -64,8 +65,9 @@ class _BeaconTagEditPageState extends ConsumerState<BeaconTagEditPage> {
           );
       SnackBarService.showSuccess(LocServ.inst.t('tag_saved'));
       if (mounted) Navigator.pop(context);
-    } catch (e) {
-      SnackBarService.showError(e);
+    } catch (e, st) {
+      log.warning('saving the tag failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('tag_save_failed'));
     }
   }
 
@@ -84,8 +86,9 @@ class _BeaconTagEditPageState extends ConsumerState<BeaconTagEditPage> {
       // The stored path is reused across photos — drop the cached decode.
       await FileImage(saved).evict();
       if (mounted) setState(() => _photo = saved);
-    } catch (e) {
-      SnackBarService.showError(e);
+    } catch (e, st) {
+      log.warning('adding the tag photo failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('tag_photo_failed'));
     }
   }
 
@@ -111,8 +114,9 @@ class _BeaconTagEditPageState extends ConsumerState<BeaconTagEditPage> {
     try {
       await BeaconPhotoStore.delete(widget.item.beacon.uuid);
       if (mounted) setState(() => _photo = null);
-    } catch (e) {
-      SnackBarService.showError(e);
+    } catch (e, st) {
+      log.warning('removing the tag photo failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('tag_photo_remove_failed'));
     }
   }
 

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/trip_participants.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -116,8 +117,9 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
           );
       SnackBarService.showSuccess(LocServ.inst.t('trip_details_saved'));
       if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      SnackBarService.showError(e);
+    } catch (e, st) {
+      log.warning('saving the trip details failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('trip_details_save_failed'));
       if (mounted) setState(() => _saving = false);
     }
   }

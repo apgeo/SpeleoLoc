@@ -58,7 +58,8 @@ void main() {
     await pressDelete(tester);
     await answerYes(tester);
 
-    expect(find.textContaining('database is locked'), findsOneWidget);
+    expect(find.text('bulk_delete_failed'), findsOneWidget);
+    expect(find.textContaining('database is locked'), findsNothing);
     // Still in selection mode with both rows selected, so the caver can retry.
     expect(find.byIcon(Icons.delete_sweep), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));

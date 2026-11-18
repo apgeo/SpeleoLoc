@@ -666,7 +666,7 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
       SnackBarService.showSuccess(LocServ.inst.t('trip_stopped'));
     } catch (e, st) {
       log.warning('stopping the trip from the drawer failed', e, st);
-      SnackBarService.showError(e);
+      SnackBarService.showError(LocServ.inst.t('trip_stop_failed'));
     }
   }
 

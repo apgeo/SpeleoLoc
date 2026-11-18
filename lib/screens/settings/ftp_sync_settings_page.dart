@@ -96,7 +96,7 @@ class _FtpSyncSettingsPageState extends ConsumerState<FtpSyncSettingsPage>
       await ref.read(ftpProfileRepositoryProvider).delete(p.profileUuid);
     } catch (e, st) {
       AppLogger.of('FtpSyncSettings').warning('profile not deleted', e, st);
-      SnackBarService.showError(e);
+      SnackBarService.showError(LocServ.inst.t('ftp_profile_delete_failed'));
     }
     // Reloaded either way: a failure midway may already have removed it.
     await _reload();
@@ -109,7 +109,7 @@ class _FtpSyncSettingsPageState extends ConsumerState<FtpSyncSettingsPage>
           .setDefaultUuid(p.profileUuid);
     } catch (e, st) {
       AppLogger.of('FtpSyncSettings').warning('default not changed', e, st);
-      SnackBarService.showError(e);
+      SnackBarService.showError(LocServ.inst.t('ftp_default_change_failed'));
     }
     await _reload();
   }
@@ -486,8 +486,9 @@ class _FtpProfileEditPageState extends State<_FtpProfileEditPage> {
       errorMsg = '${LocServ.inst.t('ftp_auth_failed')}: ${e.message}';
     } on FtpTransportException catch (e) {
       errorMsg = '${LocServ.inst.t('ftp_connection_failed')}: ${e.message}';
-    } catch (e) {
-      errorMsg = '${LocServ.inst.t('ftp_connection_failed')}: $e';
+    } catch (e, st) {
+      AppLogger.of('FtpSyncSettings').warning('connection test failed', e, st);
+      errorMsg = LocServ.inst.t('ftp_connection_failed');
     } finally {
       try {
         await transport.disconnect();
@@ -547,7 +548,7 @@ class _FtpProfileEditPageState extends State<_FtpProfileEditPage> {
       ).warning('profile could not be saved', e, st);
       if (!mounted) return;
       setState(() => _saving = false);
-      _showSnack('${LocServ.inst.t('error')}: $e', isError: true);
+      _showSnack(LocServ.inst.t('ftp_profile_save_failed'), isError: true);
     }
   }
 

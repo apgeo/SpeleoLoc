@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/csv_import_page.dart';
 import 'package:speleoloc/services/csv_cave_importer.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -182,10 +183,11 @@ class _CSVCavesImportPageState extends ConsumerState<CSVCavesImportPage> {
       setState(() => _isProcessing = false);
       // Step 4: Show results
       await _showImportResultDialog(importResult);
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('importing the caves from CSV failed', e, st);
       if (!mounted) return;
       setState(() => _isProcessing = false);
-      _showMessage('${LocServ.inst.t('error')}: $e');
+      _showMessage(LocServ.inst.t('csv_import_failed'));
       Navigator.pop(context);
     }
   }

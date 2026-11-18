@@ -8,6 +8,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/archive_sync_decisions_page.dart';
 import 'package:speleoloc/services/storage/saf_storage_service.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/sync_conflict_dialog.dart';
@@ -242,10 +243,11 @@ class _SyncPageState extends ConsumerState<SyncPage>
             ? null
             : '${LocServ.inst.t('sync_export_success')}: $shownLocation';
       });
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('exporting the sync archive failed', e, st);
       if (!mounted) return;
       setState(() {
-        _lastMessage = '${LocServ.inst.t('sync_export_failed')}: $e';
+        _lastMessage = LocServ.inst.t('sync_export_failed');
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -344,10 +346,11 @@ class _SyncPageState extends ConsumerState<SyncPage>
             '${LocServ.inst.t('sync_import_failed')}: '
             '${_formatSchemaMismatch(e)}';
       });
-    } catch (e) {
+    } catch (e, st) {
+      log.warning('importing the sync archive failed', e, st);
       if (!mounted) return;
       setState(() {
-        _lastMessage = '${LocServ.inst.t('sync_import_failed')}: $e';
+        _lastMessage = LocServ.inst.t('sync_import_failed');
       });
     } finally {
       if (mounted) setState(() => _busy = false);
