@@ -35,6 +35,24 @@ class SilexgisTripState implements SilexgisItemHistory {
   final String? authorCaverId;
 }
 
+/// Who an installation said made one recording and its scans.
+class SilexgisTripAuthors {
+  const SilexgisTripAuthors({
+    this.received = false,
+    this.recordedBy,
+    this.scannedBy = const <Uuid, String>{},
+  });
+
+  /// Whether the recording came down as another phone's.
+  final bool received;
+
+  /// The caver the installation last named for the recording itself.
+  final String? recordedBy;
+
+  /// The caver of each scan the installation named one for.
+  final Map<Uuid, String> scannedBy;
+}
+
 /// The device's local-only record of the trip recordings and scans an
 /// installation holds — see the `silexgis_trip_entry` table.
 class SilexgisTripStateRepository {
@@ -66,6 +84,39 @@ class SilexgisTripStateRepository {
     return <Uuid, String?>{
       for (final row in rows) row.entityUuid: row.authorCaverId,
     };
+  }
+
+  /// The authors [profileUuid] named for [recordingUuid] and its scans, read
+  /// in one query for the whole trip.
+  Future<SilexgisTripAuthors> authorsOf(
+    String profileUuid,
+    Uuid recordingUuid,
+  ) async {
+    final rows =
+        await (_db.select(_db.silexgisTripEntry)..where(
+              (t) =>
+                  t.profileUuid.equals(profileUuid) &
+                  t.recordingUuid.equalsValue(recordingUuid),
+            ))
+            .get();
+    var received = false;
+    String? recordedBy;
+    final scannedBy = <Uuid, String>{};
+    for (final row in rows) {
+      if (row.isScan) {
+        if (row.authorCaverId case final caver?) {
+          scannedBy[row.entityUuid] = caver;
+        }
+      } else if (row.received) {
+        received = true;
+        recordedBy = row.authorCaverId;
+      }
+    }
+    return SilexgisTripAuthors(
+      received: received,
+      recordedBy: recordedBy,
+      scannedBy: scannedBy,
+    );
   }
 
   /// Whether any installation handed [recordingUuid] down as another phone's

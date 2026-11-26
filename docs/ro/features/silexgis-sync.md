@@ -549,6 +549,12 @@ Invented Caver** când lista speologilor clubului numește cine a înregistrat-o
 O tură a altui telefon care încă rulează acolo apare cu **încă deschisă**.
 Comutatorul este din nou oprit de fiecare dată când deschideți lista.
 
+Când deschizi o astfel de tură, o scanare făcută de alt speolog decât cel
+care a înregistrat tura scrie **scanată de Second Invented** după ora ei,
+când lista speologilor clubului îl numește. Scanările speologului care a
+înregistrat tura nu scriu nimic în plus, ca același nume să nu se repete
+pe fiecare rând.
+
 O tură care sosește cu numele uneia aflate deja pe telefon, sau o scanare
 a aceluiași loc în același moment, nu este salvată; cea de aici se păstrează,
 iar **Necesită atenția ta** scrie **2 ture sau scanări nu au fost salvate**.

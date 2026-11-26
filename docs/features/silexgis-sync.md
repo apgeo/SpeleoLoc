@@ -499,6 +499,11 @@ phone, read from Clubul Speo Example**), and the line under its title says
 recorded it. Another phone's trip that is still running there is listed
 with **still open**. The switch is off again each time you open the list.
 
+Open one of them, and a scan made by another caver than the one who
+recorded the trip says **scanned by Second Invented** after its time, when
+the club's list of cavers names them. Scans by the caver who recorded the
+trip say nothing more, so the same name is not repeated on every line.
+
 A trip that arrives with the name of one already on this phone, or a scan
 of the same place at the same moment, is not stored; the one here is kept,
 and **Needs your attention** says **2 trip recordings or scans were not
