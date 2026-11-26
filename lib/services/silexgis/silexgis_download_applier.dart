@@ -429,7 +429,7 @@ class SilexgisDownloadApplier {
     return _update(
       _db.surfaceAreas,
       local.copyWith(
-        title: mapped.title ?? local.title,
+        title: SilexgisFeatureMapper.keptTitle(mapped.title, local.title),
         description: Value(mapped.description),
         generalAreaIdentifier: Value(mapped.generalAreaIdentifier),
         updatedAt: Value(_epoch(mapped.row.updatedAt)),
@@ -474,7 +474,7 @@ class SilexgisDownloadApplier {
     return _update(
       _db.caves,
       local.copyWith(
-        title: mapped.title ?? local.title,
+        title: SilexgisFeatureMapper.keptTitle(mapped.title, local.title),
         description: Value(mapped.description),
         // Containment is not carried after a row is created, so an area
         // already set stays. One that is missing because the cave arrived
@@ -515,7 +515,7 @@ class SilexgisDownloadApplier {
     return _update(
       _db.caveAreas,
       local.copyWith(
-        title: mapped.title ?? local.title,
+        title: SilexgisFeatureMapper.keptTitle(mapped.title, local.title),
         description: Value(mapped.description),
         updatedAt: Value(_epoch(mapped.row.updatedAt)),
       ),
@@ -577,7 +577,7 @@ class SilexgisDownloadApplier {
     return _update(
       _db.cavePlaces,
       local.copyWith(
-        title: mapped.title ?? local.title,
+        title: SilexgisFeatureMapper.keptTitle(mapped.title, local.title),
         description: Value(mapped.description),
         placeCodeIdentifier: Value(mapped.placeCodeIdentifier),
         qrCodeResourceIdentifier: Value(mapped.qrCodeResourceIdentifier),

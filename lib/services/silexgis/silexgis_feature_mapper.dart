@@ -99,7 +99,7 @@ class SilexgisFeatureMapper {
     kind: SyncUploadKind.cave,
     baseRevision: baseRevision,
     parentId: parentSurfaceAreaId,
-    name: cave.title,
+    name: _sendableName(cave.title),
     description: _description(cave.description, baseRevision: baseRevision),
     caveTypeCode: kDefaultCaveTypeCode,
     // A cave's kind carries no schema, so the closed key set does not reach it
@@ -121,7 +121,7 @@ class SilexgisFeatureMapper {
     id: area.uuid.toString(),
     kind: SyncUploadKind.generic,
     baseRevision: baseRevision,
-    name: area.title,
+    name: _sendableName(area.title),
     description: _description(area.description, baseRevision: baseRevision),
     featureTypeCode: SilexgisFeatureTypes.surfaceArea,
     // Its identifier is one segment of every place code allocated beneath it,
@@ -146,7 +146,7 @@ class SilexgisFeatureMapper {
     kind: SyncUploadKind.generic,
     baseRevision: baseRevision,
     parentId: parentCaveId,
-    name: area.title,
+    name: _sendableName(area.title),
     description: _description(area.description, baseRevision: baseRevision),
     featureTypeCode: SilexgisFeatureTypes.caveArea,
     clientUpdatedAt: _clientStamp(area.updatedAt ?? area.createdAt),
@@ -173,7 +173,7 @@ class SilexgisFeatureMapper {
       kind: isEntrance ? SyncUploadKind.caveEntrance : SyncUploadKind.generic,
       baseRevision: baseRevision,
       parentId: parentId,
-      name: place.title,
+      name: _sendableName(place.title),
       description: _description(place.description, baseRevision: baseRevision),
       featureTypeCode: isEntrance ? null : SilexgisFeatureTypes.cavePlace,
       entranceTypeCode: isEntrance ? kDefaultEntranceTypeCode : null,
@@ -322,6 +322,38 @@ class SilexgisFeatureMapper {
 
   static const double _minAltitudeMetres = -12000;
   static const double _maxAltitudeMetres = 9000;
+
+  /// The name to send, cut to the width the server keeps.
+  ///
+  /// The server keeps at most [nameMaxLength] characters of a name, and the
+  /// contract does not say whether a longer one fails the row or the whole
+  /// batch; a phone resends the same batch every run, so the second would stop
+  /// every row behind it for good. A cut never splits the two halves of one
+  /// character.
+  static String _sendableName(String name) {
+    if (name.length <= nameMaxLength) return name;
+    var end = nameMaxLength;
+    if (_isLeadingSurrogate(name.codeUnitAt(end - 1))) end--;
+    return name.substring(0, end);
+  }
+
+  static bool _isLeadingSurrogate(int codeUnit) =>
+      codeUnit >= 0xD800 && codeUnit <= 0xDBFF;
+
+  /// The widest name the server keeps.
+  static const int nameMaxLength = 255;
+
+  /// The title to keep locally when [serverName] arrives for a row titled
+  /// [localTitle] here.
+  ///
+  /// A name this device sent cut comes back cut; taken as it is, it would
+  /// shorten the caver's own title on the next read. Any other name the
+  /// server holds is the row's name now.
+  static String keptTitle(String? serverName, String localTitle) =>
+      serverName == null ||
+          (serverName != localTitle && _sendableName(localTitle) == serverName)
+      ? localTitle
+      : serverName;
 
   /// A description that is only blanks is the cleared one, from this device or
   /// another, and is stored here as none.
