@@ -96,7 +96,7 @@ class SilexgisSurveyModelFetcher {
         continue;
       }
       if (!await _caveIsHere(model.caveId)) continue;
-      switch (await _fetchOne(model)) {
+      switch (await _fetchOrFail(model)) {
         case _Outcome.fetched:
           fetched.add(model.modelId);
         case _Outcome.failed:
@@ -115,6 +115,17 @@ class SilexgisSurveyModelFetcher {
       refused: refused,
       unreadable: unreadable,
     );
+  }
+
+  /// [_fetchOne], failing this model alone on what it did not see coming — a
+  /// full disk, a database error — so the models after it still come.
+  Future<_Outcome> _fetchOrFail(SilexgisSurveyModelData model) async {
+    try {
+      return await _fetchOne(model);
+    } on Exception catch (e, st) {
+      _log.warning('a fetched survey model could not be stored', e, st);
+      return _Outcome.failed;
+    }
   }
 
   Future<_Outcome> _fetchOne(SilexgisSurveyModelData model) async {
@@ -202,15 +213,26 @@ class SilexgisSurveyModelFetcher {
 
     final fileName = _fileName(model, extension);
     final relativePath = await _store.commit(partial, fileName);
-    await _copies.store(
-      documentUuid: document,
-      caveUuid: model.caveId,
-      title: fileName,
-      relativePath: relativePath,
-      sizeBytes: fetched.length,
-      sha256: fetched.sha256,
-      versionId: model.versionId,
-    );
+    try {
+      await _copies.store(
+        documentUuid: document,
+        caveUuid: model.caveId,
+        title: fileName,
+        relativePath: relativePath,
+        sizeBytes: fetched.length,
+        sha256: fetched.sha256,
+        versionId: model.versionId,
+      );
+    } on Exception {
+      // A file no record names never would be named: it would only take
+      // space, and the next fetch stores the model under a new name. The
+      // record may have been written before the old file's removal failed,
+      // and then the file is the copy's.
+      if ((await _copies.local(document))?.fileName != relativePath) {
+        await _store.remove(relativePath);
+      }
+      rethrow;
+    }
     await _models.recordFetched(_profileUuid, model.modelId, model.versionId);
     return _Outcome.fetched;
   }
