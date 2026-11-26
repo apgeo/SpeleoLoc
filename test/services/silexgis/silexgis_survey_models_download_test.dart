@@ -370,6 +370,72 @@ void main() {
       expect((await models.readAll(profile)).keys, <Uuid>[survexModel]);
     });
 
+    test('a removed model takes the held entries of its mappings, and '
+        'counts those the server had not taken', () async {
+      await applier.applyPage(page31());
+      await holdCopy(loxDocument, loxModel);
+      await applier.applyPage(page31());
+      final otherPlace = Uuid.v7();
+      await db
+          .into(db.cavePlaces)
+          .insert(
+            CavePlace(
+              uuid: otherPlace,
+              title: 'Dome',
+              caveUuid: caveId,
+              isEntrance: 0,
+              isMainEntrance: 0,
+            ),
+          );
+      // Made here and not sent yet.
+      await db
+          .into(db.cavePlaceModelStations)
+          .insert(
+            CavePlaceModelStationsCompanion.insert(
+              uuid: Uuid.v7(),
+              cavePlaceUuid: otherPlace,
+              caveUuid: caveId,
+              documentationFileUuid: loxDocument,
+              station: '1.4',
+            ),
+          );
+      // The server's own, now waiting for a reviewer.
+      await heldRows.recordHeld(profile, <SilexgisHeldEntry>[
+        SilexgisHeldEntry(
+          section: SyncUploadSection.placeStations,
+          entityUuid: mappingId,
+          entityTable: SilexgisSurveyTables.placeStations,
+          reviewId: 'rv-1',
+        ),
+      ]);
+
+      final applied = await applier.applyPage(
+        pageOf(tombstones: <String>[loxModel.toString()]),
+      );
+
+      expect(applied.modelsRemoved, 1);
+      expect(applied.unsentMappingsDropped, 2);
+      expect(await mappings(), isEmpty);
+      expect(
+        await heldRows.readSection(profile, SyncUploadSection.placeStations),
+        isEmpty,
+      );
+    });
+
+    test('a removed model whose mappings agree with the server counts none '
+        'dropped', () async {
+      await applier.applyPage(page31());
+      await holdCopy(loxDocument, loxModel);
+      await applier.applyPage(page31());
+
+      final applied = await applier.applyPage(
+        pageOf(tombstones: <String>[loxModel.toString()]),
+      );
+
+      expect(applied.modelsRemoved, 1);
+      expect(applied.unsentMappingsDropped, 0);
+    });
+
     test('the caver\'s own file stays when its model goes', () async {
       final own = File('${base.path}/documentation_files/own.lox');
       await own.create(recursive: true);
@@ -618,6 +684,73 @@ void main() {
         expect((await models.readAll(profile)).keys, <Uuid>[survexModel]);
       },
     );
+
+    group('a read from the beginning cut short', () {
+      /// The lox model alone, at [cursor], with [hasMore].
+      ScriptedResponse loxOnly({required String cursor, bool hasMore = false}) {
+        final json = recorded31(cursor: cursor)
+          ..['models'] = <Object?>[(recorded31()['models']! as List).first]
+          ..['placeStations'] = const <Object?>[]
+          ..['hasMore'] = hasMore;
+        return ScriptedResponse.json(
+          path: SilexgisContract.surveyModelsPath(setId),
+          json: json,
+        );
+      }
+
+      Future<SilexgisSurveyModelsReport> run(
+        SilexgisSyncApi api, {
+        bool fromBeginning = false,
+      }) => SilexgisSurveyModelsRunner(
+        api: api,
+        localState: localState,
+        applier: applier,
+        models: models,
+        profileUuid: profile,
+      ).run(setId, capabilities: capabilities, fromBeginning: fromBeginning);
+
+      /// Both models listed earlier; then a read from the beginning that
+      /// lists the lox model on its first page and breaks on its second.
+      Future<void> cutShort() async {
+        await applier.applyPage(page31());
+        final api = syncApi(<ScriptedResponse>[
+          loxOnly(cursor: 'models-p1', hasMore: true),
+          ScriptedResponse.problem(
+            path: SilexgisContract.surveyModelsPath(setId),
+            status: 400,
+            code: 'sync.invalid_request',
+          ),
+        ]);
+        await expectLater(run(api, fromBeginning: true), throwsException);
+        expect(
+          (await models.readAll(profile)).keys,
+          unorderedEquals(<Uuid>[loxModel, survexModel]),
+        );
+      }
+
+      test('is read again from the beginning, and then drops what it no '
+          'longer lists', () async {
+        await cutShort();
+
+        final api = syncApi(<ScriptedResponse>[loxOnly(cursor: 'models-p2')]);
+        final report = await run(api);
+
+        expect(scripted.sent.single.url.queryParameters['cursor'], isNull);
+        expect(report.applied.modelsRemoved, 1);
+        expect((await models.readAll(profile)).keys, <Uuid>[loxModel]);
+      });
+
+      test('once finished, the next read goes on from its position', () async {
+        await cutShort();
+        await run(syncApi(<ScriptedResponse>[loxOnly(cursor: 'models-p2')]));
+
+        final api = syncApi(<ScriptedResponse>[loxOnly(cursor: 'models-p3')]);
+        final report = await run(api);
+
+        expect(scripted.sent.single.url.queryParameters['cursor'], 'models-p2');
+        expect(report.applied.modelsRemoved, 0);
+      });
+    });
 
     test('without fetching, the models wait to be asked for', () async {
       final api = syncApi(<ScriptedResponse>[stream()]);

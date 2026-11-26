@@ -85,8 +85,10 @@ class _RasterMapPinsGateState extends ConsumerState<RasterMapPinsGate> {
     final known = map == null
         ? const AsyncData<SilexgisMapPicture?>(null)
         : ref.watch(rasterMapPictureProvider(map));
-    // Until the answer is in, the map is shown as it always was.
-    if (!known.hasValue) return widget.builder(context, widget.places, true);
+    // Until the answer is in, the pins are shown as stored and cannot be
+    // placed: on a server's reduced picture a pin placed now would be stored
+    // in that picture's pixels, not in the frame the map's pins are kept in.
+    if (!known.hasValue) return widget.builder(context, widget.places, false);
 
     final picture = known.value;
     final placement = SilexgisMapPinRule.placement(

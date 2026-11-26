@@ -26,6 +26,7 @@ class SilexgisSurveyModelsApplied {
     this.heldBack = 0,
     this.withoutPlaceOrSurvey = 0,
     this.collisions = const <Uuid>[],
+    this.unsentMappingsDropped = 0,
   });
 
   /// Models listed, whether or not their file is here yet.
@@ -46,6 +47,11 @@ class SilexgisSurveyModelsApplied {
   /// The local one is kept.
   final List<Uuid> collisions;
 
+  /// Mappings the caver made or changed here that went with their removed
+  /// model before the server took them — not sent yet, or waiting for a
+  /// reviewer. The caver puts those places on the model that replaced it.
+  final int unsentMappingsDropped;
+
   int get changed => mappingsInserted + mappingsUpdated;
   int get removed => modelsRemoved + mappingsRemoved;
 
@@ -59,6 +65,8 @@ class SilexgisSurveyModelsApplied {
         heldBack: heldBack + other.heldBack,
         withoutPlaceOrSurvey: withoutPlaceOrSurvey + other.withoutPlaceOrSurvey,
         collisions: <Uuid>[...collisions, ...other.collisions],
+        unsentMappingsDropped:
+            unsentMappingsDropped + other.unsentMappingsDropped,
       );
 }
 
@@ -67,7 +75,8 @@ class SilexgisSurveyModelsApplied {
 ///
 /// - A model is recorded whatever is here; its file is fetched afterwards.
 /// - A removed model goes with its local copy and that copy's mappings — its
-///   tombstone stands for theirs.
+///   tombstone stands for theirs — and with what was held of them; the
+///   mappings the server had not taken are counted.
 /// - A mapping is written only when its place and its survey's file are on
 ///   this device. One with a local edit not yet sent, or waiting for a
 ///   reviewer, is left as the caver has it, as a pin is. A splay end stays
@@ -146,16 +155,51 @@ class SilexgisSurveyModelApplier {
   Future<SilexgisSurveyModelsApplied> removeModels(List<Uuid> modelIds) async {
     if (modelIds.isEmpty) return const SilexgisSurveyModelsApplied();
     final recorded = await _models.readAll(_profileUuid);
+    final agreed = await _localState.readRevisions(_profileUuid);
+    final held = (await _heldRows.readSection(
+      _profileUuid,
+      SyncUploadSection.placeStations,
+    )).keys.toSet();
     var removed = 0;
+    var unsent = 0;
     for (final id in modelIds) {
       final model = recorded[id];
       if (model == null) continue;
+      final stamps = <Uuid, int?>{
+        for (final m
+            in await (_db.select(_db.cavePlaceModelStations)..where(
+                  (t) => t.documentationFileUuid.equalsValue(model.documentId),
+                ))
+                .get())
+          m.uuid: m.updatedAt,
+      };
       final mappings = await _copies.remove(model.documentId);
+      for (final mapping in mappings) {
+        final revision = agreed[mapping];
+        if (held.contains(mapping) ||
+            revision == null ||
+            !revision.agreesWith(stamps[mapping])) {
+          unsent++;
+        }
+      }
       await _localState.forgetRevisions(_profileUuid, mappings);
+      // A held entry left behind would come back in the decisions list with
+      // no row to show or settle.
+      await _heldRows.clear(
+        _profileUuid,
+        SyncUploadSection.placeStations,
+        mappings,
+      );
       removed++;
     }
     await _models.forget(_profileUuid, modelIds);
-    return SilexgisSurveyModelsApplied(modelsRemoved: removed);
+    if (unsent > 0) {
+      _log.info('$unsent unsent mappings went with their removed models');
+    }
+    return SilexgisSurveyModelsApplied(
+      modelsRemoved: removed,
+      unsentMappingsDropped: unsent,
+    );
   }
 
   Future<SilexgisSurveyModelsApplied> _suspendedTransaction(

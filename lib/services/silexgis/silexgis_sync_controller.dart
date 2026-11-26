@@ -599,6 +599,7 @@ class SilexgisSyncController extends ChangeNotifier {
           _progress.copyWith(
             rowsApplied: _progress.rowsApplied + report.applied.changed,
             rowsDeleted: _progress.rowsDeleted + report.applied.removed,
+            surveyModels: report.applied,
           ),
         );
       });

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +16,8 @@ import '../support/layout_harness.dart';
 /// On a server's reduced picture a map's pins are carried into its pixels
 /// when the rule can place them, and left off when it cannot, with a note
 /// either way; such a map takes no new pins. Every other map is shown as it
-/// always was. The places are listed throughout.
+/// always was, once what its picture is has been read. The places are listed
+/// throughout.
 void main() {
   useLayoutHarness();
 
@@ -139,6 +142,43 @@ void main() {
 
     expect(shown.single.definition, isNull);
     expect(hiddenNote, findsOneWidget);
+  });
+
+  testWidgets('until what the picture is has been read, the pins are shown '
+      'and cannot be placed', (tester) async {
+    final known = Completer<SilexgisMapPicture?>();
+    late List<CavePlaceWithDefinition> shown;
+    late bool editable;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          rasterMapPictureProvider(mapId).overrideWith((ref) => known.future),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: RasterMapPinsGate(
+              rasterMapUuid: mapId,
+              picture: held,
+              places: places,
+              builder: (context, given, pinsEditable) {
+                shown = given;
+                editable = pinsEditable;
+                return const Placeholder();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(editable, isFalse);
+    expect(shown.single.definition?.xCoordinate, 120);
+    expect(find.textContaining('reduced picture'), findsNothing);
+
+    known.complete(null);
+    await tester.pumpAndSettle();
+    expect(editable, isTrue);
   });
 
   testWidgets('otherwise the map is shown as it always was', (tester) async {

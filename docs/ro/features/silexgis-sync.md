@@ -560,9 +560,16 @@ Când imaginea unei hărți este rotită sau oglindită în interfața web,
 imaginea redusă este descărcată din nou, dacă nu ați modificat harta aici
 între timp.
 
+O hartă care coboară cu numele și tipul unei hărți a aceleiași peșteri
+aflate deja pe telefon este salvată cu un număr după nume, de exemplu
+**Plan (2)**, iar punctele ei vin odată cu ea. O puteți redenumi; dacă
+modificați harta aici, următoarea sincronizare trimite numele pe care îl
+are pe telefon.
+
 La **Necesită atenția ta**, **2 hărți raster sau puncte de pe hărți nu au
-fost salvate** înseamnă că pe telefon exista deja una cu același nume, sau
-un punct al aceluiași loc pe aceeași hartă, și a fost păstrată. **2 imagini
+fost salvate** înseamnă că pe telefon exista deja o hartă cu același fișier
+de imagine, sau un punct al aceluiași loc pe aceeași hartă, și a fost
+păstrată. **2 imagini
 de hartă nu au fost descărcate** înseamnă că acele hărți sunt aici fără
 imagine; următoarea sincronizare încearcă din nou.
 

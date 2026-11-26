@@ -3,6 +3,7 @@ import 'package:speleoloc/services/silexgis/silexgis_document_upload_run.dart';
 import 'package:speleoloc/services/silexgis/silexgis_download_runner.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_rasters_runner.dart';
+import 'package:speleoloc/services/silexgis/silexgis_survey_model_applier.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_applier.dart';
 import 'package:speleoloc/services/silexgis/silexgis_upload_runner.dart';
 
@@ -62,6 +63,7 @@ class SilexgisSyncProgress {
     this.files = const SilexgisFilesReport(),
     this.trips,
     this.rasters,
+    this.surveyModels,
   });
 
   const SilexgisSyncProgress.idle() : this(phase: SilexgisSyncPhase.idle);
@@ -108,6 +110,9 @@ class SilexgisSyncProgress {
   /// has finished.
   final SilexgisRastersReport? rasters;
 
+  /// What reading the survey models did, once it has finished.
+  final SilexgisSurveyModelsApplied? surveyModels;
+
   bool get isRunning =>
       phase != SilexgisSyncPhase.idle &&
       phase != SilexgisSyncPhase.completed &&
@@ -121,7 +126,8 @@ class SilexgisSyncProgress {
   /// was refused, a conflict needs merging, something was carried and not
   /// stored, rows wait on a reviewer or on the caver's choice, files wait, a
   /// recording or map read could not be stored beside one of the same name,
-  /// or a map's picture could not be fetched.
+  /// a map's picture could not be fetched, or places put on a model here went
+  /// with it before they were sent.
   bool get needsAttention =>
       refusals.isNotEmpty ||
       (download?.unresolved.isNotEmpty ?? false) ||
@@ -130,7 +136,8 @@ class SilexgisSyncProgress {
       files.held > 0 ||
       (trips?.collisions.isNotEmpty ?? false) ||
       (rasters?.applied.collisions.isNotEmpty ?? false) ||
-      (rasters?.pictures.notFetched ?? 0) > 0;
+      (rasters?.pictures.notFetched ?? 0) > 0 ||
+      (surveyModels?.unsentMappingsDropped ?? 0) > 0;
 
   SilexgisSyncProgress copyWith({
     SilexgisSyncPhase? phase,
@@ -148,6 +155,7 @@ class SilexgisSyncProgress {
     SilexgisFilesReport? files,
     SilexgisTripsApplied? trips,
     SilexgisRastersReport? rasters,
+    SilexgisSurveyModelsApplied? surveyModels,
   }) => SilexgisSyncProgress(
     phase: phase ?? this.phase,
     message: message ?? this.message,
@@ -164,5 +172,6 @@ class SilexgisSyncProgress {
     files: files ?? this.files,
     trips: trips ?? this.trips,
     rasters: rasters ?? this.rasters,
+    surveyModels: surveyModels ?? this.surveyModels,
   );
 }
