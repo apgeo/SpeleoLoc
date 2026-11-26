@@ -1246,7 +1246,117 @@ void main() {
       expect(server.sent, hasLength(1));
       expect(await localState.readUploadAttempts(profile, setId), isEmpty);
     });
+
+    group('stored only in part', () {
+      // The place's edit is written there; the cave's meets a later version.
+      // Storing the verdicts stops after some of them, as when the app is
+      // closed in the middle: the attempt has to stay, so that the next run
+      // asks for the same answer and stores the rest of it.
+      setUp(() async {
+        server.revisions[caveId.toString()] = '2026-08-30T09:00:00.000Z';
+        await (db.update(db.caves)..where((t) => t.uuid.equalsValue(caveId)))
+            .write(CavesCompanion(updatedAt: Value(clock.nowMs())));
+      });
+
+      for (final step in _BrokenHeldRows.steps) {
+        test('when storing stops at $step', () async {
+          final broken = _BrokenHeldRows(db, clock: clock, failAt: step);
+          final firstRunner = SilexgisUploadRunner(
+            api: server,
+            builder: builder,
+            localState: localState,
+            heldRows: broken,
+            profileUuid: profile,
+          );
+          await expectLater(
+            firstRunner.run(setId, capabilities: capabilities),
+            throwsA(isA<_StorageStopped>()),
+          );
+          expect(broken.failed, isTrue);
+          expect(
+            await localState.readUploadAttempts(profile, setId),
+            hasLength(1),
+          );
+
+          final report = await runner.run(setId, capabilities: capabilities);
+
+          expect(server.sent, hasLength(2));
+          expect(server.sent[1].batchId, server.sent[0].batchId);
+          expect(report.replayed, 1);
+          expect(
+            await localState.readRevision(profile, placeId),
+            server.revisions[placeId.toString()],
+          );
+          expect(await recordedConflicts(), 1);
+          expect(await builder.build(), isEmpty);
+          expect(await localState.readUploadAttempts(profile, setId), isEmpty);
+        });
+      }
+    });
   });
+}
+
+class _StorageStopped implements Exception {
+  const _StorageStopped();
+}
+
+/// Held-row storage that stops once, at [failAt], as an app closed in the
+/// middle of storing an answer does.
+class _BrokenHeldRows extends SilexgisHeldRowRepository {
+  _BrokenHeldRows(super.db, {super.clock, required this.failAt});
+
+  static const List<String> steps = <String>[
+    'clear',
+    'recordHeld',
+    'recordConflicts',
+    'recordRefused',
+  ];
+
+  final String failAt;
+  bool failed = false;
+
+  Future<void> _maybeStop(String step) async {
+    if (step != failAt || failed) return;
+    failed = true;
+    throw const _StorageStopped();
+  }
+
+  @override
+  Future<void> clear(
+    String profileUuid,
+    SyncUploadSection section,
+    Iterable<Uuid> entityUuids,
+  ) async {
+    await _maybeStop('clear');
+    await super.clear(profileUuid, section, entityUuids);
+  }
+
+  @override
+  Future<void> recordHeld(
+    String profileUuid,
+    Iterable<SilexgisHeldEntry> entries,
+  ) async {
+    await _maybeStop('recordHeld');
+    await super.recordHeld(profileUuid, entries);
+  }
+
+  @override
+  Future<void> recordConflicts(
+    String profileUuid,
+    Iterable<SilexgisConflictEntry> entries,
+  ) async {
+    await _maybeStop('recordConflicts');
+    await super.recordConflicts(profileUuid, entries);
+  }
+
+  @override
+  Future<void> recordRefused(
+    String profileUuid,
+    Iterable<SilexgisRefusedEntry> entries,
+  ) async {
+    await _maybeStop('recordRefused');
+    await super.recordRefused(profileUuid, entries);
+  }
 }
 
 /// An invented installation that keeps the rules a resend depends on: a batch
