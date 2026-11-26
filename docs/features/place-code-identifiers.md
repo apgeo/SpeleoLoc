@@ -54,6 +54,11 @@ they are included in archive and FTP sync, so changing the strategy or
 the hash salt on one phone changes it for everyone who shares that
 dataset. See [Sync and the change log](sync-and-change-log.md).
 
+A club server does not carry them. When the club keeps its own place code
+settings there and they differ from this phone's, both tabs show a card
+naming the settings that differ; see
+[Club server (SilexGIS)](silexgis-sync.md#place-code-settings).
+
 ## How a place gets its code
 
 1. **Type it** in the **Place code identifier** field on the cave place

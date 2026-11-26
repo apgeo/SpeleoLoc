@@ -20,6 +20,7 @@ import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/uuid.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/silexgis_place_code_settings_warning.dart';
 import 'package:speleoloc/widgets/silexgis_sync_report_card.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -141,6 +142,9 @@ class _SilexgisSyncSettingsPageState
                     const SizedBox(height: 12),
                     SilexgisSyncReportCard(progress: progress),
                   ],
+                  SilexgisPlaceCodeSettingsWarning(
+                    profileUuid: profile.profileUuid,
+                  ),
                   const SizedBox(height: 12),
                   SilexgisServedPartsCard(profile: profile),
                 ],

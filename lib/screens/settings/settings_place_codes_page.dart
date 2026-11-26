@@ -16,6 +16,7 @@ import 'package:speleoloc/utils/qr_label_payload.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/place_code_batch_ui.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/widgets/silexgis_place_code_settings_warning.dart';
 
 /// Settings sub-page for Place Code Identifier (PCI) and
 /// QR Code Resource Identifier (QCRI) configuration.
@@ -403,6 +404,7 @@ class _SettingsPlaceCodesPageState extends ConsumerState<SettingsPlaceCodesPage>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        const SilexgisPlaceCodeSettingsWarning(),
         Text(
           LocServ.inst.t('place_code_strategy'),
           style: Theme.of(context).textTheme.titleMedium,
@@ -462,6 +464,7 @@ class _SettingsPlaceCodesPageState extends ConsumerState<SettingsPlaceCodesPage>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        const SilexgisPlaceCodeSettingsWarning(),
         Text(
           LocServ.inst.t('qcri_mode'),
           style: Theme.of(context).textTheme.titleMedium,
