@@ -132,9 +132,12 @@ country · organization · surface area · cave index · place index
   zerouri) ca segment de loc al intrării principale a peșterii, atunci
   când acel cod este încă liber. Niciun alt loc nu primește acel număr.
 - **Nr. cifre identificator zonă generală** *nu* dimensionează segmentul
-  de zonă. Este menit doar să dimensioneze substituentul folosit când
-  zona lipsește, iar în versiunea actuală nu are niciun efect —
-  substituentul are întotdeauna trei caractere.
+  de zonă. Dimensionează doar substituentul folosit când zona lipsește
+  (implicit 3): zerourile unei peșteri fără arie de suprafață și nouarii
+  unei arii de suprafață fără Identificator zonă generală. Versiunile
+  anterioare ignorau această casetă și foloseau mereu trei caractere;
+  acum lățimea setată aici se aplică codurilor generate de acum înainte,
+  iar codurile deja alocate rămân cum sunt până le regenerați.
 - **Permite segmente non-numerice** nu are niciun efect în versiunea
   actuală, pentru că nimic din ce tastați nu este verificat față de
   strategie.
@@ -153,8 +156,8 @@ Cu `-` ca separator de segmente, același cod se citește
 
 **Peșterile cu date lipsă primesc totuși coduri.** O peșteră care nu a
 fost atribuită unei arii de suprafață nu este sărită: locurile ei
-primesc un cod al cărui segment de zonă este numai zerouri (`000`). O
-peșteră a cărei arie de suprafață nu are Identificator zonă generală
+primesc un cod al cărui segment de zonă este numai zerouri (`000` la
+lățimea implicită). O peșteră a cărei arie de suprafață nu are Identificator zonă generală
 primește numai cifre de nouă (`999`). Aceste coduri sunt reale, sunt
 scrise în baza de date și pot ajunge tipărite. Sumarul generării
 semnalează amândouă cazurile, ca să puteți corecta datele și regenera
@@ -187,9 +190,9 @@ noi sau setați indexul manual.
 Numere întregi simple, care reîncep în interiorul fiecărei peșteri.
 Pornind de la **Începe de la** (implicit 1), aplicația urcă cu **Pas**
 până găsește un număr liber și îl completează cu zerouri până la
-**Nr. cifre umplere cu zerouri** (0 înseamnă fără completare).
-**Intrarea principală prima** rezervă valoarea de start pentru intrarea
-principală a peșterii.
+**Nr. cifre umplere cu zerouri** (implicit 0, adică fără completare).
+**Intrarea principală prima** (activată implicit) rezervă valoarea de
+start pentru intrarea principală a peșterii.
 
 Doar codurile numerice contează ca fiind „deja ocupate", așa că un cod
 tastat manual precum `LAKE-A12` nu blochează un număr.
@@ -220,26 +223,19 @@ suprascrieți coduri care s-ar putea să fie deja tipărite pe etichete
 fizice — vedeți
 [Viața cu etichete tipărite](#living-with-printed-labels).
 
-### Setați regulile înainte de primul lot
+### Ce arată fila Strategie
 
-⚠️ Casetele din fila **Strategie** nu intră în vigoare până când nu
-editați una dintre ele. Până atunci aplicația folosește propriile valori
-încorporate, care nu sunt întotdeauna cele afișate în casete.
+O casetă pe care nu ați editat-o niciodată arată valoarea cu care se
+generează codurile: **Nr. cifre umplere cu zerouri** 0 și **Intrarea
+principală prima** activată pentru cele două strategii secvențiale,
+**Nr. cifre index local loc** 4 și **Sufix intrare principală** `0001`
+pentru Ierarhic global. Editarea unei casete o salvează doar pe ea.
 
-Asta lovește cele două strategii secvențiale, pentru că ele nu au nevoie
-de nicio configurare: rulați un lot imediat și codurile ies **fără
-completare cu zerouri** (`1`, `2`, `3` în loc de `001`), iar intrarea
-principală **primește** valoarea de start, chiar dacă **Nr. cifre
-umplere cu zerouri** arată 3, iar **Intrarea principală prima** apare
-dezactivată.
-
-Editarea oricărui câmp din filă salvează dintr-odată tot ce este pe
-ecran, după care ecranul și codurile generate se potrivesc. Așadar
-deschideți fila și setați explicit valorile dorite înainte de primul lot
-— chiar dacă doar retastați valoarea care este deja acolo. (Ierarhic
-global este sigur în practică: refuză să genereze până nu ați tastat
-codurile de țară și de organizație, iar tastarea lor salvează și restul
-filei.)
+Versiunile anterioare arătau în unele dintre aceste casete alte valori
+(3, dezactivată, 3 și `0`) decât cele cu care generau, iar editarea
+oricărei casete salva dintr-odată tot ce era pe ecran. Dacă ați editat
+fila într-o astfel de versiune, ce a salvat atunci este în continuare
+ceea ce folosesc codurile dumneavoastră, iar fila arată acele valori.
 
 ## Conținutul QR
 
