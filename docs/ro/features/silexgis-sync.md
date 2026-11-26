@@ -695,13 +695,14 @@ serverului plus un rând care spune ce duce lucrurile mai departe:
 | **Autentifică-te din nou.** | Acreditarea a expirat în timpul rulării. Apăsați **Autentificare** și rulați din nou. |
 | **Se va trimite din nou la următoarea sincronizare.** | Nimic de făcut; dispozitivul a păstrat rândul și îl va reîncerca. |
 | **Cineva trebuie să schimbe ceva pe server.** | Aplicația nu poate remedia. De obicei o permisiune, un club speologic lipsă la selecție sau un tip de peșteră pe care instalarea nu îl cunoaște. Citiți fraza serverului și duceți-o celui care administrează instalarea. |
-| **Acesta nu poate fi trimis așa cum este.** | Contul dumneavoastră nu are voie să scrie acel rând sau să îl scrie acolo. Restul rulării nu a fost afectat, iar rândul rămâne în siguranță pe dispozitiv. |
+| **Acesta nu poate fi trimis așa cum este.** | Contul dumneavoastră nu are voie să scrie acel rând sau să îl scrie acolo — ori rândul are nevoie de o schimbare pe care doar dumneavoastră o puteți face, cum ar fi elementul sub care stă sau forma lui. Restul rulării nu a fost afectat, iar rândul rămâne în siguranță pe dispozitiv. |
 
 Un refuz este pe rând. Patruzeci de peșteri modificate în subteran și una
 refuzată înseamnă că treizeci și nouă au plecat în sus.
 
 O peșteră, o zonă sau un loc refuzat cu **Acesta nu poate fi trimis așa cum
-este.** ajunge și pe pagina **Necesită o decizie** ca **Nu a putut fi
+este.**, ori refuzat pentru că serverul îi folosește deja identificatorul sau
+nu îi cunoaște tipul, ajunge și pe pagina **Necesită o decizie** ca **Nu a putut fi
 salvat** și nu se mai trimite până nu îl modificați sau nu alegeți acolo. O
 modificare a unui rând pe care serverul se dovedește că nu îl are pleacă în
 sus ca rând nou la următoarea sincronizare. O modificare a unui rând pe care

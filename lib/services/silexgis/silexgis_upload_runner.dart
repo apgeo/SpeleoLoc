@@ -22,11 +22,13 @@ class SilexgisRefusal {
     required this.entityTable,
     required this.result,
     this.serverRow,
-  });
+    SilexgisAction? action,
+  }) : _action = action;
 
   final Uuid entityUuid;
   final String entityTable;
   final SyncRowResult result;
+  final SilexgisAction? _action;
 
   /// The server's own version of a row that lost a conflict.
   ///
@@ -35,7 +37,10 @@ class SilexgisRefusal {
   /// means "re-read this row", not "something went wrong".
   final SyncFeatureRow? serverRow;
 
-  SilexgisAction get action => result.action;
+  /// What moves the row forward: the answer's own action, unless this device
+  /// has kept the row back from sending, where only the caver's edit or
+  /// decision can.
+  SilexgisAction get action => _action ?? result.action;
   bool get isConflict => result.status == SyncRowStatus.conflict;
 
   /// True when the row lost a conflict and the server did not echo it back.
@@ -317,6 +322,19 @@ class SilexgisUploadRunner {
     }
   }
 
+  /// Refusals of a feature row that ask for something this client cannot do
+  /// for it: a human to tell two rows apart under one identifier, an
+  /// administrator to add a kind, or a container or a shape that only the
+  /// caver's edit can change. `sync.set_unbound` is not among them: it is
+  /// mended on the selection, and the same row then goes as it is.
+  static const Set<String> _cannotMend = <String>{
+    SilexgisCodes.idConflict,
+    SilexgisCodes.typeUnknown,
+    SilexgisCodes.parentNotFound,
+    SilexgisCodes.parentRequired,
+    SilexgisCodes.geometryInvalid,
+  };
+
   static bool _staysSendable(SilexgisProblemException e) =>
       e.action == SilexgisAction.retry || e.action == SilexgisAction.reAuth;
 
@@ -452,7 +470,9 @@ class SilexgisUploadRunner {
           forgotten.add(sentRow.entityUuid);
           readAgain = true;
           refusals.add(_refusal(sentRow, answer, result));
-        case SyncRowStatus.rejected when answer.action == SilexgisAction.stop:
+        case SyncRowStatus.rejected
+            when answer.action == SilexgisAction.stop ||
+                _cannotMend.contains(answer.code):
           // Sent again as it is, it can only be refused again: kept for the
           // caver, and not sent until they edit it.
           refusedNow.add(
@@ -466,7 +486,18 @@ class SilexgisUploadRunner {
               sentLocalUpdatedAt: sentRow.localUpdatedAt,
             ),
           );
-          refusals.add(_refusal(sentRow, answer, result));
+          refusals.add(
+            _refusal(
+              sentRow,
+              answer,
+              result,
+              // Not sent on the next sync after all, whatever the answer
+              // asked of a client that could mend it.
+              action: answer.action == SilexgisAction.applyAndResubmit
+                  ? SilexgisAction.stop
+                  : null,
+            ),
+          );
         case SyncRowStatus.rejected:
         case null:
           refusals.add(_refusal(sentRow, answer, result));
@@ -502,11 +533,13 @@ class SilexgisUploadRunner {
   static SilexgisRefusal _refusal(
     PendingUploadRow sentRow,
     SyncRowResult answer,
-    SyncUploadResult result,
-  ) => SilexgisRefusal(
+    SyncUploadResult result, {
+    SilexgisAction? action,
+  }) => SilexgisRefusal(
     entityUuid: sentRow.entityUuid,
     entityTable: sentRow.entityTable,
     result: answer,
     serverRow: result.conflictFor(answer.id),
+    action: action,
   );
 }

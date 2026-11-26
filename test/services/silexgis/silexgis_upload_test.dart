@@ -695,6 +695,62 @@ void main() {
         ]);
       });
 
+      // Each asks for something this client cannot do for a feature row: a
+      // human to tell two rows apart, an administrator to add a kind, or a
+      // shape the caver has to change.
+      for (final code in <String>[
+        SilexgisCodes.idConflict,
+        SilexgisCodes.typeUnknown,
+        SilexgisCodes.parentNotFound,
+        SilexgisCodes.parentRequired,
+        SilexgisCodes.geometryInvalid,
+      ]) {
+        test(
+          'is put to the caver, not sent again as it is, after $code',
+          () async {
+            await editedPlace();
+            arm(<ScriptedResponse>[
+              answer(<Map<String, Object?>>[rejected(code)]),
+            ]);
+            final report = await runner.run(setId, capabilities: capabilities);
+            final refusal = report.refusals.single;
+            expect(refusal.result.code, code);
+            // Never "sent again on the next sync": it is not.
+            expect(refusal.action, isNot(SilexgisAction.applyAndResubmit));
+
+            expect(await builder.build(), isEmpty);
+            final held = (await heldRows.readSection(
+              profile,
+              SyncUploadSection.rows,
+            ))[placeId]!;
+            expect(held.isRefused, isTrue);
+            expect(held.awaitsCaver, isTrue);
+            expect(held.code, code);
+
+            clock.advance(const Duration(minutes: 5));
+            await (db.update(db.cavePlaces)
+                  ..where((t) => t.uuid.equalsValue(placeId)))
+                .write(CavePlacesCompanion(updatedAt: Value(clock.nowMs())));
+            expect((await builder.build()).map((p) => p.entityUuid), <Uuid>[
+              placeId,
+            ]);
+          },
+        );
+      }
+
+      test('a selection with no caving group does not hold the row', () async {
+        // The caver mends it on the selection, and the same row then goes.
+        await editedPlace();
+        arm(<ScriptedResponse>[
+          answer(<Map<String, Object?>>[rejected(SilexgisCodes.setUnbound)]),
+        ]);
+        await runner.run(setId, capabilities: capabilities);
+
+        expect((await builder.build()).map((p) => p.entityUuid), <Uuid>[
+          placeId,
+        ]);
+      });
+
       for (final code in <String>[
         SilexgisCodes.rowDeleteForbidden,
         SilexgisCodes.rowForbidden,
