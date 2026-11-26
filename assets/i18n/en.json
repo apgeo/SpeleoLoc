@@ -1870,6 +1870,8 @@
   "silexgis_raster_collisions_desc": "A map with the same picture file, or a point of the same place on the same map, is already on this device. It was kept as it is.",
   "silexgis_raster_pictures_missing": "{count} map pictures were not fetched",
   "silexgis_raster_pictures_missing_desc": "Their maps are here without a picture. The next sync tries again.",
+  "silexgis_model_mappings_dropped": "{count} places put on a 3D model were removed with it",
+  "silexgis_model_mappings_dropped_desc": "The server no longer hands out the model they were on, and they had not been sent. Put them on the model that replaced it.",
   "raster_map_reduced_picture": "This is a reduced picture from the server. Points cannot be shown or placed on it; the points stay stored.",
   "raster_map_reduced_picture_read_only": "This is a reduced picture from the server. Points are shown on it but cannot be placed or moved.",
   "silexgis_mobile_data_title": "Send files over mobile data?",

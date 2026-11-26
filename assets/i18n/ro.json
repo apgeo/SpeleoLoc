@@ -1876,6 +1876,8 @@
   "silexgis_raster_collisions_desc": "Pe acest dispozitiv există deja o hartă cu același fișier de imagine sau un punct al aceluiași loc pe aceeași hartă. Ce era pe dispozitiv a rămas așa cum era.",
   "silexgis_raster_pictures_missing": "{count} imagini de hartă nu au fost descărcate",
   "silexgis_raster_pictures_missing_desc": "Hărțile lor sunt aici fără imagine. Următoarea sincronizare încearcă din nou.",
+  "silexgis_model_mappings_dropped": "{count} locuri puse pe un model 3D au fost șterse odată cu el",
+  "silexgis_model_mappings_dropped_desc": "Serverul nu mai oferă modelul pe care erau, iar ele nu fuseseră trimise. Pune-le pe modelul care l-a înlocuit.",
   "raster_map_reduced_picture": "Aceasta este o imagine redusă de pe server. Punctele nu pot fi afișate sau plasate pe ea; punctele rămân salvate.",
   "raster_map_reduced_picture_read_only": "Aceasta este o imagine redusă de pe server. Punctele sunt afișate pe ea, dar nu pot fi plasate sau mutate.",
   "silexgis_mobile_data_title": "Trimiți fișierele prin date mobile?",
