@@ -134,6 +134,28 @@ class SilexgisFileStager {
   Future<void> forget(Uuid documentUuid) =>
       _staged.delete(_profileUuid, documentUuid);
 
+  /// Withdraws the bytes of documents thrown away on this device.
+  ///
+  /// Any answer from the server settles a record: bytes it no longer has, or
+  /// will not withdraw, are swept at their expiry anyway. Only a server that
+  /// could not be reached leaves the record for the next run, until the
+  /// bytes' retention has passed.
+  Future<void> withdrawAbandoned() async {
+    for (final upload in await _staged.abandoned(_profileUuid)) {
+      if (!upload.expiredAt(_clock.now())) {
+        try {
+          await _api.withdraw(upload.transferId!);
+        } on SilexgisProblemException catch (e) {
+          _log.fine('abandoned bytes were not withdrawn: ${e.message}');
+        } on SilexgisException catch (e) {
+          _log.fine('abandoned bytes could not be withdrawn: ${e.message}');
+          continue;
+        }
+      }
+      await _staged.delete(_profileUuid, upload.documentUuid);
+    }
+  }
+
   Future<SilexgisStageResult> _stage(
     SilexgisStageRequest request, {
     required int restarts,

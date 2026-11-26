@@ -42,6 +42,7 @@ import 'package:speleoloc/services/silexgis/silexgis_feature_rekeyer.dart';
 import 'package:speleoloc/services/silexgis/silexgis_resend_as_new.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decision.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decisions_service.dart';
+import 'package:speleoloc/services/silexgis/silexgis_discarded_document.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_catalogue_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_decisions.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_downloader.dart';
@@ -67,6 +68,7 @@ import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart
 import 'package:speleoloc/services/silexgis/silexgis_server_presence.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_rows.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_version_reread.dart';
+import 'package:speleoloc/services/silexgis/silexgis_staged_upload_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_survey_model_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sync_controller.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_decisions.dart';
@@ -455,6 +457,15 @@ final silexgisDecisionsServiceProvider = Provider<SilexgisDecisionsService>((
         reread: reread,
         placer: placer,
         documents: ref.watch(documentationRepositoryProvider),
+        discarded: SilexgisDiscardedDocument(
+          db: db,
+          copies: ref.watch(silexgisFileCopyRepositoryProvider),
+          staged: SilexgisStagedUploadRepository(
+            db,
+            clock: ref.watch(clockProvider),
+          ),
+          baseDir: getApplicationDocumentsDirectory,
+        ),
       ),
       SilexgisDocumentLinkDecisions(
         db: db,

@@ -1044,6 +1044,34 @@ void main() {
     });
   });
 
+  test('bytes staged for a document thrown away here are withdrawn', () async {
+    final gone = Uuid.v7();
+    await staged.write(
+      profile,
+      SilexgisStagedFile(
+        documentUuid: gone,
+        sha256: 'a' * 64,
+        sizeBytes: 1,
+        state: SilexgisStagedState.staged,
+        transferId: transferId,
+        expiresAt: '2026-11-04T08:00:00Z',
+      ),
+    );
+    await staged.abandon(profile, gone);
+    final client = ScriptedClient(<ScriptedResponse>[
+      ScriptedResponse(
+        path: SilexgisContract.fileUploadPath(transferId),
+        method: 'DELETE',
+        status: 204,
+      ),
+    ]);
+
+    await run(client);
+
+    expect(client.sent.map((r) => r.method), contains('DELETE'));
+    expect(await staged.read(profile, gone), isNull);
+  });
+
   group('a row naming a file outside the documentation folder', () {
     test('sends no bytes for it and counts it as missing', () async {
       // Synced rows come from other devices; one naming the live database or

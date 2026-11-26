@@ -93,6 +93,7 @@ class SilexgisDocumentsUploadPart implements SilexgisUploadPart {
 
   @override
   Future<List<SyncUploadItem>> build(SilexgisUploadContext context) async {
+    await _stager.withdrawAbandoned();
     final plan = _run.plan = await _planner.plan(context);
 
     var missing = 0;
