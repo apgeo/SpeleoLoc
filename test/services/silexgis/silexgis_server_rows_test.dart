@@ -23,6 +23,7 @@ import 'package:speleoloc/services/silexgis/silexgis_raster_state_repository.dar
 import 'package:speleoloc/services/silexgis/silexgis_review_runner.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_row_placer.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_rows.dart';
+import 'package:speleoloc/services/silexgis/silexgis_survey_model_applier.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sync_api.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_upload_answers.dart';
@@ -750,6 +751,83 @@ void main() {
       });
     });
   }
+
+  /// The reviews stream's own position.
+  Future<String?> reviewsPosition() async => (await localState.readStreamCursor(
+    profile.profileUuid,
+    setId,
+    SyncStream.reviews,
+  )).cursor;
+
+  /// No id, no parent: not a row of any stream.
+  const unreadable = <String, Object?>{'kind': 'nonsense'};
+
+  for (final s in sections) {
+    test(
+      '${s.name} accepted in part with a server row this build cannot '
+      'read is read again with its stream, and the page goes through',
+      () async {
+        final (id, sentAt) = await s.make();
+        final reviewId = await hold(s, id, sentAt);
+
+        await readReviews(<Map<String, Object?>>[
+          accepted(s, reviewId, id, partial: true, current: unreadable),
+        ]);
+
+        expect(await s.read(id), s.localValue);
+        expect(await heldRows.readAll(profile.profileUuid), isEmpty);
+        expect(await reviewsPosition(), 'reviews-c1');
+        expect(await positions(), allBut(s.stream));
+      },
+    );
+  }
+
+  test('a place at a station accepted in part with a server row this build '
+      'cannot read is read again with the survey models, and the page goes '
+      'through', () async {
+    await localState.writeStreamCursor(
+      profile.profileUuid,
+      setId,
+      SyncStream.surveyModels,
+      cursor: 'survey-models-c9',
+      setRevision: 1,
+    );
+    final id = Uuid.v7();
+    await heldRows.recordHeld(profile.profileUuid, <SilexgisHeldEntry>[
+      SilexgisHeldEntry(
+        section: SyncUploadSection.placeStations,
+        entityUuid: id,
+        entityTable: SilexgisSurveyTables.placeStations,
+        reviewId: 'review-1',
+        sentLocalUpdatedAt: clock.nowMs(),
+      ),
+    ]);
+
+    await readReviews(<Map<String, Object?>>[
+      <String, Object?>{
+        'reviewId': 'review-1',
+        'entity': SyncUploadSection.placeStations.wireName,
+        'rowId': id.toString(),
+        'outcome': 'accepted',
+        'decidedAt': serverRevision,
+        'revision': acceptedRevision,
+        'partial': true,
+        'current': unreadable,
+      },
+    ]);
+
+    expect(await heldRows.readAll(profile.profileUuid), isEmpty);
+    expect(await reviewsPosition(), 'reviews-c1');
+    expect(
+      (await localState.readStreamCursor(
+        profile.profileUuid,
+        setId,
+        SyncStream.surveyModels,
+      )).cursor,
+      isNull,
+    );
+    expect(await positions(), allBut(null, drop: false));
+  });
 
   test('an edit accepted in part and edited here since stays the caver\'s, '
       'to go up against the server\'s revision', () async {

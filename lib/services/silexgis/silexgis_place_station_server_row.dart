@@ -8,6 +8,7 @@ import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_row_handler.dart';
+import 'package:speleoloc/services/silexgis/silexgis_unreadable_server_row.dart';
 import 'package:speleoloc/services/silexgis/silexgis_survey_model_applier.dart';
 import 'package:speleoloc/services/silexgis/silexgis_survey_model_copies.dart';
 import 'package:speleoloc/services/silexgis/silexgis_survey_model_repository.dart';
@@ -48,6 +49,9 @@ class SilexgisPlaceStationServerRow implements SilexgisServerRowHandler {
     SilexgisHeldItem held,
     Map<String, Object?> current,
   ) async {
+    final mapping = SilexgisUnreadableServerRow.read(
+      () => SyncPlaceStation.fromJson(current),
+    );
     final applied = await SilexgisSurveyModelApplier(
       db: _db,
       logger: _logger,
@@ -64,7 +68,7 @@ class SilexgisPlaceStationServerRow implements SilexgisServerRowHandler {
       ),
       profileUuid: profileUuid,
       clock: _clock,
-    ).applyMapping(SyncPlaceStation.fromJson(current));
+    ).applyMapping(mapping);
     return applied.changed > 0;
   }
 }
