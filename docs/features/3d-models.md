@@ -92,6 +92,19 @@ Mapped places are drawn as orange markers with their names. In
 mapping to a splay end is marked "to be reviewed": how those are kept may
 still change.
 
+### When a newer version of the model arrives
+
+A re-processed survey can renumber its stations. Each time a model is
+shown, SpeleoLoc checks the cave's mappings in it against the stations the
+file has now. A place mapped to a station the model no longer has is marked
+for review: a message says how many, and the mapped places list shows it
+apart, under **Not in this model**, with *station not in this model — map
+again*. Tap its station on the model and map it again; **View in 3D** from
+such a place asks for its station straight away. If a later version brings
+the station back, the mark goes. The check runs on each phone the first
+time it shows the new version, because only the 3D viewer reads a model's
+station names.
+
 ## Getting around with the mappings
 
 - **The list** of mapped places: tap one and the model flies to it while

@@ -1920,6 +1920,8 @@
   "model_mapped_missing": "Not in this model",
   "model_mapped_places": "Mapped places",
   "model_mapped_splay_review": "splay end — to be reviewed",
+  "model_mapped_station_gone": "station not in this model — map again",
+  "model_stations_gone": "{count} places are mapped to stations this model no longer has. Find them under Mapped places and map them again.",
   "model_map_place_here": "Map a place here",
   "model_map_splay_end": "Map a splay end",
   "model_map_unmapped": "Map the {count} unmapped places",

@@ -1926,6 +1926,8 @@
   "model_mapped_missing": "Nu sunt în acest model",
   "model_mapped_places": "Puncte asociate",
   "model_mapped_splay_review": "capăt de vizare laterală — de revizuit",
+  "model_mapped_station_gone": "stația nu e în acest model — asociază din nou",
+  "model_stations_gone": "{count} puncte sunt asociate cu stații pe care modelul nu le mai are. Le găsești în Puncte asociate și le poți asocia din nou.",
   "model_map_place_here": "Asociază un punct aici",
   "model_map_splay_end": "Asociază un capăt de vizare laterală",
   "model_map_unmapped": "Asociază cele {count} puncte neasociate",
