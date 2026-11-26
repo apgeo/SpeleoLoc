@@ -4,10 +4,15 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
+import 'package:speleoloc/services/silexgis/model/sync_documents.dart';
 import 'package:speleoloc/services/silexgis/model/sync_download_page.dart';
+import 'package:speleoloc/services/silexgis/silexgis_document_catalogue_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_download_applier.dart';
+import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_link_removal_follower.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_upload_builder.dart';
 
 import '../../support/sync_device.dart';
@@ -259,6 +264,131 @@ void main() {
       await downloadAndShare();
       await applier.applyPage(page(removed: <Uuid>[placeId]), setId: setId);
       expect(a.logger.isSuspended, isFalse);
+    });
+  });
+
+  group('a document link the server took down', () {
+    final documentId = Uuid.v7();
+    late SilexgisFileCopyRepository copies;
+    late SilexgisServerLinkRepository serverLinks;
+    late SilexgisLinkRemovalFollower follower;
+
+    setUp(() {
+      copies = SilexgisFileCopyRepository(a.db);
+      serverLinks = SilexgisServerLinkRepository(a.db);
+      follower = SilexgisLinkRemovalFollower(
+        db: a.db,
+        logger: a.logger,
+        catalogue: SilexgisDocumentCatalogueRepository(a.db),
+        copies: copies,
+        serverLinks: serverLinks,
+        heldRows: heldRows,
+        profileUuid: profile,
+      );
+    });
+
+    /// A holds a photo fetched from the server, hung on the cave, and hands
+    /// both to B.
+    Future<Uuid> hungAndShared() async {
+      await downloadAndShare();
+      await a.db
+          .into(a.db.documentationFiles)
+          .insert(
+            DocumentationFilesCompanion.insert(
+              uuid: documentId,
+              title: 'entrance.jpg',
+              fileName: 'documentation_files/entrance.jpg',
+              fileSize: 1024,
+              fileType: 'photo',
+              createdAt: Value(DateTime.now().millisecondsSinceEpoch),
+            ),
+          );
+      await copies.register(
+        SilexgisFileCopyEntry(
+          documentUuid: documentId,
+          heldAs: SilexgisHeldAs.original,
+          origin: SilexgisCopyOrigin.server,
+          versionId: 'version-1',
+        ),
+      );
+      final linkUuid = Uuid.v7();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await a.db
+          .into(a.db.documentationFilesToGeofeatures)
+          .insert(
+            DocumentationFilesToGeofeaturesCompanion.insert(
+              uuid: linkUuid,
+              geofeatureType: GeofeatureType.cave.dbValue,
+              documentationFileUuid: documentId,
+              geofeatureUuid: Value(caveId),
+              createdAt: Value(now),
+              updatedAt: Value(now),
+            ),
+          );
+      await serverLinks.record(
+        profile,
+        SilexgisServerLinkEntry(
+          documentUuid: documentId,
+          targetKind: SyncDocumentLink.targetFeature,
+          targetId: caveId,
+          linkId: 'link-1',
+        ),
+      );
+      await tick();
+      await a.sendTo(b, dir, 'a_linked');
+      expect(await b.uuidsOf('documentation_files_to_geofeatures'), <Uuid>{
+        linkUuid,
+      });
+      await tick();
+      return linkUuid;
+    }
+
+    Future<int> takenDown() => follower.follow(
+      <String>['link-1'],
+      <String, SilexgisDocumentLinkData>{
+        'link-1': SilexgisDocumentLinkData(
+          profileUuid: profile,
+          linkId: 'link-1',
+          documentId: documentId,
+          targetKind: SyncDocumentLink.targetFeature,
+          targetId: caveId,
+          role: 'photoEntrance',
+          sortOrder: 0,
+          isPrimary: true,
+          inDefaultSet: true,
+        ),
+      },
+    );
+
+    test(
+      'is logged here as a deletion, and the partner takes it down',
+      () async {
+        final linkUuid = await hungAndShared();
+
+        expect(await takenDown(), 1);
+
+        expect(
+          await deletionsLogged(a),
+          contains(('documentation_files_to_geofeatures', linkUuid)),
+        );
+        await a.sendTo(b, dir, 'a_after');
+        expect(await b.uuidsOf('documentation_files_to_geofeatures'), isEmpty);
+        // The document itself was not removed, only its link.
+        expect(await b.uuidsOf('documentation_files'), <Uuid>{documentId});
+      },
+    );
+
+    test('is not brought back by the archive of a partner that has not heard '
+        'of it', () async {
+      await hungAndShared();
+      final staleFromB = await b.export(dir, 'b_before');
+
+      await takenDown();
+      await a.sync.importFromZip(staleFromB.path);
+
+      expect(await a.uuidsOf('documentation_files_to_geofeatures'), isEmpty);
+      // Nothing is left that would read as a link to send or a removal to send.
+      expect(await serverLinks.readAll(profile), isEmpty);
     });
   });
 }

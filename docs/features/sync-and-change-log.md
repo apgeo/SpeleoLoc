@@ -295,7 +295,8 @@ work:
 A [club server sync](silexgis-sync.md) leaves almost no mark here. The
 caves and places it brings down are written into your database without an
 entry of their own. What it removes is different: a cave, cave area, place
-or surface area deleted on the club's registry is deleted here with a **Deleted** entry, as if you
+or surface area deleted on the club's registry, or a photo or document
+taken off one there, is deleted here with a **Deleted** entry, as if you
 had deleted it, under the user signed in on this device. That entry is
 what carries the deletion on to your other devices in an archive; without
 it, a phone that had not heard of the deletion would hand the record back.

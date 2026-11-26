@@ -328,10 +328,10 @@ O [sincronizare cu serverul de club](silexgis-sync.md) lasă aici foarte
 puține urme. Peșterile și locurile pe care le aduce sunt scrise în baza
 voastră de date fără o intrare proprie. Cu ce înlătură e altfel: când o
 peșteră, o zonă de peșteră, un loc sau o arie de suprafață este ștearsă din
-registrul clubului, ștergerea se face și aici cu o intrare **Șters**, ca și
-cum ați fi făcut-o voi, pe numele utilizatorului conectat pe acest
-dispozitiv. Această
-intrare duce ștergerea mai departe, într-o arhivă, către celelalte
+registrul clubului, ori o fotografie sau un document este scos acolo de pe
+una dintre ele, ștergerea se face și aici cu o intrare **Șters**, ca și cum
+ați fi făcut-o voi, pe numele utilizatorului conectat pe acest dispozitiv.
+Această intrare duce ștergerea mai departe, într-o arhivă, către celelalte
 dispozitive ale voastre; fără ea, un telefon care nu aflase încă de
 ștergere v-ar da înregistrarea înapoi. Ce trimite sincronizarea cu
 serverul de club este dedus din înregistrările înseși, nu din acest

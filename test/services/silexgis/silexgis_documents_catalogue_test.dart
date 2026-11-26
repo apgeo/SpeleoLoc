@@ -588,7 +588,7 @@ void main() {
       );
     }
 
-    test('a fetched document\'s link goes, unlogged, and is not held '
+    test('a fetched document\'s link goes, logged, and is not held '
         'there any more', () async {
       await document(fetched: true);
       await db.into(db.caves).insert(Cave(uuid: caveId, title: 'Invented'));
@@ -596,6 +596,7 @@ void main() {
         page(links: <Map<String, Object?>>[link('link-1')]),
       ]);
       expect(await links(), hasLength(1));
+      final hung = (await links()).single.uuid;
 
       final report = await read(<Map<String, Object?>>[
         page(tombstones: <Map<String, Object?>>[tombstone('link-1')]),
@@ -605,7 +606,15 @@ void main() {
       expect(await links(), isEmpty);
       // Neither a link to send again nor a removal to send.
       expect(await serverLinks.readAll(profileUuid), isEmpty);
-      expect(await db.select(db.changeLog).get(), isEmpty);
+      // Logged as the caver's own removal is, so the phones this one swaps
+      // archives with take it down too rather than handing it back.
+      final logged = await db.select(db.changeLog).get();
+      expect(
+        logged.map((e) => (e.entityTable, e.entityUuid, e.changeType)),
+        <(String, Uuid, int)>[
+          ('documentation_files_to_geofeatures', hung, ChangeType.delete),
+        ],
+      );
     });
 
     test('the caver\'s own document follows a link taken down while the '
