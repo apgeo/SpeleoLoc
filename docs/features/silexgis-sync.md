@@ -87,7 +87,8 @@ SpeleoLoc has three ways of moving data, and they do not overlap much.
 They are independent and can be used together: a club server sync does not
 touch your FTP profiles, and vice versa. What arrives from the club server
 is not recorded as edits of your own, so bringing it down does not by itself
-make your device upload a new FTP archive.
+make your device upload a new FTP archive. A deletion is the exception; see
+[Deletions travel](#deletions-travel-and-they-take-things-with-them).
 
 One exception to "complete snapshot": a file fetched from the club server
 as a copy without location or as a reduced picture stays on the phone that
@@ -567,6 +568,14 @@ This is the destructive part, in both directions.
   area and place inside it, and its trips, maps, photos and documents are
   moved onto it on the phone. The server sees new items; nothing on it says
   yet that they were deleted there before.
+- The deletion of a cave, area, place or surface area is written to this
+  phone's [change log](sync-and-change-log.md#change-log) as if you had
+  made it, so your FTP and manual sync archives carry it on: a phone you
+  share archives with deletes the item too, even one that has not synced
+  with the server yet, instead of handing it back to you — and back to the
+  server, as new, with your next sync. It is not sent to the server as a
+  deletion of yours; the server made it. A trip or raster map the server
+  deletes on its own, outside a deleted cave, is not carried on this way.
 - A cave or place **you delete here**, if the server already knew it, is
   sent as a deletion on the next run, and the server removes it *with
   everything inside it*. Trips and raster maps go the same way, also one

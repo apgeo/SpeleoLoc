@@ -98,7 +98,9 @@ mult.
 Sunt independente și pot fi folosite împreună: o sincronizare cu serverul de
 club nu atinge profilurile dumneavoastră FTP și invers. Ce sosește de la
 serverul de club nu este înregistrat ca modificări proprii, așa că aducerea
-lui nu face de la sine ca dispozitivul să încarce o nouă arhivă FTP.
+lui nu face de la sine ca dispozitivul să încarce o nouă arhivă FTP. O
+ștergere este excepția; vedeți
+[Ștergerile circulă](#ștergerile-circulă-și-iau-lucruri-cu-ele).
 
 O excepție de la „instantaneu complet”: un fișier descărcat de pe serverul
 de club ca o copie fără locație sau ca o imagine redusă rămâne pe telefonul
@@ -618,6 +620,17 @@ Aceasta este partea distructivă, în ambele sensuri.
   fiecare zonă și loc din ea, iar turele, hărțile, fotografiile și
   documentele ei sunt mutate pe ea pe telefon. Serverul vede elemente noi;
   deocamdată nimic de pe el nu spune că au fost șterse acolo înainte.
+- Ștergerea unei peșteri, a unei zone, a unui loc sau a unei arii de
+  suprafață este scrisă în [istoricul
+  modificărilor](sync-and-change-log.md#istoric-modificări) acestui telefon
+  ca și cum ați fi făcut-o dumneavoastră, așa că arhivele FTP și de
+  sincronizare manuală o duc mai departe: un telefon cu care schimbați
+  arhive șterge și el elementul, chiar dacă nu s-a sincronizat încă cu
+  serverul, în loc să vi-l dea înapoi — și, la următoarea sincronizare,
+  înapoi serverului, ca element nou. Nu este trimisă serverului ca o ștergere de-a
+  dumneavoastră; serverul a făcut-o. O tură sau o hartă raster pe care
+  serverul o șterge singură, nu odată cu o peșteră ștearsă, nu este dusă
+  mai departe astfel.
 - O peșteră sau un loc **pe care îl ștergeți aici**, dacă serverul îl
   cunoștea deja, este trimis ca ștergere la următoarea rulare, iar serverul îl
   elimină *cu tot ce se află în el*. Turele și hărțile raster pleacă la fel,
