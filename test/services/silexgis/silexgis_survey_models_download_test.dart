@@ -370,6 +370,72 @@ void main() {
       expect((await models.readAll(profile)).keys, <Uuid>[survexModel]);
     });
 
+    test('a removed model takes the held entries of its mappings, and '
+        'counts those the server had not taken', () async {
+      await applier.applyPage(page31());
+      await holdCopy(loxDocument, loxModel);
+      await applier.applyPage(page31());
+      final otherPlace = Uuid.v7();
+      await db
+          .into(db.cavePlaces)
+          .insert(
+            CavePlace(
+              uuid: otherPlace,
+              title: 'Dome',
+              caveUuid: caveId,
+              isEntrance: 0,
+              isMainEntrance: 0,
+            ),
+          );
+      // Made here and not sent yet.
+      await db
+          .into(db.cavePlaceModelStations)
+          .insert(
+            CavePlaceModelStationsCompanion.insert(
+              uuid: Uuid.v7(),
+              cavePlaceUuid: otherPlace,
+              caveUuid: caveId,
+              documentationFileUuid: loxDocument,
+              station: '1.4',
+            ),
+          );
+      // The server's own, now waiting for a reviewer.
+      await heldRows.recordHeld(profile, <SilexgisHeldEntry>[
+        SilexgisHeldEntry(
+          section: SyncUploadSection.placeStations,
+          entityUuid: mappingId,
+          entityTable: SilexgisSurveyTables.placeStations,
+          reviewId: 'rv-1',
+        ),
+      ]);
+
+      final applied = await applier.applyPage(
+        pageOf(tombstones: <String>[loxModel.toString()]),
+      );
+
+      expect(applied.modelsRemoved, 1);
+      expect(applied.unsentMappingsDropped, 2);
+      expect(await mappings(), isEmpty);
+      expect(
+        await heldRows.readSection(profile, SyncUploadSection.placeStations),
+        isEmpty,
+      );
+    });
+
+    test('a removed model whose mappings agree with the server counts none '
+        'dropped', () async {
+      await applier.applyPage(page31());
+      await holdCopy(loxDocument, loxModel);
+      await applier.applyPage(page31());
+
+      final applied = await applier.applyPage(
+        pageOf(tombstones: <String>[loxModel.toString()]),
+      );
+
+      expect(applied.modelsRemoved, 1);
+      expect(applied.unsentMappingsDropped, 0);
+    });
+
     test('the caver\'s own file stays when its model goes', () async {
       final own = File('${base.path}/documentation_files/own.lox');
       await own.create(recursive: true);
