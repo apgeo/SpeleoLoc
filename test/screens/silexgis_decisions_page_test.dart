@@ -128,6 +128,65 @@ void main() {
     expect(await tester.runAsync(stillToDecide), isFalse);
   });
 
+  testWidgets('the confirmation shows what differs, phone against server', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      current: <String, Object?>{
+        'id': caveId.toString(),
+        'kind': 'cave',
+        'name': 'Theirs',
+        'updatedAt': '2026-10-28T07:30:00Z',
+      },
+    );
+
+    await tester.tap(find.text('silexgis_review_use_server'));
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(AlertDialog);
+    Finder inDialog(Finder finder) =>
+        find.descendant(of: dialog, matching: finder);
+    expect(inDialog(find.text('silexgis_compare_heading')), findsOneWidget);
+    expect(inDialog(find.text('silexgis_compare_field_name')), findsOneWidget);
+    expect(
+      inDialog(find.text('silexgis_compare_phone: Edited underground')),
+      findsOneWidget,
+    );
+    expect(
+      inDialog(find.text('silexgis_compare_server: Theirs')),
+      findsOneWidget,
+    );
+    // Only what differs: neither side has a description.
+    expect(
+      inDialog(find.text('silexgis_compare_field_description')),
+      findsNothing,
+    );
+    expect(find.text('silexgis_compare_no_server_copy'), findsNothing);
+
+    await tester.tap(find.text('cancel'));
+    await tester.pumpAndSettle();
+    expect(await tester.runAsync(stillToDecide), isTrue);
+  });
+
+  testWidgets('without the server\'s version, the confirmation says so', (
+    tester,
+  ) async {
+    await pump(tester);
+
+    await tester.tap(find.text('silexgis_decision_reread'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('silexgis_compare_no_server_copy'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('silexgis_compare_heading'), findsNothing);
+  });
+
   testWidgets('sending mine anyway says what it overwrites, and asks first', (
     tester,
   ) async {

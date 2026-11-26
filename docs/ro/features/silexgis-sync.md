@@ -678,9 +678,17 @@ din nou până nu alegeți acolo: înapoi la versiunea serverului, sau o
 păstrați pe a dumneavoastră. La fel se întâmplă cu o tură, o hartă, o
 fotografie sau un punct care a întâlnit o versiune mai nouă pe server.
 
-În această versiune nu există o vedere de îmbinare: nimic nu arată cele două
-versiuni una lângă alta. Ca să ajungeți la un amestec al celor două, luați
-versiunea serverului și apoi modificați-o aici.
+În această versiune nu există o vedere de îmbinare, dar înainte să vă
+întoarceți la versiunea serverului pe pagina **Necesită o decizie**,
+întrebarea arată ce diferă, sub **Ce se schimbă pe acest telefon**: fiecare
+câmp în care cele două versiuni nu se potrivesc — nume, descriere, poziție,
+altitudine, adâncime, codurile locului și QR, și câmpurile unei ture, ale
+unei scanări, ale unei hărți, ale unui punct pe hartă sau ale unei
+fotografii — cu **Pe acest telefon** și **Pe server** sub el. Câmpurile care
+se potrivesc nu sunt arătate. Când telefonul nu a primit versiunea
+serverului, scrie *Versiunea serverului nu a fost trimisă; compară în
+interfața web.* Ca să ajungeți la un amestec al celor două, luați versiunea
+serverului și apoi modificați-o aici.
 
 ### Refuzat
 
@@ -809,7 +817,7 @@ după caz:
 
 | Buton | Ce se întâmplă |
 |---|---|
-| **Folosește versiunea serverului** | Întreabă întâi, în afară de cazul în care elementul este o ștergere de-a dumneavoastră: **Folosești versiunea serverului?** — *Versiunea ta de pe acest dispozitiv este înlocuită cu cea a serverului. Modificările tale se pierd.* Apoi versiunea dumneavoastră este înlocuită cu a serverului: **Versiunea serverului a fost pusă la loc.** Când telefonul nu a primit versiunea serverului, butonul scrie **Recitește de pe server**, iar răspunsul este **Versiunea serverului vine la următoarea sincronizare.** |
+| **Folosește versiunea serverului** | Întreabă întâi, în afară de cazul în care elementul este o ștergere de-a dumneavoastră: **Folosești versiunea serverului?** — *Versiunea ta de pe acest dispozitiv este înlocuită cu cea a serverului. Modificările tale se pierd.* Întrebarea arată câmpurile care diferă, telefon față de server (vedeți [S-a schimbat și pe server](#s-a-schimbat-și-pe-server)). Apoi versiunea dumneavoastră este înlocuită cu a serverului: **Versiunea serverului a fost pusă la loc.** Când telefonul nu a primit versiunea serverului, butonul scrie **Recitește de pe server**, iar răspunsul este **Versiunea serverului vine la următoarea sincronizare.** |
 | **Păstrează-o pe a mea, nu o trimite** | **Păstrată pe acest dispozitiv. Se trimite din nou când o modifici.** Pentru ceva șters pe server întreabă întâi: **O păstrezi pe acest dispozitiv?** — *Clubul Speo Example nu o mai are. Rămâne pe acest dispozitiv și nu se trimite. Dacă o modifici pe ea sau ceva din ea, următoarea sincronizare o trimite din nou la Clubul Speo Example ca element nou, cu tot ce conține.* Apoi: **Păstrată doar pe acest dispozitiv. Dacă o modifici, pleacă din nou la server ca element nou.** Rămâne pe această pagină marcată **Păstrată doar pe acest dispozitiv**, iar cardul **Necesită atenția ta** o numără ca **1 păstrate doar pe acest dispozitiv**, ca să o puteți încă trimite din nou sau șterge. |
 | **Trimite din nou ca nou** | Pentru ceva șters pe server, păstrat sau nu. Întreabă întâi: **O trimiți din nou ca element nou?** — *Clubul Speo Example a șters-o. Următoarea sincronizare o trimite acolo din nou ca element nou, cu tot ce conține. Pe acest dispozitiv primește identificatori noi, așa că nu mai contează ca elementul care a fost șters.* Apoi: **Pleacă la server ca element nou la următoarea sincronizare.** Pleacă chiar și când **Trimite peșterile explorate în altă parte** este oprit; o peșteră trimisă astfel nu este în selecția dumneavoastră de pe server până nu o adaugă cineva acolo. |
 | **Trimite-o oricum pe a mea** | Pentru o peșteră, o zonă sau un loc schimbat și pe server, când telefonul a primit versiunea serverului. Întreabă întâi: **Trimiți totuși versiunea ta?** — *Următoarea sincronizare scrie versiunea ta peste cea mai nouă de pe Clubul Speo Example: numele, descrierea, proprietățile și poziția devin toate ale tale. Ce s-a schimbat acolo de la ultima ta sincronizare se pierde.* Apoi: **Versiunea ta pleacă la următoarea sincronizare.** Dacă cineva o schimbă din nou pe server înainte de asta, revine aici ca un conflict nou. |
