@@ -10,6 +10,7 @@ import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart
 import 'package:speleoloc/services/silexgis/silexgis_raster_applier.dart';
 import 'package:speleoloc/services/silexgis/silexgis_raster_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_row_handler.dart';
+import 'package:speleoloc/services/silexgis/silexgis_unreadable_server_row.dart';
 import 'package:speleoloc/utils/clock.dart';
 
 /// The server's row of a raster map — with its pins — or of one pin, written
@@ -72,7 +73,11 @@ class SilexgisRasterServerRow implements SilexgisServerRowHandler {
       final applied = await applier.applyPage(
         SyncRastersPage(
           setRevision: 0,
-          maps: <SyncRasterMap>[SyncRasterMap.fromJson(current)],
+          maps: <SyncRasterMap>[
+            SilexgisUnreadableServerRow.read(
+              () => SyncRasterMap.fromJson(current),
+            ),
+          ],
           tombstones: const <SyncTombstone>[],
           // The decision hands over the map, not its removed pins: those come
           // on the stream, and a pin merely missing here is kept.
@@ -83,12 +88,12 @@ class SilexgisRasterServerRow implements SilexgisServerRowHandler {
       );
       return applied.mapsInserted + applied.mapsUpdated > 0;
     }
+    final pin = SilexgisUnreadableServerRow.read(
+      () => SyncRasterPin.fromJson(current),
+    );
     final map = await _mapOf(profileUuid, held.entityUuid);
     if (map == null) return false;
-    final applied = await applier.applyPin(
-      map,
-      SyncRasterPin.fromJson(current),
-    );
+    final applied = await applier.applyPin(map, pin);
     return applied.pinsInserted + applied.pinsUpdated > 0;
   }
 

@@ -477,7 +477,10 @@ void main() {
       );
     }
 
-    SilexgisSurveyModelFetcher fetcher(SilexgisSyncApi api) {
+    SilexgisSurveyModelFetcher fetcher(
+      SilexgisSyncApi api, {
+      SilexgisSurveyModelCopies? storingWith,
+    }) {
       files = _Files();
       return SilexgisSurveyModelFetcher(
         db: db,
@@ -485,7 +488,7 @@ void main() {
         fetcher: SilexgisFileFetcher(baseUri: baseUri, client: files),
         store: SilexgisDocumentFileStore(baseDir: () async => base),
         models: models,
-        copies: copies,
+        copies: storingWith ?? copies,
         profileUuid: profile,
       );
     }
@@ -510,6 +513,74 @@ void main() {
           path: SilexgisContract.surveyModelsPath(setId),
           json: recorded31(cursor: cursor),
         );
+
+    /// The files under the storage folder, relative to it.
+    Future<List<String>> stored() async {
+      final folder = Directory(
+        '${base.path}/${SilexgisDocumentFileStore.storageSubDir}',
+      );
+      if (!await folder.exists()) return const <String>[];
+      return <String>[
+        for (final entity in await folder.list().toList())
+          if (entity is File) entity.uri.pathSegments.last,
+      ];
+    }
+
+    test(
+      'a format this build cannot open is not fetched, and counted',
+      () async {
+        final json = recorded31();
+        final lox = ((json['models']! as List).first as Map<String, Object?>)
+          ..['format'] = 'plt';
+        await applier.applyPage(pageOf(models: <Map<String, Object?>>[lox]));
+        final pending = fetcher(syncApi(<ScriptedResponse>[]));
+
+        final report = await pending.fetchPending(only: <Uuid>{loxModel});
+
+        expect(report.unreadable, 1);
+        expect(report.fetched, isEmpty);
+        expect(report.failed, 0);
+        expect(scripted.sent, isEmpty);
+        expect(await doc(loxDocument), isNull);
+        expect(await stored(), isEmpty);
+      },
+    );
+
+    test('a file that cannot be recorded is removed, and fails its model '
+        'alone', () async {
+      await applier.applyPage(page31());
+      final api = syncApi(<ScriptedResponse>[
+        address(loxDocument),
+        address(survexDocument),
+      ]);
+      final pending = fetcher(
+        api,
+        storingWith: _CopiesFailingOn(
+          loxDocument,
+          db: db,
+          logger: logger,
+          copies: fileCopies,
+          baseDir: () async => base,
+          clock: clock,
+        ),
+      );
+      files
+        ..serve('/api/v1/files/f-$loxDocument/content', loxBytes)
+        ..serve('/api/v1/files/f-$survexDocument/content', survexBytes);
+
+      final report = await pending.fetchPending();
+
+      expect(report.failed, 1);
+      expect(report.fetched, <Uuid>[survexModel]);
+      expect(await doc(loxDocument), isNull);
+      final survex = (await doc(survexDocument))!;
+      // Only the file a record names is left.
+      expect(await stored(), <String>[survex.fileName.split('/').last]);
+      expect(
+        (await models.readAll(profile))[loxModel]!.fetchedVersionId,
+        isNull,
+      );
+    });
 
     test('a run reads the stream, fetches both files, and reads it again to '
         'bring the mappings', () async {
@@ -792,6 +863,44 @@ class _Files extends http.BaseClient {
         'content-type': 'application/octet-stream',
       },
       request: request,
+    );
+  }
+}
+
+/// Copies whose record of one document cannot be written — a full disk, say.
+class _CopiesFailingOn extends SilexgisSurveyModelCopies {
+  _CopiesFailingOn(
+    this._failing, {
+    required super.db,
+    required super.logger,
+    required super.copies,
+    required super.baseDir,
+    super.clock,
+  });
+
+  final Uuid _failing;
+
+  @override
+  Future<void> store({
+    required Uuid documentUuid,
+    required Uuid caveUuid,
+    required String title,
+    required String relativePath,
+    required int sizeBytes,
+    required String sha256,
+    String? versionId,
+  }) async {
+    if (documentUuid == _failing) {
+      throw const FileSystemException('no space left on device');
+    }
+    return super.store(
+      documentUuid: documentUuid,
+      caveUuid: caveUuid,
+      title: title,
+      relativePath: relativePath,
+      sizeBytes: sizeBytes,
+      sha256: sha256,
+      versionId: versionId,
     );
   }
 }

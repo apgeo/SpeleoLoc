@@ -345,6 +345,31 @@ void main() {
     });
   });
 
+  test('a kind this build cannot name is stored as other, and the server\'s '
+      'spelling kept beside it', () async {
+    final map = Uuid.v7();
+    final document = Uuid.v7();
+    await applier.applyPage(
+      page(<Map<String, Object?>>[
+        mapJson(map, mapType: 'isometric', document: document),
+      ]),
+    );
+    expect((await mapRow(map))!.mapType, 'other');
+    expect(
+      (await localState.readRevisions(profile))[map]!.wireKind,
+      'isometric',
+    );
+
+    // Named again in a kind this build knows, nothing is kept aside.
+    await applier.applyPage(
+      page(<Map<String, Object?>>[
+        mapJson(map, mapType: 'planView', document: document),
+      ]),
+    );
+    expect((await mapRow(map))!.mapType, 'plane view');
+    expect((await localState.readRevisions(profile))[map]!.wireKind, isNull);
+  });
+
   test('a map of a cave this device does not hold is skipped', () async {
     final applied = await applier.applyPage(
       page(<Map<String, Object?>>[

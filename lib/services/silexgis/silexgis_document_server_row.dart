@@ -8,6 +8,7 @@ import 'package:speleoloc/services/silexgis/silexgis_held_document_updater.dart'
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_row_handler.dart';
+import 'package:speleoloc/services/silexgis/silexgis_unreadable_server_row.dart';
 import 'package:speleoloc/utils/clock.dart';
 
 /// The server's row of a photo or document: the catalogue's `document`.
@@ -49,7 +50,9 @@ class SilexgisDocumentServerRow implements SilexgisServerRowHandler {
     SilexgisHeldItem held,
     Map<String, Object?> current,
   ) async {
-    final document = SyncDocument.fromJson(current);
+    final document = SilexgisUnreadableServerRow.read(
+      () => SyncDocument.fromJson(current),
+    );
     final catalogued = await _catalogue.refreshDocument(profileUuid, document);
     if (held.isDelete) return catalogued;
     return SilexgisHeldDocumentUpdater(
