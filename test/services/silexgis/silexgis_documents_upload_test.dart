@@ -1005,7 +1005,7 @@ void main() {
         ),
       ]);
 
-      final (_, documents) = await run(client, gate: const _NotNow());
+      final (_, documents) = await run(client, gate: _NotNow());
 
       expect(touchedTransfers(client), isFalse);
       expect(
@@ -1016,6 +1016,31 @@ void main() {
       expect(sentSection(client, SyncUploadSection.documentLinks), isEmpty);
       expect(documents.keptBack, contains(waiting));
       expect(documents.files.waitingForNetwork, 1);
+    });
+
+    test('are weighed by size, before any of them is read', () async {
+      // A file that waits is not hashed: on a large video that is seconds of
+      // work for nothing. A file not matching its row is only found when
+      // read, so here it waits like any other.
+      final (id, bytes) = await photo('unread.jpg');
+      await (db.update(
+        db.documentationFiles,
+      )..where((t) => t.uuid.equalsValue(id))).write(
+        DocumentationFilesCompanion(
+          fileHash: Value(sha256.convert(utf8.encode('other')).toString()),
+        ),
+      );
+      final gate = _NotNow();
+
+      final (_, documents) = await run(
+        ScriptedClient(<ScriptedResponse>[]),
+        gate: gate,
+      );
+
+      expect(gate.asked, <(int, int)>[(1, bytes.length)]);
+      expect(documents.files.waitingForNetwork, 1);
+      expect(documents.files.notMatching, 0);
+      expect(documents.keptBack, contains(id));
     });
   });
 
@@ -1107,9 +1132,14 @@ void main() {
 }
 
 class _NotNow implements SilexgisFileSendingGate {
-  const _NotNow();
+  _NotNow();
+
+  /// The files and bytes of each question, in order.
+  final List<(int, int)> asked = <(int, int)>[];
 
   @override
-  Future<bool> mayFilesGo({required int files, required int bytes}) async =>
-      false;
+  Future<bool> mayFilesGo({required int files, required int bytes}) async {
+    asked.add((files, bytes));
+    return false;
+  }
 }
