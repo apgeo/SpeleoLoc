@@ -53,6 +53,13 @@ class SilexgisDocumentFileStore {
     if (await partial.exists()) await partial.delete();
   }
 
+  /// Removes a file [commit] stored that no record came to name.
+  Future<void> remove(String relativePath) async {
+    final base = await _baseDir();
+    final file = File('${base.path}/$relativePath');
+    if (await file.exists()) await file.delete();
+  }
+
   /// The file name a fetched document is stored under: its title, with the
   /// extension its type implies, and the size for a picture the server drew.
   ///

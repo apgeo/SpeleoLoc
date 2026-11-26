@@ -126,7 +126,7 @@ class SilexgisDocumentDownloader {
     var done = 0;
     onProgress?.call(done, addresses.length);
     for (final entry in addresses.entries) {
-      results.add(await _fetchOne(wanted[entry.key]!, entry.value));
+      results.add(await _fetchOrFail(wanted[entry.key]!, entry.value));
       onProgress?.call(++done, addresses.length);
     }
     return results;
@@ -273,6 +273,25 @@ class SilexgisDocumentDownloader {
     return SyncFileLinksAnswer(links: links, refused: refused);
   }
 
+  /// [_fetchOne], failing this file alone on what it did not see coming —
+  /// a full disk, a database error — so the files after it still come.
+  Future<SilexgisDownloadResult> _fetchOrFail(
+    _Wanted want,
+    SyncFileLink first,
+  ) async {
+    try {
+      return await _fetchOne(want, first);
+    } on Exception catch (e, st) {
+      _log.warning('a fetched file could not be stored', e, st);
+      return SilexgisDownloadResult(
+        documentId: want.document.documentId,
+        outcome: SilexgisDownloadOutcome.failed,
+        rendition: want.rendition,
+        detail: 'the file could not be stored',
+      );
+    }
+  }
+
   Future<SilexgisDownloadResult> _fetchOne(
     _Wanted want,
     SyncFileLink first,
@@ -350,19 +369,27 @@ class SilexgisDocumentDownloader {
           : fetched.contentType ?? document.mimeType,
       rendition: rendition,
     );
+    final links = await _catalogue.linksOf(_profileUuid, id);
     final relativePath = await _store.commit(partial, fileName);
-    await _importer.import(
-      SilexgisFetchedDocument(
-        document: document,
-        links: await _catalogue.linksOf(_profileUuid, id),
-        relativePath: relativePath,
-        sizeBytes: fetched.length,
-        sha256: fetched.sha256,
-        heldAs: heldAs,
-        rendition: rendition.size,
-        revision: document.updatedAt ?? document.versionId ?? '',
-      ),
-    );
+    try {
+      await _importer.import(
+        SilexgisFetchedDocument(
+          document: document,
+          links: links,
+          relativePath: relativePath,
+          sizeBytes: fetched.length,
+          sha256: fetched.sha256,
+          heldAs: heldAs,
+          rendition: rendition.size,
+          revision: document.updatedAt ?? document.versionId ?? '',
+        ),
+      );
+    } on Exception {
+      // No record names the file, and nothing ever would: it would only
+      // take space, and the next fetch stores the document under a new name.
+      await _store.remove(relativePath);
+      rethrow;
+    }
     return SilexgisDownloadResult(
       documentId: id,
       outcome: SilexgisDownloadOutcome.downloaded,
