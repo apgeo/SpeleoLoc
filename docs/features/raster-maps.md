@@ -86,6 +86,26 @@ SpeleoLoc tries to stop you attaching the same map twice.
   existing map and offers **Save anyway** or **Cancel** — so a
   deliberate second copy is still possible.
 
+### Replacing the picture of a map with points
+
+Points are stored in the picture's own pixels, on this phone and on every
+phone the map reaches, so a new picture of another size — say a sharper
+scan of the same sheet — would show them in the wrong spots. When you
+replace the picture of a map that has points, **Save** first opens
+**This map has points**:
+
+- When the new picture has the same shape as the old one at another size,
+  **Move points with the picture** scales every point with it. This is a
+  change like any other edit and is synced to the other phones.
+- **Keep points as they are** saves the new picture and leaves the points
+  where they are stored. When the new picture has another shape, or its
+  size cannot be read, this is the only choice besides **Cancel**: check
+  the points on the map afterwards.
+- **Cancel** goes back to the form and saves nothing.
+
+A new picture of exactly the same pixel size asks nothing: the points
+stay where they are.
+
 ## Ordering and sorting the map list
 
 ### Manual order
