@@ -1718,6 +1718,7 @@
   "silexgis_use_recovery_code": "Folosește un cod de recuperare",
   "silexgis_send_code_to": "Trimite un cod prin {method}",
   "silexgis_code_sent": "Cod trimis",
+  "silexgis_code_refused": "Codul nu a fost acceptat. Verifică-l și tastează-l din nou; aplicația de autentificare arată unul nou la fiecare 30 de secunde.",
   "silexgis_attention": "Necesită atenția ta",
   "silexgis_conflict": "S-a schimbat și pe server",
   "silexgis_conflict_reread": "Citește tot ca să vezi versiunea de pe server.",

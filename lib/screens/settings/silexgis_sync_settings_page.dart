@@ -273,29 +273,54 @@ class _SilexgisSyncSettingsPageState
   }
 
   /// Drives the two-factor exchange when the account asks for one.
+  ///
+  /// A refused code is asked for again rather than ending the sign-in:
+  /// authenticator codes turn over every thirty seconds, so a slip is common,
+  /// and starting over from the password would mean waiting for, or asking
+  /// for, yet another code.
   Future<SilexgisTokens?> _attemptSignIn(
     SilexgisAuthService auth,
     _Credentials credentials,
   ) async {
+    TwoFactorChallenge challenge;
     try {
       return await auth.signIn(
         email: credentials.email,
         password: credentials.password,
       );
     } on TwoFactorRequiredException catch (e) {
+      challenge = e.challenge;
+    }
+    var codeRefused = false;
+    while (true) {
       if (!mounted) return null;
+      final asked = challenge;
       final code = await showDialog<String>(
         context: context,
-        builder: (_) =>
-            SilexgisTwoFactorDialog(challenge: e.challenge, auth: auth),
+        builder: (_) => SilexgisTwoFactorDialog(
+          challenge: asked,
+          auth: auth,
+          codeRefused: codeRefused,
+        ),
       );
       if (code == null) return null;
-      return auth.signIn(
-        email: credentials.email,
-        password: credentials.password,
-        twoFactorCode: code,
-        twoFactorCookie: e.challenge.cookie,
-      );
+      try {
+        return await auth.signIn(
+          email: credentials.email,
+          password: credentials.password,
+          twoFactorCode: code,
+          twoFactorCookie: asked.cookie,
+        );
+      } on TwoFactorRequiredException catch (e) {
+        // The half-finished sign-in had lapsed and the password opened a new
+        // one; its cookie is the one to carry from here.
+        challenge = e.challenge;
+      } on SilexgisAuthException catch (e) {
+        // `auth.mfa_invalid` leaves the half-finished sign-in open. Any other
+        // refusal — a lock after too many tries among them — ends it.
+        if (e.code != SilexgisAuthCodes.mfaInvalid) rethrow;
+      }
+      codeRefused = true;
     }
   }
 

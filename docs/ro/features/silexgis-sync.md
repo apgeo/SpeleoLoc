@@ -214,8 +214,13 @@ autentificării apare un dialog **Cod în doi pași**.
   Aceasta este calea de întoarcere când telefonul care primește codurile nu
   este cu dumneavoastră.
 
-Apăsați **OK** pentru a încheia. Anularea dialogului oprește autentificarea;
-nu se salvează nimic și puteți relua.
+Apăsați **OK** pentru a încheia. Un cod pe care serverul nu îl acceptă aduce
+dialogul înapoi, cu **Codul nu a fost acceptat. Verifică-l și tastează-l din
+nou; aplicația de autentificare arată unul nou la fiecare 30 de secunde.**
+sub căsuță — tastați-l din nou, sau unul nou, fără să vă întoarceți la
+parolă. Anularea dialogului oprește autentificarea; nu se salvează nimic și
+puteți relua. După prea multe coduri greșite serverul blochează contul o
+vreme, iar dialogul se închide cu propria frază a serverului.
 
 ### „Serverul nu a acordat o sesiune de durată”
 

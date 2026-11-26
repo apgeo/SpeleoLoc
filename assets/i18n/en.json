@@ -1712,6 +1712,7 @@
   "silexgis_use_recovery_code": "Use a recovery code instead",
   "silexgis_send_code_to": "Send a code by {method}",
   "silexgis_code_sent": "Code sent",
+  "silexgis_code_refused": "That code was not accepted. Check it and type it again; an authenticator app shows a new one every 30 seconds.",
   "silexgis_attention": "Needs your attention",
   "silexgis_conflict": "Changed on the server as well",
   "silexgis_conflict_reread": "Read everything to see the server's version.",

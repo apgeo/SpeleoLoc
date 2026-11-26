@@ -192,8 +192,13 @@ dialog appears before the sign-in finishes.
   given when two-factor was set up. This is the way back in when the phone
   that receives the codes is not with you.
 
-Press **OK** to finish. Cancelling the dialog stops the sign-in; nothing is
-stored and you can start again.
+Press **OK** to finish. A code the server does not accept brings the dialog
+back with **That code was not accepted. Check it and type it again; an
+authenticator app shows a new one every 30 seconds.** under the box — type
+it again, or a new one, without going back to the password. Cancelling the
+dialog stops the sign-in; nothing is stored and you can start again. After
+too many wrong codes the server locks the account for a while, and the
+dialog closes with the server's own sentence.
 
 ### "The server did not grant a lasting session"
 

@@ -15,10 +15,14 @@ class SilexgisTwoFactorDialog extends StatefulWidget {
     super.key,
     required this.challenge,
     required this.auth,
+    this.codeRefused = false,
   });
 
   final TwoFactorChallenge challenge;
   final SilexgisAuthService auth;
+
+  /// The code typed last was not accepted, so the box says so.
+  final bool codeRefused;
 
   @override
   State<SilexgisTwoFactorDialog> createState() =>
@@ -71,6 +75,10 @@ class _SilexgisTwoFactorDialogState extends State<SilexgisTwoFactorDialog> {
               labelText: _recovery
                   ? LocServ.inst.t('silexgis_recovery_code')
                   : LocServ.inst.t('silexgis_code'),
+              errorText: widget.codeRefused
+                  ? LocServ.inst.t('silexgis_code_refused')
+                  : null,
+              errorMaxLines: 3,
             ),
           ),
           const SizedBox(height: 8),
