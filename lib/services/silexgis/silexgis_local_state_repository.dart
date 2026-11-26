@@ -541,9 +541,12 @@ class StoredRevision {
   final String revision;
   final String entityTable;
 
-  /// When this device wrote the entry. Diagnostic only — what decides whether
-  /// a row is due to be sent again is [localUpdatedAt], because comparing a
-  /// row's stamp against a clock reading leaves a window at both ends.
+  /// When this device wrote the entry, by this device's clock. What decides
+  /// whether a row is due to be sent again is [localUpdatedAt], because
+  /// comparing a row's stamp against a clock reading leaves a window at both
+  /// ends. Compared only with other readings of the same clock: whether the
+  /// installation was heard from about the row after something else here was
+  /// recorded.
   final int? recordedAt;
 
   /// The local row's `updated_at` when the two sides last agreed about it. A

@@ -703,7 +703,9 @@ refuzată înseamnă că treizeci și nouă au plecat în sus.
 O peșteră, o zonă sau un loc refuzat cu **Acesta nu poate fi trimis așa cum
 este.**, ori refuzat pentru că serverul îi folosește deja identificatorul sau
 nu îi cunoaște tipul, ajunge și pe pagina **Necesită o decizie** ca **Nu a putut fi
-salvat** și nu se mai trimite până nu îl modificați sau nu alegeți acolo. O
+salvat** și nu se mai trimite până nu îl modificați sau nu alegeți acolo. Unul
+refuzat pentru că peștera sau zona în care se află nu era pe server pleacă din
+nou de la sine, la sincronizarea de după ce peștera sau zona ajunge acolo. O
 modificare a unui rând pe care serverul se dovedește că nu îl are pleacă în
 sus ca rând nou la următoarea sincronizare. O modificare a unui rând pe care
 serverul l-a șters între timp este păstrată aici și pusă pe acea pagină ca

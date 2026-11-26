@@ -646,7 +646,9 @@ thirty-nine went up.
 A cave, area or place refused with **This one cannot be sent as it is.**, or
 refused because the server already uses its identifier or does not know its
 type, is also put on the **Needs a decision** page as **Could not be
-written**, and is not sent again until you edit it or choose there. An edit of a row the server
+written**, and is not sent again until you edit it or choose there. One
+refused because the cave or area it sits in was not on the server goes again
+by itself, on the sync after that cave or area gets there. An edit of a row the server
 turns out not to have goes up as a new row on the next sync. An edit of a row
 the server deleted meanwhile is kept here and put on that page as **Deleted
 on the server, but holds work of yours it never had**. A deletion your account

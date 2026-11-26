@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/silexgis/model/silexgis_capabilities.dart';
+import 'package:speleoloc/services/silexgis/model/silexgis_problem.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_result.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
@@ -99,6 +100,81 @@ void main() {
     // Sent a second time, so nothing of it goes a third.
     expect(part.applied, <bool>[true]);
     expect(await localState.readUploadAttempts(profile, setId), isEmpty);
+  });
+
+  test('places refused for want of their cave go once the cave is written, '
+      'with no edit of their own', () async {
+    final areaId = Uuid.v7();
+    final caveId = Uuid.v7();
+    final places = <Uuid>[Uuid.v7(), Uuid.v7()];
+    final t0 = clock.nowMs();
+    await db
+        .into(db.surfaceAreas)
+        .insert(SurfaceArea(uuid: areaId, title: 'Invented', updatedAt: t0));
+    server.putFeature(<String, Object?>{
+      'id': areaId.toString(),
+      'kind': 'generic',
+      'name': 'Invented',
+      'parents': const <Object?>[],
+    });
+    await localState.writeRevision(
+      profile,
+      areaId,
+      entityTable: 'surface_areas',
+      revision: server.feature(areaId.toString())!['updatedAt']! as String,
+      localUpdatedAt: t0,
+    );
+    await db
+        .into(db.caves)
+        .insert(
+          Cave(
+            uuid: caveId,
+            title: 'Invented cave',
+            surfaceAreaUuid: areaId,
+            updatedAt: t0,
+          ),
+        );
+    for (final place in places) {
+      await db
+          .into(db.cavePlaces)
+          .insert(
+            CavePlace(
+              uuid: place,
+              title: 'Invented place $place',
+              caveUuid: caveId,
+              isEntrance: 0,
+              isMainEntrance: 0,
+              updatedAt: t0,
+            ),
+          );
+    }
+    server.rejectRows[caveId.toString()] = SilexgisCodes.typeUnknown;
+
+    await run(const <SilexgisUploadPart>[]);
+    final refused = await heldRows.readSection(profile, SyncUploadSection.rows);
+    expect(refused[caveId]?.code, SilexgisCodes.typeUnknown);
+    for (final place in places) {
+      expect(refused[place]?.code, SilexgisCodes.parentNotFound);
+    }
+
+    // The caver mends the cave; the places are left as they are.
+    server.rejectRows.remove(caveId.toString());
+    clock.advance(const Duration(minutes: 1));
+    await (db.update(db.caves)..where((t) => t.uuid.equalsValue(caveId))).write(
+      CavesCompanion(updatedAt: Value(clock.nowMs())),
+    );
+    await run(const <SilexgisUploadPart>[]);
+    expect(server.feature(caveId.toString()), isNotNull);
+
+    clock.advance(const Duration(minutes: 1));
+    final report = await run(const <SilexgisUploadPart>[]);
+
+    expect(report.refusals, isEmpty);
+    for (final place in places) {
+      expect(server.feature(place.toString()), isNotNull);
+    }
+    expect(await heldRows.readAll(profile), isEmpty);
+    expect((await run(const <SilexgisUploadPart>[])).isEmpty, isTrue);
   });
 
   test('a part is told the rows this run writes, not the ones it '
