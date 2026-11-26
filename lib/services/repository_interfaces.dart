@@ -216,6 +216,15 @@ abstract class IPlaceStationMappingRepository {
   });
 
   Future<bool> deleteMapping(Uuid cavePlaceUuid, Uuid documentationFileUuid);
+
+  /// Checks the model's mappings against [stations], every station name the
+  /// model's file has now: one whose station is not there is marked as
+  /// needing review, one marked so whose station is back is cleared. A splay
+  /// end stays to be reviewed either way. Returns how many were newly marked.
+  Future<int> reviewMissingStations(
+    Uuid documentationFileUuid,
+    Set<String> stations,
+  );
 }
 
 /// The survey model a cave opens by default, when a caver chose one.
