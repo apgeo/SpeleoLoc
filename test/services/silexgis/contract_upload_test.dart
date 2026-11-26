@@ -479,6 +479,16 @@ void main() {
       expect(ours['clientFeatures'], exchange.requestBody['clientFeatures']);
     });
 
+    test('names only the position qualities a recording sends', () {
+      // A value no recording shows may be refused for the whole row, and the
+      // first caller to send it would find out from the server.
+      final recorded = <Object?>{
+        for (final row in (exchange.requestBody['rows']! as List))
+          (row as Map)['positionQuality'],
+      }..remove(null);
+      expect(PositionQuality.values.map((q) => q.wireName).toSet(), recorded);
+    });
+
     test('a held row carries its review and no revision', () {
       final result = SyncUploadResult.fromJson(exchange.responseBody);
       expect(result.written, 0);
