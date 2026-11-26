@@ -410,6 +410,67 @@ void main() {
       expect(held.code, 'sync.row_forbidden');
     });
 
+    test('a server row that cannot be read is treated as absent', () async {
+      // One review's malformed `current` must not stop the page: the rest
+      // applies, the position moves, and the row comes from a fresh read.
+      final sentAt = await heldEntranceEdit();
+      final otherCave = Uuid.v7();
+      await db
+          .into(db.caves)
+          .insert(Cave(uuid: otherCave, title: 'Proposed', updatedAt: sentAt));
+      await heldRows.recordHeld(profile.profileUuid, <SilexgisHeldEntry>[
+        SilexgisHeldEntry(
+          section: SyncUploadSection.rows,
+          entityUuid: otherCave,
+          entityTable: 'caves',
+          wireKind: 'cave',
+          reviewId: 'review-2',
+          sentLocalUpdatedAt: sentAt,
+        ),
+      ]);
+      await localState.writeSetState(
+        profile.profileUuid,
+        setId,
+        cursor: 'features-c9',
+        setRevision: 1,
+      );
+
+      final report = await readReviews(<Map<String, Object?>>[
+        reviewsPage(<Map<String, Object?>>[
+          <String, Object?>{
+            ...decision('review-1', 'accepted', revision: decidedAt),
+            'partial': true,
+            // No id and no updatedAt: not a feature row.
+            'current': const <String, Object?>{'kind': 'caveEntrance'},
+          },
+          decision('review-2', 'rejected', rowId: otherCave),
+        ]),
+      ]);
+
+      expect(report.accepted, 1);
+      expect(report.decided, 1);
+      expect(await heldFor(entranceId), isNull);
+      expect(
+        await localState.readRevision(profile.profileUuid, entranceId),
+        decidedAt,
+      );
+      expect((await heldFor(otherCave))!.outcome, SyncReviewOutcome.rejected);
+      expect(
+        (await localState.readStreamCursor(
+          profile.profileUuid,
+          setId,
+          SyncStream.reviews,
+        )).cursor,
+        'reviews-c1',
+      );
+      // The server's row comes from reading the features again.
+      expect(
+        (await localState.readSetState(profile.profileUuid, setId)).cursor,
+        isNull,
+      );
+      expect((await entrance()).title, 'Edited here');
+    });
+
     test('an accepted removal forgets the revision', () async {
       await localState.writeRevision(
         profile.profileUuid,
