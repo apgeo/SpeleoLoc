@@ -20,6 +20,7 @@ import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/uuid.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/silexgis_server_text.dart';
 import 'package:speleoloc/widgets/silexgis_sync_report_card.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -249,8 +250,8 @@ class _SilexgisSyncSettingsPageState
       SnackBarService.showSuccess(LocServ.inst.t('silexgis_signed_in'));
       await _reload();
     } on SilexgisException catch (e) {
-      // The server's own sentence, not a diagnosis this application invented.
-      if (mounted) SnackBarService.showError(e.message);
+      // What the server said, never a diagnosis this application invented.
+      if (mounted) SnackBarService.showError(silexgisFailureText(e));
     }
   }
 
@@ -326,7 +327,7 @@ class _SilexgisSyncSettingsPageState
       }
       await _reload();
     } on SilexgisException catch (e) {
-      if (mounted) SnackBarService.showError(e.message);
+      if (mounted) SnackBarService.showError(silexgisFailureText(e));
     }
   }
 
@@ -543,7 +544,7 @@ class _RunCard extends StatelessWidget {
             if (progress.message.isNotEmpty) ...<Widget>[
               const SizedBox(height: 8),
               Text(
-                progress.message,
+                silexgisRunMessage(progress),
                 style: TextStyle(
                   color: progress.phase == SilexgisSyncPhase.failed
                       ? Theme.of(context).colorScheme.error
@@ -771,7 +772,7 @@ class _TwoFactorDialogState extends State<_TwoFactorDialog> {
         SnackBarService.showSuccess(LocServ.inst.t('silexgis_code_sent'));
       }
     } on SilexgisException catch (e) {
-      if (mounted) SnackBarService.showError(e.message);
+      if (mounted) SnackBarService.showError(silexgisFailureText(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

@@ -3,6 +3,7 @@ import 'package:speleoloc/services/silexgis/model/sync_review.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decision.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/silexgis_server_text.dart';
 
 /// One item waiting for the caver: what it is, why it was not written, and
 /// the choices that apply to it.
@@ -66,15 +67,18 @@ class SilexgisDecisionCard extends StatelessWidget {
               ].join(' · '),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-            // The reviewer's own words, and the server's code for a failure.
-            // Never a reason this application made up.
+            // The reviewer's own words, and what the server's code for a
+            // failure means. Never a reason this application made up.
             if (held.note != null) ...<Widget>[
               const SizedBox(height: 4),
               Text(held.note!),
             ],
             if (held.code != null && !held.isConflict) ...<Widget>[
               const SizedBox(height: 4),
-              Text(held.code!, style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                silexgisCodeText(held.code) ?? held.code!,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ],
             const SizedBox(height: 8),
             OverflowBar(

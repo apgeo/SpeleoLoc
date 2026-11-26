@@ -10,6 +10,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/format_bytes.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/silexgis_download_size_dialog.dart';
+import 'package:speleoloc/widgets/silexgis_server_text.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// "On the server": the photos and documents a feature has on the club's
@@ -229,8 +230,8 @@ class _SilexgisServerDocumentsSectionState
         }),
       );
     } on SilexgisException catch (e) {
-      // The server's own sentence, not a diagnosis this application invented.
-      SnackBarService.showError(e);
+      // What the server said, never a diagnosis this application invented.
+      SnackBarService.showError(silexgisFailureText(e));
     } on Exception catch (e, st) {
       log.warning('downloading the server documents failed', e, st);
       SnackBarService.showError(

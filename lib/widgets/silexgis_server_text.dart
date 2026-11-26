@@ -1,5 +1,6 @@
 import 'package:speleoloc/services/silexgis/model/silexgis_problem.dart';
 import 'package:speleoloc/services/silexgis/silexgis_exception.dart';
+import 'package:speleoloc/services/silexgis/silexgis_sync_progress.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 
@@ -148,6 +149,15 @@ String silexgisFailureText(SilexgisException e) {
   if (text == null) return e.message;
   _log.info('shown translated: ${e.runtimeType} ${_codeOf(e)}: ${e.message}');
   return text;
+}
+
+/// The line a sync run shows: for a failure the server named a known code
+/// for, the sentence for that code; otherwise what the run reported.
+///
+/// The run's own report of the failure is logged where it is made.
+String silexgisRunMessage(SilexgisSyncProgress progress) {
+  if (progress.phase != SilexgisSyncPhase.failed) return progress.message;
+  return silexgisCodeText(progress.code) ?? progress.message;
 }
 
 String? _codeOfStatus(int? status) => switch (status) {

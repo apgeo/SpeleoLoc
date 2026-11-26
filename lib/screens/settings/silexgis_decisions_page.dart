@@ -12,6 +12,7 @@ import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/silexgis_server_text.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// What an installation did not write and only the caver can settle, for
@@ -79,8 +80,8 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
       final message = await action(profile);
       if (message != null) SnackBarService.showSuccess(message);
     } on SilexgisException catch (e) {
-      // The server's own sentence, not a diagnosis this application invented.
-      SnackBarService.showError(e);
+      // What the server said, never a diagnosis this application invented.
+      SnackBarService.showError(silexgisFailureText(e));
     } on Exception catch (e, st) {
       log.warning('a decision could not be applied', e, st);
       SnackBarService.showError(LocServ.inst.t('silexgis_decision_failed'));

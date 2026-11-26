@@ -6,6 +6,7 @@ import 'package:speleoloc/services/silexgis/silexgis_sync_progress.dart';
 import 'package:speleoloc/services/silexgis/silexgis_upload_runner.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/silexgis_files_waiting_tile.dart';
+import 'package:speleoloc/widgets/silexgis_server_text.dart';
 
 /// What a run left for a caver to decide.
 ///
@@ -175,6 +176,8 @@ class _RefusalTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final server = refusal.serverRow;
+    final code = refusal.result.code;
+    final known = silexgisCodeText(code) != null;
     return ListTile(
       leading: Icon(
         refusal.isConflict ? Icons.merge_type : Icons.block_outlined,
@@ -183,14 +186,16 @@ class _RefusalTile extends StatelessWidget {
       title: Text(
         refusal.isConflict
             ? LocServ.inst.t('silexgis_conflict')
-            : (refusal.result.code ?? LocServ.inst.t('silexgis_refused')),
+            : (known || code == null
+                  ? LocServ.inst.t('silexgis_refused')
+                  : code),
       ),
-      // The server's own sentence. Never a diagnosis this application made up:
-      // the detail is for a human, and inventing one leaves a support call
-      // with nothing to go on.
+      // What the server said: the sentence for its code, or for a code this
+      // build does not know its own words. Never a diagnosis this application
+      // made up, which would leave a support call with nothing to go on.
       subtitle: Text(
         <String>[
-          if (refusal.result.detail != null) refusal.result.detail!,
+          ?silexgisRefusalText(code, refusal.result.detail),
           if (refusal.needsReread)
             LocServ.inst.t('silexgis_conflict_reread')
           else if (server?.name != null)

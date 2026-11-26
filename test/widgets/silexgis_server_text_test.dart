@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/services/silexgis/model/silexgis_problem.dart';
 import 'package:speleoloc/services/silexgis/silexgis_exception.dart';
+import 'package:speleoloc/services/silexgis/silexgis_sync_progress.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/silexgis_server_text.dart';
 
@@ -69,6 +70,42 @@ void main() {
     );
     expect(silexgisCodeText('sync.from_a_newer_server'), isNull);
     expect(silexgisRefusalText(null, null), isNull);
+  });
+
+  group('a sync run', () {
+    test(
+      'that failed on a known code says it in the active language',
+      () async {
+        await LocServ.inst.setLocale('ro');
+        const progress = SilexgisSyncProgress(
+          phase: SilexgisSyncPhase.failed,
+          message: 'The set is bound to a club you are no longer in',
+          code: SilexgisCodes.cavingGroupForbidden,
+        );
+        expect(
+          silexgisRunMessage(progress),
+          LocServ.inst.t('silexgis_code_caving_group_forbidden'),
+        );
+      },
+    );
+
+    test('that failed on an unknown code keeps the server sentence', () {
+      const progress = SilexgisSyncProgress(
+        phase: SilexgisSyncPhase.failed,
+        message: 'Server words',
+        code: 'sync.from_a_newer_server',
+      );
+      expect(silexgisRunMessage(progress), 'Server words');
+    });
+
+    test('that did not fail shows what it reported', () {
+      const progress = SilexgisSyncProgress(
+        phase: SilexgisSyncPhase.completed,
+        message: 'Done',
+        code: SilexgisCodes.cavingGroupForbidden,
+      );
+      expect(silexgisRunMessage(progress), 'Done');
+    });
   });
 
   group('a failure', () {

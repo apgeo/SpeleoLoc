@@ -178,7 +178,7 @@ void main() {
     expect(find.text('Re-read from the server'), findsNothing);
   });
 
-  testWidgets('an edit the server refused outright shows the server\'s code', (
+  testWidgets('an edit the server refused outright says what its code means', (
     tester,
   ) async {
     await pump(
@@ -195,9 +195,31 @@ void main() {
     );
 
     expect(find.text('Could not be written'), findsOneWidget);
-    expect(find.text('sync.row_forbidden'), findsOneWidget);
+    expect(
+      find.text('This account may see this item but not change it.'),
+      findsOneWidget,
+    );
+    expect(find.text('sync.row_forbidden'), findsNothing);
     expect(find.text('Re-read from the server'), findsOneWidget);
     expect(find.text('Keep mine, don\'t send'), findsOneWidget);
+  });
+
+  testWidgets('a refusal with a code this build does not know shows the '
+      'code as the server sent it', (tester) async {
+    await pump(
+      tester,
+      SilexgisDecision(
+        held: held(
+          SyncUploadSection.rows,
+          refused: true,
+          code: 'sync.from_a_newer_server',
+        ),
+        isNew: false,
+        title: 'Invented place',
+      ),
+    );
+
+    expect(find.text('sync.from_a_newer_server'), findsOneWidget);
   });
 
   testWidgets('a cave removed on the server with work of the caver\'s in it is '
