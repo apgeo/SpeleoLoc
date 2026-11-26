@@ -490,6 +490,13 @@ fișier șters acolo, iar dacă fișierul a fost șters acolo, următoarea lui
 editare îl trimite din nou, împreună cu locul unde stă pe telefonul
 dumneavoastră.
 
+Invers, un fișier al dumneavoastră trimis de pe acest telefon este pus și
+aici oriunde îl pune interfața web pe o peșteră, o zonă sau un loc pe care
+telefonul le are — și atunci când este scos și pus la loc, ceea ce telefonul
+poate vedea întâi ca o scoatere. O legătură pe care ați scos-o aici și care
+nu a fost încă trimisă rămâne scoasă: scoaterea dumneavoastră pleacă la
+următoarea sincronizare.
+
 ### Copiile de pe server
 
 Ce primește contul dumneavoastră depinde de regulile instalării, fișier cu

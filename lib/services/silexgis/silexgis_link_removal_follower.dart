@@ -26,8 +26,9 @@ import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart
 /// That is judged once the read has ended, by [settle]: a deleted document's
 /// link tombstones can come over several pages, and a link detached and hung
 /// again under another identifier can come back a page later. The catalogue
-/// does not hang the caver's own file again, so a link of theirs taken down
-/// too early would stay down. A read cut short keeps those links.
+/// hangs the caver's own file again only where it lists the pair again, so a
+/// link of theirs taken down too early, with a document the installation then
+/// deleted, would stay down. A read cut short keeps those links.
 ///
 /// One instance per run. Unlike the links the catalogue hangs here, a link
 /// taken down is logged, as the caver's own removal is: an archive carries a
