@@ -117,6 +117,49 @@ class DocumentationRepository implements IDocumentationRepository {
   }
 
   @override
+  Future<Map<Uuid, List<DocumentationFile>>> documentationFilesByGeofeature(
+    GeofeatureType type,
+    Iterable<Uuid> geofeatureUuids,
+  ) async {
+    final wanted = geofeatureUuids.toSet().toList(growable: false);
+    if (wanted.isEmpty) return const <Uuid, List<DocumentationFile>>{};
+    final links = _database.documentationFilesToGeofeatures;
+    final files = _database.documentationFiles;
+    try {
+      final rows =
+          await (_database.select(links).join(<Join>[
+                  innerJoin(
+                    files,
+                    files.uuid.equalsExp(links.documentationFileUuid),
+                  ),
+                ])
+                ..where(
+                  links.geofeatureType.equals(type.dbValue) &
+                      links.geofeatureUuid.isInValues(wanted),
+                )
+                // The order one geofeature's own read gives.
+                ..orderBy(<OrderingTerm>[OrderingTerm.asc(files.rowId)]))
+              .get();
+      final byGeofeature = <Uuid, List<DocumentationFile>>{};
+      for (final row in rows) {
+        final owner = row.readTable(links).geofeatureUuid;
+        if (owner == null) continue;
+        final file = row.readTable(files);
+        final list = byGeofeature.putIfAbsent(
+          owner,
+          () => <DocumentationFile>[],
+        );
+        // A file linked twice to one geofeature is listed once, as there.
+        if (list.every((f) => f.uuid != file.uuid)) list.add(file);
+      }
+      return byGeofeature;
+    } catch (e, st) {
+      _log.severe('documentationFilesByGeofeature failed', e, st);
+      rethrow;
+    }
+  }
+
+  @override
   Future<void> deleteDocumentationFile(Uuid uuid) async {
     try {
       await _database.transaction(() async {
