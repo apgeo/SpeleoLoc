@@ -23,6 +23,7 @@ at the newest.
 |---|---|---|
 | Analysis and UI lint | New analyzer issues; user-visible strings that bypass translation; icon buttons with no tooltip | Seconds |
 | Layout and golden widget tests | One widget overflowing on a narrow phone, a tablet, landscape, a 1.5× font; a widget that no longer looks as designed | Seconds |
+| 3D viewer host page | The viewer's page in headless Chromium on the invented model: it loads, taps and marks come back, nothing leaves the loopback origin. Skipped when Node or Playwright's Chromium is not installed; the script never installs them | Seconds |
 | Desktop sweep | Every screen opened in every phone shape and language on the app's Linux build: layout errors, crashes, cut-off text, accessibility | Minutes, no emulator |
 | Emulator cells | The same screens on real Android versions, plus what only a platform has: the media library, permissions, a QR code read out of a photo, random input | Minutes per cell |
 | Release gates | Native libraries that will not load on 16 KB-page phones, a permission a plugin slipped in, test data bundled in a store build | Minutes, once per release |
