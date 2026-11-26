@@ -206,9 +206,12 @@ class SilexgisSyncController extends ChangeNotifier {
     }
 
     final completer = _inFlight = Completer<void>();
+    SilexgisSession? session;
     try {
+      session = (_sessionBuilder ?? _defaultSession)(profile);
       await _run(
         profile,
+        session,
         setId,
         fromBeginning: fromBeginning,
         decider: decider,
@@ -219,6 +222,7 @@ class SilexgisSyncController extends ChangeNotifier {
       _log.severe('the sync run failed', e, st);
       _fail('$e', action: SilexgisAction.retry);
     } finally {
+      session?.close();
       _inFlight = null;
       completer.complete();
     }
@@ -227,12 +231,11 @@ class SilexgisSyncController extends ChangeNotifier {
 
   Future<void> _run(
     SilexgisProfile profile,
+    SilexgisSession session,
     String setId, {
     required bool fromBeginning,
     SilexgisMobileDataDecider? decider,
   }) async {
-    final session = (_sessionBuilder ?? _defaultSession)(profile);
-
     // Nothing of the previous run carries over: its counts, reports and
     // failure belong to it, and a copy would add to them or report them as
     // this run's.

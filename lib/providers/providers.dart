@@ -337,10 +337,10 @@ final silexgisDocumentsServiceProvider = Provider<SilexgisDocumentsService>((
     catalogue: catalogue,
     documents: ref.watch(documentationRepositoryProvider),
     sessionBuilder: (profile) => SilexgisSession.signedIn(profile, signIns),
-    downloaderBuilder: (profile, api) => SilexgisDocumentDownloader(
+    downloaderBuilder: (profile, session) => SilexgisDocumentDownloader(
       db: db,
-      api: api,
-      fetcher: SilexgisFileFetcher(baseUri: profile.baseUri),
+      api: session.api,
+      fetcher: session.files ?? SilexgisFileFetcher(baseUri: profile.baseUri),
       store: SilexgisDocumentFileStore(
         baseDir: getApplicationDocumentsDirectory,
       ),

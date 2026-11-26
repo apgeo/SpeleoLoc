@@ -9,6 +9,7 @@ import 'package:speleoloc/services/silexgis/silexgis_document_file_store.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_fetcher.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_session.dart';
 import 'package:speleoloc/services/silexgis/silexgis_survey_model_copies.dart';
@@ -69,6 +70,18 @@ class SilexgisSurveyModelDownloadService implements ServerSurveyModelFetcher {
     final profile = await _profiles.find(model.profileUuid);
     if (profile == null) return ServerModelFetchOutcome.refused;
     final session = _sessionBuilder(profile);
+    try {
+      return await _fetchWith(session, profile, model);
+    } finally {
+      session.close();
+    }
+  }
+
+  Future<ServerModelFetchOutcome> _fetchWith(
+    SilexgisSession session,
+    SilexgisProfile profile,
+    ServerSurveyModel model,
+  ) async {
     if (!await session.auth.restore()) return ServerModelFetchOutcome.signIn;
 
     final files = await SilexgisSurveyModelFetcher(

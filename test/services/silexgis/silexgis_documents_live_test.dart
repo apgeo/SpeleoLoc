@@ -169,9 +169,9 @@ void main() {
           SilexgisHttp(baseUri: baseUri, tokens: auth),
         ),
       ),
-      downloaderBuilder: (profile, api) => SilexgisDocumentDownloader(
+      downloaderBuilder: (profile, session) => SilexgisDocumentDownloader(
         db: db,
-        api: api,
+        api: session.api,
         fetcher: SilexgisFileFetcher(baseUri: profile.baseUri),
         store: SilexgisDocumentFileStore(baseDir: () async => base),
         catalogue: catalogue,
