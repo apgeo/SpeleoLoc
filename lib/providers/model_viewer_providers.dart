@@ -116,5 +116,6 @@ final serverSurveyModelFetcherProvider = Provider<ServerSurveyModelFetcher>((
     copies: ref.watch(silexgisFileCopyRepositoryProvider),
     sessionBuilder: (profile) => SilexgisSession.signedIn(profile, signIns),
     baseDir: getApplicationDocumentsDirectory,
+    partialFiles: ref.watch(silexgisPartialFilesProvider),
   );
 });

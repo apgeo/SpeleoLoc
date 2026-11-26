@@ -20,7 +20,8 @@ class SilexgisSession {
     required this.api,
     required this.transfers,
     this.files,
-  });
+    SilexgisHttp? http,
+  }) : _http = http;
 
   /// A session on the profile's one sign-in, which every other session of
   /// that profile shares.
@@ -35,6 +36,7 @@ class SilexgisSession {
       api: SilexgisSyncApi(http),
       transfers: SilexgisTransferApi(http),
       files: SilexgisFileFetcher(baseUri: profile.baseUri),
+      http: http,
     );
   }
 
@@ -47,4 +49,13 @@ class SilexgisSession {
   /// Opens the signed file addresses the installation hands out. Null in a
   /// session that never fetches a file.
   final SilexgisFileFetcher? files;
+
+  final SilexgisHttp? _http;
+
+  /// Lets go of the connections this session opened. The sign-in stays: it
+  /// is the profile's, and other sessions use it.
+  void close() {
+    files?.close();
+    _http?.close();
+  }
 }

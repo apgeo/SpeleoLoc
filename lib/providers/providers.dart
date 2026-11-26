@@ -42,6 +42,7 @@ import 'package:speleoloc/services/silexgis/silexgis_feature_rekeyer.dart';
 import 'package:speleoloc/services/silexgis/silexgis_resend_as_new.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decision.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decisions_service.dart';
+import 'package:speleoloc/services/silexgis/silexgis_discarded_document.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_catalogue_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_decisions.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_downloader.dart';
@@ -56,6 +57,7 @@ import 'package:speleoloc/services/silexgis/silexgis_file_fetcher.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_map_picture_copies.dart';
+import 'package:speleoloc/services/silexgis/silexgis_partial_file_locks.dart';
 import 'package:speleoloc/services/silexgis/silexgis_people_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_people_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_place_station_decisions.dart';
@@ -67,6 +69,7 @@ import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart
 import 'package:speleoloc/services/silexgis/silexgis_server_presence.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_rows.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_version_reread.dart';
+import 'package:speleoloc/services/silexgis/silexgis_staged_upload_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_survey_model_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sync_controller.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_decisions.dart';
@@ -317,6 +320,13 @@ final silexgisServerLinksProvider = Provider<SilexgisServerLinkRepository>(
   ),
 );
 
+/// The partial files fetched documents and survey models are being written
+/// into. One for the app: a fetch on the caver's say-so and a sync run share
+/// the folder, and may run at once.
+final silexgisPartialFilesProvider = Provider<SilexgisPartialFileLocks>(
+  (ref) => SilexgisPartialFileLocks(),
+);
+
 /// What a feature has on the active installation that this device does not,
 /// and fetching it on the caver's say-so.
 final silexgisDocumentsServiceProvider = Provider<SilexgisDocumentsService>((
@@ -335,12 +345,13 @@ final silexgisDocumentsServiceProvider = Provider<SilexgisDocumentsService>((
     catalogue: catalogue,
     documents: ref.watch(documentationRepositoryProvider),
     sessionBuilder: (profile) => SilexgisSession.signedIn(profile, signIns),
-    downloaderBuilder: (profile, api) => SilexgisDocumentDownloader(
+    downloaderBuilder: (profile, session) => SilexgisDocumentDownloader(
       db: db,
-      api: api,
-      fetcher: SilexgisFileFetcher(baseUri: profile.baseUri),
+      api: session.api,
+      fetcher: session.files ?? SilexgisFileFetcher(baseUri: profile.baseUri),
       store: SilexgisDocumentFileStore(
         baseDir: getApplicationDocumentsDirectory,
+        locks: ref.watch(silexgisPartialFilesProvider),
       ),
       catalogue: catalogue,
       importer: SilexgisDocumentImporter(
@@ -455,6 +466,15 @@ final silexgisDecisionsServiceProvider = Provider<SilexgisDecisionsService>((
         reread: reread,
         placer: placer,
         documents: ref.watch(documentationRepositoryProvider),
+        discarded: SilexgisDiscardedDocument(
+          db: db,
+          copies: ref.watch(silexgisFileCopyRepositoryProvider),
+          staged: SilexgisStagedUploadRepository(
+            db,
+            clock: ref.watch(clockProvider),
+          ),
+          baseDir: getApplicationDocumentsDirectory,
+        ),
       ),
       SilexgisDocumentLinkDecisions(
         db: db,
@@ -527,6 +547,7 @@ final silexgisSyncControllerProvider =
         serverLinks: ref.watch(silexgisServerLinksProvider),
         networkProbe: ref.watch(networkKindProbeProvider),
         surveyModels: ref.watch(silexgisSurveyModelsProvider),
+        partialFiles: ref.watch(silexgisPartialFilesProvider),
         fetchesModels: () async => (await ref.read(
           modelViewerSettingsProvider.future,
         )).autoDownloadModels,

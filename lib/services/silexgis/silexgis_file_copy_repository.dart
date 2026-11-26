@@ -98,6 +98,11 @@ class SilexgisFileCopyRepository implements DocumentationCopyRegister {
         ),
       );
 
+  /// Drops the entry of a documentation file gone from this device.
+  Future<void> forget(Uuid documentUuid) => (_db.delete(
+    _db.silexgisFileCopy,
+  )..where((t) => t.documentUuid.equalsValue(documentUuid))).go();
+
   /// The documentation files that are server copies other than the file
   /// itself — see [SilexgisHeldAs.serverOnlyCopies]. They stay out of
   /// device-to-device archives, with their links and their change history.

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/silexgis/model/sync_file_links.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_file_store.dart';
@@ -63,6 +65,7 @@ class SilexgisSurveyModelFetcher {
   /// Fetches every model still to fetch, or only [only] when given — the
   /// caver's own request, which also fetches a copy they deleted.
   Future<SilexgisSurveyModelFiles> fetchPending({Set<Uuid>? only}) async {
+    await _store.sweepPartials();
     final fetched = <Uuid>[];
     var failed = 0;
     var refused = 0;
@@ -136,11 +139,26 @@ class SilexgisSurveyModelFetcher {
       return _Outcome.refused;
     }
 
-    final partial = await _store.partialFile(
+    final partial = await _store.holdPartial(
       document.toString(),
       model.versionId,
       SyncRendition.original,
     );
+    // Another fetch of this very file is under way, and stores it.
+    if (partial == null) return _Outcome.skipped;
+    try {
+      return await _fetchInto(partial, model, document, link);
+    } finally {
+      _store.release(partial);
+    }
+  }
+
+  Future<_Outcome> _fetchInto(
+    File partial,
+    SilexgisSurveyModelData model,
+    Uuid document,
+    SyncFileLink link,
+  ) async {
     final SilexgisFetchedFile fetched;
     try {
       fetched = await _fetcher.fetch(link.url, partial);

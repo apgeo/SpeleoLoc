@@ -2,6 +2,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decision.dart';
+import 'package:speleoloc/services/silexgis/silexgis_discarded_document.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_document_updater.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_row_lookup.dart';
@@ -21,9 +22,11 @@ class SilexgisDocumentDecisions implements SilexgisDecisionResolver {
     required SilexgisServerVersionReread reread,
     required SilexgisServerRowPlacer placer,
     required IDocumentationRepository documents,
+    required SilexgisDiscardedDocument discarded,
   }) : _reread = reread,
        _placer = placer,
        _documents = documents,
+       _discarded = discarded,
        _rows = SilexgisLocalRowLookup(
          db,
          tables: const <String>{SilexgisHeldDocumentUpdater.entityTable},
@@ -32,6 +35,7 @@ class SilexgisDocumentDecisions implements SilexgisDecisionResolver {
   final SilexgisServerVersionReread _reread;
   final SilexgisServerRowPlacer _placer;
   final IDocumentationRepository _documents;
+  final SilexgisDiscardedDocument _discarded;
   final SilexgisLocalRowLookup _rows;
 
   @override
@@ -71,6 +75,9 @@ class SilexgisDocumentDecisions implements SilexgisDecisionResolver {
   }
 
   @override
-  Future<void> delete(SilexgisProfile profile, SilexgisHeldItem held) =>
-      _documents.deleteDocumentationFile(held.entityUuid);
+  Future<void> delete(SilexgisProfile profile, SilexgisHeldItem held) async {
+    final remains = await _discarded.of(held.entityUuid);
+    await _documents.deleteDocumentationFile(held.entityUuid);
+    await _discarded.clear(profile.profileUuid, remains);
+  }
 }

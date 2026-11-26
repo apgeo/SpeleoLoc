@@ -496,4 +496,67 @@ void main() {
     // Adopted bytes are the document's file now; nothing is withdrawn.
     expect(client.sent.where((r) => r.method == 'DELETE'), isEmpty);
   });
+
+  group('bytes of a document thrown away here', () {
+    test('are withdrawn, and their record goes', () async {
+      await left(SilexgisStagedState.staged, received: 20);
+      await staged.abandon(profileUuid, documentUuid);
+      final client = ScriptedClient(<ScriptedResponse>[
+        ScriptedResponse(path: upload, method: 'DELETE', status: 204),
+      ]);
+
+      await stager(client).withdrawAbandoned();
+
+      expect(client.sent.single.method, 'DELETE');
+      expect(await staged.read(profileUuid, documentUuid), isNull);
+    });
+
+    test('wait for the next run when the server cannot be reached', () async {
+      await left(SilexgisStagedState.sending, received: 8);
+      await staged.abandon(profileUuid, documentUuid);
+
+      await stager(ScriptedClient(<ScriptedResponse>[])).withdrawAbandoned();
+
+      expect(
+        (await staged.read(profileUuid, documentUuid))!.state,
+        SilexgisStagedState.abandoned,
+      );
+    });
+
+    test('are forgotten once the server no longer has them', () async {
+      await left(SilexgisStagedState.staged, received: 20);
+      await staged.abandon(profileUuid, documentUuid);
+      final client = ScriptedClient(<ScriptedResponse>[gone(method: 'DELETE')]);
+
+      await stager(client).withdrawAbandoned();
+
+      expect(await staged.read(profileUuid, documentUuid), isNull);
+    });
+
+    test('past their retention, are forgotten without asking', () async {
+      await left(
+        SilexgisStagedState.staged,
+        received: 20,
+        expiresAt: '2026-10-27T08:00:00Z',
+      );
+      await staged.abandon(profileUuid, documentUuid);
+      final client = ScriptedClient(<ScriptedResponse>[]);
+
+      await stager(client).withdrawAbandoned();
+
+      expect(client.sent, isEmpty);
+      expect(await staged.read(profileUuid, documentUuid), isNull);
+    });
+
+    test('once adopted, are the installation\'s and only forgotten', () async {
+      await left(SilexgisStagedState.adopted, received: 20);
+      await staged.abandon(profileUuid, documentUuid);
+      final client = ScriptedClient(<ScriptedResponse>[]);
+
+      await stager(client).withdrawAbandoned();
+
+      expect(client.sent, isEmpty);
+      expect(await staged.read(profileUuid, documentUuid), isNull);
+    });
+  });
 }

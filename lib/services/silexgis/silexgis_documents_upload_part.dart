@@ -93,11 +93,12 @@ class SilexgisDocumentsUploadPart implements SilexgisUploadPart {
 
   @override
   Future<List<SyncUploadItem>> build(SilexgisUploadContext context) async {
+    await _stager.withdrawAbandoned();
     final plan = _run.plan = await _planner.plan(context);
 
     var missing = 0;
     var notMatching = 0;
-    final needBytes = <SilexgisPlannedDocument>[];
+    final candidates = <(SilexgisPlannedDocument, File, int)>[];
     Directory? base;
     for (final document in plan.documents.where((d) => d.sendsBytes)) {
       base ??= await _baseDir();
@@ -115,7 +116,28 @@ class SilexgisDocumentsUploadPart implements SilexgisUploadPart {
         _run.keptBack.add(document.id);
         continue;
       }
-      final digest = await FileDigest.of(path);
+      candidates.add((document, file, await file.length()));
+    }
+
+    // Asked on the files' sizes, before any is read: hashing a video that
+    // then waits for Wi-Fi costs seconds of work, and keeps the caver waiting
+    // for the question.
+    var waiting = 0;
+    if (candidates.isNotEmpty &&
+        !await _gate.mayFilesGo(
+          files: candidates.length,
+          bytes: candidates.fold(0, (sum, c) => sum + c.$3),
+        )) {
+      waiting = candidates.length;
+      for (final (document, _, _) in candidates) {
+        _run.keptBack.add(document.id);
+      }
+      candidates.clear();
+    }
+
+    final needBytes = <SilexgisPlannedDocument>[];
+    for (final (document, file, _) in candidates) {
+      final digest = await FileDigest.of(file.path);
       final recorded = document.row!.fileHash?.toLowerCase();
       if (recorded != null &&
           recorded.isNotEmpty &&
@@ -137,23 +159,6 @@ class SilexgisDocumentsUploadPart implements SilexgisUploadPart {
         sha256: digest.sha256Hex,
         sizeBytes: digest.size,
       );
-    }
-
-    var waiting = 0;
-    if (needBytes.isNotEmpty &&
-        !await _gate.mayFilesGo(
-          files: needBytes.length,
-          bytes: needBytes.fold(
-            0,
-            (sum, d) => sum + _requests[d.id.toString()]!.sizeBytes,
-          ),
-        )) {
-      waiting = needBytes.length;
-      for (final document in needBytes) {
-        _run.keptBack.add(document.id);
-        _requests.remove(document.id.toString());
-      }
-      needBytes.clear();
     }
 
     var stagedCount = 0;
