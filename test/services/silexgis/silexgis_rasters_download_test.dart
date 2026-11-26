@@ -867,6 +867,100 @@ void main() {
       expect((await mapRow(map))!.fileHash, sha256.convert(picture).toString());
     });
 
+    group('cut off on the way', () {
+      /// Invented bytes of a later revision, as long as [picture].
+      final newer = <int>[
+        ...'RIFF'.codeUnits,
+        7,
+        7,
+        7,
+        7,
+        ...'WEBP'.codeUnits,
+        8,
+        8,
+      ];
+
+      Future<Uuid> cutOff(Uuid map, Uuid document) async {
+        await applier.applyPage(
+          page(<Map<String, Object?>>[mapJson(map, document: document)]),
+        );
+        final pictures = fetcher(<ScriptedResponse>[
+          address(document),
+        ], maxResumes: 0);
+        files.serve(
+          '/api/v1/files/f-$document/content',
+          picture,
+          'image/webp',
+          cutAfter: 6,
+        );
+        expect((await pictures.fetchPending()).notFetched, 1);
+        return map;
+      }
+
+      Future<List<String>> partials() async => <String>[
+        for (final entry in Directory('${base.path}/cave_$caveId').listSync())
+          if (entry.path.endsWith('.part')) entry.path,
+      ];
+
+      test('is resumed while its revision stands', () async {
+        final document = Uuid.v7();
+        await catalogued(document, mimeType: 'image/webp');
+        final map = await cutOff(Uuid.v7(), document);
+
+        final pictures = fetcher(<ScriptedResponse>[address(document)]);
+        files.serve('/api/v1/files/f-$document/content', picture, 'image/webp');
+        expect((await pictures.fetchPending()).fetched, 1);
+
+        expect(files.ranges, <String?>['bytes=6-']);
+        final row = (await mapRow(map))!;
+        expect(
+          await File('${base.path}/${row.fileName}').readAsBytes(),
+          picture,
+        );
+      });
+
+      test(
+        'is fetched whole once the catalogue names a newer revision',
+        () async {
+          final document = Uuid.v7();
+          await catalogued(document, mimeType: 'image/webp');
+          final map = await cutOff(Uuid.v7(), document);
+          await catalogued(
+            document,
+            mimeType: 'image/webp',
+            version: 'version-2',
+          );
+
+          final pictures = fetcher(<ScriptedResponse>[address(document)]);
+          files.serve('/api/v1/files/f-$document/content', newer, 'image/webp');
+          expect((await pictures.fetchPending()).fetched, 1);
+
+          expect(files.ranges, <String?>[null]);
+          final row = (await mapRow(map))!;
+          expect(
+            await File('${base.path}/${row.fileName}').readAsBytes(),
+            newer,
+          );
+          expect(row.fileHash, sha256.convert(newer).toString());
+          expect(await partials(), isEmpty);
+        },
+      );
+
+      test('is fetched whole when no revision is known to resume', () async {
+        final document = Uuid.v7();
+        final map = await cutOff(Uuid.v7(), document);
+
+        final pictures = fetcher(<ScriptedResponse>[address(document)]);
+        files.serve('/api/v1/files/f-$document/content', newer, 'image/webp');
+        expect((await pictures.fetchPending()).fetched, 1);
+
+        expect(files.ranges, <String?>[null]);
+        final row = (await mapRow(map))!;
+        expect(await File('${base.path}/${row.fileName}').readAsBytes(), newer);
+        expect(await partials(), isEmpty);
+      });
+    });
+
     test('a server error on one picture is that picture\'s alone', () async {
       final map = Uuid.v7();
       final document = Uuid.v7();
@@ -1168,28 +1262,52 @@ void main() {
   });
 }
 
-/// Serves invented file bytes at fixed paths.
+/// Serves invented file bytes at fixed paths, from where a `Range` asks.
 class _Files extends http.BaseClient {
-  final Map<String, (List<int>, String)> _served =
-      <String, (List<int>, String)>{};
+  final Map<String, (List<int>, String, int?)> _served =
+      <String, (List<int>, String, int?)>{};
 
-  void serve(String path, List<int> bytes, String contentType) =>
-      _served[path] = (bytes, contentType);
+  /// The `Range` each request asked for, null for none.
+  final List<String?> ranges = <String?>[];
+
+  /// [cutAfter] drops the connection after that many bytes of each answer.
+  void serve(
+    String path,
+    List<int> bytes,
+    String contentType, {
+    int? cutAfter,
+  }) => _served[path] = (bytes, contentType, cutAfter);
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final range = request.headers['Range'];
+    ranges.add(range);
     final served = _served[request.url.path];
     if (served == null) {
       return http.StreamedResponse(const Stream<List<int>>.empty(), 404);
     }
-    final (bytes, type) = served;
+    final (bytes, type, cutAfter) = served;
+    final from = RegExp(r'^bytes=(\d+)-$').firstMatch(range ?? '')?.group(1);
+    final start = from == null ? 0 : int.parse(from);
+    final body = bytes.sublist(start);
     return http.StreamedResponse(
-      Stream<List<int>>.value(bytes),
-      200,
-      contentLength: bytes.length,
-      headers: <String, String>{'content-type': type},
+      cutAfter == null ? Stream<List<int>>.value(body) : _cut(body, cutAfter),
+      start == 0 ? 200 : 206,
+      contentLength: body.length,
+      headers: <String, String>{
+        'content-type': type,
+        if (start > 0)
+          'content-range':
+              'bytes $start-${bytes.length - 1}/'
+              '${bytes.length}',
+      },
       request: request,
     );
+  }
+
+  static Stream<List<int>> _cut(List<int> body, int after) async* {
+    yield body.sublist(0, after);
+    throw const SocketException('the connection dropped');
   }
 }
 

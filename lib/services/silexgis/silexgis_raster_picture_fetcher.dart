@@ -160,10 +160,23 @@ class SilexgisRasterPictureFetcher {
 
     final base = await _baseDir();
     final folder = Directory('${base.path}/cave_${map.caveUuid}');
-    final partial = File('${folder.path}/.raster_$documentId.part');
+    final version = document?.versionId;
+    final partial = await _partialFor(
+      folder,
+      documentId,
+      version,
+      link.rendition,
+    );
     SilexgisFetchedFile arrived;
     try {
-      arrived = await _fetchFrom(link, partial);
+      // What is here resumes only into the revision it was started on. With
+      // none known, the bytes behind the address may have changed since, and
+      // a resumed tail of another picture passes every length check.
+      arrived = await _fetchFrom(
+        link,
+        partial,
+        resumable: version != null && link.rendition.isOriginal,
+      );
     } on SilexgisException catch (e) {
       // What arrived stays, for the next run to resume from.
       _log.info('a map picture did not arrive: ${e.message}');
@@ -325,13 +338,42 @@ class SilexgisRasterPictureFetcher {
     return null;
   }
 
+  /// Where a fetch of [documentId] at [version] in [rendition] gathers its
+  /// bytes. Partials of the document's other revisions and renditions are of
+  /// no further use and go.
+  static Future<File> _partialFor(
+    Directory folder,
+    Uuid documentId,
+    String? version,
+    SyncRendition rendition,
+  ) async {
+    final stem = '.raster_$documentId.';
+    final tag = '${version ?? 'unversioned'}.$rendition'.replaceAll(
+      RegExp(r'[^A-Za-z0-9._-]+'),
+      '_',
+    );
+    final partial = File('${folder.path}/$stem$tag.part');
+    if (await folder.exists()) {
+      await for (final entry in folder.list()) {
+        final name = entry.uri.pathSegments.last;
+        if (entry is File &&
+            name.startsWith(stem) &&
+            name.endsWith('.part') &&
+            entry.path != partial.path) {
+          await entry.delete();
+        }
+      }
+    }
+    return partial;
+  }
+
   /// Fetches [link] into [partial], asking for a new address once when it
   /// expired on the way.
   Future<SilexgisFetchedFile> _fetchFrom(
     SyncFileLink link,
-    File partial,
-  ) async {
-    final resumable = link.rendition.isOriginal;
+    File partial, {
+    required bool resumable,
+  }) async {
     try {
       return await _fetcher.fetch(link.url, partial, resumable: resumable);
     } on SilexgisAddressExpired {
