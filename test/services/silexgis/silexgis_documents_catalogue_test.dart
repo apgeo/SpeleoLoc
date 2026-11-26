@@ -173,7 +173,6 @@ void main() {
       linker: linker,
       ownLinker: SilexgisOwnDocumentLinker(
         db: db,
-        logger: logger,
         localState: localState,
         catalogue: catalogue,
         copies: copies,
@@ -856,8 +855,16 @@ void main() {
         // Held there under its new identifier, so it is not sent again.
         final held = await serverLinks.readAll(profileUuid);
         expect(held[(documentId, caveId)]!.linkId, 'link-3');
-        // Server-driven: nothing for other devices to replay.
-        expect(await db.select(db.changeLog).get(), isEmpty);
+        // Archive partners followed the website's removal, and follow the
+        // link back up: the old link's deletion and the new one's insert.
+        final logged = await db.select(db.changeLog).get();
+        expect(<(int, Uuid)>{
+          for (final entry in logged) (entry.changeType, entry.entityUuid),
+        }, contains((ChangeType.insert, relinked.uuid)));
+        expect(
+          logged.where((e) => e.changeType == ChangeType.delete),
+          hasLength(1),
+        );
 
         // Once.
         expect((await read(<Map<String, Object?>>[page()])).linked, 0);

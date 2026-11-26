@@ -493,7 +493,6 @@ class SilexgisSyncController extends ChangeNotifier {
           linker: linker,
           ownLinker: SilexgisOwnDocumentLinker(
             db: _db,
-            logger: _logger,
             localState: _localState,
             catalogue: _catalogue,
             copies: _copies,
