@@ -43,7 +43,10 @@ class SyncSurveyModel {
   /// The file extension the format is stored under, which is how the viewer
   /// tells the formats apart. Null for a format this build cannot name: stored
   /// under either, the file would reach a reader that cannot read it.
-  String? get extension => switch (format) {
+  String? get extension => extensionOf(format);
+
+  /// [extension] of a model recorded with [format].
+  static String? extensionOf(String format) => switch (format) {
     'lox' => 'lox',
     '3d' => '3d',
     _ => null,

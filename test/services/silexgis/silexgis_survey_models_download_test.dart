@@ -477,7 +477,10 @@ void main() {
       );
     }
 
-    SilexgisSurveyModelFetcher fetcher(SilexgisSyncApi api) {
+    SilexgisSurveyModelFetcher fetcher(
+      SilexgisSyncApi api, {
+      SilexgisSurveyModelCopies? storingWith,
+    }) {
       files = _Files();
       return SilexgisSurveyModelFetcher(
         db: db,
@@ -485,7 +488,7 @@ void main() {
         fetcher: SilexgisFileFetcher(baseUri: baseUri, client: files),
         store: SilexgisDocumentFileStore(baseDir: () async => base),
         models: models,
-        copies: copies,
+        copies: storingWith ?? copies,
         profileUuid: profile,
       );
     }
@@ -510,6 +513,38 @@ void main() {
           path: SilexgisContract.surveyModelsPath(setId),
           json: recorded31(cursor: cursor),
         );
+
+    /// The files under the storage folder, relative to it.
+    Future<List<String>> stored() async {
+      final folder = Directory(
+        '${base.path}/${SilexgisDocumentFileStore.storageSubDir}',
+      );
+      if (!await folder.exists()) return const <String>[];
+      return <String>[
+        for (final entity in await folder.list().toList())
+          if (entity is File) entity.uri.pathSegments.last,
+      ];
+    }
+
+    test(
+      'a format this build cannot open is not fetched, and counted',
+      () async {
+        final json = recorded31();
+        final lox = ((json['models']! as List).first as Map<String, Object?>)
+          ..['format'] = 'plt';
+        await applier.applyPage(pageOf(models: <Map<String, Object?>>[lox]));
+        final pending = fetcher(syncApi(<ScriptedResponse>[]));
+
+        final report = await pending.fetchPending(only: <Uuid>{loxModel});
+
+        expect(report.unreadable, 1);
+        expect(report.fetched, isEmpty);
+        expect(report.failed, 0);
+        expect(scripted.sent, isEmpty);
+        expect(await doc(loxDocument), isNull);
+        expect(await stored(), isEmpty);
+      },
+    );
 
     test('a run reads the stream, fetches both files, and reads it again to '
         'bring the mappings', () async {

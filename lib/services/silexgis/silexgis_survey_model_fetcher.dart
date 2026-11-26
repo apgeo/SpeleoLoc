@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/silexgis/model/sync_file_links.dart';
+import 'package:speleoloc/services/silexgis/model/sync_survey_models.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_file_store.dart';
 import 'package:speleoloc/services/silexgis/silexgis_exception.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_fetcher.dart';
@@ -16,6 +17,7 @@ class SilexgisSurveyModelFiles {
     this.fetched = const <Uuid>[],
     this.failed = 0,
     this.refused = 0,
+    this.unreadable = 0,
   });
 
   /// Models whose file is here now, at the version listed.
@@ -27,13 +29,19 @@ class SilexgisSurveyModelFiles {
 
   /// Models the installation would not hand over now.
   final int refused;
+
+  /// Models in a format this build cannot open, not fetched: stored under
+  /// either extension the viewer knows, the file would reach a reader that
+  /// cannot read it.
+  final int unreadable;
 }
 
 /// Fetches the files of survey models into local copies.
 ///
-/// Only a model of a cave this device holds is fetched, and only when its
-/// file is not here at the version listed. What arrives is checked against
-/// the listed size and fingerprint before it is stored. A model whose
+/// Only a model of a cave this device holds, in a format this build can open,
+/// is fetched, and only when its file is not here at the version listed.
+/// What arrives is checked against the listed size and fingerprint before it
+/// is stored. A model whose
 /// document is the caver's own file is never fetched over it: it counts as
 /// here when the bytes match.
 class SilexgisSurveyModelFetcher {
@@ -69,6 +77,7 @@ class SilexgisSurveyModelFetcher {
     final fetched = <Uuid>[];
     var failed = 0;
     var refused = 0;
+    var unreadable = 0;
     // The cave's current model first: it is the one most likely opened.
     final listed = (await _models.readAll(_profileUuid)).values.toList()
       ..sort(
@@ -94,6 +103,8 @@ class SilexgisSurveyModelFetcher {
           failed++;
         case _Outcome.refused:
           refused++;
+        case _Outcome.unreadable:
+          unreadable++;
         case _Outcome.skipped:
           break;
       }
@@ -102,6 +113,7 @@ class SilexgisSurveyModelFetcher {
       fetched: fetched,
       failed: failed,
       refused: refused,
+      unreadable: unreadable,
     );
   }
 
@@ -115,6 +127,15 @@ class SilexgisSurveyModelFetcher {
       if (!same) return _Outcome.skipped;
       await _models.recordFetched(_profileUuid, model.modelId, model.versionId);
       return _Outcome.fetched;
+    }
+
+    final extension = SyncSurveyModel.extensionOf(model.format);
+    if (extension == null) {
+      _log.info(
+        'a survey model in a format this build cannot open is not '
+        'fetched: "${model.format}"',
+      );
+      return _Outcome.unreadable;
     }
 
     final SyncFileLinksAnswer answer;
@@ -147,7 +168,7 @@ class SilexgisSurveyModelFetcher {
     // Another fetch of this very file is under way, and stores it.
     if (partial == null) return _Outcome.skipped;
     try {
-      return await _fetchInto(partial, model, document, link);
+      return await _fetchInto(partial, model, document, link, extension);
     } finally {
       _store.release(partial);
     }
@@ -158,6 +179,7 @@ class SilexgisSurveyModelFetcher {
     SilexgisSurveyModelData model,
     Uuid document,
     SyncFileLink link,
+    String extension,
   ) async {
     final SilexgisFetchedFile fetched;
     try {
@@ -178,11 +200,12 @@ class SilexgisSurveyModelFetcher {
       return _Outcome.failed;
     }
 
-    final relativePath = await _store.commit(partial, _fileName(model));
+    final fileName = _fileName(model, extension);
+    final relativePath = await _store.commit(partial, fileName);
     await _copies.store(
       documentUuid: document,
       caveUuid: model.caveId,
-      title: _fileName(model),
+      title: fileName,
       relativePath: relativePath,
       sizeBytes: fetched.length,
       sha256: fetched.sha256,
@@ -192,10 +215,9 @@ class SilexgisSurveyModelFetcher {
     return _Outcome.fetched;
   }
 
-  /// The model's name with its format's extension, which is how the viewer
-  /// tells the two formats apart.
-  static String _fileName(SilexgisSurveyModelData model) {
-    final extension = model.format == '3d' ? '3d' : 'lox';
+  /// The model's name with its format's [extension], which is how the viewer
+  /// tells the formats apart.
+  static String _fileName(SilexgisSurveyModelData model, String extension) {
     final name = (model.name ?? '').trim();
     final stem = name.isEmpty ? 'survey' : name;
     return stem.toLowerCase().endsWith('.$extension')
@@ -210,4 +232,4 @@ class SilexgisSurveyModelFetcher {
       null;
 }
 
-enum _Outcome { fetched, failed, refused, skipped }
+enum _Outcome { fetched, failed, refused, unreadable, skipped }
