@@ -256,6 +256,15 @@ abstract class IDefinitionRepository {
   /// Deletes all point definitions linked to [rasterMapUuid]. Returns the number of rows deleted.
   Future<int> deleteAllDefinitionsForRasterMap(Uuid rasterMapUuid);
 
+  /// Moves every point on [rasterMapUuid] by [scaleX] across and [scaleY]
+  /// down, for a picture replaced by the same drawing at another size, as
+  /// one edit of the caver's. Returns the number of points moved.
+  Future<int> scaleDefinitionsForRasterMap(
+    Uuid rasterMapUuid, {
+    required double scaleX,
+    required double scaleY,
+  });
+
   /// Returns every definition whose `raster_map_uuid` is in
   /// [rasterMapUuids]. Empty input returns an empty list without hitting
   /// the database.

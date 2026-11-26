@@ -80,40 +80,43 @@ void main() {
       expect(await cavePlaceRepo.getCavePlaces(caveUuid), isEmpty);
     });
 
-    test('deleteCave clears beacon registrations and tombstones them', () async {
-      final caveUuid = await caveRepo.addCave('C');
-      await cavePlaceRepo.addCavePlace(caveUuid, 'P1');
-      final placeUuid = (await cavePlaceRepo.findCavePlaceByTitle(
-        caveUuid,
-        'P1',
-      ))!.uuid;
-      final activeBeacon = await beaconRepo.registerBeacon(
-        cavePlaceUuid: placeUuid,
-        caveUuid: caveUuid,
-        proximityUuid: '11111111-2222-3333-4444-555555555555',
-        major: 1,
-        minor: 1,
-      );
-      // A previously unregistered (soft-deleted) row still holds the FK and
-      // must not block the cave delete either — the bug this guards against.
-      final staleBeacon = await beaconRepo.registerBeacon(
-        cavePlaceUuid: placeUuid,
-        caveUuid: caveUuid,
-        proximityUuid: '11111111-2222-3333-4444-555555555555',
-        major: 1,
-        minor: 2,
-      );
-      await beaconRepo.unregisterBeacon(staleBeacon);
+    test(
+      'deleteCave clears beacon registrations and tombstones them',
+      () async {
+        final caveUuid = await caveRepo.addCave('C');
+        await cavePlaceRepo.addCavePlace(caveUuid, 'P1');
+        final placeUuid = (await cavePlaceRepo.findCavePlaceByTitle(
+          caveUuid,
+          'P1',
+        ))!.uuid;
+        final activeBeacon = await beaconRepo.registerBeacon(
+          cavePlaceUuid: placeUuid,
+          caveUuid: caveUuid,
+          proximityUuid: '11111111-2222-3333-4444-555555555555',
+          major: 1,
+          minor: 1,
+        );
+        // A previously unregistered (soft-deleted) row still holds the FK and
+        // must not block the cave delete either — the bug this guards against.
+        final staleBeacon = await beaconRepo.registerBeacon(
+          cavePlaceUuid: placeUuid,
+          caveUuid: caveUuid,
+          proximityUuid: '11111111-2222-3333-4444-555555555555',
+          major: 1,
+          minor: 2,
+        );
+        await beaconRepo.unregisterBeacon(staleBeacon);
 
-      await caveRepo.deleteCave(caveUuid);
+        await caveRepo.deleteCave(caveUuid);
 
-      expect(await caveRepo.getCaves(), isEmpty);
-      expect(await db.select(db.cavePlaceBeacons).get(), isEmpty);
-      expect(
-        await _deletedUuids(db, 'cave_place_beacons'),
-        containsAll(<Uuid>[activeBeacon, staleBeacon]),
-      );
-    });
+        expect(await caveRepo.getCaves(), isEmpty);
+        expect(await db.select(db.cavePlaceBeacons).get(), isEmpty);
+        expect(
+          await _deletedUuids(db, 'cave_place_beacons'),
+          containsAll(<Uuid>[activeBeacon, staleBeacon]),
+        );
+      },
+    );
   });
 
   group('CavePlaceRepository', () {
@@ -217,6 +220,48 @@ void main() {
 
       final deleted = await defRepo.deleteDefinition(placeId, Uuid.v7());
       expect(deleted, isFalse);
+    });
+
+    test('scaling a map\'s points moves them all and logs each move', () async {
+      final caveUuid = await caveRepo.addCave('C');
+      await cavePlaceRepo.addCavePlace(caveUuid, 'P');
+      await cavePlaceRepo.addCavePlace(caveUuid, 'Q');
+      final places = await cavePlaceRepo.getCavePlaces(caveUuid);
+      Future<Uuid> addMap(String name) async {
+        final uuid = Uuid.v7();
+        await rasterMapRepo.addRasterMap(
+          RasterMapsCompanion.insert(
+            uuid: uuid,
+            title: name,
+            mapType: 'plane view',
+            fileName: 'cave_x/$name.png',
+            caveUuid: caveUuid,
+          ),
+        );
+        return uuid;
+      }
+
+      final map = await addMap('m');
+      final other = await addMap('n');
+      await defRepo.saveDefinition(places[0].uuid, map, 50, 40);
+      await defRepo.saveDefinition(places[1].uuid, map, 11, 0);
+      await defRepo.saveDefinition(places[0].uuid, other, 50, 40);
+      final logged = (await db.select(db.changeLog).get()).length;
+
+      final moved = await defRepo.scaleDefinitionsForRasterMap(
+        map,
+        scaleX: 2,
+        scaleY: 1.5,
+      );
+
+      expect(moved, 2);
+      final p = await defRepo.findDefinition(places[0].uuid, map);
+      expect((p!.xCoordinate, p.yCoordinate), (100, 60));
+      final q = await defRepo.findDefinition(places[1].uuid, map);
+      expect((q!.xCoordinate, q.yCoordinate), (22, 0));
+      final untouched = await defRepo.findDefinition(places[0].uuid, other);
+      expect((untouched!.xCoordinate, untouched.yCoordinate), (50, 40));
+      expect((await db.select(db.changeLog).get()).length, logged + 2);
     });
   });
 
