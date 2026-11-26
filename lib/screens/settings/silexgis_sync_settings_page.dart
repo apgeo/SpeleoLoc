@@ -248,6 +248,10 @@ class _SilexgisSyncSettingsPageState
       if (!mounted) return;
       SnackBarService.showSuccess(LocServ.inst.t('silexgis_signed_in'));
       await _reload();
+    } on SilexgisTokenStoreException {
+      if (mounted) {
+        SnackBarService.showError(LocServ.inst.t('silexgis_sign_in_not_kept'));
+      }
     } on SilexgisException catch (e) {
       // The server's own sentence, not a diagnosis this application invented.
       if (mounted) SnackBarService.showError(e.message);

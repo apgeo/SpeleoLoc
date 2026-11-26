@@ -1690,6 +1690,7 @@
   "silexgis_signed_in": "Signed in",
   "silexgis_sign_in_first": "Sign in to the server first",
   "silexgis_no_offline_access": "The server did not grant a lasting session; you may be asked to sign in again shortly.",
+  "silexgis_sign_in_not_kept": "The sign-in worked, but this device's secure storage would not keep it. Sign in again; if this keeps happening, restart the device.",
   "silexgis_forget": "Forget",
   "silexgis_forget_title": "Forget this server?",
   "silexgis_forget_body": "Your caves stay on this device. What is removed is the stored sign-in and everything this device remembers about its conversation with that server.",

@@ -248,6 +248,16 @@ spune că acreditarea nu mai este valabilă. Dacă răspunsul la o reînnoire se
 pierde pe o conexiune slabă, dispozitivul o repetă imediat, cât timp serverul
 încă o acceptă.
 
+Din când în când, seiful securizat al unui telefon refuză să salveze o
+acreditare nouă. Aplicația mai încearcă o dată; dacă este refuzată din nou,
+dispozitivul renunță la autentificare în loc să păstreze una pe care nu o
+mai poate reînnoi. O rulare se oprește atunci cu **This device could not
+keep the sign-in in its secure storage. Sign in again.** [Dispozitivul nu a
+putut păstra autentificarea în spațiul securizat. Autentificați-vă din nou.],
+iar o autentificare arată **Autentificarea a reușit, dar spațiul securizat
+al dispozitivului nu a păstrat-o. Autentifică-te din nou; dacă se repetă,
+repornește dispozitivul.** Nu se pierde nimic altceva.
+
 ## Peșterile purtate de dispozitiv
 
 Un telefon nu poartă întregul registru. Ce poartă este o **selecție** — o

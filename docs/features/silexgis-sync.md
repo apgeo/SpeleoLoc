@@ -223,6 +223,14 @@ it. Only the server saying that the credential is no longer valid asks for
 your password. If the answer to a renewal is lost on a poor connection, the
 device repeats it at once, while the server still accepts it.
 
+Now and then a phone's secure keystore refuses to store a new credential.
+The app tries once more; if it is refused again, the device lets go of the
+sign-in rather than keep one it could not renew. A run then stops with
+**This device could not keep the sign-in in its secure storage. Sign in
+again.**, and a sign-in shows **The sign-in worked, but this device's secure
+storage would not keep it. Sign in again; if this keeps happening, restart
+the device.** Nothing else is lost.
+
 ## Caves this device carries
 
 A phone does not carry the whole registry. What it carries is a
