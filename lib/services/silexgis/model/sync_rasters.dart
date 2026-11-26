@@ -19,11 +19,15 @@ enum SyncRasterMapType {
   /// The value of `raster_maps.map_type`.
   final String localName;
 
-  static SyncRasterMapType fromWire(String? wireName) {
+  static SyncRasterMapType fromWire(String? wireName) =>
+      tryFromWire(wireName) ?? other;
+
+  /// Null for a kind this build cannot name.
+  static SyncRasterMapType? tryFromWire(String? wireName) {
     for (final value in values) {
       if (value.wireName == wireName) return value;
     }
-    return other;
+    return null;
   }
 
   static SyncRasterMapType fromLocal(String localName) {
@@ -92,6 +96,7 @@ class SyncRasterMap {
     required this.id,
     required this.caveId,
     required this.mapType,
+    this.wireMapType,
     this.caveAreaId,
     this.title,
     this.sortOrder,
@@ -111,6 +116,15 @@ class SyncRasterMap {
   final String? caveAreaId;
   final String? title;
   final SyncRasterMapType mapType;
+
+  /// The kind as the wire spelled it. [mapType] reads a kind this build has
+  /// not heard of as [SyncRasterMapType.other]; sent back as that, it would
+  /// retype the map on the server.
+  final String? wireMapType;
+
+  /// Whether [mapType] is the kind the server holds, rather than a stand-in.
+  bool get namesMapType => SyncRasterMapType.tryFromWire(wireMapType) != null;
+
   final int? sortOrder;
 
   /// The picture: a document of the documents stream, fetched like any
@@ -148,6 +162,7 @@ class SyncRasterMap {
     caveAreaId: json['caveAreaId'] as String?,
     title: json['title'] as String?,
     mapType: SyncRasterMapType.fromWire(json['mapType'] as String?),
+    wireMapType: json['mapType'] as String?,
     sortOrder: (json['sortOrder'] as num?)?.toInt(),
     documentId: json['documentId'] as String?,
     pictureWidth: (json['pictureWidth'] as num?)?.toInt(),

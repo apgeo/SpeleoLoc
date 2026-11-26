@@ -59,6 +59,33 @@ void main() {
     }
   });
 
+  test('an audience this build cannot name goes back as it came', () {
+    // Read as private, it would be rewritten private on the next save.
+    final set = SyncSet.fromJson(aSet(uploadVisibility: 'federation'));
+    expect(set.uploadVisibility, SyncVisibility.private);
+    expect(set.namesUploadVisibility, isFalse);
+    final write = set.toWrite();
+    expect(write.toJson()['uploadVisibility'], 'federation');
+    // A change of anything else keeps it.
+    expect(
+      write.copyWith(name: 'Renamed').toJson()['uploadVisibility'],
+      'federation',
+    );
+    // An audience the caver chose replaces it.
+    expect(
+      write
+          .copyWith(uploadVisibility: SyncVisibility.private)
+          .toJson()['uploadVisibility'],
+      'private',
+    );
+  });
+
+  test('a set that names no audience reads and rewrites as private', () {
+    final set = SyncSet.fromJson(aSet(uploadVisibility: null));
+    expect(set.uploadVisibility, SyncVisibility.private);
+    expect(set.toWrite().toJson()['uploadVisibility'], 'private');
+  });
+
   test('a create states no revision', () {
     const write = SyncSetWrite(
       name: 'New',

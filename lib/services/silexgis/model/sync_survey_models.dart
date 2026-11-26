@@ -29,7 +29,8 @@ class SyncSurveyModel {
   final String? versionId;
   final String? name;
 
-  /// `lox` or `3d`, as the wire spells it.
+  /// `lox` or `3d` as the wire spells it, or another value a later server
+  /// may use; empty when it stated none.
   final String format;
 
   /// The line plot the cave is represented by in the browser. At most one of
@@ -39,8 +40,14 @@ class SyncSurveyModel {
   final String? sha256;
   final String? revision;
 
-  /// The file extension the format is stored under.
-  String get extension => format == '3d' ? '3d' : 'lox';
+  /// The file extension the format is stored under, which is how the viewer
+  /// tells the formats apart. Null for a format this build cannot name: stored
+  /// under either, the file would reach a reader that cannot read it.
+  String? get extension => switch (format) {
+    'lox' => 'lox',
+    '3d' => '3d',
+    _ => null,
+  };
 
   static SyncSurveyModel fromJson(Map<String, Object?> json) => SyncSurveyModel(
     id: json['id']! as String,
@@ -48,7 +55,7 @@ class SyncSurveyModel {
     documentId: json['documentId']! as String,
     versionId: json['versionId'] as String?,
     name: json['name'] as String?,
-    format: json['format'] as String? ?? 'lox',
+    format: json['format'] as String? ?? '',
     isCurrent: json['isCurrent'] as bool? ?? false,
     sizeBytes: (json['sizeBytes'] as num?)?.toInt(),
     sha256: json['sha256'] as String?,

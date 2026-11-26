@@ -166,6 +166,28 @@ void main() {
       expect(SyncRasterMapType.fromWire(null), SyncRasterMapType.other);
       expect(SyncRasterMapType.fromLocal('sketch'), SyncRasterMapType.other);
     });
+
+    test('a map keeps the kind as the wire spelled it', () {
+      // Read as other, an unheard-of kind sent back as other would retype the
+      // map there; the wire value says it is not one this build can name.
+      Map<String, Object?> invented(String? mapType) => <String, Object?>{
+        'id': 'm-1',
+        'caveId': 'c-1',
+        'mapType': ?mapType,
+      };
+      final unknown = SyncRasterMap.fromJson(invented('isometric'));
+      expect(unknown.mapType, SyncRasterMapType.other);
+      expect(unknown.wireMapType, 'isometric');
+      expect(unknown.namesMapType, isFalse);
+
+      final known = SyncRasterMap.fromJson(invented('other'));
+      expect(known.wireMapType, 'other');
+      expect(known.namesMapType, isTrue);
+
+      final absent = SyncRasterMap.fromJson(invented(null));
+      expect(absent.wireMapType, isNull);
+      expect(absent.namesMapType, isFalse);
+    });
   });
 
   group('the raster sections of an upload', () {

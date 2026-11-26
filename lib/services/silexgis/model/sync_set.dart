@@ -8,11 +8,15 @@ enum SyncVisibility {
   const SyncVisibility(this.wireName);
   final String wireName;
 
-  static SyncVisibility fromWire(String? wireName) {
+  static SyncVisibility fromWire(String? wireName) =>
+      tryFromWire(wireName) ?? SyncVisibility.private;
+
+  /// Null for an audience this build cannot name.
+  static SyncVisibility? tryFromWire(String? wireName) {
     for (final value in SyncVisibility.values) {
       if (value.wireName == wireName) return value;
     }
-    return SyncVisibility.private;
+    return null;
   }
 }
 
@@ -31,6 +35,7 @@ class SyncSet {
     required this.settings,
     this.cavingGroupId,
     this.uploadVisibility = SyncVisibility.private,
+    this.wireUploadVisibility,
   });
 
   final String id;
@@ -58,6 +63,17 @@ class SyncSet {
 
   final SyncVisibility uploadVisibility;
 
+  /// The audience as the wire spelled it. [uploadVisibility] reads one this
+  /// build has not heard of as private; rewritten as that, the set would
+  /// narrow who sees every row uploaded through it.
+  final String? wireUploadVisibility;
+
+  /// False when [uploadVisibility] stands in for an audience this build
+  /// cannot name.
+  bool get namesUploadVisibility =>
+      wireUploadVisibility == null ||
+      SyncVisibility.tryFromWire(wireUploadVisibility) != null;
+
   static SyncSet fromJson(Map<String, Object?> json) => SyncSet(
     id: json['id']! as String,
     name: json['name'] as String? ?? '',
@@ -72,6 +88,7 @@ class SyncSet {
     uploadVisibility: SyncVisibility.fromWire(
       json['uploadVisibility'] as String?,
     ),
+    wireUploadVisibility: json['uploadVisibility'] as String?,
   );
 
   /// The body that would rewrite this set unchanged, ready to be adjusted.
@@ -81,6 +98,7 @@ class SyncSet {
     name: name,
     cavingGroupId: cavingGroupId,
     uploadVisibility: uploadVisibility,
+    keptUploadVisibility: namesUploadVisibility ? null : wireUploadVisibility,
     rootFeatureIds: rootFeatureIds,
     settings: settings,
     baseRevision: revision,
@@ -96,6 +114,7 @@ class SyncSetWrite {
     required this.settings,
     this.cavingGroupId,
     this.uploadVisibility = SyncVisibility.private,
+    this.keptUploadVisibility,
     this.baseRevision,
   });
 
@@ -104,6 +123,10 @@ class SyncSetWrite {
   final Map<String, Object?> settings;
   final String? cavingGroupId;
   final SyncVisibility uploadVisibility;
+
+  /// An audience this build cannot name, read from the set and sent back as
+  /// it came until the caver chooses one.
+  final String? keptUploadVisibility;
 
   /// The revision the caller last read. Null on a create; required on a
   /// replace, which is refused `sync.set_revision_required` without it.
@@ -121,13 +144,16 @@ class SyncSetWrite {
     settings: settings ?? this.settings,
     cavingGroupId: cavingGroupId ?? this.cavingGroupId,
     uploadVisibility: uploadVisibility ?? this.uploadVisibility,
+    keptUploadVisibility: uploadVisibility == null
+        ? keptUploadVisibility
+        : null,
     baseRevision: baseRevision,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
     'name': name,
     'cavingGroupId': cavingGroupId,
-    'uploadVisibility': uploadVisibility.wireName,
+    'uploadVisibility': keptUploadVisibility ?? uploadVisibility.wireName,
     'rootFeatureIds': rootFeatureIds,
     'settings': settings,
     if (baseRevision != null) 'baseRevision': baseRevision,
