@@ -19,11 +19,12 @@ import 'package:speleoloc/screens/cave_trip/trip_point_actions.dart';
 import 'package:speleoloc/screens/cave_trip/trip_point_pictures_sheet.dart';
 import 'package:speleoloc/screens/cave_trip/trip_point_row.dart';
 import 'package:speleoloc/screens/cave_trip/trip_restart_dialog.dart';
+import 'package:speleoloc/screens/cave_trip/trip_rule_text.dart';
 import 'package:speleoloc/screens/cave_trip/trip_window_dialog.dart';
 import 'package:speleoloc/screens/cave_trip/trip_log_update_prompt.dart';
 import 'package:speleoloc/services/trip_participants.dart';
 import 'package:speleoloc/services/trip_report_export_service.dart';
-import 'package:speleoloc/utils/app_exceptions.dart';
+import 'package:speleoloc/services/trip_rule_exception.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/file_utils.dart';
@@ -683,8 +684,8 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
     if (!mounted || !await showTripRestartDialog(context, trip)) return;
     try {
       await _tripService.restartTrip(trip.uuid);
-    } on ValidationException catch (e) {
-      SnackBarService.showError(e);
+    } on TripRuleException catch (e) {
+      SnackBarService.showError(tripRuleText(e.rule));
       return;
     }
     if (mounted) {
@@ -797,9 +798,9 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
             logUpdate: logUpdate,
           );
       SnackBarService.showSuccess(LocServ.inst.t('trip_window_saved'));
-    } on ValidationException catch (e) {
+    } on TripRuleException catch (e) {
       // The rule it broke is the message: an end before the start, say.
-      SnackBarService.showError(e);
+      SnackBarService.showError(tripRuleText(e.rule));
     } catch (e, st) {
       log.warning('saving the trip window failed', e, st);
       SnackBarService.showError(LocServ.inst.t('trip_window_save_failed'));
