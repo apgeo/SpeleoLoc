@@ -7,6 +7,9 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:speleoloc/screens/general_data/raster_map_pins_dialog.dart';
+import 'package:speleoloc/services/raster_pin_rescale.dart';
+import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/file_digest.dart';
@@ -17,11 +20,20 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/full_screen_image_viewer.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/widgets/raster_map/raster_map_picture_size.dart';
 import 'package:speleoloc/widgets/raster_map_image_cache.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// Whether to apply image compression when picking raster map images.
 const bool kCompressRasterMapImages = false;
+
+/// What saving does with the map's points; without [scale] they stay where
+/// they are stored.
+class _PinsPlan {
+  const _PinsPlan([this.scale]);
+
+  final ({double x, double y})? scale;
+}
 
 class RasterMapForm extends ConsumerStatefulWidget {
   const RasterMapForm({super.key, required this.caveUuid, this.rasterMap});
@@ -339,6 +351,10 @@ class _RasterMapFormState extends ConsumerState<RasterMapForm>
       }
     }
 
+    final pins = await _planPins();
+    if (pins == null || !mounted) return false;
+    final definitions = ref.read(definitionRepositoryProvider);
+
     // Resolve the hash/size to persist: prefer the just-picked values; for
     // edits without a new image, carry over the existing stored values.
     final fileHash = _pendingFileHash ?? widget.rasterMap?.fileHash;
@@ -372,9 +388,81 @@ class _RasterMapFormState extends ConsumerState<RasterMapForm>
     // The picked image now belongs to the stored map, whether or not the
     // form is still open.
     _unsavedPickPath = null;
+    if ((widget.rasterMap, pins.scale) case (final map?, final scale?)) {
+      try {
+        await definitions.scaleDefinitionsForRasterMap(
+          map.uuid,
+          scaleX: scale.x,
+          scaleY: scale.y,
+        );
+      } on Exception catch (e, st) {
+        // The map is stored with its new picture; its points are as they
+        // were, which is what keeping them would have done.
+        _log.warning('moving the points with the picture failed', e, st);
+        SnackBarService.showWarning(
+          LocServ.inst.t('raster_map_pins_scale_failed'),
+        );
+      }
+    }
     if (!mounted) return false;
     Navigator.pop(context, true);
     return true;
+  }
+
+  /// What becomes of the map's points when its picture is replaced; null when
+  /// the caver goes back to the form.
+  ///
+  /// Points are stored in the picture's pixels, here and on every device the
+  /// map reaches, so a picture of another size would show them in the wrong
+  /// spots. A new map, the same picture, a map without points or a picture
+  /// of the very same pixel size asks nothing, and nothing moves.
+  Future<_PinsPlan?> _planPins() async {
+    final map = widget.rasterMap;
+    final picked = _fullImagePath;
+    final hash = _pendingFileHash;
+    if (map == null || picked == null || hash == null || hash == map.fileHash) {
+      return const _PinsPlan();
+    }
+    final count = await ref
+        .read(definitionRepositoryProvider)
+        .countDefinitionsForRasterMap(map.uuid);
+    if (count == 0) return const _PinsPlan();
+    if (!mounted) return null;
+    final from = await _pinFrame(map);
+    final to = await rasterMapPictureSize(FileImage(File(picked)));
+    if (from != null && from == to) return const _PinsPlan();
+    final factors = RasterPinRescale.factors(from, to);
+    if (!mounted) return null;
+    final choice = await showRasterMapPinsDialog(
+      context,
+      count: count,
+      canScale: factors != null,
+    );
+    return switch (choice) {
+      RasterMapPinsChoice.scale => _PinsPlan(factors),
+      RasterMapPinsChoice.keep => const _PinsPlan(),
+      null => null,
+    };
+  }
+
+  /// The pixel size the map's points are stored in: the picture held here,
+  /// except a server's reduced drawing of it, whose points are kept in the
+  /// stored picture's pixels. That size is of use only when the server gave
+  /// it and drew the picture neither turned nor flipped; otherwise the new
+  /// picture cannot be matched against it.
+  Future<({int width, int height})?> _pinFrame(RasterMap map) async {
+    final held = await ref.read(rasterMapPictureProvider(map.uuid).future);
+    if (held != null && held.heldAs == SilexgisHeldAs.rendition) {
+      final frame = held.frame;
+      final (width, height) = (frame.width, frame.height);
+      if (width == null || height == null) return null;
+      if (frame.turn != 0 || frame.mirrored != false) return null;
+      return (width: width, height: height);
+    }
+    final directory = await getApplicationDocumentsDirectory();
+    return rasterMapPictureSize(
+      FileImage(File('${directory.path}/${map.fileName}')),
+    );
   }
 
   @override

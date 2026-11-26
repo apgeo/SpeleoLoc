@@ -90,6 +90,26 @@ SpeleoLoc încearcă să vă împiedice să atașați de două ori aceeași hart
   existentă și oferă **Salvează oricum** sau **Anulează** — așa că o a
   doua copie făcută intenționat rămâne posibilă.
 
+### Înlocuirea imaginii unei hărți cu puncte
+
+Punctele sunt păstrate în pixelii imaginii, pe acest telefon și pe fiecare
+telefon la care ajunge harta, așa că o imagine nouă de altă mărime — de
+exemplu o scanare mai clară a aceleiași planșe — le-ar arăta în locuri
+greșite. Când înlocuiești imaginea unei hărți care are puncte, **Salvează**
+deschide întâi **Harta are puncte**:
+
+- Când imaginea nouă are aceeași formă ca cea veche, la altă mărime,
+  **Mută punctele cu imaginea** scalează fiecare punct odată cu ea. E o
+  modificare ca oricare alta și se sincronizează cu celelalte telefoane.
+- **Lasă punctele cum sunt** salvează imaginea nouă și lasă punctele unde
+  sunt păstrate. Când imaginea nouă are altă formă, sau mărimea ei nu poate
+  fi citită, aceasta e singura alegere în afară de **Anulează**: verifică
+  apoi punctele pe hartă.
+- **Anulează** te întoarce la formular și nu salvează nimic.
+
+O imagine nouă cu exact aceeași mărime în pixeli nu cere nimic: punctele
+rămân unde sunt.
+
 ## Ordonarea și sortarea listei de hărți
 
 ### Ordine manuală

@@ -220,6 +220,54 @@ class DefinitionRepository implements IDefinitionRepository {
     }
   }
 
+  /// All or nothing: a picture with half its points moved would be wrong in
+  /// a way no later look at the map could tell apart.
+  @override
+  Future<int> scaleDefinitionsForRasterMap(
+    Uuid rasterMapUuid, {
+    required double scaleX,
+    required double scaleY,
+  }) async {
+    try {
+      return await _database.transaction(() async {
+        final now = _clock.nowMs();
+        final author = await _currentUser.currentOrSystem();
+        final rows = await (_database.select(
+          _database.cavePlaceToRasterMapDefinitions,
+        )..where((d) => d.rasterMapUuid.equalsValue(rasterMapUuid))).get();
+        var moved = 0;
+        for (final row in rows) {
+          final (x, y) = (row.xCoordinate, row.yCoordinate);
+          if (x == null || y == null) continue;
+          final newX = (x * scaleX).round();
+          final newY = (y * scaleY).round();
+          if (newX == x && newY == y) continue;
+          await (_database.update(
+            _database.cavePlaceToRasterMapDefinitions,
+          )..where((d) => d.uuid.equalsValue(row.uuid))).write(
+            CavePlaceToRasterMapDefinitionsCompanion(
+              xCoordinate: Value(newX),
+              yCoordinate: Value(newY),
+              updatedAt: Value(now),
+              lastModifiedByUserUuid: Value(author),
+            ),
+          );
+          await _logger.logUpdate(
+            'cave_place_to_raster_map_definitions',
+            row.uuid,
+            oldValues: {'x_coordinate': x, 'y_coordinate': y},
+            newValues: {'x_coordinate': newX, 'y_coordinate': newY},
+          );
+          moved++;
+        }
+        return moved;
+      });
+    } catch (e, st) {
+      _log.severe('scaleDefinitionsForRasterMap error', e, st);
+      throw DbException('Failed to move the points', cause: e, stackTrace: st);
+    }
+  }
+
   @override
   Future<List<CavePlaceToRasterMapDefinition>> getDefinitionsForRasterMaps(
     Iterable<Uuid> rasterMapUuids,
