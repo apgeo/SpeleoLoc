@@ -75,6 +75,11 @@ import 'package:speleoloc/services/silexgis/silexgis_sync_controller.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_decisions.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_origin_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_document_version_comparer.dart';
+import 'package:speleoloc/services/silexgis/silexgis_feature_version_comparer.dart';
+import 'package:speleoloc/services/silexgis/silexgis_raster_version_comparer.dart';
+import 'package:speleoloc/services/silexgis/silexgis_trip_version_comparer.dart';
+import 'package:speleoloc/services/silexgis/silexgis_version_comparison_service.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_host_key_store.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_controller.dart';
@@ -506,6 +511,19 @@ final silexgisDecisionsServiceProvider = Provider<SilexgisDecisionsService>((
     ],
   );
 });
+
+/// What differs between the phone's version of a held item and the server's,
+/// section by section.
+final silexgisVersionComparisonProvider =
+    Provider<SilexgisVersionComparisonService>((ref) {
+      final db = ref.watch(appDatabaseProvider);
+      return SilexgisVersionComparisonService(<SilexgisVersionComparer>[
+        SilexgisFeatureVersionComparer(db),
+        SilexgisDocumentVersionComparer(db),
+        SilexgisTripVersionComparer(db),
+        SilexgisRasterVersionComparer(db),
+      ]);
+    });
 
 /// The server copy a raster map shows as its picture, with what the
 /// installation says of the picture as stored; null when the map shows the

@@ -688,9 +688,15 @@ until you choose there: go back to the server's version, or keep yours. The
 same happens to a trip, a map, a photo or a point that met a later version
 on the server.
 
-There is no merge view in this version: nothing shows the two versions side
-by side. To end up with a mix of the two, take the server's version and then
-edit it here.
+There is no merge view in this version, but before you go back to the
+server's version on the **Needs a decision** page, its question lists what
+differs, under **What changes on this phone**: each field the two versions
+disagree on — name, description, position, altitude, depth, place and QR
+codes, and the fields of a trip, a scan, a map, a pin or a photo — with
+**On this phone** and **On the server** beneath it. Fields that agree are not
+listed. When the phone was not handed the server's version, it says *The
+server's version was not sent; compare in the web interface.* To end up with
+a mix of the two, take the server's version and then edit it here.
 
 ### Refused
 
@@ -811,7 +817,7 @@ apply:
 
 | Button | What happens |
 |---|---|
-| **Use the server's version** | Asks first, unless the item is a removal of yours: **Use the server's version?** — *Your version on this device is replaced by the server's. Your changes to it are lost.* Your version is then replaced by the server's: **The server's version is back.** When the phone was not handed the server's version, the button reads **Re-read from the server** and the answer is **The server's version arrives with the next sync.** |
+| **Use the server's version** | Asks first, unless the item is a removal of yours: **Use the server's version?** — *Your version on this device is replaced by the server's. Your changes to it are lost.* The question lists the fields that differ, phone against server (see [Changed on the server as well](#changed-on-the-server-as-well)). Your version is then replaced by the server's: **The server's version is back.** When the phone was not handed the server's version, the button reads **Re-read from the server** and the answer is **The server's version arrives with the next sync.** |
 | **Keep mine, don't send** | **Kept on this device. It is sent again when you edit it.** For something deleted on the server it asks first: **Keep it on this device?** — *Clubul Speo Example no longer has it. It stays on this device and is not sent. If you edit it, or anything inside it, the next sync sends it to Clubul Speo Example again as a new item, with everything inside it.* Then: **Kept on this device only. If you edit it, it goes to the server again as new.** It stays on this page marked **Kept on this device only**, and the **Needs your attention** card counts it as **1 kept on this device only**, so you can still send it again or delete it. |
 | **Send again as new** | For something deleted on the server, kept or not. Asks first: **Send it again as new?** — *Clubul Speo Example deleted it. The next sync sends it there again as a new item, with everything inside it. On this device it gets new identifiers, so it no longer counts as the item that was deleted.* Then: **It goes to the server as new with the next sync.** It goes even when **Send caves I survey elsewhere** is off; a cave sent this way is not in your selection on the server until somebody adds it there. |
 | **Send mine anyway** | For a cave, area or place changed on the server as well, when the phone was handed the server's version. Asks first: **Send your version anyway?** — *The next sync writes your version over the newer one on Clubul Speo Example: its name, description, properties and position all become yours. Whatever was changed there since your last sync is lost.* Then: **Your version goes with the next sync.** If somebody changes it on the server yet again before that, it comes back here as a new conflict. |

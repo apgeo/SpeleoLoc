@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/silexgis_after_sync_hint.dart';
 import 'package:speleoloc/screens/settings/silexgis_decision_card.dart';
+import 'package:speleoloc/screens/settings/silexgis_use_server_dialog.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decision.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decisions_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_exception.dart';
@@ -98,7 +99,7 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
   Future<void> _useServer(SilexgisDecision decision) async {
     // Giving up an edit cannot be undone; giving up a removal only brings the
     // server's row back, which the caver can delete again.
-    if (!decision.held.isDelete && !await _confirmUseServer()) return;
+    if (!decision.held.isDelete && !await _confirmUseServer(decision)) return;
     await _act((p) async {
       final now = await _service.useServerVersion(p, decision);
       return LocServ.inst.t(
@@ -107,23 +108,15 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
     });
   }
 
-  Future<bool> _confirmUseServer() async {
+  /// The caver sees what the server's version changes before giving theirs
+  /// up, rather than choosing blind.
+  Future<bool> _confirmUseServer(SilexgisDecision decision) async {
+    final comparison = ref
+        .read(silexgisVersionComparisonProvider)
+        .compare(decision.held);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(LocServ.inst.t('silexgis_review_use_server_title')),
-        content: Text(LocServ.inst.t('silexgis_review_use_server_body')),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(LocServ.inst.t('silexgis_review_use_server')),
-          ),
-        ],
-      ),
+      builder: (_) => SilexgisUseServerDialog(comparison: comparison),
     );
     return confirmed == true;
   }
