@@ -385,6 +385,10 @@ class _SilexgisSyncSettingsPageState
       await _reload();
     } on SilexgisException catch (e) {
       if (mounted) SnackBarService.showError(e.message);
+    } finally {
+      // The session owns its HTTP clients; left open, each pick of a set
+      // would keep a connection pool alive.
+      session.close();
     }
   }
 
