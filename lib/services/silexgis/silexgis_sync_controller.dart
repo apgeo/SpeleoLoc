@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/network/network_kind_probe.dart';
@@ -49,6 +50,7 @@ import 'package:speleoloc/services/silexgis/silexgis_raster_upload_answers.dart'
 import 'package:speleoloc/services/silexgis/silexgis_rasters_runner.dart';
 import 'package:speleoloc/services/silexgis/silexgis_review_runner.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_server_place_code_settings_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_rows.dart';
 import 'package:speleoloc/services/silexgis/silexgis_session.dart';
 import 'package:speleoloc/services/silexgis/silexgis_staged_upload_repository.dart';
@@ -97,6 +99,7 @@ class SilexgisSyncController extends ChangeNotifier {
     SilexgisTripStateRepository? trips,
     SilexgisRasterStateRepository? rasters,
     SilexgisSurveyModelRepository? surveyModels,
+    SilexgisServerPlaceCodeSettingsRepository? serverPlaceCodeSettings,
     Future<bool> Function()? fetchesModels,
     Future<Directory> Function() documentsDir =
         getApplicationDocumentsDirectory,
@@ -118,6 +121,11 @@ class SilexgisSyncController extends ChangeNotifier {
        _trips = trips ?? SilexgisTripStateRepository(db),
        _rasters = rasters ?? SilexgisRasterStateRepository(db),
        _surveyModels = surveyModels ?? SilexgisSurveyModelRepository(db),
+       _serverPlaceCodeSettings =
+           serverPlaceCodeSettings ??
+           SilexgisServerPlaceCodeSettingsRepository(
+             ConfigurationRepository(db),
+           ),
        _fetchesModels = fetchesModels ?? _always,
        _documentsDir = documentsDir,
        _networkProbe = networkProbe ?? const _UnknownNetwork(),
@@ -143,6 +151,7 @@ class SilexgisSyncController extends ChangeNotifier {
   final SilexgisTripStateRepository _trips;
   final SilexgisRasterStateRepository _rasters;
   final SilexgisSurveyModelRepository _surveyModels;
+  final SilexgisServerPlaceCodeSettingsRepository _serverPlaceCodeSettings;
 
   /// Whether this device fetches survey model files during a run, rather
   /// than when the caver asks for one.
@@ -405,6 +414,15 @@ class SilexgisSyncController extends ChangeNotifier {
           localState: _localState,
           profileUuid: profile.profileUuid,
         ).run(setId, capabilities: capabilities, fromBeginning: fromBeginning);
+        final settings = report.settings;
+        if (settings != null) {
+          // Kept to be compared with this device's own, never applied to them.
+          await _serverPlaceCodeSettings.record(
+            profile.profileUuid,
+            setId,
+            settings,
+          );
+        }
 
         _emit(
           _progress.copyWith(
