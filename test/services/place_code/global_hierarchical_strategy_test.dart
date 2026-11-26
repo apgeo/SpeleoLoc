@@ -77,6 +77,26 @@ void main() {
     GlobalHierarchicalStrategy.kSegmentSeparator: '',
   };
 
+  group('area placeholder width', () {
+    test('honours the key earlier builds\' settings page stored', () {
+      final strat = GlobalHierarchicalStrategy(db, {
+        ...goodConfig()
+          ..remove(GlobalHierarchicalStrategy.kAreaIdentifierWidth),
+        'general_area_identifier_width': 5,
+      }, caves);
+      expect(strat.areaSegmentForArea(null), '00000');
+    });
+
+    test('prefers the current key over the earlier one', () {
+      final strat = GlobalHierarchicalStrategy(db, {
+        ...goodConfig(),
+        GlobalHierarchicalStrategy.kAreaIdentifierWidth: 4,
+        'general_area_identifier_width': 5,
+      }, caves);
+      expect(strat.areaSegmentForArea(null), '0000');
+    });
+  });
+
   test('aborts when country/organization code is missing', () async {
     final cave = await addCave();
     final p = await addPlace(cave);

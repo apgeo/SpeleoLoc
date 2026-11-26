@@ -9,6 +9,10 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/settings_place_codes_page.dart';
 import 'package:speleoloc/services/current_user_service.dart';
+import 'package:speleoloc/services/place_code/cave_local_index_writer.dart';
+import 'package:speleoloc/services/place_code/strategies/global_hierarchical_strategy.dart';
+import 'package:speleoloc/services/place_code/strategies/per_area_sequential_strategy.dart';
+import 'package:speleoloc/services/place_code/strategies/per_cave_sequential_strategy.dart';
 import 'package:speleoloc/services/service_locator.dart';
 
 /// The place-code settings feed every label that is printed afterwards, so
@@ -91,6 +95,155 @@ void main() {
     );
     final strategy = blob!.values.single as Map;
     expect(strategy['segment_separator'], '-');
+  });
+
+  String shown(WidgetTester tester, String label) =>
+      tester.widget<TextFormField>(field(label)).initialValue!;
+
+  bool switchedOn(WidgetTester tester, String label) => tester
+      .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, label))
+      .value;
+
+  /// What each strategy itself falls back to when a key is not stored.
+  Map<String, Map<String, dynamic>> generatorDefaults() => {
+    GlobalHierarchicalStrategy.strategyId: GlobalHierarchicalStrategy(
+      db,
+      const {},
+      const _NoCaveIndexWrites(),
+    ).defaultConfig,
+    PerCaveSequentialStrategy.strategyId: PerCaveSequentialStrategy(
+      db,
+      const {},
+    ).defaultConfig,
+    PerAreaSequentialStrategy.strategyId: PerAreaSequentialStrategy(
+      db,
+      const {},
+    ).defaultConfig,
+  };
+
+  group('rules tab against the generator', () {
+    testWidgets('the area width is stored under the key the generator reads', (
+      tester,
+    ) async {
+      await openPage(tester);
+
+      await tester.enterText(field('general_area_identifier_width'), '5');
+      await tester.pumpAndSettle();
+
+      final blob = await tester.runAsync(
+        () => stored(ConfigKey.placeCodeStrategyConfig),
+      );
+      final cfg = Map<String, dynamic>.from(
+        blob![GlobalHierarchicalStrategy.strategyId] as Map,
+      );
+      final strategy = GlobalHierarchicalStrategy(
+        db,
+        cfg,
+        const _NoCaveIndexWrites(),
+      );
+      expect(strategy.areaSegmentForArea(null), '00000');
+    });
+
+    testWidgets('an area width stored by earlier builds is shown', (
+      tester,
+    ) async {
+      await configurationRepository.writeJson(
+        ConfigKey.placeCodeStrategyConfig,
+        {
+          GlobalHierarchicalStrategy.strategyId: {
+            'general_area_identifier_width': 5,
+          },
+        },
+      );
+      await openPage(tester);
+
+      expect(shown(tester, 'general_area_identifier_width'), '5');
+    });
+
+    for (final id in [
+      GlobalHierarchicalStrategy.strategyId,
+      PerCaveSequentialStrategy.strategyId,
+      PerAreaSequentialStrategy.strategyId,
+    ]) {
+      testWidgets('$id shows the values codes are generated with', (
+        tester,
+      ) async {
+        await configurationRepository.writeString(
+          ConfigKey.placeCodeStrategy,
+          id,
+        );
+        await openPage(tester);
+
+        final defaults = generatorDefaults()[id]!;
+        if (id == GlobalHierarchicalStrategy.strategyId) {
+          for (final key in [
+            GlobalHierarchicalStrategy.kCountryCode,
+            GlobalHierarchicalStrategy.kOrganizationCode,
+            GlobalHierarchicalStrategy.kCaveLocalIndexWidth,
+            GlobalHierarchicalStrategy.kCavePlaceLocalIndexWidth,
+            GlobalHierarchicalStrategy.kMainEntranceSuffix,
+            GlobalHierarchicalStrategy.kSegmentSeparator,
+          ]) {
+            expect(shown(tester, key), '${defaults[key]}', reason: key);
+          }
+          expect(
+            shown(tester, 'general_area_identifier_width'),
+            '${defaults[GlobalHierarchicalStrategy.kAreaIdentifierWidth]}',
+          );
+          expect(
+            switchedOn(tester, GlobalHierarchicalStrategy.kAllowNonDigit),
+            defaults[GlobalHierarchicalStrategy.kAllowNonDigit],
+          );
+        } else {
+          for (final key in [
+            PerCaveSequentialStrategy.kStartAt,
+            PerCaveSequentialStrategy.kStep,
+            PerCaveSequentialStrategy.kZeroPadWidth,
+          ]) {
+            expect(shown(tester, key), '${defaults[key]}', reason: key);
+          }
+          expect(
+            switchedOn(tester, PerCaveSequentialStrategy.kMainEntranceFirst),
+            defaults[PerCaveSequentialStrategy.kMainEntranceFirst],
+          );
+        }
+      });
+    }
+
+    testWidgets(
+      'editing one rule leaves the others as the generator had them',
+      (tester) async {
+        await configurationRepository.writeString(
+          ConfigKey.placeCodeStrategy,
+          PerCaveSequentialStrategy.strategyId,
+        );
+        await openPage(tester);
+
+        await tester.enterText(field(PerCaveSequentialStrategy.kStartAt), '5');
+        await tester.pumpAndSettle();
+
+        final blob = await tester.runAsync(
+          () => stored(ConfigKey.placeCodeStrategyConfig),
+        );
+        expect(blob![PerCaveSequentialStrategy.strategyId], {
+          PerCaveSequentialStrategy.kStartAt: 5,
+        });
+      },
+    );
+  });
+
+  testWidgets('a stored hash length out of range shows the length in use', (
+    tester,
+  ) async {
+    await configurationRepository.writeString(ConfigKey.qcriMode, 'hash');
+    await configurationRepository.writeJson(ConfigKey.qcriHashConfig, {
+      'length': 99,
+    });
+    await openPage(tester);
+    await tester.tap(find.text('place_code_tab_qcri'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('qcri_hash_length: 8'), findsOneWidget);
   });
 
   testWidgets('a salt typed before leaving by Back is stored, trimmed', (
@@ -176,4 +329,11 @@ class _HeldHashWrites extends ConfigurationRepository {
     }
     await super.writeJson(key, value, isSynced: isSynced);
   }
+}
+
+class _NoCaveIndexWrites implements CaveLocalIndexWriter {
+  const _NoCaveIndexWrites();
+
+  @override
+  Future<void> setCaveLocalIndex(Uuid caveUuid, String caveLocalIndex) async {}
 }
