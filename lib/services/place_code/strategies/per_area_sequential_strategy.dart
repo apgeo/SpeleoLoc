@@ -17,6 +17,19 @@ class PerAreaSequentialStrategy extends PlaceCodeStrategy {
   static const String kZeroPadWidth = 'zero_pad_width';
   static const String kMainEntranceFirst = 'main_entrance_first';
 
+  /// What each key falls back to when the saved config lacks it. The settings
+  /// page shows these, so what it shows is what codes are generated with.
+  static const Map<String, dynamic> defaults = {
+    kStartAt: 1,
+    kStep: 1,
+    kZeroPadWidth: 0,
+    kMainEntranceFirst: true,
+  };
+
+  /// The value [key] takes when codes are generated from [config].
+  static Object? effectiveValue(Map<String, dynamic> config, String key) =>
+      config[key] ?? defaults[key];
+
   final AppDatabase _db;
   final Map<String, dynamic> _config;
 
@@ -37,17 +50,14 @@ class PerAreaSequentialStrategy extends PlaceCodeStrategy {
       'place_code_strategy_per_area_sequential_long';
 
   @override
-  Map<String, dynamic> get defaultConfig => const {
-    kStartAt: 1,
-    kStep: 1,
-    kZeroPadWidth: 0,
-    kMainEntranceFirst: true,
-  };
+  Map<String, dynamic> get defaultConfig => defaults;
 
-  int get _startAt => (_config[kStartAt] as num?)?.toInt() ?? 1;
-  int get _step => (_config[kStep] as num?)?.toInt() ?? 1;
-  int get _zeroPadWidth => (_config[kZeroPadWidth] as num?)?.toInt() ?? 0;
-  bool get _mainEntranceFirst => (_config[kMainEntranceFirst] as bool?) ?? true;
+  int get _startAt => (effectiveValue(_config, kStartAt) as num).toInt();
+  int get _step => (effectiveValue(_config, kStep) as num).toInt();
+  int get _zeroPadWidth =>
+      (effectiveValue(_config, kZeroPadWidth) as num).toInt();
+  bool get _mainEntranceFirst =>
+      effectiveValue(_config, kMainEntranceFirst) as bool;
 
   String _format(int n) => _zeroPadWidth > 0
       ? n.toString().padLeft(_zeroPadWidth, '0')

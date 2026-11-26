@@ -120,9 +120,12 @@ country · organization · surface area · cave index · place index
   segment of the cave's main entrance, when that code is still free.
   No other place is given that number.
 - **General area identifier width** does *not* size the area segment.
-  It is only meant to size the placeholder used when the area is
-  missing, and in the current build it has no effect at all — the
-  placeholder is always three characters.
+  It sizes only the placeholder used when the area is missing (default
+  3): the zeros of a cave without a surface area and the nines of a
+  surface area without a General area identifier. Earlier versions
+  ignored this box and always used three characters; now a width you set
+  there applies to codes generated from now on, and codes already
+  allocated stay as they are until you regenerate them.
 - **Allow non-digit segments** has no effect in the current build,
   because nothing you type is checked against the strategy.
 
@@ -140,8 +143,8 @@ With `-` as the segment separator the same code reads
 
 **Caves with missing data still get codes.** A cave that has not been
 assigned to a surface area is not skipped: its places get a code whose
-area segment is all zeros (`000`). A cave whose surface area has no
-General area identifier gets all nines (`999`). These codes are real,
+area segment is all zeros (`000` at the default width). A cave whose
+surface area has no General area identifier gets all nines (`999`). These codes are real,
 they are written to the database, and they can end up printed. The
 generation summary flags both cases so you can fix the data and
 regenerate before printing anything.
@@ -170,9 +173,9 @@ by hand.
 
 Plain integers that restart inside each cave. Starting at **Start at**
 (default 1), the app moves up by **Step** until it finds a free number,
-and zero-pads it to **Zero-pad width** (0 means no padding).
-**Main entrance first** reserves the start value for the cave's main
-entrance.
+and zero-pads it to **Zero-pad width** (default 0, meaning no padding).
+**Main entrance first** (on by default) reserves the start value for the
+cave's main entrance.
 
 Only numeric codes count as "already taken", so a hand-typed code like
 `LAKE-A12` does not block a number.
@@ -201,25 +204,19 @@ You can switch strategies later, but regenerating will offer to
 overwrite codes that may already be printed on physical labels — see
 [Living with printed labels](#living-with-printed-labels).
 
-### Set the rules before your first batch
+### What the Strategy tab shows
 
-⚠️ The boxes on the **Strategy** tab do not take effect until you edit
-one of them. Until then the app uses its own built-in values, which are
-not always what the boxes show.
+A box you have never edited shows the value codes are generated with:
+**Zero-pad width** 0 and **Main entrance first** on for the two
+sequential strategies, **Cave-place local index width** 4 and **Main
+entrance suffix** `0001` for Global hierarchical. Editing a box saves
+that box alone.
 
-This bites the two sequential strategies, because they need no setup at
-all: run a batch straight away and codes come out **unpadded** (`1`,
-`2`, `3` rather than `001`) and the main entrance **does** take the
-start value, even though **Zero-pad width** shows 3 and **Main entrance
-first** shows as off.
-
-Editing any single field on the tab saves everything on screen at once,
-after which the screen and the generated codes agree. So open the tab
-and set the values you want explicitly before your first batch — even
-if you only retype the value that is already there. (Global hierarchical
-is safe in practice: it refuses to generate until you have typed the
-country and organization codes, and typing them saves the rest of the
-tab too.)
+Earlier versions showed other values in some of these boxes (3, off, 3
+and `0`) than the ones they generated with, and editing any box saved
+everything on screen at once. If you edited the tab in such a version,
+what it saved is still what your codes are generated with, and the tab
+shows it.
 
 ## The QR payload
 
