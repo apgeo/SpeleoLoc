@@ -25,6 +25,7 @@ import 'package:speleoloc/services/silexgis/silexgis_people_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_raster_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_server_place_code_settings_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sync_api.dart';
 import 'package:speleoloc/services/silexgis/silexgis_transfer_api.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sync_controller.dart';
@@ -383,6 +384,44 @@ void main() {
       expect(client.sent.last.url.path, SilexgisContract.downloadPath(setId));
     },
   );
+
+  test('a run keeps the place-code settings the set carries, and applies '
+      'none of them', () async {
+    await profiles.save(profile);
+    await tokens.write('p-1', 'refresh-1');
+    final client = ScriptedClient(<ScriptedResponse>[
+      refreshed(),
+      capabilities(features: const <String>['download']),
+      ScriptedResponse.json(
+        path: SilexgisContract.downloadPath(setId),
+        json: <String, Object?>{
+          'setRevision': 2,
+          'settings': <String, Object?>{
+            ConfigKey.qcriMode: 'hash',
+            'notOurs': 1,
+          },
+          'features': const <Object?>[],
+          'tombstones': const <Object?>[],
+          'nextCursor': null,
+          'hasMore': false,
+        },
+      ),
+    ]);
+    final controller = controllerFor(client);
+
+    await controller.syncDefault();
+
+    expect(controller.progress.phase, SilexgisSyncPhase.completed);
+    final stored = await SilexgisServerPlaceCodeSettingsRepository(
+      ConfigurationRepository(db),
+    ).read('p-1');
+    expect(stored!.setId, setId);
+    expect(stored.rows, <String, Object?>{ConfigKey.qcriMode: 'hash'});
+    expect(
+      await ConfigurationRepository(db).readString(ConfigKey.qcriMode),
+      isNull,
+    );
+  });
 
   test(
     'a second call while a run is in flight joins it rather than doubling',

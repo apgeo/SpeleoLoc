@@ -74,6 +74,22 @@ What never travels: beacon registrations, the change log, a trip's
 participants list, the users on your phone (apart from the names of those
 who made something you send — see [People](#people)), and your settings.
 
+### Place code settings
+
+Place code settings do not travel through the club server: they still go
+only with archives and FTP sync. What the phone does is read the place code
+settings the club keeps with the caves it carries, if the club keeps any,
+and compare them with its own after every sync.
+
+When they differ, the card **This phone codes places differently from the
+club server** appears on this screen and at the top of both tabs of
+**Settings → Place code identifiers**. It names each setting that differs,
+with the value on the server and the one on the phone; for the hash salt it
+says only that it differs, without showing it. Nothing is changed for you:
+if the club's settings are the right ones, set the same values yourself, and
+the card goes as soon as they agree. A club server that keeps no place code
+settings shows no card.
+
 ## Which sync route to use
 
 SpeleoLoc has three ways of moving data, and they do not overlap much.

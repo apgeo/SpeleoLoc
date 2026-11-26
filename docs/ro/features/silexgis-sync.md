@@ -84,6 +84,24 @@ modificărilor, lista participanților unei ture, utilizatorii de pe telefon
 (în afară de numele celor care au făcut ceva ce trimiteți — vedeți
 [Persoane](#persoane)) și setările dumneavoastră.
 
+### Setările codurilor locurilor
+
+Setările codurilor locurilor nu circulă prin serverul clubului: ele pleacă
+în continuare doar cu arhivele și cu sincronizarea FTP. Telefonul citește
+setările codurilor locurilor pe care clubul le păstrează pentru peșterile
+purtate, dacă păstrează vreunele, și le compară cu ale sale după fiecare
+sincronizare.
+
+Când diferă, pe acest ecran și în partea de sus a ambelor file din
+**Setări → Identificatori cod loc** apare cardul **Telefonul acesta
+codează locurile altfel decât serverul clubului**. El numește fiecare
+setare care diferă, cu valoarea de pe server și cu cea de pe telefon;
+despre salt-ul de hash spune doar că diferă, fără să-l arate. Nu se
+schimbă nimic în locul dumneavoastră: dacă setările clubului sunt cele
+corecte, puneți singur aceleași valori, iar cardul dispare de îndată ce
+setările coincid. Un server de club care nu păstrează setări pentru
+codurile locurilor nu afișează niciun card.
+
 ## Ce rută de sincronizare să folosiți
 
 SpeleoLoc are trei moduri de a muta date, iar acestea nu se suprapun prea

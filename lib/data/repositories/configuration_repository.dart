@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show TableUpdate, UpdateKind;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 
@@ -87,6 +88,11 @@ class ConfigurationRepository implements IConfigurationRepository {
       'value = excluded.value, updated_at = excluded.updated_at',
       [key, value, isSynced ? 1 : 0, now, now],
     );
+    // A raw statement tells no stream of the table about the write, so a
+    // screen watching these rows would keep showing the old value.
+    _db.notifyUpdates({
+      TableUpdate.onTable(_db.configurations, kind: UpdateKind.update),
+    });
   }
 
   @override
