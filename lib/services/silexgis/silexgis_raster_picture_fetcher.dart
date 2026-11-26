@@ -214,42 +214,50 @@ class SilexgisRasterPictureFetcher {
       return false;
     }
     await partial.rename('${base.path}/$relative');
+
+    final drawnAt = link.rendition.size;
+    // One transaction: a map whose hash moved without the record of what it
+    // stands for would pass for the caver's own picture from then on — never
+    // fetched again, and sent back up as new bytes at its next edit. The
+    // map's own stamp stays: the picture is the installation's, and the map
+    // agrees with it as it did before.
+    await _logger.runSuspended(
+      () => _db.transaction(() async {
+        await (_db.update(
+          _db.rasterMaps,
+        )..where((t) => t.uuid.equalsValue(map.uuid))).write(
+          RasterMapsCompanion(
+            fileName: Value(relative),
+            fileHash: Value(arrived.sha256),
+            fileSize: Value(arrived.length),
+          ),
+        );
+        await _copies.register(
+          SilexgisFileCopyEntry(
+            documentUuid: documentId,
+            heldAs: heldAs,
+            origin: SilexgisCopyOrigin.server,
+            versionId: document?.versionId,
+            rendition: drawnAt,
+          ),
+        );
+        await _rasters.recordPicture(
+          _profileUuid,
+          map.uuid,
+          sha256: arrived.sha256,
+          version: document?.versionId,
+          fetchedUnder: frame,
+        );
+      }),
+    );
+
+    // Only once the map names the new file: until then the earlier one is
+    // the picture it shows.
     if (relative != map.fileName && _isFetchedName(map, documentId)) {
-      // The name given before the picture said what it is.
       final earlierPath = containedDocumentsPath(base.path, map.fileName);
       final earlier = earlierPath == null ? null : File(earlierPath);
       if (earlier != null && await earlier.exists()) await earlier.delete();
     }
-
-    // The map's own stamp stays: the picture is the installation's, and the
-    // map agrees with it as it did before.
-    await _logger.runSuspended(() async {
-      await (_db.update(
-        _db.rasterMaps,
-      )..where((t) => t.uuid.equalsValue(map.uuid))).write(
-        RasterMapsCompanion(
-          fileName: Value(relative),
-          fileHash: Value(arrived.sha256),
-          fileSize: Value(arrived.length),
-        ),
-      );
-    });
-    await _copies.register(
-      SilexgisFileCopyEntry(
-        documentUuid: documentId,
-        heldAs: heldAs,
-        origin: SilexgisCopyOrigin.server,
-        versionId: document?.versionId,
-        rendition: link.rendition.size,
-      ),
-    );
-    await _rasters.recordPicture(
-      _profileUuid,
-      map.uuid,
-      sha256: arrived.sha256,
-      version: document?.versionId,
-      fetchedUnder: frame,
-    );
     return true;
   }
 

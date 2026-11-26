@@ -679,7 +679,11 @@ void main() {
     late _Files files;
     late ScriptedClient api;
 
-    SilexgisRasterPictureFetcher fetcher(List<ScriptedResponse> script) {
+    SilexgisRasterPictureFetcher fetcher(
+      List<ScriptedResponse> script, {
+      SilexgisRasterStateRepository? state,
+      int maxResumes = 5,
+    }) {
       files = _Files();
       api = ScriptedClient(script);
       return SilexgisRasterPictureFetcher(
@@ -692,11 +696,15 @@ void main() {
             client: api,
           ),
         ),
-        fetcher: SilexgisFileFetcher(baseUri: baseUri, client: files),
+        fetcher: SilexgisFileFetcher(
+          baseUri: baseUri,
+          client: files,
+          maxResumes: maxResumes,
+        ),
         localState: localState,
         catalogue: catalogue,
         copies: copies,
-        rasters: rasters,
+        rasters: state ?? rasters,
         baseDir: () async => base,
         profileUuid: profile,
       );
@@ -830,6 +838,34 @@ void main() {
         );
       },
     );
+
+    test('a picture whose record is cut short leaves the map as it was, '
+        'to be fetched again', () async {
+      final map = Uuid.v7();
+      final document = Uuid.v7();
+      await catalogued(document, mimeType: 'image/webp');
+      await applier.applyPage(
+        page(<Map<String, Object?>>[mapJson(map, document: document)]),
+      );
+      final before = (await mapRow(map))!;
+      final cutShort = fetcher(<ScriptedResponse>[
+        address(document),
+      ], state: _CutShort(db));
+      files.serve('/api/v1/files/f-$document/content', picture, 'image/webp');
+
+      await expectLater(cutShort.fetchPending(), throwsA(isA<_Interrupted>()));
+
+      final row = (await mapRow(map))!;
+      expect(row.fileName, before.fileName);
+      expect(row.fileHash, isNull);
+      expect(await copies.read(document), isNull);
+      expect((await rasters.readAll(profile))[map]!.pictureSha256, isNull);
+
+      final again = fetcher(<ScriptedResponse>[address(document)]);
+      files.serve('/api/v1/files/f-$document/content', picture, 'image/webp');
+      expect((await again.fetchPending()).fetched, 1);
+      expect((await mapRow(map))!.fileHash, sha256.convert(picture).toString());
+    });
 
     test('a server error on one picture is that picture\'s alone', () async {
       final map = Uuid.v7();
@@ -1155,4 +1191,23 @@ class _Files extends http.BaseClient {
       request: request,
     );
   }
+}
+
+/// Stands for the app dying after the picture's file and map were written and
+/// before what it stands for was recorded.
+class _CutShort extends SilexgisRasterStateRepository {
+  _CutShort(super.db);
+
+  @override
+  Future<void> recordPicture(
+    String profileUuid,
+    Uuid mapUuid, {
+    required String sha256,
+    String? version,
+    SilexgisPictureFrame? fetchedUnder,
+  }) => Future<void>.error(const _Interrupted());
+}
+
+class _Interrupted implements Exception {
+  const _Interrupted();
 }
