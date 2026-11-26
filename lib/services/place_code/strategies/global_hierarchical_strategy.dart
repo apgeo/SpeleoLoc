@@ -54,6 +54,38 @@ class GlobalHierarchicalStrategy extends PlaceCodeStrategy {
   static const String kMainEntranceSuffix = 'main_entrance_suffix';
   static const String kSegmentSeparator = 'segment_separator';
 
+  /// Where the settings page of builds before this key was aligned stored the
+  /// area width. Phones in the field and archives they exported still carry
+  /// it, and older builds keep writing it, so it is read whenever
+  /// [kAreaIdentifierWidth] is absent rather than migrated once.
+  static const String kLegacyAreaIdentifierWidth =
+      'general_area_identifier_width';
+
+  /// What each key falls back to when the saved config lacks it. The settings
+  /// page shows these, so what it shows is what codes are generated with.
+  static const Map<String, dynamic> defaults = {
+    kCountryCode: '',
+    kCountryCodeWidth: 3,
+    kOrganizationCode: '',
+    kOrganizationCodeWidth: 3,
+    kAreaIdentifierWidth: 3,
+    kCaveLocalIndexWidth: 3,
+    kCavePlaceLocalIndexWidth: 4,
+    kAllowNonDigit: false,
+    kMainEntranceSuffix: '0001',
+    kSegmentSeparator: '',
+  };
+
+  /// The value [key] takes when codes are generated from [config].
+  static Object? effectiveValue(Map<String, dynamic> config, String key) {
+    final stored =
+        config[key] ??
+        (key == kAreaIdentifierWidth
+            ? config[kLegacyAreaIdentifierWidth]
+            : null);
+    return stored ?? defaults[key];
+  }
+
   final AppDatabase _db;
   final Map<String, dynamic> _config;
   final CaveLocalIndexWriter _caveIndexWriter;
@@ -75,36 +107,25 @@ class GlobalHierarchicalStrategy extends PlaceCodeStrategy {
       'place_code_strategy_global_hierarchical_long';
 
   @override
-  Map<String, dynamic> get defaultConfig => const {
-    kCountryCode: '',
-    kCountryCodeWidth: 3,
-    kOrganizationCode: '',
-    kOrganizationCodeWidth: 3,
-    kAreaIdentifierWidth: 3,
-    kCaveLocalIndexWidth: 3,
-    kCavePlaceLocalIndexWidth: 4,
-    kAllowNonDigit: false,
-    kMainEntranceSuffix: '0001',
-    kSegmentSeparator: '',
-  };
+  Map<String, dynamic> get defaultConfig => defaults;
 
-  String get _country => (_config[kCountryCode] as String?) ?? '';
-  String get _org => (_config[kOrganizationCode] as String?) ?? '';
-  int get _areaIdentifierWidth =>
-      (_config[kAreaIdentifierWidth] as num?)?.toInt() ?? 3;
-  int get _caveLocalIndexWidth =>
-      (_config[kCaveLocalIndexWidth] as num?)?.toInt() ?? 3;
-  int get _cavePlaceLocalIndexWidth =>
-      (_config[kCavePlaceLocalIndexWidth] as num?)?.toInt() ?? 4;
-  bool get _allowNonDigit => (_config[kAllowNonDigit] as bool?) ?? false;
-  String get _mainEntranceSuffix =>
-      (_config[kMainEntranceSuffix] as String?) ?? '0001';
+  Object? _value(String key) => effectiveValue(_config, key);
+
+  int _int(String key) => (_value(key) as num).toInt();
+
+  String get _country => _value(kCountryCode) as String;
+  String get _org => _value(kOrganizationCode) as String;
+  int get _areaIdentifierWidth => _int(kAreaIdentifierWidth);
+  int get _caveLocalIndexWidth => _int(kCaveLocalIndexWidth);
+  int get _cavePlaceLocalIndexWidth => _int(kCavePlaceLocalIndexWidth);
+  bool get _allowNonDigit => _value(kAllowNonDigit) as bool;
+  String get _mainEntranceSuffix => _value(kMainEntranceSuffix) as String;
 
   /// A separator the scanner would cut a code at is treated as none: the
   /// value can arrive through sync without passing the settings field that
   /// rejects it, and one such character would break every code allocated.
   String get _sep {
-    final sep = (_config[kSegmentSeparator] as String?) ?? '';
+    final sep = _value(kSegmentSeparator) as String;
     return QrLabelPayload.isSeparatorScannable(sep) ? sep : '';
   }
 
@@ -398,8 +419,8 @@ class GlobalHierarchicalStrategy extends PlaceCodeStrategy {
   }
 
   _ParsedPci? _tryParse(String pci) {
-    final countryW = (_config[kCountryCodeWidth] as num?)?.toInt() ?? 3;
-    final orgW = (_config[kOrganizationCodeWidth] as num?)?.toInt() ?? 3;
+    final countryW = _int(kCountryCodeWidth);
+    final orgW = _int(kOrganizationCodeWidth);
     final caveW = _caveLocalIndexWidth;
     final placeW = _cavePlaceLocalIndexWidth;
     final sep = _sep;
