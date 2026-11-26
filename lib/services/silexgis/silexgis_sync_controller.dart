@@ -403,6 +403,14 @@ class SilexgisSyncController extends ChangeNotifier {
         return;
       }
 
+      // A screen may say a refusal in the caver's language from its code
+      // alone; the server's own sentence is kept here.
+      for (final refusal in report.refusals) {
+        _log.info(
+          'refused ${refusal.entityTable} ${refusal.entityUuid} '
+          '(${refusal.result.code}): ${refusal.result.detail}',
+        );
+      }
       _emit(
         _progress.copyWith(
           rowsSent: report.written,
@@ -841,6 +849,9 @@ class SilexgisSyncController extends ChangeNotifier {
   };
 
   void _fail(String message, {required SilexgisAction action, String? code}) {
+    // The screen may show its own sentence for the code; this one, often the
+    // server's, stays here.
+    _log.info('the run stopped (${code ?? 'no code'}): $message');
     _emit(
       _progress.copyWith(
         phase: SilexgisSyncPhase.failed,

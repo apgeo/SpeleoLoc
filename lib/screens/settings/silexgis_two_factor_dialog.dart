@@ -3,6 +3,7 @@ import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_tokens.dart';
 import 'package:speleoloc/services/silexgis/silexgis_exception.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/silexgis_server_text.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// Asks for a two-factor code.
@@ -48,7 +49,7 @@ class _SilexgisTwoFactorDialogState extends State<SilexgisTwoFactorDialog> {
         SnackBarService.showSuccess(LocServ.inst.t('silexgis_code_sent'));
       }
     } on SilexgisException catch (e) {
-      if (mounted) SnackBarService.showError(e.message);
+      if (mounted) SnackBarService.showError(silexgisFailureText(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

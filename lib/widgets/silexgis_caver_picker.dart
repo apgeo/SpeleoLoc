@@ -5,6 +5,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/silexgis/silexgis_exception.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/silexgis_server_text.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// "Caver on *installation*": which caver of the club's server a phone user
@@ -67,9 +68,9 @@ class SilexgisCaverPicker extends ConsumerWidget {
                 .read(silexgisPeopleServiceProvider)
                 .choose(userUuid, caverId);
           } on SilexgisException catch (e) {
-            // The server's own sentence, not a diagnosis this application
+            // What the server said, never a diagnosis this application
             // invented.
-            SnackBarService.showError(e);
+            SnackBarService.showError(silexgisFailureText(e));
           } on Exception catch (e, st) {
             AppLogger.of(
               'SilexgisCaverPicker',

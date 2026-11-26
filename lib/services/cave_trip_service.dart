@@ -8,6 +8,7 @@ import 'package:speleoloc/services/trip_log_method.dart';
 import 'package:speleoloc/services/trip_log_renderer.dart';
 import 'package:speleoloc/services/trip_log_update.dart';
 import 'package:speleoloc/services/trip_record_outcome.dart';
+import 'package:speleoloc/services/trip_rule_exception.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
@@ -100,7 +101,8 @@ class CaveTripService {
   /// it.
   Future<Uuid> startTrip(Uuid caveUuid, String title) async {
     if (activeTripIdNotifier.value != null) {
-      throw const ValidationException(
+      throw const TripRuleException(
+        TripRule.startWhileOtherRecording,
         'Another trip is recording; stop it before starting a new one',
       );
     }
@@ -130,7 +132,8 @@ class CaveTripService {
   Future<void> restartTrip(Uuid tripUuid) async {
     final running = activeTripIdNotifier.value;
     if (running != null && running != tripUuid) {
-      throw const ValidationException(
+      throw const TripRuleException(
+        TripRule.restartWhileOtherRecording,
         'Another trip is recording; stop it before restarting this one',
       );
     }
@@ -372,12 +375,18 @@ class CaveTripService {
     final old = await _tripRow(tripUuid);
     if (old == null) return;
     if (endedAt != null && old.tripEndedAt == null) {
-      throw const ValidationException('Cannot set an end time on a live trip');
+      throw const TripRuleException(
+        TripRule.endOnLiveTrip,
+        'Cannot set an end time on a live trip',
+      );
     }
     final newStart = startedAt?.millisecondsSinceEpoch ?? old.tripStartedAt;
     final newEnd = endedAt?.millisecondsSinceEpoch ?? old.tripEndedAt;
     if (newEnd != null && newEnd < newStart) {
-      throw const ValidationException('A trip cannot end before it starts');
+      throw const TripRuleException(
+        TripRule.endBeforeStart,
+        'A trip cannot end before it starts',
+      );
     }
     await _db.updateCaveTripWindow(
       tripUuid,
