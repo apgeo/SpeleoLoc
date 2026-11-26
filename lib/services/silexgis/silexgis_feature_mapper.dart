@@ -183,7 +183,7 @@ class SilexgisFeatureMapper {
           : GeoJsonGeometry.point(latitude: latitude, longitude: longitude),
       // Its own field going up, and the point's third ordinate coming back:
       // there is no `altitude` member on a downloaded row.
-      altitude: place.altitude,
+      altitude: _sendableAltitude(place.altitude),
       properties: _properties(<String, Object?>{
         SpeleolocPropertyKeys.pci: place.placeCodeIdentifier,
         SpeleolocPropertyKeys.qcri: place.qrCodeResourceIdentifier,
@@ -305,6 +305,23 @@ class SilexgisFeatureMapper {
   }
 
   static const String _clearedDescription = ' ';
+
+  /// The altitude to send, or none when the server would refuse it.
+  ///
+  /// The server refuses a whole upload over one altitude outside its range,
+  /// and a phone resends the same batch every run, so one mistyped or sentinel
+  /// value (a GPX `ele` of -99999) would stop every row behind it for good.
+  /// Left out, the stored altitude is left alone there and the caver's value
+  /// stays on the phone, where it can be corrected.
+  static double? _sendableAltitude(double? altitude) =>
+      altitude == null ||
+          altitude < _minAltitudeMetres ||
+          altitude > _maxAltitudeMetres
+      ? null
+      : altitude;
+
+  static const double _minAltitudeMetres = -12000;
+  static const double _maxAltitudeMetres = 9000;
 
   /// A description that is only blanks is the cleared one, from this device or
   /// another, and is stored here as none.

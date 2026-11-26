@@ -143,6 +143,30 @@ void main() {
       expect(row.toJson()['altitude'], 1240);
     });
 
+    test('an altitude the server refuses stays on the phone', () {
+      // One such value refuses the whole upload, every run.
+      for (final altitude in <double>[-12000.5, 9000.5, -99999]) {
+        final row = mapper.cavePlaceRow(
+          CavePlaceUpload(place: aPlace(altitude: altitude)),
+          baseRevision: null,
+          parentId: caveUuid.toString(),
+        );
+        expect(
+          row.toJson().containsKey('altitude'),
+          isFalse,
+          reason: '$altitude',
+        );
+      }
+      for (final altitude in <double>[-12000, 9000, -430]) {
+        final row = mapper.cavePlaceRow(
+          CavePlaceUpload(place: aPlace(altitude: altitude)),
+          baseRevision: null,
+          parentId: caveUuid.toString(),
+        );
+        expect(row.toJson()['altitude'], altitude);
+      }
+    });
+
     test('a place with no fix is a legitimate row, not an error', () {
       final row = mapper.cavePlaceRow(
         CavePlaceUpload(place: aPlace(latitude: null, longitude: null)),
