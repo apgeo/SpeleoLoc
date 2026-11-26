@@ -263,6 +263,31 @@ iar o autentificare arată **Autentificarea a reușit, dar spațiul securizat
 al dispozitivului nu a păstrat-o. Autentifică-te din nou; dacă se repetă,
 repornește dispozitivul.** Nu se pierde nimic altceva.
 
+### Autentificarea cu alt cont
+
+Dacă tastați alt e-mail decât contul afișat pe cardul serverului, aplicația
+întreabă întâi:
+
+> **Te autentifici cu alt cont?**
+> Dispozitivul este autentificat pe server cu contul *cont*. Dacă te
+> autentifici cu alt cont, se șterg selecția aleasă și tot ce ține minte
+> dispozitivul despre discuția acelui cont cu serverul, iar tu vei alege din
+> nou o selecție. Peșterile rămân pe acest dispozitiv. Dacă *cont* mai are
+> modificări de trimis, sincronizează înainte să schimbi contul.
+
+**Schimbă contul** merge mai departe la autentificare; **Anulează** se
+oprește înainte să se trimită ceva. Abia după ce noua autentificare reușește,
+dispozitivul renunță la selecția contului anterior și la ce șterge
+[Uită](#uită), mai puțin serverul însuși: numele, adresa, ce oferă instalarea
+și comutatoarele dumneavoastră rămân. Selecția, lista de persoane și
+modificările care așteaptă verificarea erau ale contului anterior, iar noul
+cont s-ar putea să nu aibă voie să le vadă. Prima sincronizare de după se
+poartă ca prima după ce ați uitat serverul și l-ați adăugat din nou, așa că
+citiți nota de la finalul secțiunii [Uită](#uită).
+
+Autentificarea din nou cu același cont — chiar și cu e-mailul scris cu alte
+litere mari sau mici — nu întreabă nimic și păstrează totul.
+
 ## Peșterile purtate de dispozitiv
 
 Un telefon nu poartă întregul registru. Ce poartă este o **selecție** — o

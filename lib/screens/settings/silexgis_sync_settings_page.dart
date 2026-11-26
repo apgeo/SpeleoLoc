@@ -198,12 +198,31 @@ class _SilexgisSyncSettingsPageState
     if (mounted) await _reload();
   }
 
-  Future<bool> _confirmServerChange() async {
+  Future<bool> _confirmServerChange() => _confirm(
+    title: LocServ.inst.t('silexgis_server_change_title'),
+    body: LocServ.inst.t('silexgis_server_change_body'),
+    confirm: LocServ.inst.t('silexgis_server_change_confirm'),
+  );
+
+  Future<bool> _confirmAccountChange(String earlierAccount) {
+    final names = <String, String>{'account': earlierAccount};
+    return _confirm(
+      title: LocServ.inst.t('silexgis_account_change_title'),
+      body: LocServ.inst.t('silexgis_account_change_body', names),
+      confirm: LocServ.inst.t('silexgis_account_change_confirm'),
+    );
+  }
+
+  Future<bool> _confirm({
+    required String title,
+    required String body,
+    required String confirm,
+  }) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(LocServ.inst.t('silexgis_server_change_title')),
-        content: Text(LocServ.inst.t('silexgis_server_change_body')),
+        title: Text(title),
+        content: Text(body),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -211,7 +230,7 @@ class _SilexgisSyncSettingsPageState
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(LocServ.inst.t('silexgis_server_change_confirm')),
+            child: Text(confirm),
           ),
         ],
       ),
@@ -227,7 +246,15 @@ class _SilexgisSyncSettingsPageState
       context: context,
       builder: (_) => _SignInDialog(email: profile.accountEmail),
     );
-    if (credentials == null) return;
+    if (credentials == null || !mounted) return;
+    // The repository forgets the earlier account's state on its own once the
+    // sign-in succeeds; asking here leaves the caver a chance to send that
+    // account's changes first.
+    if (profile.isAnotherAccount(credentials.email) &&
+        !await _confirmAccountChange(profile.accountEmail)) {
+      return;
+    }
+    if (!mounted) return;
 
     // The profile's shared sign-in, so a fetch or a run already holding it
     // goes on with the new credential rather than writing its old one back.

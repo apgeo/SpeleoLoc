@@ -628,6 +628,57 @@ void main() {
       expect(server.isExhausted, isTrue);
       expect(await tokens.read('p-1'), 'refresh-old');
     });
+
+    Future<SilexgisProfile> stored() async =>
+        (await container.read(silexgisProfileRepositoryProvider).find('p-1'))!;
+
+    testWidgets('another account asks first, then drops the earlier '
+        'account\'s selection', (tester) async {
+      final server = ScriptedClient(granted());
+      await pump(tester, profile: signedIn, server: server);
+
+      await signInAs(tester, email: 'other@example.org');
+      expect(find.text('silexgis_account_change_title'), findsOneWidget);
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'silexgis_account_change_confirm'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(server.isExhausted, isTrue);
+      final profile = await stored();
+      expect(profile.accountEmail, 'other@example.org');
+      expect(profile.syncSetId, isNull);
+      expect(find.text('silexgis_selection_none'), findsOneWidget);
+    });
+
+    testWidgets('cancelling the question about another account sends '
+        'nothing and changes nothing', (tester) async {
+      await tokens.write('p-1', 'refresh-old');
+      final server = ScriptedClient(<ScriptedResponse>[]);
+      await pump(tester, profile: signedIn, server: server);
+
+      await signInAs(tester, email: 'other@example.org');
+      await tester.tap(find.widgetWithText(TextButton, 'cancel'));
+      await tester.pumpAndSettle();
+
+      expect(server.sent, isEmpty);
+      expect(await tokens.read('p-1'), 'refresh-old');
+      final profile = await stored();
+      expect(profile.accountEmail, 'caver@example.org');
+      expect(profile.syncSetId, 'set-1');
+    });
+
+    testWidgets('the same account again does not ask, and keeps the '
+        'selection', (tester) async {
+      final server = ScriptedClient(granted());
+      await pump(tester, profile: signedIn, server: server);
+
+      await signInAs(tester, email: 'Caver@Example.org');
+
+      expect(find.text('silexgis_account_change_title'), findsNothing);
+      expect(server.isExhausted, isTrue);
+      expect((await stored()).syncSetId, 'set-1');
+    });
   });
 
   testWidgets('a stored plain http address says it has to be corrected', (

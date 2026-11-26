@@ -376,6 +376,93 @@ void main() {
       expect((await guarded.find('p-1'))!.baseUrl, 'https://speo.example.org');
     });
   });
+
+  group('another account signing in on the same server', () {
+    final rowId = Uuid.v7();
+
+    /// Signed in and synced as caver@example.org. The token is already the
+    /// newly signed-in account's by the time the profile is saved.
+    Future<SilexgisProfile> syncedProfile() async {
+      final synced = profile.copyWith(
+        syncSetId: 'set-1',
+        uploadsNewRoots: true,
+        servedFeatures: <String>['trips'],
+      );
+      await repo.save(synced);
+      await tokens.write('p-1', 'refresh-new-sign-in');
+      await localState.writeSetState(
+        'p-1',
+        'set-1',
+        cursor: 'MXwxNjM4',
+        setRevision: 4,
+      );
+      await localState.writeRevision(
+        'p-1',
+        rowId,
+        entityTable: 'caves',
+        revision: 'r1',
+      );
+      return synced;
+    }
+
+    test('forgets what the earlier account was told, and its selection, but '
+        'keeps the new sign-in', () async {
+      final synced = await syncedProfile();
+      await db.into(db.caves).insert(Cave(uuid: rowId, title: 'Test Cave'));
+
+      await repo.save(synced.copyWith(accountEmail: 'other@example.org'));
+
+      expect((await localState.readSetState('p-1', 'set-1')).cursor, isNull);
+      expect(await localState.readRevision('p-1', rowId), isNull);
+      final stored = (await repo.find('p-1'))!;
+      expect(stored.accountEmail, 'other@example.org');
+      expect(stored.syncSetId, isNull);
+      // The server and what it offers have not changed, nor the caver's
+      // choices about it.
+      expect(stored.servedFeatures, <String>['trips']);
+      expect(stored.uploadsNewRoots, isTrue);
+      expect(await tokens.read('p-1'), 'refresh-new-sign-in');
+      // The caver's own rows are never server bookkeeping.
+      final caves = await db.select(db.caves).get();
+      expect(caves.map((c) => c.title), <String>['Test Cave']);
+    });
+
+    test(
+      'the same account again, in other letter case, keeps everything',
+      () async {
+        final synced = await syncedProfile();
+
+        await repo.save(synced.copyWith(accountEmail: ' Caver@Example.ORG'));
+
+        expect(
+          (await localState.readSetState('p-1', 'set-1')).cursor,
+          'MXwxNjM4',
+        );
+        expect(await localState.readRevision('p-1', rowId), 'r1');
+        expect((await repo.find('p-1'))!.syncSetId, 'set-1');
+      },
+    );
+
+    test('a first sign-in is no change of account', () async {
+      await repo.save(profile.copyWith(accountEmail: '', syncSetId: 'set-1'));
+      await localState.writeSetState(
+        'p-1',
+        'set-1',
+        cursor: 'MXwxNjM4',
+        setRevision: 4,
+      );
+
+      await repo.save(
+        (await repo.find('p-1'))!.copyWith(accountEmail: 'caver@example.org'),
+      );
+
+      expect(
+        (await localState.readSetState('p-1', 'set-1')).cursor,
+        'MXwxNjM4',
+      );
+      expect((await repo.find('p-1'))!.syncSetId, 'set-1');
+    });
+  });
 }
 
 /// A keystore whose delete fails the way the platform one does: quietly.

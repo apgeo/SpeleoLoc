@@ -236,6 +236,29 @@ again.**, and a sign-in shows **The sign-in worked, but this device's secure
 storage would not keep it. Sign in again; if this keeps happening, restart
 the device.** Nothing else is lost.
 
+### Signing in as another account
+
+Typing another email than the account shown on the server card asks first:
+
+> **Sign in as another account?**
+> This device is signed in to the server as *account*. Signing in as another
+> account removes the chosen selection and everything this device remembers
+> about that account's conversation with the server, and you will choose a
+> selection again. Your caves stay on this device. If *account* still has
+> changes to send, sync before you switch.
+
+**Switch account** goes on to the sign-in; **Cancel** stops before anything
+is sent. Only once the new sign-in succeeds does the device let go of the
+earlier account's selection and of what [Forget](#forget) removes, except
+the server itself: the name, the address, what the installation offers and
+your switches stay. The selection, the people list and the changes waiting
+for review were the earlier account's, and the new one may not be allowed
+to see them. The first sync afterwards behaves like the first after a
+forget and re-add, so read the note at the end of [Forget](#forget).
+
+Signing in again as the same account — even with the email in other
+letter case — asks nothing and keeps everything.
+
 ## Caves this device carries
 
 A phone does not carry the whole registry. What it carries is a
