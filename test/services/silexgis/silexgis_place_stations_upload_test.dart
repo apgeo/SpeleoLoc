@@ -398,4 +398,45 @@ void main() {
     expect(report.refusals.single.result.code, SilexgisCodes.surveyNotFound);
     expect((await localState.readRevisions(profile))[id], isNull);
   });
+
+  test('an edit whose answer was lost is asked for again under the same '
+      'identifier, and is no conflict with itself', () async {
+    final server = FakeSilexgisServer(clock: clock)
+      ..issueAccessToken(token: 'access-1');
+    final id = await mapping(serverModelDoc, station: '1.13');
+    await localState.writeRevision(
+      profile,
+      id,
+      entityTable: SilexgisSurveyTables.placeStations,
+      revision: 'r-1',
+      localUpdatedAt: 1,
+    );
+    server.putItem(SyncUploadSection.placeStations, <String, Object?>{
+      'id': id.toString(),
+      'placeId': placeId.toString(),
+      'station': '1.12',
+    }, revision: 'r-1');
+    server.loseNextAnswer(uploadPath);
+
+    await expectLater(run(server.client()), throwsA(anything));
+    final report = await run(server.client());
+
+    final uploads = server.requests.where((r) => r.path == uploadPath).toList();
+    expect(uploads, hasLength(2));
+    expect(uploads[1].jsonBody['batchId'], uploads[0].jsonBody['batchId']);
+    expect(report.replayed, 1);
+    expect(report.refusals, isEmpty);
+    expect(await heldRows.readAll(profile), isEmpty);
+    expect(
+      server.items(SyncUploadSection.placeStations)[id.toString()]?['station'],
+      '1.13',
+    );
+    expect(
+      (await localState.readRevisions(profile))[id]?.revision,
+      isNot('r-1'),
+    );
+
+    await run(server.client());
+    expect(server.requests.where((r) => r.path == uploadPath), hasLength(2));
+  });
 }

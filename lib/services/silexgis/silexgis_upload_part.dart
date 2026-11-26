@@ -63,4 +63,14 @@ abstract interface class SilexgisUploadPart {
     List<SyncRowResult> answers, {
     required bool resent,
   });
+
+  /// What [apply] will need, in a later run, to store the answers to [sent]
+  /// should this run never hear them: plain JSON, kept beside the items
+  /// themselves until the answer is stored.
+  Object? keep(List<SyncUploadItem> sent);
+
+  /// Readies this part to [apply] the answers to [items], which an earlier run
+  /// sent with [kept] beside them, and returns them as [apply] takes them.
+  /// Throws a [FormatException] for a record this build cannot read.
+  List<SyncUploadItem> restore(List<Map<String, Object?>> items, Object? kept);
 }

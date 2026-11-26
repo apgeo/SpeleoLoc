@@ -425,6 +425,43 @@ void main() {
       );
     });
 
+    test('whose answer was lost goes again as it went, link and all, under '
+        'the same identifier', () async {
+      final (id, bytes) = await photo('IMG_0005.jpg', description: 'Shaft');
+      final client = ScriptedClient(<ScriptedResponse>[
+        config(),
+        ...staging(bytes),
+        // Lost on the way back: what answers is not this API.
+        ScriptedResponse(path: uploadPath, status: 502, body: '<html>'),
+        answer(
+          documents: <Map<String, Object?>>[verdict(id.toString(), 'created')],
+          links: <Map<String, Object?>>[verdict('link-9', 'created')],
+        ),
+      ]);
+
+      await expectLater(run(client), throwsA(anything));
+      final (report, _) = await run(client);
+
+      expect(report.refusals, isEmpty);
+      expect(client.isExhausted, isTrue);
+      final uploads = client.sent.where((r) => r.url.path == uploadPath);
+      expect(uploads, hasLength(2));
+      expect(uploads.last.jsonBody, uploads.first.jsonBody);
+      expect(
+        (await localState.readRevisions(profile))[id]!.revision,
+        '2026-10-28T08:00:00Z',
+      );
+      expect(
+        (await staged.read(profile, id))!.state,
+        SilexgisStagedState.adopted,
+      );
+      expect(
+        (await serverLinks.readAll(profile))[(id, caveId)]!.linkId,
+        'link-9',
+      );
+      expect(await localState.readUploadAttempts(profile, setId), isEmpty);
+    });
+
     test('a survey model goes up filed as survey data', () async {
       final (id, bytes) = await photo('cave.lox', fileType: 'survey_model');
       final client = ScriptedClient(<ScriptedResponse>[

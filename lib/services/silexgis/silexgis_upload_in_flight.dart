@@ -1,29 +1,32 @@
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_batch.dart';
+import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
 import 'package:speleoloc/services/silexgis/silexgis_upload_builder.dart';
 
-/// The feature rows of one upload attempt, kept from just before they are sent
-/// until their answer is stored.
+/// One upload attempt, kept from just before it is sent until every answer
+/// in it is stored.
 ///
 /// An answer lost on the way back is the ordinary case on a mobile
 /// connection. The installation keeps the decisions of every batch it applied
-/// under its identifier, so the same rows sent again under the same one are
+/// under its identifier, so the same items sent again under the same one are
 /// answered as the first time and nothing is written twice. Under a new
 /// identifier every edit among them would meet the revision it had itself
 /// written, and come back to the caver as a conflict with their own work.
 ///
-/// Only the feature rows are kept, because only their answers can be stored
-/// from what is kept here. A batch that also carried other sections is sent
-/// again with its rows alone: the identifier is looked up before anything in
-/// the batch is, so a server that applied the batch answers with its stored
-/// decisions whatever is sent, and one that never received it applies the
-/// rows as a batch of their own. The other sections go again in the run's own
-/// batches, as they would have without this.
+/// The sections beside the feature rows are kept as they went, each with what
+/// its part needs to store their answers. A section whose part does not run
+/// the next time — the installation stopped serving it, or the caver stopped
+/// sending files — is left out of the attempt sent again: the identifier is
+/// looked up before anything in the batch is, so a server that applied the
+/// batch answers with its stored decisions whatever is sent, and one that
+/// never received it applies what is sent as a batch of its own. What was left
+/// out goes again in a later run's own batches.
 class SilexgisUploadInFlight {
   const SilexgisUploadInFlight({
     required this.batchId,
     required this.rows,
     this.clientFeatures = const <String>[],
+    this.sections = const <SyncUploadSection, SilexgisKeptSection>{},
   });
 
   final String batchId;
@@ -36,11 +39,20 @@ class SilexgisUploadInFlight {
   /// answers the rows by what this device said it understands.
   final List<String> clientFeatures;
 
-  /// The batch to send again: the same identifier and the same rows.
-  SyncUploadBatch get batch => SyncUploadBatch(
+  /// The other sections, each as it went. A section this build does not know
+  /// is left out on reading.
+  final Map<SyncUploadSection, SilexgisKeptSection> sections;
+
+  /// The batch to send again: the same identifier, the same rows, and
+  /// [restored] — the sections whose parts run this time, as they read them
+  /// back.
+  SyncUploadBatch batch(
+    Map<SyncUploadSection, List<SyncUploadItem>> restored,
+  ) => SyncUploadBatch(
     batchId: batchId,
     clientFeatures: clientFeatures,
     rows: <SyncUploadRow>[for (final row in rows) row.row],
+    sections: restored,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -55,13 +67,20 @@ class SilexgisUploadInFlight {
           'row': row.row.toJson(),
         },
     ],
+    if (sections.isNotEmpty)
+      'sections': <String, Object?>{
+        for (final entry in sections.entries)
+          entry.key.wireName: entry.value.toJson(),
+      },
   };
 
   /// Throws a [FormatException] for a record this build cannot read.
   static SilexgisUploadInFlight fromJson(Map<String, Object?> json) {
     final rows = json['rows'];
     final features = json['clientFeatures'];
+    final sections = json['sections'];
     if (json['batchId'] is! String ||
+        (sections != null && sections is! Map) ||
         (features != null &&
             (features is! List || features.any((f) => f is! String))) ||
         rows is! List ||
@@ -94,6 +113,42 @@ class SilexgisUploadInFlight {
             localUpdatedAt: (entry['localUpdatedAt'] as num?)?.toInt(),
           ),
       ],
+      sections: <SyncUploadSection, SilexgisKeptSection>{
+        for (final MapEntry(:key, :value)
+            in (sections as Map? ?? const <Object?, Object?>{}).entries)
+          ?SyncUploadSection.tryParse(key as String?):
+              SilexgisKeptSection.fromJson(value),
+      },
+    );
+  }
+}
+
+/// One section of a kept attempt: its items as they went, and what its part
+/// keeps beside them.
+class SilexgisKeptSection {
+  const SilexgisKeptSection({required this.items, this.kept});
+
+  final List<Map<String, Object?>> items;
+  final Object? kept;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'items': items,
+    'kept': kept,
+  };
+
+  /// Throws a [FormatException] for a record this build cannot read.
+  static SilexgisKeptSection fromJson(Object? json) {
+    if (json is! Map ||
+        json['items'] is! List ||
+        (json['items'] as List).any((i) => i is! Map)) {
+      throw const FormatException('not a stored upload section');
+    }
+    return SilexgisKeptSection(
+      items: <Map<String, Object?>>[
+        for (final item in json['items'] as List)
+          Map<String, Object?>.from(item as Map),
+      ],
+      kept: json['kept'],
     );
   }
 }

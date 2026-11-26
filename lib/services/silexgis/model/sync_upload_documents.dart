@@ -105,6 +105,41 @@ class SyncUploadDocument implements SyncUploadItem {
     'clientUpdatedAt': ?clientUpdatedAt,
     'baseVersionId': ?baseVersionId,
   };
+
+  /// A document as [toJson] wrote it, read back to send again exactly. Throws
+  /// a [FormatException] for anything else.
+  static SyncUploadDocument fromJson(Map<String, Object?> json) {
+    String? text(String key) => switch (json[key]) {
+      null => null,
+      final String v => v,
+      _ => throw const FormatException('not an uploaded document'),
+    };
+    final id = json['id'];
+    final size = json['sizeBytes'];
+    if (id is! String || (size != null && size is! int)) {
+      throw const FormatException('not an uploaded document');
+    }
+    if (json['deleted'] == true) {
+      return SyncUploadDocument.delete(
+        id: id,
+        baseRevision: text('baseRevision'),
+      );
+    }
+    return SyncUploadDocument(
+      id: id,
+      baseRevision: text('baseRevision'),
+      title: text('title'),
+      description: text('description'),
+      fileName: text('fileName'),
+      sha256: text('sha256'),
+      sizeBytes: size as int?,
+      stagedUploadId: text('stagedUploadId'),
+      capturedAt: text('capturedAt'),
+      createdByDeviceUserId: text('createdByDeviceUserId'),
+      clientUpdatedAt: text('clientUpdatedAt'),
+      baseVersionId: text('baseVersionId'),
+    );
+  }
 }
 
 /// One link going up in the `documentLinks` section.

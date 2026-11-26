@@ -77,6 +77,30 @@ void main() {
     expect(sent, hasLength(2));
   });
 
+  test('a section whose answers were not all stored is asked for again '
+      'under the same identifier, with what its part kept', () async {
+    await expectLater(
+      run(<SilexgisUploadPart>[_Part(failOnce: true)]),
+      throwsA(isA<_Stopped>()),
+    );
+
+    final part = _Part(sends: false);
+    final report = await run(<SilexgisUploadPart>[part]);
+
+    final uploads = server.requests
+        .where((r) => r.path.endsWith('/upload'))
+        .toList();
+    expect(uploads, hasLength(2));
+    expect(uploads[1].jsonBody, uploads[0].jsonBody);
+    expect(report.replayed, 1);
+    expect(part.restored, <Object?>[
+      <String, Object?>{'sent': 1},
+    ]);
+    // Sent a second time, so nothing of it goes a third.
+    expect(part.applied, <bool>[true]);
+    expect(await localState.readUploadAttempts(profile, setId), isEmpty);
+  });
+
   test('a part is told the rows this run writes, not the ones it '
       'removes', () async {
     final t0 = clock.nowMs();
@@ -118,10 +142,15 @@ void main() {
 
 /// A section that sends one item, and asks for it once more when told to.
 class _Part implements SilexgisUploadPart {
-  _Part({this.resendOnce = false});
+  _Part({this.resendOnce = false, this.sends = true, this.failOnce = false});
 
   final bool resendOnce;
+  final bool sends;
+
+  /// Storing the first answer stops part way, as an app closed then does.
+  bool failOnce;
   final List<bool> applied = <bool>[];
+  final List<Object?> restored = <Object?>[];
   Set<Uuid>? rowsSent;
 
   @override
@@ -130,7 +159,7 @@ class _Part implements SilexgisUploadPart {
   @override
   Future<List<SyncUploadItem>> build(SilexgisUploadContext context) async {
     rowsSent = Set<Uuid>.of(context.rowsSent);
-    return <SyncUploadItem>[const _Item('person-1')];
+    return <SyncUploadItem>[if (sends) const _Item('person-1')];
   }
 
   @override
@@ -139,11 +168,32 @@ class _Part implements SilexgisUploadPart {
     List<SyncRowResult> answers, {
     required bool resent,
   }) async {
+    if (failOnce) {
+      failOnce = false;
+      throw const _Stopped();
+    }
     applied.add(resent);
     return SilexgisPartAnswers(
       resend: resendOnce && !resent ? sent : const <SyncUploadItem>[],
     );
   }
+
+  @override
+  Object? keep(List<SyncUploadItem> sent) => <String, Object?>{
+    'sent': sent.length,
+  };
+
+  @override
+  List<SyncUploadItem> restore(List<Map<String, Object?>> items, Object? kept) {
+    restored.add(kept);
+    return <SyncUploadItem>[
+      for (final item in items) SyncUploadStoredItem(item),
+    ];
+  }
+}
+
+class _Stopped implements Exception {
+  const _Stopped();
 }
 
 class _Item implements SyncUploadItem {

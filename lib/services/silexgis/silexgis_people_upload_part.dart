@@ -153,4 +153,28 @@ class SilexgisPeopleUploadPart implements SilexgisUploadPart {
     }
     return SilexgisPartAnswers(refusals: refusals, resend: resend, held: held);
   }
+
+  /// The names digest each person went with, which is what is stored once
+  /// they are answered.
+  @override
+  Object? keep(List<SyncUploadItem> sent) => <String?>[
+    for (final item in sent)
+      item is SyncUploadPerson ? _hashes[item.deviceUserId] : null,
+  ];
+
+  @override
+  List<SyncUploadItem> restore(List<Map<String, Object?>> items, Object? kept) {
+    if (kept is! List ||
+        kept.length != items.length ||
+        kept.any((h) => h != null && h is! String)) {
+      throw const FormatException('not a kept people section');
+    }
+    final people = <SyncUploadItem>[];
+    for (var i = 0; i < items.length; i++) {
+      final person = SyncUploadPerson.fromJson(items[i]);
+      if (kept[i] case final String hash) _hashes[person.deviceUserId] = hash;
+      people.add(person);
+    }
+    return people;
+  }
 }

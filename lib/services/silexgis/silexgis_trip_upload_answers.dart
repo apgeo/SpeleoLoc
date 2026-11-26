@@ -3,6 +3,7 @@ import 'package:speleoloc/services/silexgis/model/silexgis_problem.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_result.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_kept_plan.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_upload_part.dart';
@@ -31,6 +32,34 @@ class SilexgisPlannedTripItem {
 
   String get entityTable =>
       isScan ? SilexgisTripTables.scans : SilexgisTripTables.recordings;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id.toString(),
+    'recordingId': recordingId.toString(),
+    'isScan': isScan,
+    'isDelete': isDelete,
+    'localUpdatedAt': localUpdatedAt,
+  };
+
+  /// Throws a [FormatException] for a record this build cannot read.
+  static SilexgisPlannedTripItem fromJson(Map<String, Object?> json) =>
+      SilexgisPlannedTripItem(
+        id: keptUuid(json['id']),
+        recordingId: keptUuid(json['recordingId']),
+        isScan: keptBool(json['isScan']),
+        isDelete: keptBool(json['isDelete']),
+        localUpdatedAt: keptInt(json['localUpdatedAt']),
+      );
+
+  /// How a trip part keeps its plan for a later run.
+  static const SilexgisKeptPlan<SilexgisPlannedTripItem> kept =
+      SilexgisKeptPlan<SilexgisPlannedTripItem>(
+        toJson: _toJson,
+        fromJson: fromJson,
+      );
+
+  static Map<String, Object?> _toJson(SilexgisPlannedTripItem item) =>
+      item.toJson();
 }
 
 /// The local tables the trip sections come from.

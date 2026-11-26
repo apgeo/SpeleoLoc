@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/silexgis/model/silexgis_capabilities.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
@@ -19,6 +20,7 @@ import 'package:speleoloc/services/silexgis/silexgis_upload_builder.dart';
 import 'package:speleoloc/services/silexgis/silexgis_upload_runner.dart';
 import 'package:speleoloc/utils/clock.dart';
 
+import '../../support/fake_silexgis_server.dart';
 import 'scripted_client.dart';
 import 'token_source.dart';
 
@@ -174,7 +176,7 @@ void main() {
     },
   );
 
-  Future<SilexgisUploadReport> run(ScriptedClient client) {
+  Future<SilexgisUploadReport> run(http.Client client) {
     final answers = SilexgisTripUploadAnswers(
       localState: localState,
       heldRows: heldRows,
@@ -470,5 +472,50 @@ void main() {
       final client = ScriptedClient(const <ScriptedResponse>[]);
       expect((await run(client)).isEmpty, isTrue);
     });
+  });
+
+  test('an edit whose answer was lost is asked for again under the same '
+      'identifier, scans and all, and is no conflict with itself', () async {
+    final server = FakeSilexgisServer(clock: clock)
+      ..issueAccessToken(token: 'access-1');
+    final trip = await recording();
+    final point = await scan(trip);
+    await run(server.client());
+    expect(server.items(SyncUploadSection.tripRecordings), hasLength(1));
+
+    clock.advance(const Duration(hours: 2));
+    final now = clock.nowMs();
+    await (db.update(
+      db.caveTrips,
+    )..where((t) => t.uuid.equalsValue(trip))).write(
+      CaveTripsCompanion(tripEndedAt: Value(now), updatedAt: Value(now)),
+    );
+    await (db.update(
+      db.caveTripPoints,
+    )..where((t) => t.uuid.equalsValue(point))).write(
+      CaveTripPointsCompanion(
+        notes: const Value('sump passed'),
+        updatedAt: Value(now),
+      ),
+    );
+    server
+      ..issueAccessToken(token: 'access-1')
+      ..loseNextAnswer(uploadPath);
+
+    await expectLater(run(server.client()), throwsA(anything));
+    final report = await run(server.client());
+
+    final uploads = server.requests.where((r) => r.path == uploadPath).toList();
+    expect(uploads, hasLength(3));
+    expect(uploads[2].jsonBody['batchId'], uploads[1].jsonBody['batchId']);
+    expect(report.replayed, 1);
+    expect(report.refusals, isEmpty);
+    expect(await heldRows.readAll(profile), isEmpty);
+    final revisions = await localState.readRevisions(profile);
+    expect(revisions[trip]!.agreesWith(now), isTrue);
+    expect(revisions[point]!.agreesWith(now), isTrue);
+
+    await run(server.client());
+    expect(server.requests.where((r) => r.path == uploadPath), hasLength(3));
   });
 }

@@ -275,6 +275,18 @@ class SilexgisRasterMapsUploadPart implements SilexgisUploadPart {
     );
   }
 
+  @override
+  Object? keep(List<SyncUploadItem> sent) =>
+      SilexgisPlannedRasterItem.kept.keep(sent, _planned);
+
+  /// Read back, a map goes again exactly as it went: its staged bytes are
+  /// not staged anew in that run.
+  @override
+  List<SyncUploadItem> restore(
+    List<Map<String, Object?>> items,
+    Object? kept,
+  ) => SilexgisPlannedRasterItem.kept.restore(items, kept, _planned);
+
   /// The map again, naming freshly staged bytes, or null when they could not
   /// be staged or the map brought none.
   Future<SyncUploadRasterMap?> _restage(SyncUploadRasterMap item) async {

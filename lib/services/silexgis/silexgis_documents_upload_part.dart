@@ -14,6 +14,7 @@ import 'package:speleoloc/services/silexgis/silexgis_file_sending_gate.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_stager.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_document_updater.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_kept_plan.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_staged_upload_repository.dart';
@@ -68,9 +69,11 @@ class SilexgisDocumentsUploadPart implements SilexgisUploadPart {
   final SilexgisDocumentRowComposer _composer;
   final _log = AppLogger.of('SilexgisDocumentsUploadPart');
 
-  /// What was planned and what was staged, per document sent this run.
-  final Map<String, SilexgisPlannedDocument> _planned =
-      <String, SilexgisPlannedDocument>{};
+  /// The document each row sent stands for, and the local row's stamp as
+  /// sent, by row identifier.
+  final Map<String, _SentDocument> _sent = <String, _SentDocument>{};
+
+  /// What was staged, per document sent this run.
   final Map<String, SilexgisStageRequest> _requests =
       <String, SilexgisStageRequest>{};
 
@@ -206,7 +209,7 @@ class SilexgisDocumentsUploadPart implements SilexgisUploadPart {
         _run.keptBack.add(document.id);
         continue;
       }
-      _planned[row.id] = document;
+      _sent[row.id] = _SentDocument(document.id, document.row?.updatedAt);
       // Named as its author, so the people part describes them in this run.
       if (row.createdByDeviceUserId != null) {
         if (document.row?.createdByUserUuid case final author?) {
@@ -239,12 +242,12 @@ class SilexgisDocumentsUploadPart implements SilexgisUploadPart {
 
     for (final answer in answers) {
       final item = byId[answer.id];
-      final document = _planned[answer.id];
+      final document = _sent[answer.id];
       if (item == null || document == null) {
         _log.warning('the answer names a document this batch did not send');
         continue;
       }
-      final stamp = document.row?.updatedAt;
+      final stamp = document.stamp;
       if (answer.status != SyncRowStatus.held) {
         answeredOtherwise.add(document.id);
       }
@@ -358,12 +361,54 @@ class SilexgisDocumentsUploadPart implements SilexgisUploadPart {
     return item.withStagedUpload(result.transferId!);
   }
 
-  SilexgisRefusal _refusal(
-    SilexgisPlannedDocument document,
-    SyncRowResult answer,
-  ) => SilexgisRefusal(
-    entityUuid: document.id,
-    entityTable: entityTable,
-    result: answer,
-  );
+  SilexgisRefusal _refusal(_SentDocument document, SyncRowResult answer) =>
+      SilexgisRefusal(
+        entityUuid: document.id,
+        entityTable: entityTable,
+        result: answer,
+      );
+
+  @override
+  Object? keep(List<SyncUploadItem> sent) => <Object?>[
+    for (final item in sent)
+      if (item is SyncUploadDocument && _sent[item.id] != null)
+        _sent[item.id]!.toJson()
+      else
+        null,
+  ];
+
+  /// Read back, a document goes again exactly as it went: its staged bytes
+  /// are not staged anew in that run.
+  @override
+  List<SyncUploadItem> restore(List<Map<String, Object?>> items, Object? kept) {
+    if (kept is! List || kept.length != items.length) {
+      throw const FormatException('not a kept documents section');
+    }
+    final documents = <SyncUploadItem>[];
+    for (var i = 0; i < items.length; i++) {
+      final document = SyncUploadDocument.fromJson(items[i]);
+      if (kept[i] case final Map<Object?, Object?> sent) {
+        _sent[document.id] = _SentDocument.fromJson(sent);
+      }
+      documents.add(document);
+    }
+    return documents;
+  }
+}
+
+class _SentDocument {
+  const _SentDocument(this.id, this.stamp);
+
+  final Uuid id;
+
+  /// The local row's stamp as sent; null for a removal.
+  final int? stamp;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id.toString(),
+    'stamp': stamp,
+  };
+
+  static _SentDocument fromJson(Map<Object?, Object?> json) =>
+      _SentDocument(keptUuid(json['id']), keptInt(json['stamp']));
 }
