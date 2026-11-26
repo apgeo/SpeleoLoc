@@ -232,6 +232,12 @@ void main() {
     }),
   );
 
+  /// The start of [bytes]' hash, as a fetched picture's name carries it.
+  String bytesTag(List<int> bytes) => sha256
+      .convert(bytes)
+      .toString()
+      .substring(0, SilexgisRasterPictureFetcher.bytesTagLength);
+
   Future<RasterMap?> mapRow(Uuid id) => (db.select(
     db.rasterMaps,
   )..where((t) => t.uuid.equalsValue(id))).getSingleOrNull();
@@ -759,7 +765,10 @@ void main() {
 
       expect(report.fetched, 1);
       final row = (await mapRow(map))!;
-      expect(row.fileName, 'cave_$caveId/raster_$document.webp');
+      expect(
+        row.fileName,
+        'cave_$caveId/raster_$document.${bytesTag(picture)}.webp',
+      );
       expect(await File('${base.path}/${row.fileName}').readAsBytes(), picture);
       expect(row.fileHash, sha256.convert(picture).toString());
       expect(row.fileSize, picture.length);
@@ -801,7 +810,10 @@ void main() {
         await pictures.fetchPending();
 
         final row = (await mapRow(map))!;
-        expect(row.fileName, 'cave_$caveId/raster_$document.png');
+        expect(
+          row.fileName,
+          'cave_$caveId/raster_$document.${bytesTag(picture)}.png',
+        );
         // The name given before the picture said what it is is gone.
         expect(
           await File('${base.path}/cave_$caveId/raster_$document.jpg').exists(),
@@ -867,19 +879,58 @@ void main() {
       expect((await mapRow(map))!.fileHash, sha256.convert(picture).toString());
     });
 
-    group('cut off on the way', () {
-      /// Invented bytes of a later revision, as long as [picture].
-      final newer = <int>[
-        ...'RIFF'.codeUnits,
-        7,
-        7,
-        7,
-        7,
-        ...'WEBP'.codeUnits,
-        8,
-        8,
-      ];
+    /// Invented bytes of a later revision, as long as [picture].
+    final newer = <int>[
+      ...'RIFF'.codeUnits,
+      7,
+      7,
+      7,
+      7,
+      ...'WEBP'.codeUnits,
+      8,
+      8,
+    ];
 
+    test('a newer revision is stored under a name of its own, and the '
+        'earlier file goes', () async {
+      final map = Uuid.v7();
+      final document = Uuid.v7();
+      await catalogued(document, mimeType: 'image/webp');
+      await applier.applyPage(
+        page(<Map<String, Object?>>[mapJson(map, document: document)]),
+      );
+      final first = fetcher(<ScriptedResponse>[address(document)]);
+      files.serve('/api/v1/files/f-$document/content', picture, 'image/webp');
+      expect((await first.fetchPending()).fetched, 1);
+      final earlier = (await mapRow(map))!.fileName;
+
+      await catalogued(document, mimeType: 'image/webp', version: 'version-2');
+      final second = fetcher(<ScriptedResponse>[address(document)]);
+      files.serve('/api/v1/files/f-$document/content', newer, 'image/webp');
+      expect((await second.fetchPending()).fetched, 1);
+
+      // A picture already decoded under the earlier name is never taken for
+      // this one.
+      final row = (await mapRow(map))!;
+      expect(row.fileName, isNot(earlier));
+      expect(row.fileName, startsWith('cave_$caveId/raster_$document.'));
+      expect(row.fileName, endsWith('.webp'));
+      expect(await File('${base.path}/$earlier').exists(), isFalse);
+      expect(await File('${base.path}/${row.fileName}').readAsBytes(), newer);
+      expect(row.fileHash, sha256.convert(newer).toString());
+      final state = (await rasters.readAll(profile))[map]!;
+      expect(state.pictureVersion, 'version-2');
+      expect(state.pictureSha256, row.fileHash);
+      expect((await copies.read(document))!.versionId, 'version-2');
+      expect(
+        (await localState.readRevisions(
+          profile,
+        ))[map]!.agreesWith(row.updatedAt),
+        isTrue,
+      );
+    });
+
+    group('cut off on the way', () {
       Future<Uuid> cutOff(Uuid map, Uuid document) async {
         await applier.applyPage(
           page(<Map<String, Object?>>[mapJson(map, document: document)]),
@@ -1132,10 +1183,13 @@ void main() {
       final (map, document) = await heldUnder(0);
       await turnedTo(map, document, 90);
 
+      final before = (await mapRow(map))!.fileName;
       expect(await fetchAgain(map, document), 1);
 
       expect(await held(map), turned);
       final row = (await mapRow(map))!;
+      expect(row.fileName, isNot(before));
+      expect(await File('${base.path}/$before').exists(), isFalse);
       expect(row.fileHash, sha256.convert(turned).toString());
       final state = (await rasters.readAll(profile))[map]!;
       expect(state.pictureSha256, row.fileHash);

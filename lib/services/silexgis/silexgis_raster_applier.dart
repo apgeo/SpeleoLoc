@@ -130,9 +130,17 @@ class SilexgisRasterApplier {
   static const String defaultExtension = 'jpg';
 
   /// Where the picture of a map of [caveUuid] held as [documentId] is stored,
-  /// relative to the documents folder.
-  static String picturePath(Uuid caveUuid, Uuid documentId, String extension) =>
-      'cave_$caveUuid/raster_$documentId.$extension';
+  /// relative to the documents folder. [bytesTag] names the bytes of one
+  /// fetched picture, so a newer one never takes the path an earlier one was
+  /// decoded and cached under.
+  static String picturePath(
+    Uuid caveUuid,
+    Uuid documentId,
+    String extension, {
+    String? bytesTag,
+  }) =>
+      'cave_$caveUuid/raster_$documentId.'
+      '${bytesTag == null ? '' : '$bytesTag.'}$extension';
 
   /// Applies one page; [afterwards] runs inside the same transaction, which
   /// is where the caller stores the page's position.

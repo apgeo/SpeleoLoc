@@ -38,11 +38,14 @@ class SilexgisMapPicturesReport {
 /// file-address route like any photograph: the file itself where the reach
 /// hands it over — the copy without location data when that is what this
 /// account gets — or else the largest picture the server draws. It is stored
-/// as `cave_<cave>/raster_<document>.<extension>`, the extension read from the
-/// catalogue's type, else from what arrived; recorded in the copy register,
-/// so what it is a copy of is known; and recorded as the local picture that
-/// stands for the installation's, so it never goes back up as new bytes. It
-/// is never made a documentation file: the picture belongs to its map.
+/// as `cave_<cave>/raster_<document>.<hash>.<extension>`, the start of its
+/// hash naming the bytes — decoded pictures are cached by path for the life
+/// of the process, so a picture fetched again in place would be drawn from
+/// the earlier one — and the extension read from the catalogue's type, else
+/// from what arrived; recorded in the copy register, so what it is a copy of
+/// is known; and recorded as the local picture that stands for the
+/// installation's, so it never goes back up as new bytes. It is never made a
+/// documentation file: the picture belongs to its map.
 ///
 /// A picture is fetched when the map has none yet, or when the catalogue names
 /// a newer revision than the one held, or the held picture is one the server
@@ -87,6 +90,9 @@ class SilexgisRasterPictureFetcher {
   /// The picture asked for when the catalogue does not describe the document
   /// and the file itself is withheld.
   static const int fallbackPicture = 2400;
+
+  /// Hex digits of the picture's hash in its file name.
+  static const int bytesTagLength = 16;
 
   Future<SilexgisMapPicturesReport> fetchPending() async {
     final revisions = await _localState.readRevisions(_profileUuid);
@@ -207,6 +213,7 @@ class SilexgisRasterPictureFetcher {
       map.caveUuid,
       documentId,
       extension,
+      bytesTag: arrived.sha256.substring(0, bytesTagLength),
     );
     final collides =
         relative != map.fileName &&
