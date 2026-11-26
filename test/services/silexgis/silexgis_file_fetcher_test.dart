@@ -150,6 +150,8 @@ void main() {
       expect(fetched.length, whole.length);
       expect(fetched.sha256, hash);
       expect(fetched.announcedLength, whole.length);
+      // The refusal's own type says nothing of the file's.
+      expect(fetched.contentType, isNull);
     });
 
     test('a 416 for another length starts the file again', () async {
