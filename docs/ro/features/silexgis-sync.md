@@ -214,8 +214,13 @@ autentificării apare un dialog **Cod în doi pași**.
   Aceasta este calea de întoarcere când telefonul care primește codurile nu
   este cu dumneavoastră.
 
-Apăsați **OK** pentru a încheia. Anularea dialogului oprește autentificarea;
-nu se salvează nimic și puteți relua.
+Apăsați **OK** pentru a încheia. Un cod pe care serverul nu îl acceptă aduce
+dialogul înapoi, cu **Codul nu a fost acceptat. Verifică-l și tastează-l din
+nou; aplicația de autentificare arată unul nou la fiecare 30 de secunde.**
+sub căsuță — tastați-l din nou, sau unul nou, fără să vă întoarceți la
+parolă. Anularea dialogului oprește autentificarea; nu se salvează nimic și
+puteți relua. După prea multe coduri greșite serverul blochează contul o
+vreme, iar dialogul se închide cu propria frază a serverului.
 
 ### „Serverul nu a acordat o sesiune de durată”
 
@@ -247,6 +252,41 @@ următoare continuă cu ea. Parola vă este cerută doar atunci când serverul
 spune că acreditarea nu mai este valabilă. Dacă răspunsul la o reînnoire se
 pierde pe o conexiune slabă, dispozitivul o repetă imediat, cât timp serverul
 încă o acceptă.
+
+Din când în când, seiful securizat al unui telefon refuză să salveze o
+acreditare nouă. Aplicația mai încearcă o dată; dacă este refuzată din nou,
+dispozitivul renunță la autentificare în loc să păstreze una pe care nu o
+mai poate reînnoi. O rulare se oprește atunci cu **This device could not
+keep the sign-in in its secure storage. Sign in again.** [Dispozitivul nu a
+putut păstra autentificarea în spațiul securizat. Autentificați-vă din nou.],
+iar o autentificare arată **Autentificarea a reușit, dar spațiul securizat
+al dispozitivului nu a păstrat-o. Autentifică-te din nou; dacă se repetă,
+repornește dispozitivul.** Nu se pierde nimic altceva.
+
+### Autentificarea cu alt cont
+
+Dacă tastați alt e-mail decât contul afișat pe cardul serverului, aplicația
+întreabă întâi:
+
+> **Te autentifici cu alt cont?**
+> Dispozitivul este autentificat pe server cu contul *cont*. Dacă te
+> autentifici cu alt cont, se șterg selecția aleasă și tot ce ține minte
+> dispozitivul despre discuția acelui cont cu serverul, iar tu vei alege din
+> nou o selecție. Peșterile rămân pe acest dispozitiv. Dacă *cont* mai are
+> modificări de trimis, sincronizează înainte să schimbi contul.
+
+**Schimbă contul** merge mai departe la autentificare; **Anulează** se
+oprește înainte să se trimită ceva. Abia după ce noua autentificare reușește,
+dispozitivul renunță la selecția contului anterior și la ce șterge
+[Uită](#uită), mai puțin serverul însuși: numele, adresa, ce oferă instalarea
+și comutatoarele dumneavoastră rămân. Selecția, lista de persoane și
+modificările care așteaptă verificarea erau ale contului anterior, iar noul
+cont s-ar putea să nu aibă voie să le vadă. Prima sincronizare de după se
+poartă ca prima după ce ați uitat serverul și l-ați adăugat din nou, așa că
+citiți nota de la finalul secțiunii [Uită](#uită).
+
+Autentificarea din nou cu același cont — chiar și cu e-mailul scris cu alte
+litere mari sau mici — nu întreabă nimic și păstrează totul.
 
 ## Peșterile purtate de dispozitiv
 

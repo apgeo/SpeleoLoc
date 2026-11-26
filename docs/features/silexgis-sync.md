@@ -192,8 +192,13 @@ dialog appears before the sign-in finishes.
   given when two-factor was set up. This is the way back in when the phone
   that receives the codes is not with you.
 
-Press **OK** to finish. Cancelling the dialog stops the sign-in; nothing is
-stored and you can start again.
+Press **OK** to finish. A code the server does not accept brings the dialog
+back with **That code was not accepted. Check it and type it again; an
+authenticator app shows a new one every 30 seconds.** under the box — type
+it again, or a new one, without going back to the password. Cancelling the
+dialog stops the sign-in; nothing is stored and you can start again. After
+too many wrong codes the server locks the account for a while, and the
+dialog closes with the server's own sentence.
 
 ### "The server did not grant a lasting session"
 
@@ -222,6 +227,37 @@ just now; the stored credential is kept, and the next run carries on with
 it. Only the server saying that the credential is no longer valid asks for
 your password. If the answer to a renewal is lost on a poor connection, the
 device repeats it at once, while the server still accepts it.
+
+Now and then a phone's secure keystore refuses to store a new credential.
+The app tries once more; if it is refused again, the device lets go of the
+sign-in rather than keep one it could not renew. A run then stops with
+**This device could not keep the sign-in in its secure storage. Sign in
+again.**, and a sign-in shows **The sign-in worked, but this device's secure
+storage would not keep it. Sign in again; if this keeps happening, restart
+the device.** Nothing else is lost.
+
+### Signing in as another account
+
+Typing another email than the account shown on the server card asks first:
+
+> **Sign in as another account?**
+> This device is signed in to the server as *account*. Signing in as another
+> account removes the chosen selection and everything this device remembers
+> about that account's conversation with the server, and you will choose a
+> selection again. Your caves stay on this device. If *account* still has
+> changes to send, sync before you switch.
+
+**Switch account** goes on to the sign-in; **Cancel** stops before anything
+is sent. Only once the new sign-in succeeds does the device let go of the
+earlier account's selection and of what [Forget](#forget) removes, except
+the server itself: the name, the address, what the installation offers and
+your switches stay. The selection, the people list and the changes waiting
+for review were the earlier account's, and the new one may not be allowed
+to see them. The first sync afterwards behaves like the first after a
+forget and re-add, so read the note at the end of [Forget](#forget).
+
+Signing in again as the same account — even with the email in other
+letter case — asks nothing and keeps everything.
 
 ## Caves this device carries
 

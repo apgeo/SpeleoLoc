@@ -7,6 +7,7 @@ import 'package:speleoloc/screens/settings/silexgis_after_sync_hint.dart';
 import 'package:speleoloc/screens/settings/silexgis_files_card.dart';
 import 'package:speleoloc/screens/settings/silexgis_mobile_data_dialog.dart';
 import 'package:speleoloc/screens/settings/silexgis_served_parts_card.dart';
+import 'package:speleoloc/screens/settings/silexgis_two_factor_dialog.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_tokens.dart';
 import 'package:speleoloc/services/silexgis/model/silexgis_problem.dart';
@@ -197,12 +198,31 @@ class _SilexgisSyncSettingsPageState
     if (mounted) await _reload();
   }
 
-  Future<bool> _confirmServerChange() async {
+  Future<bool> _confirmServerChange() => _confirm(
+    title: LocServ.inst.t('silexgis_server_change_title'),
+    body: LocServ.inst.t('silexgis_server_change_body'),
+    confirm: LocServ.inst.t('silexgis_server_change_confirm'),
+  );
+
+  Future<bool> _confirmAccountChange(String earlierAccount) {
+    final names = <String, String>{'account': earlierAccount};
+    return _confirm(
+      title: LocServ.inst.t('silexgis_account_change_title'),
+      body: LocServ.inst.t('silexgis_account_change_body', names),
+      confirm: LocServ.inst.t('silexgis_account_change_confirm'),
+    );
+  }
+
+  Future<bool> _confirm({
+    required String title,
+    required String body,
+    required String confirm,
+  }) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(LocServ.inst.t('silexgis_server_change_title')),
-        content: Text(LocServ.inst.t('silexgis_server_change_body')),
+        title: Text(title),
+        content: Text(body),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -210,7 +230,7 @@ class _SilexgisSyncSettingsPageState
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(LocServ.inst.t('silexgis_server_change_confirm')),
+            child: Text(confirm),
           ),
         ],
       ),
@@ -226,7 +246,15 @@ class _SilexgisSyncSettingsPageState
       context: context,
       builder: (_) => _SignInDialog(email: profile.accountEmail),
     );
-    if (credentials == null) return;
+    if (credentials == null || !mounted) return;
+    // The repository forgets the earlier account's state on its own once the
+    // sign-in succeeds; asking here leaves the caver a chance to send that
+    // account's changes first.
+    if (profile.isAnotherAccount(credentials.email) &&
+        !await _confirmAccountChange(profile.accountEmail)) {
+      return;
+    }
+    if (!mounted) return;
 
     // The profile's shared sign-in, so a fetch or a run already holding it
     // goes on with the new credential rather than writing its old one back.
@@ -248,6 +276,10 @@ class _SilexgisSyncSettingsPageState
       if (!mounted) return;
       SnackBarService.showSuccess(LocServ.inst.t('silexgis_signed_in'));
       await _reload();
+    } on SilexgisTokenStoreException {
+      if (mounted) {
+        SnackBarService.showError(LocServ.inst.t('silexgis_sign_in_not_kept'));
+      }
     } on SilexgisException catch (e) {
       // The server's own sentence, not a diagnosis this application invented.
       if (mounted) SnackBarService.showError(e.message);
@@ -268,28 +300,54 @@ class _SilexgisSyncSettingsPageState
   }
 
   /// Drives the two-factor exchange when the account asks for one.
+  ///
+  /// A refused code is asked for again rather than ending the sign-in:
+  /// authenticator codes turn over every thirty seconds, so a slip is common,
+  /// and starting over from the password would mean waiting for, or asking
+  /// for, yet another code.
   Future<SilexgisTokens?> _attemptSignIn(
     SilexgisAuthService auth,
     _Credentials credentials,
   ) async {
+    TwoFactorChallenge challenge;
     try {
       return await auth.signIn(
         email: credentials.email,
         password: credentials.password,
       );
     } on TwoFactorRequiredException catch (e) {
+      challenge = e.challenge;
+    }
+    var codeRefused = false;
+    while (true) {
       if (!mounted) return null;
+      final asked = challenge;
       final code = await showDialog<String>(
         context: context,
-        builder: (_) => _TwoFactorDialog(challenge: e.challenge, auth: auth),
+        builder: (_) => SilexgisTwoFactorDialog(
+          challenge: asked,
+          auth: auth,
+          codeRefused: codeRefused,
+        ),
       );
       if (code == null) return null;
-      return auth.signIn(
-        email: credentials.email,
-        password: credentials.password,
-        twoFactorCode: code,
-        twoFactorCookie: e.challenge.cookie,
-      );
+      try {
+        return await auth.signIn(
+          email: credentials.email,
+          password: credentials.password,
+          twoFactorCode: code,
+          twoFactorCookie: asked.cookie,
+        );
+      } on TwoFactorRequiredException catch (e) {
+        // The half-finished sign-in had lapsed and the password opened a new
+        // one; its cookie is the one to carry from here.
+        challenge = e.challenge;
+      } on SilexgisAuthException catch (e) {
+        // `auth.mfa_invalid` leaves the half-finished sign-in open. Any other
+        // refusal — a lock after too many tries among them — ends it.
+        if (e.code != SilexgisAuthCodes.mfaInvalid) rethrow;
+      }
+      codeRefused = true;
     }
   }
 
@@ -735,107 +793,6 @@ class _SignInDialogState extends State<_SignInDialog> {
       ),
     ],
   );
-}
-
-/// Asks for a two-factor code.
-///
-/// The recovery path is always offered, whatever the account lists: every
-/// method can be taken away by somebody other than the person signing in, and
-/// a client that offered only the listed ones could strand them.
-class _TwoFactorDialog extends StatefulWidget {
-  const _TwoFactorDialog({required this.challenge, required this.auth});
-
-  final TwoFactorChallenge challenge;
-  final SilexgisAuthService auth;
-
-  @override
-  State<_TwoFactorDialog> createState() => _TwoFactorDialogState();
-}
-
-class _TwoFactorDialogState extends State<_TwoFactorDialog> {
-  final TextEditingController _code = TextEditingController();
-  bool _recovery = false;
-  bool _sending = false;
-
-  @override
-  void dispose() {
-    _code.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send(String method) async {
-    setState(() => _sending = true);
-    try {
-      await widget.auth.sendTwoFactorCode(widget.challenge, method);
-      if (mounted) {
-        SnackBarService.showSuccess(LocServ.inst.t('silexgis_code_sent'));
-      }
-    } on SilexgisException catch (e) {
-      if (mounted) SnackBarService.showError(e.message);
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // `authenticator` is read from the caver's own application and nothing is
-    // sent for it; asking would be answered `auth.mfa_method_not_delivered`.
-    final sendable = widget.challenge.methods
-        .where((m) => m != TwoFactorChallenge.authenticator)
-        .toList(growable: false);
-
-    return AlertDialog(
-      title: Text(LocServ.inst.t('silexgis_two_factor')),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          TextField(
-            controller: _code,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: _recovery
-                  ? LocServ.inst.t('silexgis_recovery_code')
-                  : LocServ.inst.t('silexgis_code'),
-            ),
-          ),
-          const SizedBox(height: 8),
-          for (final method in sendable)
-            TextButton(
-              onPressed: _sending ? null : () => _send(method),
-              child: Text(
-                LocServ.inst.t('silexgis_send_code_to', <String, String>{
-                  'method': method,
-                }),
-              ),
-            ),
-          if (widget.challenge.recoveryAccepted)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _recovery,
-              onChanged: (v) => setState(() => _recovery = v),
-              title: Text(LocServ.inst.t('silexgis_use_recovery_code')),
-            ),
-        ],
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(LocServ.inst.t('cancel')),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(
-            context,
-            _recovery
-                ? TwoFactorChallenge.asRecoveryCode(_code.text.trim())
-                : _code.text.trim(),
-          ),
-          child: Text(LocServ.inst.t('ok')),
-        ),
-      ],
-    );
-  }
 }
 
 class _SetPickerDialog extends StatelessWidget {

@@ -7,8 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/silexgis_sync_settings_page.dart';
+import 'package:http/http.dart' as http;
+import 'package:speleoloc/services/silexgis/auth/silexgis_auth_registry.dart';
+import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_secure_token_store.dart';
+import 'package:speleoloc/services/silexgis/silexgis_contract.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
+
+import '../services/silexgis/scripted_client.dart';
 
 /// The page renders in each of the states a caver can find it in — most of all
 /// the one where no server is configured, which is the ordinary case and must
@@ -24,12 +30,20 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> pump(WidgetTester tester, {SilexgisProfile? profile}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    SilexgisProfile? profile,
+    http.Client? server,
+  }) async {
     container = ProviderContainer(
       overrides: <Override>[
         appDatabaseProvider.overrideWithValue(db),
         // The real one reaches for the platform keystore, which no test has.
         silexgisTokenStoreProvider.overrideWithValue(tokens),
+        if (server != null)
+          silexgisAuthRegistryProvider.overrideWithValue(
+            SilexgisAuthRegistry(store: tokens, newClient: () => server),
+          ),
       ],
     );
     addTearDown(container.dispose);
@@ -486,6 +500,184 @@ void main() {
         find.widgetWithText(SwitchListTile, 'silexgis_files_ask'),
       );
       expect(ask.value, isFalse);
+    });
+  });
+
+  group('signing in', () {
+    const signedIn = SilexgisProfile(
+      profileUuid: 'p-1',
+      displayName: 'Clubul Speo Example',
+      baseUrl: 'https://speo.example.org',
+      accountEmail: 'caver@example.org',
+      syncSetId: 'set-1',
+    );
+    const halfSignedIn = 'Identity.TwoFactorUserId=half-1';
+
+    ScriptedResponse loginRefused(String code) => ScriptedResponse(
+      path: SilexgisContract.loginPath,
+      status: 401,
+      body:
+          '{"title":"Unauthorized","status":401,"detail":"Refused.",'
+          '"methods":["authenticator"],"preferredMethod":"authenticator",'
+          '"recoveryAccepted":true,"code":"$code"}',
+      headers: <String, String>{
+        'content-type': 'application/problem+json',
+        if (code == 'auth.mfa_required')
+          'set-cookie': '$halfSignedIn; path=/; httponly',
+      },
+    );
+
+    List<ScriptedResponse> granted() => <ScriptedResponse>[
+      ScriptedResponse.json(
+        path: SilexgisContract.loginPath,
+        json: <String, Object?>{'email': 'caver@example.org'},
+        headers: <String, String>{
+          'set-cookie': 'silexgis.session=session-1; path=/; httponly',
+        },
+      ),
+      ScriptedResponse(
+        path: SilexgisContract.authorizePath,
+        status: 302,
+        headersFor: (request) => <String, String>{
+          'location':
+              '${SilexgisAuthService.redirectUri}?code=THE-CODE'
+              '&state=${request.url.queryParameters['state']}',
+        },
+      ),
+      ScriptedResponse.json(
+        path: SilexgisContract.tokenPath,
+        json: <String, Object?>{
+          'access_token': 'access-1',
+          'token_type': 'Bearer',
+          'expires_in': 900,
+          'scope': 'openid profile email roles offline_access',
+          'refresh_token': 'refresh-new',
+        },
+      ),
+    ];
+
+    Future<void> signInAs(WidgetTester tester, {String? email}) async {
+      await tester.tap(find.widgetWithText(TextButton, 'silexgis_sign_in'));
+      await tester.pumpAndSettle();
+      if (email != null) {
+        await tester.enterText(find.widgetWithText(TextField, 'email'), email);
+      }
+      await tester.enterText(
+        find.widgetWithText(TextField, 'password'),
+        'secret',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'silexgis_sign_in'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> enterCode(WidgetTester tester, String code) async {
+      await tester.enterText(
+        find.widgetWithText(TextField, 'silexgis_code'),
+        code,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'ok'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a mistyped two-factor code is asked for again, without the '
+        'password', (tester) async {
+      final server = ScriptedClient(<ScriptedResponse>[
+        loginRefused('auth.mfa_required'),
+        loginRefused('auth.mfa_invalid'),
+        ...granted(),
+      ]);
+      await pump(tester, profile: signedIn, server: server);
+
+      await signInAs(tester);
+      expect(find.text('silexgis_two_factor'), findsOneWidget);
+      expect(find.text('silexgis_code_refused'), findsNothing);
+      await enterCode(tester, '111111');
+
+      // The half-finished sign-in is still open; only the code was wrong.
+      expect(find.text('silexgis_two_factor'), findsOneWidget);
+      expect(find.text('silexgis_code_refused'), findsOneWidget);
+      await enterCode(tester, '222222');
+
+      expect(find.text('silexgis_two_factor'), findsNothing);
+      expect(server.isExhausted, isTrue);
+      final logins = server.sent
+          .where((r) => r.url.path == SilexgisContract.loginPath)
+          .toList();
+      expect(logins, hasLength(3));
+      expect(logins.last.jsonBody['twoFactorCode'], '222222');
+      expect(logins.last.headers['Cookie'], halfSignedIn);
+      expect(await tokens.read('p-1'), 'refresh-new');
+    });
+
+    testWidgets('cancelling the repeated code dialog stops the sign-in', (
+      tester,
+    ) async {
+      await tokens.write('p-1', 'refresh-old');
+      final server = ScriptedClient(<ScriptedResponse>[
+        loginRefused('auth.mfa_required'),
+        loginRefused('auth.mfa_invalid'),
+      ]);
+      await pump(tester, profile: signedIn, server: server);
+
+      await signInAs(tester);
+      await enterCode(tester, '111111');
+      await tester.tap(find.widgetWithText(TextButton, 'cancel'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('silexgis_two_factor'), findsNothing);
+      expect(server.isExhausted, isTrue);
+      expect(await tokens.read('p-1'), 'refresh-old');
+    });
+
+    Future<SilexgisProfile> stored() async =>
+        (await container.read(silexgisProfileRepositoryProvider).find('p-1'))!;
+
+    testWidgets('another account asks first, then drops the earlier '
+        'account\'s selection', (tester) async {
+      final server = ScriptedClient(granted());
+      await pump(tester, profile: signedIn, server: server);
+
+      await signInAs(tester, email: 'other@example.org');
+      expect(find.text('silexgis_account_change_title'), findsOneWidget);
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'silexgis_account_change_confirm'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(server.isExhausted, isTrue);
+      final profile = await stored();
+      expect(profile.accountEmail, 'other@example.org');
+      expect(profile.syncSetId, isNull);
+      expect(find.text('silexgis_selection_none'), findsOneWidget);
+    });
+
+    testWidgets('cancelling the question about another account sends '
+        'nothing and changes nothing', (tester) async {
+      await tokens.write('p-1', 'refresh-old');
+      final server = ScriptedClient(<ScriptedResponse>[]);
+      await pump(tester, profile: signedIn, server: server);
+
+      await signInAs(tester, email: 'other@example.org');
+      await tester.tap(find.widgetWithText(TextButton, 'cancel'));
+      await tester.pumpAndSettle();
+
+      expect(server.sent, isEmpty);
+      expect(await tokens.read('p-1'), 'refresh-old');
+      final profile = await stored();
+      expect(profile.accountEmail, 'caver@example.org');
+      expect(profile.syncSetId, 'set-1');
+    });
+
+    testWidgets('the same account again does not ask, and keeps the '
+        'selection', (tester) async {
+      final server = ScriptedClient(granted());
+      await pump(tester, profile: signedIn, server: server);
+
+      await signInAs(tester, email: 'Caver@Example.org');
+
+      expect(find.text('silexgis_account_change_title'), findsNothing);
+      expect(server.isExhausted, isTrue);
+      expect((await stored()).syncSetId, 'set-1');
     });
   });
 

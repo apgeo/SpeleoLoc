@@ -96,6 +96,18 @@ class SilexgisProfile {
   bool isSameServerAs(SilexgisProfile other) =>
       SilexgisServerAddress.sameServer(baseUrl, other.baseUrl);
 
+  /// Whether [email] signs in as another account than the one this profile
+  /// last signed in as. No account on either side is not another one, and
+  /// letter case and stray spaces do not tell accounts apart: the
+  /// installation compares addresses without them.
+  bool isAnotherAccount(String email) {
+    final current = _accountKey(accountEmail);
+    final next = _accountKey(email);
+    return current.isNotEmpty && next.isNotEmpty && current != next;
+  }
+
+  static String _accountKey(String email) => email.trim().toLowerCase();
+
   /// This profile once its address names another server.
   ///
   /// Another address may be another installation, so what belonged to the old
