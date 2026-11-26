@@ -430,6 +430,12 @@ reports a link taken down and a file deleted there the same way, and if the
 file was deleted there, your next edit of it sends it up again with where it
 hangs on your phone.
 
+The other way round, a file of yours that went up from this phone is hung
+here too wherever the web interface hangs it on a cave, an area or a place
+this phone holds — also when it is taken off and hung back on, which the
+phone may first see as taken off. A link you took off here and that has not
+gone up yet stays off: your removal goes up at the next sync.
+
 ### Server copies
 
 What your account is handed depends on the installation's rules, file by

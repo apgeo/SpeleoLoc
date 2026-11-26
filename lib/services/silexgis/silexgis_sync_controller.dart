@@ -32,6 +32,7 @@ import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_feature_rekeyer.dart';
 import 'package:speleoloc/services/silexgis/silexgis_link_removal_follower.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_own_document_linker.dart';
 import 'package:speleoloc/services/silexgis/silexgis_paged_stream_runner.dart';
 import 'package:speleoloc/services/silexgis/silexgis_people_reader.dart';
 import 'package:speleoloc/services/silexgis/silexgis_people_repository.dart';
@@ -444,6 +445,14 @@ class SilexgisSyncController extends ChangeNotifier {
 
     if (capabilities.servesDocuments) {
       await _readPart('the photo and document catalogue', () async {
+        final linker = SilexgisDocumentLinker(
+          db: _db,
+          logger: _logger,
+          catalogue: _catalogue,
+          copies: _copies,
+          serverLinks: _serverLinks,
+          profileUuid: profile.profileUuid,
+        );
         await SilexgisDocumentsRunner(
           db: _db,
           api: session.api,
@@ -455,12 +464,14 @@ class SilexgisSyncController extends ChangeNotifier {
             localState: _localState,
             profileUuid: profile.profileUuid,
           ),
-          linker: SilexgisDocumentLinker(
+          linker: linker,
+          ownLinker: SilexgisOwnDocumentLinker(
             db: _db,
             logger: _logger,
+            localState: _localState,
             catalogue: _catalogue,
             copies: _copies,
-            serverLinks: _serverLinks,
+            linker: linker,
             profileUuid: profile.profileUuid,
           ),
           removals: SilexgisLinkRemovalFollower(
