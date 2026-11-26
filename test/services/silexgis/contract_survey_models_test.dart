@@ -45,6 +45,23 @@ void main() {
       expect(survex.isCurrent, isFalse);
     });
 
+    test('a format this build cannot name has no extension', () {
+      // Stored as a `.lox`, a new format would reach the wrong reader.
+      SyncSurveyModel invented(String? format) =>
+          SyncSurveyModel.fromJson(<String, Object?>{
+            'id': 'm-1',
+            'caveId': 'c-1',
+            'documentId': 'd-1',
+            'format': ?format,
+          });
+      final mesh = invented('glb');
+      expect(mesh.format, 'glb');
+      expect(mesh.extension, isNull);
+      final absent = invented(null);
+      expect(absent.format, isEmpty);
+      expect(absent.extension, isNull);
+    });
+
     test('names a model withheld from the account as one to drop', () {
       final page = SyncSurveyModelsPage.fromJson(exchange.responseBody);
       final tombstone = page.tombstones.single;

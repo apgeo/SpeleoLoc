@@ -159,7 +159,9 @@ void main() {
     );
     await tester.pump();
     expect(find.text('model_viewer_failed'), findsOneWidget);
-    expect(find.text('unsupported version'), findsOneWidget);
+    // The viewer's own words are English and technical: the log keeps them.
+    expect(find.text('model_viewer_cannot_read'), findsOneWidget);
+    expect(find.text('unsupported version'), findsNothing);
     expect(find.byKey(const Key('fake-viewer')), findsNothing);
   });
 

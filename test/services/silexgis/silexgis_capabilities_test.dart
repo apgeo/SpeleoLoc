@@ -21,6 +21,7 @@ void main() {
     'reviews',
     'rasters',
     'people',
+    'surveyModels',
   ];
 
   bool Function(SilexgisCapabilities) getterFor(String name) => switch (name) {
@@ -32,6 +33,7 @@ void main() {
     'reviews' => (c) => c.servesReviews,
     'rasters' => (c) => c.servesRasters,
     'people' => (c) => c.servesPeople,
+    'surveyModels' => (c) => c.servesSurveyModels,
     _ => throw ArgumentError(name),
   };
 
@@ -69,6 +71,7 @@ void main() {
     expect(capabilities.servesReviews, isFalse);
     expect(capabilities.servesRasters, isFalse);
     expect(capabilities.servesPeople, isFalse);
+    expect(capabilities.servesSurveyModels, isFalse);
   });
 
   test('a name this build does not know is ignored', () {

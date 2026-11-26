@@ -364,6 +364,59 @@ void main() {
     });
   });
 
+  group('a name longer than the server keeps', () {
+    final long = 'P' * 300;
+
+    test('goes up cut to 255 characters, on every kind', () {
+      final rows = <SyncUploadRow>[
+        mapper.caveRow(aCave().copyWith(title: long), baseRevision: null),
+        mapper.surfaceAreaRow(
+          SurfaceArea(uuid: areaUuid, title: long),
+          baseRevision: null,
+        ),
+        mapper.caveAreaRow(
+          CaveArea(uuid: areaUuid, title: long, caveUuid: caveUuid),
+          baseRevision: null,
+          parentCaveId: caveUuid.toString(),
+        ),
+        mapper.cavePlaceRow(
+          CavePlaceUpload(place: aPlace().copyWith(title: long)),
+          baseRevision: null,
+          parentId: caveUuid.toString(),
+        ),
+      ];
+      for (final row in rows) {
+        expect(row.name, 'P' * 255, reason: row.kind.name);
+      }
+    });
+
+    test('a name of exactly 255 goes up as written', () {
+      final row = mapper.caveRow(
+        aCave().copyWith(title: 'P' * 255),
+        baseRevision: null,
+      );
+      expect(row.name, 'P' * 255);
+    });
+
+    test('is never cut between the two halves of one character', () {
+      // A cut through a surrogate pair would send text that is not valid.
+      final title = '${'P' * 254}🦇tail';
+      final row = mapper.caveRow(
+        aCave().copyWith(title: title),
+        baseRevision: null,
+      );
+      expect(row.name, 'P' * 254);
+    });
+
+    test('the full name stays on the phone when the cut one comes back', () {
+      expect(SilexgisFeatureMapper.keptTitle('P' * 255, long), long);
+      // Anything else the server says is the name now.
+      expect(SilexgisFeatureMapper.keptTitle('Other', long), 'Other');
+      expect(SilexgisFeatureMapper.keptTitle('P' * 10, 'P' * 20), 'P' * 10);
+      expect(SilexgisFeatureMapper.keptTitle(null, long), long);
+    });
+  });
+
   group('reading a downloaded row', () {
     SyncFeatureRow row(Map<String, Object?> overrides) =>
         SyncFeatureRow.fromJson(<String, Object?>{

@@ -32,6 +32,7 @@ import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/end_trip_dialog.dart';
 import 'package:speleoloc/widgets/log_points_scanner.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/widgets/raster_map/drawn_places_reporter.dart';
 import 'package:speleoloc/widgets/raster_map/raster_map_pins_gate.dart';
 import 'package:speleoloc/widgets/raster_map_nav_bar.dart';
 import 'package:speleoloc/widgets/raster_map_place_point_editor.dart';
@@ -1329,33 +1330,37 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
                     imageFile,
                   ),
                   places: _placesWithDefs,
-                  builder: (context, places, _) => RepaintBoundary(
-                    key: _mapRepaintKey,
-                    child: RasterMapPlacePointEditor(
-                      controller: _editorController,
-                      imageFile: imageFile,
-                      imageProvider: _imageProviderCache[imageFile.path] ??=
-                          FileImage(imageFile),
-                      cavePlacesWithDefinitions: _drawnPlaces = places,
-                      selectedRasterMapUuid: _selectedRasterMap?.uuid,
-                      rasterMaps: _rasterMaps,
-                      isReadonly: true,
-                      onFullScreenChanged: (isFullScreen) {
-                        setState(() => _isFullScreen = isFullScreen);
-                      },
-                      onSortCavePlacesRequested: _showCavePlacesSortDialog,
-                      onSortRasterMapsRequested: _showRasterMapSortDialog,
-                      onManageRasterMapsRequested: _openRasterMapsPage,
-                      onNavBarShowRasterMapsChanged: (v) =>
-                          setState(() => _navBarShowMaps = v),
-                      onNavBarShowCavePlacesChanged: (v) =>
-                          setState(() => _navBarShowPlaces = v),
-                      // The trip is drawn through its places' pins as
-                      // shown, so on a reduced picture it follows them, or
-                      // is not drawn when they are not.
-                      tripOverlay: visibleIds.isNotEmpty
-                          ? TripOverlayData(orderedCavePlaceIds: visibleIds)
-                          : null,
+                  builder: (context, places, _) => DrawnPlacesReporter(
+                    places: places,
+                    onDrawn: (drawn) => _drawnPlaces = drawn,
+                    child: RepaintBoundary(
+                      key: _mapRepaintKey,
+                      child: RasterMapPlacePointEditor(
+                        controller: _editorController,
+                        imageFile: imageFile,
+                        imageProvider: _imageProviderCache[imageFile.path] ??=
+                            FileImage(imageFile),
+                        cavePlacesWithDefinitions: places,
+                        selectedRasterMapUuid: _selectedRasterMap?.uuid,
+                        rasterMaps: _rasterMaps,
+                        isReadonly: true,
+                        onFullScreenChanged: (isFullScreen) {
+                          setState(() => _isFullScreen = isFullScreen);
+                        },
+                        onSortCavePlacesRequested: _showCavePlacesSortDialog,
+                        onSortRasterMapsRequested: _showRasterMapSortDialog,
+                        onManageRasterMapsRequested: _openRasterMapsPage,
+                        onNavBarShowRasterMapsChanged: (v) =>
+                            setState(() => _navBarShowMaps = v),
+                        onNavBarShowCavePlacesChanged: (v) =>
+                            setState(() => _navBarShowPlaces = v),
+                        // The trip is drawn through its places' pins as
+                        // shown, so on a reduced picture it follows them, or
+                        // is not drawn when they are not.
+                        tripOverlay: visibleIds.isNotEmpty
+                            ? TripOverlayData(orderedCavePlaceIds: visibleIds)
+                            : null,
+                      ),
                     ),
                   ),
                 )

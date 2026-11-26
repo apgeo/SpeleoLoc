@@ -18,11 +18,12 @@ enum SyncUploadKind {
 
 /// How a position was obtained. Sent beside the geometry, and dropped with it
 /// when the caller may not set this row's position.
+///
+/// Only the values a recorded exchange shows are named: the contract lists no
+/// value set, and one the server does not take may refuse the whole row. A
+/// value is added here once a recording carries it.
 enum PositionQuality {
-  unknown('unknown'),
-  gps('gps'),
-  map('map'),
-  estimated('estimated');
+  unknown('unknown');
 
   const PositionQuality(this.wireName);
   final String wireName;
