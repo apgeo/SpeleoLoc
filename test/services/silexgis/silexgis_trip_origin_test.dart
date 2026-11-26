@@ -120,4 +120,104 @@ void main() {
     expect(await origin.isReceived(scan), isFalse);
     expect(await origin.isReceived(Uuid.v7()), isFalse);
   });
+
+  group('who scanned a received recording', () {
+    // [named] was recorded by caver-1; its scans are by that caver, by
+    // another the directory lists, by one it does not, and by nobody named.
+    final sameCaver = Uuid.v7();
+    final otherCaver = Uuid.v7();
+    final unlistedCaver = Uuid.v7();
+    final noCaver = Uuid.v7();
+
+    setUp(() async {
+      for (final (scan, caver) in <(Uuid, String?)>[
+        (sameCaver, 'caver-1'),
+        (otherCaver, 'caver-2'),
+        (unlistedCaver, 'caver-gone'),
+        (noCaver, null),
+      ]) {
+        await trips.recordDownloaded(
+          profile,
+          SilexgisTripState(
+            entityUuid: scan,
+            recordingUuid: named,
+            isScan: true,
+            received: true,
+            authorDeviceUserId: caver == null ? null : 'u-$caver',
+            authorCaverId: caver,
+          ),
+        );
+      }
+      await people.replaceDirectory(profile, const <SyncPerson>[
+        SyncPerson(id: 'caver-1', fullName: 'Invented Caver'),
+        SyncPerson(id: 'caver-2', fullName: 'Second Invented'),
+      ]);
+    });
+
+    test('the repository reads the recording\'s and its scans\' authors '
+        'together', () async {
+      final authors = await trips.authorsOf(profile, named);
+      expect(authors.received, isTrue);
+      expect(authors.recordedBy, 'caver-1');
+      expect(authors.scannedBy, <Uuid, String>{
+        sameCaver: 'caver-1',
+        otherCaver: 'caver-2',
+        unlistedCaver: 'caver-gone',
+      });
+
+      final none = await trips.authorsOf(profile, Uuid.v7());
+      expect(none.received, isFalse);
+      expect(none.scannedBy, isEmpty);
+    });
+
+    test('names only a listed caver who is not the recording\'s', () async {
+      expect(await origin.scannedBy(named), <Uuid, String>{
+        otherCaver: 'Second Invented',
+      });
+    });
+
+    test(
+      'names every listed scan caver when the recording names none',
+      () async {
+        final scan = Uuid.v7();
+        await trips.recordDownloaded(
+          profile,
+          SilexgisTripState(
+            entityUuid: scan,
+            recordingUuid: unnamed,
+            isScan: true,
+            received: true,
+            authorCaverId: 'caver-1',
+          ),
+        );
+        expect(await origin.scannedBy(unnamed), <Uuid, String>{
+          scan: 'Invented Caver',
+        });
+      },
+    );
+
+    test('names nobody on a recording this device made', () async {
+      final mine = Uuid.v7();
+      final scan = Uuid.v7();
+      await trips.recordSent(profile, <SilexgisTripState>[
+        SilexgisTripState(entityUuid: mine, recordingUuid: mine),
+      ]);
+      await trips.recordDownloaded(
+        profile,
+        SilexgisTripState(
+          entityUuid: scan,
+          recordingUuid: mine,
+          isScan: true,
+          received: true,
+          authorCaverId: 'caver-2',
+        ),
+      );
+      expect(await origin.scannedBy(mine), isEmpty);
+    });
+
+    test('names nobody once the directory is no longer offered', () async {
+      await people.clearDirectory(profile);
+      expect(await origin.scannedBy(named), isEmpty);
+    });
+  });
 }
