@@ -260,9 +260,11 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
           when _phase == _Phase.starting || _phase == _Phase.loading:
         _log.warning('viewer reported ${event.code}: ${event.message}');
         _fail(
-          event.code == 'load'
-              ? event.message
-              : LocServ.inst.t('model_viewer_cannot_show'),
+          LocServ.inst.t(
+            event.code == 'load'
+                ? 'model_viewer_cannot_read'
+                : 'model_viewer_cannot_show',
+          ),
         );
       case ModelViewerFailed(code: 'notFound'):
         SnackBarService.showWarning(
