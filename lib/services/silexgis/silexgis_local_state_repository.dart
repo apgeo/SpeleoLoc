@@ -293,6 +293,65 @@ class SilexgisLocalStateRepository {
         .write(const SilexgisStreamCursorCompanion(cursor: Value(null)));
   }
 
+  /// Records that a read of [stream] from the beginning has started. The
+  /// position is stored page by page, so a read cut short resumes from the
+  /// middle next time, and without this mark nothing would say that the
+  /// models it never reached were not listed rather than gone.
+  ///
+  /// Kept as a row of its own in the position table, under a key no stream's
+  /// route name can be, so it goes wherever the installation's positions go.
+  Future<void> markReadFromBeginning(
+    String profileUuid,
+    String setId,
+    SyncStream stream,
+  ) async {
+    await _db
+        .into(_db.silexgisStreamCursor)
+        .insertOnConflictUpdate(
+          SilexgisStreamCursorCompanion.insert(
+            profileUuid: profileUuid,
+            setId: setId,
+            stream: _fromBeginningKey(stream),
+            lastSyncedAt: Value(_clock.nowMs()),
+          ),
+        );
+  }
+
+  /// Whether a read of [stream] from the beginning started and did not
+  /// finish.
+  Future<bool> readFromBeginningPending(
+    String profileUuid,
+    String setId,
+    SyncStream stream,
+  ) async =>
+      await (_db.select(_db.silexgisStreamCursor)..where(
+            (t) =>
+                t.profileUuid.equals(profileUuid) &
+                t.setId.equals(setId) &
+                t.stream.equals(_fromBeginningKey(stream)),
+          ))
+          .getSingleOrNull() !=
+      null;
+
+  /// The read from the beginning of [stream] finished.
+  Future<void> clearReadFromBeginning(
+    String profileUuid,
+    String setId,
+    SyncStream stream,
+  ) async {
+    await (_db.delete(_db.silexgisStreamCursor)..where(
+          (t) =>
+              t.profileUuid.equals(profileUuid) &
+              t.setId.equals(setId) &
+              t.stream.equals(_fromBeginningKey(stream)),
+        ))
+        .go();
+  }
+
+  /// A route name is lower-case letters and hyphens, so it never holds `+`.
+  static String _fromBeginningKey(SyncStream stream) =>
+      '${stream.routeName}+from-start';
+
   /// Left out of the write when the page named no position, so an existing
   /// row keeps its cursor and a new one starts with none.
   static Value<String?> _keptUnlessNamed(String? cursor) =>

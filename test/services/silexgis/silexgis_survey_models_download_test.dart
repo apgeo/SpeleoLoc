@@ -619,6 +619,73 @@ void main() {
       },
     );
 
+    group('a read from the beginning cut short', () {
+      /// The lox model alone, at [cursor], with [hasMore].
+      ScriptedResponse loxOnly({required String cursor, bool hasMore = false}) {
+        final json = recorded31(cursor: cursor)
+          ..['models'] = <Object?>[(recorded31()['models']! as List).first]
+          ..['placeStations'] = const <Object?>[]
+          ..['hasMore'] = hasMore;
+        return ScriptedResponse.json(
+          path: SilexgisContract.surveyModelsPath(setId),
+          json: json,
+        );
+      }
+
+      Future<SilexgisSurveyModelsReport> run(
+        SilexgisSyncApi api, {
+        bool fromBeginning = false,
+      }) => SilexgisSurveyModelsRunner(
+        api: api,
+        localState: localState,
+        applier: applier,
+        models: models,
+        profileUuid: profile,
+      ).run(setId, capabilities: capabilities, fromBeginning: fromBeginning);
+
+      /// Both models listed earlier; then a read from the beginning that
+      /// lists the lox model on its first page and breaks on its second.
+      Future<void> cutShort() async {
+        await applier.applyPage(page31());
+        final api = syncApi(<ScriptedResponse>[
+          loxOnly(cursor: 'models-p1', hasMore: true),
+          ScriptedResponse.problem(
+            path: SilexgisContract.surveyModelsPath(setId),
+            status: 400,
+            code: 'sync.invalid_request',
+          ),
+        ]);
+        await expectLater(run(api, fromBeginning: true), throwsException);
+        expect(
+          (await models.readAll(profile)).keys,
+          unorderedEquals(<Uuid>[loxModel, survexModel]),
+        );
+      }
+
+      test('is read again from the beginning, and then drops what it no '
+          'longer lists', () async {
+        await cutShort();
+
+        final api = syncApi(<ScriptedResponse>[loxOnly(cursor: 'models-p2')]);
+        final report = await run(api);
+
+        expect(scripted.sent.single.url.queryParameters['cursor'], isNull);
+        expect(report.applied.modelsRemoved, 1);
+        expect((await models.readAll(profile)).keys, <Uuid>[loxModel]);
+      });
+
+      test('once finished, the next read goes on from its position', () async {
+        await cutShort();
+        await run(syncApi(<ScriptedResponse>[loxOnly(cursor: 'models-p2')]));
+
+        final api = syncApi(<ScriptedResponse>[loxOnly(cursor: 'models-p3')]);
+        final report = await run(api);
+
+        expect(scripted.sent.single.url.queryParameters['cursor'], 'models-p2');
+        expect(report.applied.modelsRemoved, 0);
+      });
+    });
+
     test('without fetching, the models wait to be asked for', () async {
       final api = syncApi(<ScriptedResponse>[stream()]);
       await SilexgisSurveyModelsRunner(
