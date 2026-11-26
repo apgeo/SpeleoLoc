@@ -19,6 +19,7 @@ class SilexgisPlannedRasterItem {
     required this.isPin,
     this.isDelete = false,
     this.localUpdatedAt,
+    this.wireMapType,
     this.pictureSha256,
     this.transferId,
   });
@@ -32,6 +33,10 @@ class SilexgisPlannedRasterItem {
 
   /// The local row's stamp as sent; null for a removal.
   final int? localUpdatedAt;
+
+  /// The installation's spelling of a map's kind this build cannot name, as
+  /// sent. Kept with the map's revision so the next edit sends it again.
+  final String? wireMapType;
 
   /// The hash of the picture whose bytes went with a map, which becomes the
   /// installation's current picture once written.
@@ -50,6 +55,7 @@ class SilexgisPlannedRasterItem {
         isPin: isPin,
         isDelete: isDelete,
         localUpdatedAt: localUpdatedAt,
+        wireMapType: wireMapType,
         pictureSha256: pictureSha256,
         transferId: transferId,
       );
@@ -124,6 +130,7 @@ class SilexgisRasterUploadAnswers {
                 entityUuid: item.id,
                 entityTable: item.entityTable,
                 revision: revision,
+                wireKind: item.wireMapType,
                 localUpdatedAt: item.localUpdatedAt,
               ),
             );
@@ -158,6 +165,7 @@ class SilexgisRasterUploadAnswers {
               entityUuid: item.id,
               entityTable: item.entityTable,
               reviewId: reviewId,
+              wireKind: item.wireMapType,
               isDelete: item.isDelete,
               sentLocalUpdatedAt: item.localUpdatedAt,
             ),

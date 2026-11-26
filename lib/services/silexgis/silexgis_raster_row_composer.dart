@@ -17,30 +17,37 @@ class SilexgisRasterRowComposer {
   const SilexgisRasterRowComposer();
 
   /// [areaId] stands in for an area the installation names and this device
-  /// does not hold, so an edit never clears it there.
+  /// does not hold, so an edit never clears it there. [unnamedMapType] is the
+  /// installation's spelling of a kind this build stores as `other`; it goes
+  /// back while the caver leaves the map as `other`.
   SyncUploadRasterMap map(
     RasterMap map, {
     required SilexgisRasterPicture picture,
     String? baseRevision,
     String? stagedUploadId,
     Uuid? areaId,
-  }) => SyncUploadRasterMap(
-    id: map.uuid.toString(),
-    baseRevision: baseRevision,
-    caveId: map.caveUuid.toString(),
-    caveAreaId: (map.caveAreaUuid ?? areaId)?.toString(),
-    title: map.title,
-    mapType: SyncRasterMapType.fromLocal(map.mapType),
-    sortOrder: map.orderIndex,
-    fileName: fileNameOf(map.fileName),
-    sha256: picture.sha256,
-    sizeBytes: picture.sizeBytes,
-    stagedUploadId: stagedUploadId,
-    clientUpdatedAt: switch (map.updatedAt ?? map.createdAt) {
-      final int ms => SilexgisTripRowComposer.iso(ms),
-      null => null,
-    },
-  );
+    String? unnamedMapType,
+  }) {
+    final mapType = SyncRasterMapType.fromLocal(map.mapType);
+    return SyncUploadRasterMap(
+      id: map.uuid.toString(),
+      baseRevision: baseRevision,
+      caveId: map.caveUuid.toString(),
+      caveAreaId: (map.caveAreaUuid ?? areaId)?.toString(),
+      title: map.title,
+      mapType: mapType,
+      wireMapType: mapType == SyncRasterMapType.other ? unnamedMapType : null,
+      sortOrder: map.orderIndex,
+      fileName: fileNameOf(map.fileName),
+      sha256: picture.sha256,
+      sizeBytes: picture.sizeBytes,
+      stagedUploadId: stagedUploadId,
+      clientUpdatedAt: switch (map.updatedAt ?? map.createdAt) {
+        final int ms => SilexgisTripRowComposer.iso(ms),
+        null => null,
+      },
+    );
+  }
 
   SyncUploadRasterPin pin(
     CavePlaceToRasterMapDefinition pin, {

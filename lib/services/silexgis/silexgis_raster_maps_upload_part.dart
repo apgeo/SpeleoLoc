@@ -208,12 +208,14 @@ class SilexgisRasterMapsUploadPart implements SilexgisUploadPart {
         baseRevision: pending.stored?.revision,
         stagedUploadId: transferId,
         areaId: pending.state?.areaId,
+        unnamedMapType: pending.stored?.wireKind,
       );
       _planned[item.id] = SilexgisPlannedRasterItem(
         id: map.uuid,
         mapId: map.uuid,
         isPin: false,
         localUpdatedAt: map.updatedAt,
+        wireMapType: item.wireMapType,
         pictureSha256: transferId == null ? null : pending.picture.sha256,
         transferId: transferId,
       );

@@ -613,6 +613,10 @@ class StoredRevision {
   /// once the row is gone the device can no longer tell whether it was an
   /// entrance or a place, and the tombstone still names one. Null for a
   /// revision stored before this was recorded.
+  ///
+  /// For a raster map it is the map's kind as the installation spelled it,
+  /// kept only when this build cannot name that kind and stores it as
+  /// `other`; null otherwise.
   final String? wireKind;
 
   /// Whether a local row carrying [updatedAt] still says what the two sides

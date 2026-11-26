@@ -258,7 +258,13 @@ class SilexgisRasterApplier {
               updatedAt: Value(stamp),
             ),
           );
-      await _agree(id, SilexgisRasterTables.maps, server.revision, stamp);
+      await _agree(
+        id,
+        SilexgisRasterTables.maps,
+        server.revision,
+        stamp,
+        wireKind: _unnamedMapType(server),
+      );
       await _rasters.recordDownloaded(
         _profileUuid,
         SilexgisRasterState(
@@ -298,7 +304,13 @@ class SilexgisRasterApplier {
           updatedAt: Value(stamp),
         ),
       );
-      await _agree(id, SilexgisRasterTables.maps, server.revision, stamp);
+      await _agree(
+        id,
+        SilexgisRasterTables.maps,
+        server.revision,
+        stamp,
+        wireKind: _unnamedMapType(server),
+      );
       await _rasters.recordDownloaded(
         _profileUuid,
         SilexgisRasterState(
@@ -504,17 +516,24 @@ class SilexgisRasterApplier {
     Uuid id,
     String table,
     String? revision,
-    int localUpdatedAt,
-  ) async {
+    int localUpdatedAt, {
+    String? wireKind,
+  }) async {
     if (revision == null) return;
     await _localState.writeRevision(
       _profileUuid,
       id,
       entityTable: table,
       revision: revision,
+      wireKind: wireKind,
       localUpdatedAt: localUpdatedAt,
     );
   }
+
+  /// A kind the local column can only hold as `other`, as the server spelled
+  /// it, so an edit sends it back instead of retyping the map there.
+  static String? _unnamedMapType(SyncRasterMap server) =>
+      server.namesMapType ? null : server.wireMapType;
 
   Future<void> _forget(List<Uuid> ids) async {
     await _localState.forgetRevisions(_profileUuid, ids);
