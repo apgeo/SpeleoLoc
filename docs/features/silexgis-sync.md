@@ -476,9 +476,14 @@ scales the points to fit, and a note above the map says what you can do:
 When a map's picture is turned or flipped in the web interface, the reduced
 picture is fetched again, unless you have changed the map here since.
 
+A map that comes down with the name and type of a map of the same cave
+already on this phone is stored with a number after its name, for example
+**Plan (2)**, and its points come with it. You can rename it; if you change
+that map here, the next sync sends the name it has on the phone.
+
 Under **Needs your attention**, **2 raster maps or map points were not
-stored** means one with the same name, or a point of the same place on the
-same map, was already on this phone and was kept. **2 map pictures were not
+stored** means a map with the same picture file, or a point of the same
+place on the same map, was already on this phone and was kept. **2 map pictures were not
 fetched** means those maps are here without a picture; the next sync tries
 again.
 

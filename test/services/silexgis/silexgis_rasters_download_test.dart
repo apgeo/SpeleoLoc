@@ -602,36 +602,96 @@ void main() {
   });
 
   group('collisions', () {
-    test(
-      'a map of the same name keeps the local one and the page goes on',
-      () async {
-        final local = Uuid.v7();
-        await db
-            .into(db.rasterMaps)
-            .insert(
-              RasterMapsCompanion.insert(
-                uuid: local,
-                title: 'Plan',
-                mapType: 'plane view',
-                fileName: 'cave_$caveId/raster_1.jpg',
-                caveUuid: caveId,
-              ),
-            );
-        final theirs = Uuid.v7();
-        final next = Uuid.v7();
-        final applied = await applier.applyPage(
-          page(<Map<String, Object?>>[
-            mapJson(theirs),
-            mapJson(next, title: 'Profile', mapType: 'extendedProfile'),
-          ]),
-        );
-        expect(applied.collisions, <Uuid>[theirs]);
-        expect(applied.mapsInserted, 1);
-        expect(await mapRow(theirs), isNull);
-        expect((await mapRow(next))!.mapType, 'extended profile');
-        expect((await mapRow(local))!.title, 'Plan');
-      },
-    );
+    Future<Uuid> localPlan({String title = 'Plan', String? fileName}) async {
+      final local = Uuid.v7();
+      await db
+          .into(db.rasterMaps)
+          .insert(
+            RasterMapsCompanion.insert(
+              uuid: local,
+              title: title,
+              mapType: 'plane view',
+              fileName: fileName ?? 'cave_$caveId/raster_$local.jpg',
+              caveUuid: caveId,
+            ),
+          );
+      return local;
+    }
+
+    test('a map of a name a map here holds comes in under a numbered name, '
+        'with its pins', () async {
+      final local = await localPlan();
+      final theirs = Uuid.v7();
+      final pin = Uuid.v7();
+      final next = Uuid.v7();
+      final applied = await applier.applyPage(
+        page(<Map<String, Object?>>[
+          mapJson(theirs, pins: <Map<String, Object?>>[pinJson(pin)]),
+          mapJson(next, title: 'Profile', mapType: 'extendedProfile'),
+        ]),
+      );
+      expect(applied.collisions, isEmpty);
+      expect(applied.mapsInserted, 2);
+      expect(applied.pinsInserted, 1);
+      expect((await mapRow(theirs))!.title, 'Plan (2)');
+      expect((await pinsOf(theirs)).map((p) => p.uuid), <Uuid>[pin]);
+      expect((await mapRow(next))!.mapType, 'extended profile');
+      expect((await mapRow(local))!.title, 'Plan');
+      expect(await db.select(db.changeLog).get(), isEmpty);
+    });
+
+    test('read again, it keeps its number; a third takes the next', () async {
+      await localPlan();
+      final theirs = Uuid.v7();
+      final third = Uuid.v7();
+      await applier.applyPage(page(<Map<String, Object?>>[mapJson(theirs)]));
+
+      final applied = await applier.applyPage(
+        page(<Map<String, Object?>>[mapJson(theirs), mapJson(third)]),
+      );
+
+      expect(applied.collisions, isEmpty);
+      expect(applied.mapsUpdated, 1);
+      expect((await mapRow(theirs))!.title, 'Plan (2)');
+      expect((await mapRow(third))!.title, 'Plan (3)');
+    });
+
+    test('a map renamed on the server to a name a map here holds takes a '
+        'number', () async {
+      final theirs = Uuid.v7();
+      await applier.applyPage(
+        page(<Map<String, Object?>>[mapJson(theirs, title: 'Old plan')]),
+      );
+      await localPlan();
+
+      final applied = await applier.applyPage(
+        page(<Map<String, Object?>>[mapJson(theirs)]),
+      );
+
+      expect(applied.collisions, isEmpty);
+      expect((await mapRow(theirs))!.title, 'Plan (2)');
+    });
+
+    test('a map whose picture file a map here holds keeps the local one and '
+        'the page goes on', () async {
+      final document = Uuid.v7();
+      final local = await localPlan(
+        title: 'Mine',
+        fileName: SilexgisRasterApplier.picturePath(caveId, document, 'jpg'),
+      );
+      final theirs = Uuid.v7();
+      final next = Uuid.v7();
+      final applied = await applier.applyPage(
+        page(<Map<String, Object?>>[
+          mapJson(theirs, document: document),
+          mapJson(next, title: 'Profile', mapType: 'extendedProfile'),
+        ]),
+      );
+      expect(applied.collisions, <Uuid>[theirs]);
+      expect(applied.mapsInserted, 1);
+      expect(await mapRow(theirs), isNull);
+      expect((await mapRow(local))!.title, 'Mine');
+    });
 
     test('a pin of a place another pin marks keeps the local one', () async {
       final map = Uuid.v7();

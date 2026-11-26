@@ -87,8 +87,10 @@ class SilexgisRastersApplied {
 ///   it not yet sent. A pin merely missing from its map's list is kept, as it
 ///   may only be withheld; only a server that does not name removed pins
 ///   leaves that to [SilexgisMissingItemRule].
-/// - A row whose unique key a different local row holds is not written; the
-///   local row is kept and the collision reported.
+/// - A map whose title a different local map of its cave and type holds is
+///   written under a numbered title.
+/// - A row whose other unique key a different local row holds is not written;
+///   the local row is kept and the collision reported.
 class SilexgisRasterApplier {
   SilexgisRasterApplier({
     required AppDatabase db,
@@ -226,15 +228,20 @@ class SilexgisRasterApplier {
       if (!await _caveIsHere(cave)) {
         return const SilexgisRastersApplied(withoutCave: 1);
       }
-      final title = _title(server.title) ?? 'Map';
       final fileName = picturePath(
         cave,
         document ?? id,
         await _extensionOf(document),
       );
-      if (await _mapCollides(id, cave, mapType, title, fileName)) {
+      if (await _fileCollides(id, cave, mapType, fileName)) {
         return SilexgisRastersApplied(collisions: <Uuid>[id]);
       }
+      final title = await _freeTitle(
+        id,
+        cave,
+        mapType,
+        _title(server.title) ?? 'Map',
+      );
       await _db
           .into(_db.rasterMaps)
           .insert(
@@ -271,10 +278,15 @@ class SilexgisRasterApplier {
     } else if (_editedHere(id, local.updatedAt)) {
       applied = const SilexgisRastersApplied(heldBack: 1);
     } else {
-      final title = _title(server.title) ?? local.title;
-      if (await _mapCollides(id, cave, mapType, title, local.fileName)) {
+      if (await _fileCollides(id, cave, mapType, local.fileName)) {
         return SilexgisRastersApplied(collisions: <Uuid>[id]);
       }
+      final title = await _freeTitle(
+        id,
+        cave,
+        mapType,
+        _title(server.title) ?? local.title,
+      );
       await (_db.update(
         _db.rasterMaps,
       )..where((t) => t.uuid.equalsValue(id))).write(
@@ -524,32 +536,61 @@ class SilexgisRasterApplier {
   }
 
   /// Whether a different local map of [cave] and [mapType] already holds
-  /// [title] or [fileName] — the map table's two unique keys.
+  /// [fileName] — one of the map table's two unique keys.
   ///
   /// Asked before writing rather than learnt from a refused write: the keys
   /// are declared `ON CONFLICT ROLLBACK`, which would take the whole page's
   /// transaction with it.
-  Future<bool> _mapCollides(
+  Future<bool> _fileCollides(
+    Uuid id,
+    Uuid cave,
+    String mapType,
+    String fileName,
+  ) async {
+    final twin = await _twin(id, cave, mapType, (t) => t.fileName, fileName);
+    if (twin != null) _log.warning('a map collides with ${twin.uuid}');
+    return twin != null;
+  }
+
+  /// [title], or the first of `title (2)`, `title (3)`, … that no other local
+  /// map of [cave] and [mapType] holds — the table's other unique key.
+  ///
+  /// The installation does not keep map titles apart, and two phones that
+  /// each made a "Plan" of one cave would otherwise never see each other's.
+  /// The server's title is not kept beside the number, so an edit of the
+  /// map made here sends the numbered one.
+  Future<String> _freeTitle(
     Uuid id,
     Uuid cave,
     String mapType,
     String title,
-    String fileName,
   ) async {
-    final twin =
-        await (_db.select(_db.rasterMaps)
-              ..where(
-                (t) =>
-                    t.uuid.equalsValue(id).not() &
-                    t.caveUuid.equalsValue(cave) &
-                    t.mapType.equals(mapType) &
-                    (t.title.equals(title) | t.fileName.equals(fileName)),
-              )
-              ..limit(1))
-            .getSingleOrNull();
-    if (twin != null) _log.warning('a map collides with ${twin.uuid}');
-    return twin != null;
+    var candidate = title;
+    for (var n = 2; ; n++) {
+      if (await _twin(id, cave, mapType, (t) => t.title, candidate) == null) {
+        return candidate;
+      }
+      candidate = '$title ($n)';
+    }
   }
+
+  Future<RasterMap?> _twin(
+    Uuid id,
+    Uuid cave,
+    String mapType,
+    GeneratedColumn<String> Function(RasterMaps) column,
+    String value,
+  ) =>
+      (_db.select(_db.rasterMaps)
+            ..where(
+              (t) =>
+                  t.uuid.equalsValue(id).not() &
+                  t.caveUuid.equalsValue(cave) &
+                  t.mapType.equals(mapType) &
+                  column(t).equals(value),
+            )
+            ..limit(1))
+          .getSingleOrNull();
 
   /// Whether a different local pin already marks [place] on [map] — the pin
   /// table's unique key, asked before writing for the same reason.
