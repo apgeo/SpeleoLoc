@@ -82,6 +82,7 @@ void main() {
         documentationByteEditServiceProvider,
     'silexgisFileCopyRepositoryProvider': silexgisFileCopyRepositoryProvider,
     'silexgisServerLinksProvider': silexgisServerLinksProvider,
+    'silexgisPartialFilesProvider': silexgisPartialFilesProvider,
     'silexgisDocumentsServiceProvider': silexgisDocumentsServiceProvider,
     'silexgisPeopleServiceProvider': silexgisPeopleServiceProvider,
     'silexgisTripOriginServiceProvider': silexgisTripOriginServiceProvider,
