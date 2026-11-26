@@ -50,6 +50,7 @@ import 'package:speleoloc/services/silexgis/silexgis_rasters_runner.dart';
 import 'package:speleoloc/services/silexgis/silexgis_review_runner.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_rows.dart';
+import 'package:speleoloc/services/silexgis/silexgis_partial_file_locks.dart';
 import 'package:speleoloc/services/silexgis/silexgis_session.dart';
 import 'package:speleoloc/services/silexgis/silexgis_staged_upload_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_survey_model_applier.dart';
@@ -100,6 +101,7 @@ class SilexgisSyncController extends ChangeNotifier {
     Future<bool> Function()? fetchesModels,
     Future<Directory> Function() documentsDir =
         getApplicationDocumentsDirectory,
+    SilexgisPartialFileLocks? partialFiles,
     NetworkKindProbe? networkProbe,
     SilexgisSessionBuilder? sessionBuilder,
   }) : _db = db,
@@ -120,6 +122,7 @@ class SilexgisSyncController extends ChangeNotifier {
        _surveyModels = surveyModels ?? SilexgisSurveyModelRepository(db),
        _fetchesModels = fetchesModels ?? _always,
        _documentsDir = documentsDir,
+       _partialFiles = partialFiles ?? SilexgisPartialFileLocks(),
        _networkProbe = networkProbe ?? const _UnknownNetwork(),
        _sessionBuilder = sessionBuilder;
 
@@ -151,6 +154,9 @@ class SilexgisSyncController extends ChangeNotifier {
 
   /// The folder documentation files are stored relative to.
   final Future<Directory> Function() _documentsDir;
+
+  /// The partial files every fetch in the app is writing into.
+  final SilexgisPartialFileLocks _partialFiles;
 
   /// Which network the run is on, for the profile's "only over Wi-Fi".
   final NetworkKindProbe _networkProbe;
@@ -578,7 +584,10 @@ class SilexgisSyncController extends ChangeNotifier {
                   fetcher:
                       session.files ??
                       SilexgisFileFetcher(baseUri: profile.baseUri),
-                  store: SilexgisDocumentFileStore(baseDir: _documentsDir),
+                  store: SilexgisDocumentFileStore(
+                    baseDir: _documentsDir,
+                    locks: _partialFiles,
+                  ),
                   models: _surveyModels,
                   copies: copies,
                   profileUuid: profile.profileUuid,

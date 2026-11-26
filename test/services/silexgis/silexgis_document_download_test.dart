@@ -24,6 +24,7 @@ import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_fetcher.dart';
 import 'package:speleoloc/services/silexgis/silexgis_http.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_partial_file_locks.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sync_api.dart';
 import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/utils/clock.dart';
@@ -45,6 +46,7 @@ void main() {
   late SilexgisDocumentCatalogueRepository catalogue;
   late SilexgisFileCopyRepository copies;
   late FakeFileServer files;
+  late SilexgisPartialFileLocks partials;
 
   final caveId = Uuid.v7();
 
@@ -64,6 +66,7 @@ void main() {
     catalogue = SilexgisDocumentCatalogueRepository(db);
     copies = SilexgisFileCopyRepository(db, clock: clock);
     files = FakeFileServer();
+    partials = SilexgisPartialFileLocks();
     await db
         .into(db.caves)
         .insert(Cave(uuid: caveId, title: 'Peștera Inventată'));
@@ -188,7 +191,10 @@ void main() {
           ),
         ),
         fetcher: SilexgisFileFetcher(baseUri: baseUri, client: files),
-        store: SilexgisDocumentFileStore(baseDir: () async => base),
+        store: SilexgisDocumentFileStore(
+          baseDir: () async => base,
+          locks: partials,
+        ),
         catalogue: catalogue,
         importer: importing ?? importer(),
         profileUuid: profileUuid,
@@ -527,6 +533,45 @@ void main() {
         expect((await localFile(documentId))!.fileHash, hashOf(bytes));
       },
     );
+  });
+
+  test('a file another fetch is writing is not fetched a second time '
+      'into the same partial file', () async {
+    final documentId = Uuid.v7();
+    final bytes = bytesOf(500);
+    await catalogued(<Map<String, Object?>>[
+      catalogueLink(
+        'l1',
+        documentId,
+        sizeBytes: bytes.length,
+        sha: hashOf(bytes),
+      ),
+    ]);
+    files.serve('/api/v1/files/f-$documentId/content', bytes);
+    final other = SilexgisDocumentFileStore(
+      baseDir: () async => base,
+      locks: partials,
+    );
+    final held = (await other.holdPartial(
+      documentId.toString(),
+      'version-1',
+      SyncRendition.original,
+    ))!;
+    final run = downloaderFor(<ScriptedResponse>[
+      addresses(links: <Map<String, Object?>>[address(documentId)]),
+    ]);
+
+    final result = await run.downloader.download(<SilexgisDownloadRequest>[
+      SilexgisDownloadRequest(
+        documentId: documentId,
+        rendition: SyncRendition.original,
+      ),
+    ]);
+
+    expect(result.single.outcome, SilexgisDownloadOutcome.failed);
+    expect(files.requests, isEmpty);
+    expect(await localFile(documentId), isNull);
+    other.release(held);
   });
 
   group('a file that cannot be recorded', () {

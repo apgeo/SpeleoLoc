@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/services/silexgis/model/sync_file_links.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_file_store.dart';
+import 'package:speleoloc/services/silexgis/silexgis_partial_file_locks.dart';
 
 /// The name a fetched file is stored under decides which viewer opens it, so
 /// it has to end in the extension of what the file is.
@@ -69,5 +72,89 @@ void main() {
 
   test('a title with nothing in it is still a name', () {
     expect(nameFor('  ', 'application/pdf'), 'document.pdf');
+  });
+
+  group('partial files', () {
+    late Directory base;
+    late SilexgisPartialFileLocks locks;
+    final now = DateTime.utc(2026, 11, 27, 12);
+
+    setUp(() async {
+      base = await Directory.systemTemp.createTemp('silexgis_partials_');
+      locks = SilexgisPartialFileLocks();
+    });
+    tearDown(() => base.delete(recursive: true));
+
+    SilexgisDocumentFileStore store() =>
+        SilexgisDocumentFileStore(baseDir: () async => base, locks: locks);
+
+    /// A partial file left by a fetch [age] ago, released.
+    Future<File> left(String id, Duration age) async {
+      final partial = (await store().holdPartial(
+        id,
+        'v1',
+        SyncRendition.original,
+      ))!;
+      await partial.parent.create(recursive: true);
+      await partial.writeAsString('invented bytes');
+      await partial.setLastModified(now.subtract(age));
+      store().release(partial);
+      return partial;
+    }
+
+    test('are held by one fetch at a time, across stores', () async {
+      final first = await store().holdPartial(
+        'doc',
+        'v1',
+        SyncRendition.original,
+      );
+
+      expect(first, isNotNull);
+      expect(
+        await store().holdPartial('doc', 'v1', SyncRendition.original),
+        isNull,
+      );
+      // Another revision, or another form, is another file.
+      expect(
+        await store().holdPartial('doc', 'v2', SyncRendition.original),
+        isNotNull,
+      );
+
+      store().release(first!);
+      expect(
+        await store().holdPartial('doc', 'v1', SyncRendition.original),
+        isNotNull,
+      );
+    });
+
+    test('nothing wrote to for long are swept; recent ones wait to be '
+        'resumed', () async {
+      final stale = await left(
+        'stale',
+        SilexgisDocumentFileStore.partialsKeptFor + const Duration(hours: 1),
+      );
+      final recent = await left('recent', const Duration(days: 1));
+
+      expect(await store().sweepPartials(now: now), 1);
+
+      expect(await stale.exists(), isFalse);
+      expect(await recent.exists(), isTrue);
+    });
+
+    test('a fetch is writing into is never swept', () async {
+      final held = await left('held', const Duration(days: 60));
+      expect(
+        await store().holdPartial('held', 'v1', SyncRendition.original),
+        isNotNull,
+      );
+
+      expect(await store().sweepPartials(now: now), 0);
+
+      expect(await held.exists(), isTrue);
+    });
+
+    test('with no partial folder, a sweep finds nothing', () async {
+      expect(await store().sweepPartials(now: now), 0);
+    });
   });
 }

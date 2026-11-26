@@ -9,6 +9,7 @@ import 'package:speleoloc/services/silexgis/silexgis_document_file_store.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_fetcher.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_partial_file_locks.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_session.dart';
@@ -33,6 +34,7 @@ class SilexgisSurveyModelDownloadService implements ServerSurveyModelFetcher {
     required SilexgisFileCopyRepository copies,
     required SilexgisSessionBuilder sessionBuilder,
     required Future<Directory> Function() baseDir,
+    SilexgisPartialFileLocks? partialFiles,
   }) : _db = db,
        _logger = logger,
        _profiles = profiles,
@@ -40,7 +42,8 @@ class SilexgisSurveyModelDownloadService implements ServerSurveyModelFetcher {
        _models = models,
        _copies = copies,
        _sessionBuilder = sessionBuilder,
-       _baseDir = baseDir;
+       _baseDir = baseDir,
+       _partialFiles = partialFiles ?? SilexgisPartialFileLocks();
 
   static final _log = AppLogger.of('SurveyModelDownload');
 
@@ -52,6 +55,9 @@ class SilexgisSurveyModelDownloadService implements ServerSurveyModelFetcher {
   final SilexgisFileCopyRepository _copies;
   final SilexgisSessionBuilder _sessionBuilder;
   final Future<Directory> Function() _baseDir;
+
+  /// The partial files every fetch in the app is writing into.
+  final SilexgisPartialFileLocks _partialFiles;
 
   @override
   Future<ServerModelFetchOutcome> fetch(ServerSurveyModel model) async {
@@ -88,7 +94,7 @@ class SilexgisSurveyModelDownloadService implements ServerSurveyModelFetcher {
       db: _db,
       api: session.api,
       fetcher: session.files ?? SilexgisFileFetcher(baseUri: profile.baseUri),
-      store: SilexgisDocumentFileStore(baseDir: _baseDir),
+      store: SilexgisDocumentFileStore(baseDir: _baseDir, locks: _partialFiles),
       models: _models,
       copies: SilexgisSurveyModelCopies(
         db: _db,

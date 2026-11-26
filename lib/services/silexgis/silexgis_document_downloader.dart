@@ -122,6 +122,7 @@ class SilexgisDocumentDownloader {
       wanted[request.documentId] = _Wanted(document, request.rendition);
     }
 
+    await _store.sweepPartials();
     final addresses = await _askAddresses(wanted, results);
     var done = 0;
     onProgress?.call(done, addresses.length);
@@ -299,12 +300,35 @@ class SilexgisDocumentDownloader {
     final document = want.document;
     final id = document.documentId;
     final rendition = want.rendition;
-    final partial = await _store.partialFile(
+    final partial = await _store.holdPartial(
       id.toString(),
       document.versionId,
       rendition,
     );
+    if (partial == null) {
+      // Another fetch of this very file is under way, and stores it.
+      return SilexgisDownloadResult(
+        documentId: id,
+        outcome: SilexgisDownloadOutcome.failed,
+        rendition: rendition,
+        detail: 'the file is already being fetched',
+      );
+    }
+    try {
+      return await _fetchInto(partial, want, first);
+    } finally {
+      _store.release(partial);
+    }
+  }
 
+  Future<SilexgisDownloadResult> _fetchInto(
+    File partial,
+    _Wanted want,
+    SyncFileLink first,
+  ) async {
+    final document = want.document;
+    final id = document.documentId;
+    final rendition = want.rendition;
     var link = first;
     SilexgisFetchedFile? fetched;
     for (var renewals = 0; fetched == null; renewals++) {
