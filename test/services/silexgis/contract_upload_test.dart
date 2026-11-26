@@ -126,8 +126,8 @@ void main() {
       final stored = SilexgisUploadInFlight.fromJson(
         jsonDecode(jsonEncode(kept.toJson())) as Map<String, Object?>,
       );
-      final again = stored.batch.toJson();
-      expect(again, kept.batch.toJson());
+      final again = stored.batch(const {}).toJson();
+      expect(again, kept.batch(const {}).toJson());
       expect(again.keys.toList(), exchange.requestBody.keys.toList());
       expect(again['batchId'], exchange.requestBody['batchId']);
       expectComposes(

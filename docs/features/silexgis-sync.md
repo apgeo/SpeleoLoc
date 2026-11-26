@@ -679,14 +679,17 @@ saying what moves it forward:
 | **Sign in again.** | The credential lapsed mid-run. Press **Sign in** and run again. |
 | **It will be sent again on the next sync.** | Nothing to do; the device has kept the row and will retry it. |
 | **Someone has to change something on the server.** | The app cannot fix it. Usually a permission, a missing caving club on the selection, or a cave type the installation does not know. Read the server's sentence and take it to whoever administers the installation. |
-| **This one cannot be sent as it is.** | Your account is not allowed to write that row, or to write it there. The rest of the run was unaffected, and the row stays safe on your device. |
+| **This one cannot be sent as it is.** | Your account is not allowed to write that row, or to write it there — or the row needs a change only you can make, such as what it hangs under or its shape. The rest of the run was unaffected, and the row stays safe on your device. |
 
 A refusal is per row. Forty caves edited underground and one refused means
 thirty-nine went up.
 
-A cave, area or place refused with **This one cannot be sent as it is.** is
-also put on the **Needs a decision** page as **Could not be written**, and is
-not sent again until you edit it or choose there. An edit of a row the server
+A cave, area or place refused with **This one cannot be sent as it is.**, or
+refused because the server already uses its identifier or does not know its
+type, is also put on the **Needs a decision** page as **Could not be
+written**, and is not sent again until you edit it or choose there. One
+refused because the cave or area it sits in was not on the server goes again
+by itself, on the sync after that cave or area gets there. An edit of a row the server
 turns out not to have goes up as a new row on the next sync. An edit of a row
 the server deleted meanwhile is kept here and put on that page as **Deleted
 on the server, but holds work of yours it never had**. A deletion your account

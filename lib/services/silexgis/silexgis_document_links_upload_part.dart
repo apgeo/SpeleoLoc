@@ -6,6 +6,7 @@ import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_upload_planner.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_upload_run.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_kept_plan.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_upload_part.dart';
 import 'package:speleoloc/services/silexgis/silexgis_upload_runner.dart';
@@ -168,6 +169,72 @@ class SilexgisDocumentLinksUploadPart implements SilexgisUploadPart {
         targetId: link.targetId,
         linkId: linkId,
       ),
+    );
+  }
+
+  @override
+  Object? keep(List<SyncUploadItem> sent) => <Object?>[
+    for (final item in sent)
+      switch (item is SyncUploadDocumentLink ? _planned[item] : null) {
+        final link? => _linkToJson(link),
+        null => null,
+      },
+  ];
+
+  /// A link is made again from what was planned for it, which is all it was
+  /// built from.
+  @override
+  List<SyncUploadItem> restore(List<Map<String, Object?>> items, Object? kept) {
+    if (kept is! List ||
+        kept.length != items.length ||
+        kept.any((l) => l is! Map)) {
+      throw const FormatException('not a kept links section');
+    }
+    final links = <SyncUploadItem>[];
+    for (final json in kept.cast<Map<Object?, Object?>>()) {
+      final link = _linkFromJson(json);
+      final item = _itemOf(link);
+      _planned[item] = link;
+      links.add(item);
+    }
+    return links;
+  }
+
+  static Map<String, Object?> _linkToJson(SilexgisPlannedLink link) =>
+      <String, Object?>{
+        'documentId': link.documentId.toString(),
+        'targetKind': link.targetKind,
+        'targetId': link.targetId.toString(),
+        'role': link.role,
+        if (link.local case final local?)
+          'local': <String, Object?>{
+            'uuid': local.uuid.toString(),
+            'table': local.table,
+            'updatedAt': local.updatedAt,
+          },
+      };
+
+  static SilexgisPlannedLink _linkFromJson(Map<Object?, Object?> json) {
+    final local = json['local'];
+    if (local != null && local is! Map) {
+      throw const FormatException('not a kept link');
+    }
+    return SilexgisPlannedLink(
+      documentId: keptUuid(json['documentId']),
+      targetKind:
+          keptString(json['targetKind']) ??
+          (throw const FormatException('not a kept link')),
+      targetId: keptUuid(json['targetId']),
+      role: keptString(json['role']),
+      local: local is Map
+          ? SilexgisLocalLink(
+              uuid: keptUuid(local['uuid']),
+              table:
+                  keptString(local['table']) ??
+                  (throw const FormatException('not a kept link')),
+              updatedAt: keptInt(local['updatedAt']),
+            )
+          : null,
     );
   }
 

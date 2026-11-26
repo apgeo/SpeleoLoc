@@ -5,6 +5,7 @@ import 'package:speleoloc/services/silexgis/model/sync_upload_result.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_document_updater.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_kept_plan.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_paged_stream_runner.dart';
 import 'package:speleoloc/services/silexgis/silexgis_survey_model_applier.dart';
@@ -22,6 +23,23 @@ class _Planned {
   /// The local row's stamp as sent; null for a removal.
   final int? localUpdatedAt;
   final bool isDelete;
+
+  static const SilexgisKeptPlan<_Planned> kept = SilexgisKeptPlan<_Planned>(
+    toJson: _toJson,
+    fromJson: _fromJson,
+  );
+
+  static Map<String, Object?> _toJson(_Planned p) => <String, Object?>{
+    'id': p.id.toString(),
+    'localUpdatedAt': p.localUpdatedAt,
+    'isDelete': p.isDelete,
+  };
+
+  static _Planned _fromJson(Map<String, Object?> json) => _Planned(
+    keptUuid(json['id']),
+    localUpdatedAt: keptInt(json['localUpdatedAt']),
+    isDelete: keptBool(json['isDelete']),
+  );
 }
 
 /// The `placeStations` section: the places this run puts at a station of a
@@ -227,6 +245,15 @@ class SilexgisPlaceStationsUploadPart implements SilexgisUploadPart {
     if (reread) await _surveyModelsCursor.drop();
     return SilexgisPartAnswers(refusals: refusals, held: held);
   }
+
+  @override
+  Object? keep(List<SyncUploadItem> sent) => _Planned.kept.keep(sent, _planned);
+
+  @override
+  List<SyncUploadItem> restore(
+    List<Map<String, Object?>> items,
+    Object? kept,
+  ) => _Planned.kept.restore(items, kept, _planned);
 
   static List<double>? _splayOf(CavePlaceModelStation m) =>
       m.splayEast == null || m.splayNorth == null || m.splayUp == null

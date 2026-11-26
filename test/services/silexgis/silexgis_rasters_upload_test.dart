@@ -761,6 +761,62 @@ void main() {
       expect(revisions[newPin], isNotNull);
     });
 
+    test('a pin moved whose answer was lost is asked for again under the '
+        'same identifier, and is no conflict with itself', () async {
+      final server = FakeSilexgisServer(clock: clock)
+        ..issueAccessToken(token: 'access-1');
+      final (id, bytes) = await map();
+      await agreed(
+        id,
+        table: SilexgisRasterTables.maps,
+        mapId: id,
+        picture: bytes,
+      );
+      final pinId = await pin(id);
+      await agreed(pinId, table: SilexgisRasterTables.pins, mapId: id);
+      server
+        ..putItem(SyncUploadSection.rasterMaps, <String, Object?>{
+          'id': id.toString(),
+          'caveId': caveId.toString(),
+        }, revision: 'rev-$id')
+        ..putItem(SyncUploadSection.rasterPins, <String, Object?>{
+          'id': pinId.toString(),
+          'rasterMapId': id.toString(),
+          'placeId': placeId.toString(),
+          'x': 120,
+          'y': 80,
+        }, revision: 'rev-$pinId')
+        ..loseNextAnswer(uploadPath);
+      clock.advance(const Duration(minutes: 1));
+      final moved = clock.nowMs();
+      await (db.update(
+        db.cavePlaceToRasterMapDefinitions,
+      )..where((t) => t.uuid.equalsValue(pinId))).write(
+        CavePlaceToRasterMapDefinitionsCompanion(
+          xCoordinate: const Value(300),
+          updatedAt: Value(moved),
+        ),
+      );
+
+      await expectLater(run(server.client()), throwsA(anything));
+      final (report, _) = await run(server.client());
+
+      final uploads = server.requests
+          .where((r) => r.path == uploadPath)
+          .toList();
+      expect(uploads, hasLength(2));
+      expect(uploads[1].jsonBody['batchId'], uploads[0].jsonBody['batchId']);
+      expect(report.replayed, 1);
+      expect(report.refusals, isEmpty);
+      expect(await heldRows.readAll(profile), isEmpty);
+      expect(server.items(SyncUploadSection.rasterPins)['$pinId']?['x'], 300);
+      final revisions = await localState.readRevisions(profile);
+      expect(revisions[pinId]!.agreesWith(moved), isTrue);
+
+      await run(server.client());
+      expect(server.requests.where((r) => r.path == uploadPath), hasLength(2));
+    });
+
     test('a removed pin names its map', () async {
       final (id, bytes) = await map();
       await agreed(

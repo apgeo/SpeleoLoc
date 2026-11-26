@@ -1,4 +1,5 @@
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/silexgis/model/silexgis_problem.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_batch.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
 import 'package:speleoloc/services/silexgis/silexgis_feature_mapper.dart';
@@ -94,8 +95,22 @@ class SilexgisUploadBuilder {
       _profileUuid,
       SyncUploadSection.rows,
     );
-    bool awaitsReview(Uuid uuid, int? updatedAt) =>
-        held[uuid]?.stillAsSent(updatedAt) ?? false;
+    bool awaitsReview(Uuid uuid, int? updatedAt, {Uuid? container}) {
+      final entry = held[uuid];
+      if (entry == null || !entry.stillAsSent(updatedAt)) return false;
+      // Refused for want of its container, a row goes again once the
+      // container has been written there, or read from there, since: what
+      // stood in its way is gone, and nothing about the row itself has to
+      // change for it to be taken.
+      if (container != null &&
+          entry.isRefused &&
+          _waitsForContainer.contains(entry.code)) {
+        final there = revisions[container]?.recordedAt;
+        if (there != null && there > (entry.heldAt ?? 0)) return false;
+      }
+      return true;
+    }
+
     bool goneThere(Uuid? uuid) => held[uuid]?.isDeletedOnServer ?? false;
     bool resentAsNew(Uuid uuid) => held[uuid]?.isResentAsNew ?? false;
     final pending = <PendingUploadRow>[];
@@ -142,7 +157,7 @@ class SilexgisUploadBuilder {
       sendableCaves[cave.uuid] = cave;
       known.add(cave.uuid);
       if (stored != null && !_isDirty(cave.updatedAt, stored)) continue;
-      if (awaitsReview(cave.uuid, cave.updatedAt)) continue;
+      if (awaitsReview(cave.uuid, cave.updatedAt, container: parent)) continue;
       pending.add(
         PendingUploadRow(
           row: _mapper.caveRow(
@@ -166,7 +181,9 @@ class SilexgisUploadBuilder {
 
       final stored = revisions[area.uuid];
       if (stored != null && !_isDirty(area.updatedAt, stored)) continue;
-      if (awaitsReview(area.uuid, area.updatedAt)) continue;
+      if (awaitsReview(area.uuid, area.updatedAt, container: area.caveUuid)) {
+        continue;
+      }
       pending.add(
         PendingUploadRow(
           row: _mapper.caveAreaRow(
@@ -193,16 +210,19 @@ class SilexgisUploadBuilder {
 
       final stored = revisions[place.uuid];
       if (stored != null && !_isDirty(place.updatedAt, stored)) continue;
-      if (awaitsReview(place.uuid, place.updatedAt)) continue;
 
       // A place hangs under its cave area when it names one, and under the
       // cave otherwise. That edge is what decides what guards it, because
       // protection is inherited along containment and along nothing else.
       final areaUuid = place.caveAreaUuid;
-      final parentId =
+      final container =
           areaUuid != null && sendableCaveAreas.containsKey(areaUuid)
-          ? areaUuid.toString()
-          : place.caveUuid.toString();
+          ? areaUuid
+          : place.caveUuid;
+      if (awaitsReview(place.uuid, place.updatedAt, container: container)) {
+        continue;
+      }
+      final parentId = container.toString();
 
       pending.add(
         PendingUploadRow(
@@ -231,6 +251,13 @@ class SilexgisUploadBuilder {
     );
     return pending;
   }
+
+  /// Refusals of a new row that name its container: not on the installation,
+  /// or not named.
+  static const Set<String> _waitsForContainer = <String>{
+    SilexgisCodes.parentNotFound,
+    SilexgisCodes.parentRequired,
+  };
 
   /// A revision for a row that is no longer in its table is a row the caver
   /// removed here.

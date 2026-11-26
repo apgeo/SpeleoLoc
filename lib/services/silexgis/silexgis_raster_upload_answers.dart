@@ -3,6 +3,7 @@ import 'package:speleoloc/services/silexgis/model/silexgis_problem.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_result.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_kept_plan.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_paged_stream_runner.dart';
 import 'package:speleoloc/services/silexgis/silexgis_raster_state_repository.dart';
@@ -42,6 +43,38 @@ class SilexgisPlannedRasterItem {
 
   String get entityTable =>
       isPin ? SilexgisRasterTables.pins : SilexgisRasterTables.maps;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id.toString(),
+    'mapId': mapId.toString(),
+    'isPin': isPin,
+    'isDelete': isDelete,
+    'localUpdatedAt': localUpdatedAt,
+    'pictureSha256': pictureSha256,
+    'transferId': transferId,
+  };
+
+  /// Throws a [FormatException] for a record this build cannot read.
+  static SilexgisPlannedRasterItem fromJson(Map<String, Object?> json) =>
+      SilexgisPlannedRasterItem(
+        id: keptUuid(json['id']),
+        mapId: keptUuid(json['mapId']),
+        isPin: keptBool(json['isPin']),
+        isDelete: keptBool(json['isDelete']),
+        localUpdatedAt: keptInt(json['localUpdatedAt']),
+        pictureSha256: keptString(json['pictureSha256']),
+        transferId: keptString(json['transferId']),
+      );
+
+  /// How a raster part keeps its plan for a later run.
+  static const SilexgisKeptPlan<SilexgisPlannedRasterItem> kept =
+      SilexgisKeptPlan<SilexgisPlannedRasterItem>(
+        toJson: _toJson,
+        fromJson: fromJson,
+      );
+
+  static Map<String, Object?> _toJson(SilexgisPlannedRasterItem item) =>
+      item.toJson();
 
   SilexgisPlannedRasterItem withTransfer(String transferId) =>
       SilexgisPlannedRasterItem(

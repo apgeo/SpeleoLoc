@@ -22,11 +22,13 @@ class SilexgisRefusal {
     required this.entityTable,
     required this.result,
     this.serverRow,
-  });
+    SilexgisAction? action,
+  }) : _action = action;
 
   final Uuid entityUuid;
   final String entityTable;
   final SyncRowResult result;
+  final SilexgisAction? _action;
 
   /// The server's own version of a row that lost a conflict.
   ///
@@ -35,7 +37,10 @@ class SilexgisRefusal {
   /// means "re-read this row", not "something went wrong".
   final SyncFeatureRow? serverRow;
 
-  SilexgisAction get action => result.action;
+  /// What moves the row forward: the answer's own action, unless this device
+  /// has kept the row back from sending, where only the caver's edit or
+  /// decision can.
+  SilexgisAction get action => _action ?? result.action;
   bool get isConflict => result.status == SyncRowStatus.conflict;
 
   /// True when the row lost a conflict and the server did not echo it back.
@@ -141,32 +146,60 @@ class SilexgisUploadRunner {
       refusals.addAll(await _applyAnswers(setId, rows, result));
     }
 
-    // Rows whose answer was lost go again first, under the identifier they
-    // went with, and before the builder looks at anything: until their
-    // verdicts are stored, the builder would take them for edits still to
+    /// Stores what each part's section of [batch] was answered. [resent] is
+    /// true for items going a second time — sent again in this run, or under
+    /// the identifier an earlier run sent them with — which go no further.
+    Future<Map<SyncUploadSection, List<SyncUploadItem>>> applyParts(
+      SyncUploadBatch batch,
+      SyncUploadResult result, {
+      required bool resent,
+    }) async {
+      final again = <SyncUploadSection, List<SyncUploadItem>>{};
+      for (final part in _parts) {
+        final sent = batch.sections[part.section];
+        if (sent == null) continue;
+        final answers = await part.apply(
+          sent,
+          result.answersFor(part.section) ?? const <SyncRowResult>[],
+          resent: resent,
+        );
+        held += answers.held;
+        refusals.addAll(answers.refusals);
+        if (answers.resend.isNotEmpty) {
+          (again[part.section] ??= <SyncUploadItem>[]).addAll(answers.resend);
+        }
+      }
+      return again;
+    }
+
+    // Uploads whose answer was lost go again first, under the identifier they
+    // went with, and before anything is built: until their verdicts are
+    // stored, the builder and the parts would take them for edits still to
     // send. Each goes to the set it went to, also when the caver has chosen
     // another since: only that set's installation knows the identifier, and
-    // the rows' revisions are the profile's whichever set they came by.
+    // the revisions are the profile's whichever set they came by.
     final attemptSets = <String>{
       setId,
       ...await _localState.readUploadAttemptSets(_profileUuid),
     };
     for (final attemptSet in attemptSets) {
       for (final attempt in await _unanswered(attemptSet)) {
+        final batch = attempt.batch(_restore(attempt));
         final SyncUploadResult result;
         try {
-          result = await _send(attemptSet, attempt.batch, attempt);
+          result = await _send(attemptSet, batch, attempt);
         } on SilexgisProblemException catch (e) {
           if (_staysSendable(e)) rethrow;
           // Refused whole, so this request wrote nothing. Whatever of it is
           // still to send goes in this run's own batches.
           _log.info(
-            'an unanswered upload was refused whole (${e.code}); its rows go '
+            'an unanswered upload was refused whole (${e.code}); its items go '
             'again as new',
           );
           continue;
         }
         await take(result, attempt.rows);
+        await applyParts(batch, result, resent: true);
         await _localState.dropUploadAttempt(_profileUuid, attempt.batchId);
       }
     }
@@ -216,40 +249,39 @@ class SilexgisUploadRunner {
                 part.section: sent.cast<SyncUploadItem>(),
           },
         );
-        final attempt = rows.isEmpty
-            ? null
-            : SilexgisUploadInFlight(
-                batchId: batch.batchId,
-                clientFeatures: batch.clientFeatures,
-                rows: rows,
-              );
-        if (attempt != null) {
-          await _localState.writeUploadAttempt(
-            _profileUuid,
-            setId,
-            batchId: attempt.batchId,
-            attempt: attempt.toJson(),
-          );
-        }
+        final attempt = SilexgisUploadInFlight(
+          batchId: batch.batchId,
+          clientFeatures: batch.clientFeatures,
+          rows: rows,
+          sections: <SyncUploadSection, SilexgisKeptSection>{
+            for (final part in _parts)
+              if (batch.sections[part.section] case final sent?)
+                part.section: SilexgisKeptSection(
+                  items: <Map<String, Object?>>[
+                    for (final item in sent) item.toJson(),
+                  ],
+                  kept: part.keep(sent),
+                ),
+          },
+        );
+        await _localState.writeUploadAttempt(
+          _profileUuid,
+          setId,
+          batchId: attempt.batchId,
+          attempt: attempt.toJson(),
+        );
         final result = await _send(setId, batch, attempt);
         await take(result, rows);
-        if (attempt != null) {
-          await _localState.dropUploadAttempt(_profileUuid, attempt.batchId);
+        for (final MapEntry(:key, :value) in (await applyParts(
+          batch,
+          result,
+          resent: resent,
+        )).entries) {
+          (again[key] ??= <SyncUploadItem>[]).addAll(value);
         }
-        for (final part in _parts) {
-          final sent = batch.sections[part.section];
-          if (sent == null) continue;
-          final answers = await part.apply(
-            sent,
-            result.answersFor(part.section) ?? const <SyncRowResult>[],
-            resent: resent,
-          );
-          held += answers.held;
-          refusals.addAll(answers.refusals);
-          if (answers.resend.isNotEmpty) {
-            (again[part.section] ??= <SyncUploadItem>[]).addAll(answers.resend);
-          }
-        }
+        // Only once every section's answers are stored: until then, the next
+        // run asks for them again under this identifier.
+        await _localState.dropUploadAttempt(_profileUuid, attempt.batchId);
       }
       return again;
     }
@@ -294,6 +326,28 @@ class SilexgisUploadRunner {
     return attempts;
   }
 
+  /// The sections of [attempt] whose parts run this time, as they read them
+  /// back. One a part cannot read is left out, as one whose part does not run
+  /// is: its items go again in this run's own batches.
+  Map<SyncUploadSection, List<SyncUploadItem>> _restore(
+    SilexgisUploadInFlight attempt,
+  ) {
+    final restored = <SyncUploadSection, List<SyncUploadItem>>{};
+    for (final part in _parts) {
+      final kept = attempt.sections[part.section];
+      if (kept == null) continue;
+      try {
+        restored[part.section] = part.restore(kept.items, kept.kept);
+      } on FormatException catch (e) {
+        _log.warning(
+          'leaving out a stored ${part.section.wireName} section this build '
+          'cannot read: $e',
+        );
+      }
+    }
+    return restored;
+  }
+
   /// Sends [batch], keeping [attempt] for as long as the batch may yet be
   /// applied.
   ///
@@ -305,17 +359,30 @@ class SilexgisUploadRunner {
   Future<SyncUploadResult> _send(
     String setId,
     SyncUploadBatch batch,
-    SilexgisUploadInFlight? attempt,
+    SilexgisUploadInFlight attempt,
   ) async {
     try {
       return await _api.upload(setId, batch);
     } on SilexgisProblemException catch (e) {
-      if (attempt != null && !_staysSendable(e)) {
+      if (!_staysSendable(e)) {
         await _localState.dropUploadAttempt(_profileUuid, attempt.batchId);
       }
       rethrow;
     }
   }
+
+  /// Refusals of a feature row that ask for something this client cannot do
+  /// for it: a human to tell two rows apart under one identifier, an
+  /// administrator to add a kind, or a container or a shape that only the
+  /// caver's edit can change. `sync.set_unbound` is not among them: it is
+  /// mended on the selection, and the same row then goes as it is.
+  static const Set<String> _cannotMend = <String>{
+    SilexgisCodes.idConflict,
+    SilexgisCodes.typeUnknown,
+    SilexgisCodes.parentNotFound,
+    SilexgisCodes.parentRequired,
+    SilexgisCodes.geometryInvalid,
+  };
 
   static bool _staysSendable(SilexgisProblemException e) =>
       e.action == SilexgisAction.retry || e.action == SilexgisAction.reAuth;
@@ -452,7 +519,9 @@ class SilexgisUploadRunner {
           forgotten.add(sentRow.entityUuid);
           readAgain = true;
           refusals.add(_refusal(sentRow, answer, result));
-        case SyncRowStatus.rejected when answer.action == SilexgisAction.stop:
+        case SyncRowStatus.rejected
+            when answer.action == SilexgisAction.stop ||
+                _cannotMend.contains(answer.code):
           // Sent again as it is, it can only be refused again: kept for the
           // caver, and not sent until they edit it.
           refusedNow.add(
@@ -466,7 +535,18 @@ class SilexgisUploadRunner {
               sentLocalUpdatedAt: sentRow.localUpdatedAt,
             ),
           );
-          refusals.add(_refusal(sentRow, answer, result));
+          refusals.add(
+            _refusal(
+              sentRow,
+              answer,
+              result,
+              // Not sent on the next sync after all, whatever the answer
+              // asked of a client that could mend it.
+              action: answer.action == SilexgisAction.applyAndResubmit
+                  ? SilexgisAction.stop
+                  : null,
+            ),
+          );
         case SyncRowStatus.rejected:
         case null:
           refusals.add(_refusal(sentRow, answer, result));
@@ -502,11 +582,13 @@ class SilexgisUploadRunner {
   static SilexgisRefusal _refusal(
     PendingUploadRow sentRow,
     SyncRowResult answer,
-    SyncUploadResult result,
-  ) => SilexgisRefusal(
+    SyncUploadResult result, {
+    SilexgisAction? action,
+  }) => SilexgisRefusal(
     entityUuid: sentRow.entityUuid,
     entityTable: sentRow.entityTable,
     result: answer,
     serverRow: result.conflictFor(answer.id),
+    action: action,
   );
 }
