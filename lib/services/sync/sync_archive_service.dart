@@ -561,7 +561,7 @@ class SyncArchiveService {
       await _logMissingManifest(zipPath, fileNames.length);
     }
 
-    // Phase 1+2: parse the JSONL and merge into the DB. Returns the report
+    // Parse the JSONL and merge into the DB. Returns the report
     // (with file counts still zero) plus the names of the `assets/*` entries.
     final (partial, assetEntryNames) = await _mergeArchiveIntoDb(
       fileNames,
@@ -697,8 +697,8 @@ class SyncArchiveService {
   static String _hex(List<int> bytes) =>
       bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ');
 
-  /// Validates the manifest, replays the JSONL into the DB (Phase 1 parse +
-  /// Phase 2 transaction), and returns the report (with file counts still
+  /// Validates the manifest, replays the JSONL into the DB (parse first, then
+  /// one transaction), and returns the report (with file counts still
   /// zero) alongside the names of the `assets/*` entries the caller should
   /// extract. [fileNames] lists every file entry of the zip and [contents]
   /// holds the manifest and JSONL entries it carries; each is released once
@@ -751,7 +751,7 @@ class SyncArchiveService {
 
     final warnings = <String>[];
 
-    // ── Phase 1: pre-parse all JSONL data outside the DB transaction ──────
+    // ── Pre-parse all JSONL data outside the DB transaction ───────────────
     // Inflating lazy zip entries and decoding JSON are CPU-bound synchronous
     // operations.  Running them inside the DB transaction (as before) blocked
     // the Dart UI isolate long enough to trigger Android ANR on larger
