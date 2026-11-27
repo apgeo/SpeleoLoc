@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Variable;
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/data/source/database/legacy_timestamps.dart';
 import 'package:speleoloc/services/data_export_import_repository.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
@@ -77,6 +78,7 @@ class DataArchiveService {
       final dbFile = File('${docsDir.path}/$databaseFileName');
       if (await dbFile.exists()) {
         final snapshot = await dbFile.copy('${workDir.path}/$databaseFileName');
+        await dropLegacyTimestampsMarkerFrom(appDatabase, snapshot.path);
         entries.add(ZipEntrySource.file(databaseFileName, snapshot.path));
       }
 

@@ -27,7 +27,8 @@ int? timestampToMillis(int? value) =>
 
 /// The `configurations` row recording that this database file has had
 /// [normalizeLegacyTimestamps]. Device-only: it describes one file, not the
-/// caver's data, so it is outside the synced keys.
+/// caver's data, so it is outside the synced keys and is removed from the
+/// database copies an export hands out.
 const String legacyTimestampsNormalizedKey = 'legacy_timestamps_normalized';
 
 /// Runs [normalizeLegacyTimestamps] on [db] unless the database records
@@ -75,6 +76,25 @@ Future<bool> _hasConfigurations(GeneratedDatabase db) async =>
             )
             .get())
         .isNotEmpty;
+
+/// Removes [legacyTimestampsNormalizedKey] from the database file at [path],
+/// a copy of [db]'s file about to leave the device, through [db]'s own
+/// connection. Whoever opens the copy then runs the pass itself instead of
+/// relying on a record made elsewhere.
+Future<void> dropLegacyTimestampsMarkerFrom(
+  GeneratedDatabase db,
+  String path,
+) async {
+  await db.customStatement('ATTACH DATABASE ? AS outgoing', [path]);
+  try {
+    await db.customStatement(
+      'DELETE FROM outgoing.configurations WHERE title = ?',
+      [legacyTimestampsNormalizedKey],
+    );
+  } finally {
+    await db.customStatement('DETACH DATABASE outgoing');
+  }
+}
 
 /// Rewrites every legacy seconds value of [legacyTimestampColumns] in [db]
 /// to milliseconds. Only such values change, so running it again does

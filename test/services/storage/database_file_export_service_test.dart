@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/data/source/database/legacy_timestamps.dart';
 import 'package:speleoloc/services/storage/database_file_export_service.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
@@ -120,5 +121,36 @@ void main() {
     await const DatabaseFileExportService().writeSnapshot(live, target);
 
     expect(await readMarker(target, 'invented_key'), 'live');
+  });
+
+  test('the snapshot leaves out the record of this database\'s timestamp '
+      'conversion, which the live one keeps', () async {
+    final target = File(p.join(tmp.path, 'export.sqlite'));
+
+    await const DatabaseFileExportService().writeSnapshot(live, target);
+
+    expect(
+      await ConfigurationRepository(
+        live,
+      ).readString(legacyTimestampsNormalizedKey),
+      isNotNull,
+    );
+    // Read outside drift: opening the copy as the app's database would run
+    // the conversion and write the record into it.
+    final raw = sqlite3.open(target.path);
+    try {
+      expect(
+        raw.select('SELECT 1 FROM configurations WHERE title = ?', [
+          legacyTimestampsNormalizedKey,
+        ]),
+        isEmpty,
+      );
+      expect(
+        raw.select("SELECT 1 FROM configurations WHERE title = 'invented_key'"),
+        isNotEmpty,
+      );
+    } finally {
+      raw.close();
+    }
   });
 }
