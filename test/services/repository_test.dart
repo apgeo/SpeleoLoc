@@ -218,6 +218,51 @@ void main() {
       final deleted = await defRepo.deleteDefinition(placeId, Uuid.v7());
       expect(deleted, isFalse);
     });
+
+    test('mapUuidsPinning matches a per-map findDefinition loop', () async {
+      final caveUuid = await caveRepo.addCave('Invented cave');
+      await cavePlaceRepo.addCavePlace(caveUuid, 'Invented A');
+      await cavePlaceRepo.addCavePlace(caveUuid, 'Invented B');
+      final places = await cavePlaceRepo.getCavePlaces(caveUuid);
+      final a = places.firstWhere((p) => p.title == 'Invented A').uuid;
+      final b = places.firstWhere((p) => p.title == 'Invented B').uuid;
+
+      final maps = <Uuid>[];
+      for (var i = 0; i < 5; i++) {
+        final id = Uuid.v7();
+        await rasterMapRepo.addRasterMap(
+          RasterMapsCompanion.insert(
+            uuid: id,
+            title: 'Invented map $i',
+            mapType: 'plane view',
+            fileName: 'invented_$i.png',
+            caveUuid: caveUuid,
+          ),
+        );
+        maps.add(id);
+      }
+      await defRepo.saveDefinition(a, maps[0], 1, 1);
+      await defRepo.saveDefinition(a, maps[2], 2, 2);
+      await defRepo.saveDefinition(a, maps[4], 3, 3);
+      // Another place's pins must not leak into A's answer.
+      await defRepo.saveDefinition(b, maps[1], 4, 4);
+      await defRepo.saveDefinition(b, maps[2], 5, 5);
+
+      Future<Set<Uuid>> perMapLoop(Uuid place) async {
+        final out = <Uuid>{};
+        for (final m in await rasterMapRepo.getRasterMaps(caveUuid)) {
+          if (await defRepo.findDefinition(place, m.uuid) != null) {
+            out.add(m.uuid);
+          }
+        }
+        return out;
+      }
+
+      expect(await defRepo.mapUuidsPinning(a), await perMapLoop(a));
+      expect(await defRepo.mapUuidsPinning(a), {maps[0], maps[2], maps[4]});
+      expect(await defRepo.mapUuidsPinning(b), await perMapLoop(b));
+      expect(await defRepo.mapUuidsPinning(Uuid.v7()), isEmpty);
+    });
   });
 
   group('RasterMapRepository', () {

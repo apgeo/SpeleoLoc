@@ -231,6 +231,11 @@ abstract class IDefinitionRepository {
     Uuid cavePlaceUuid,
     Uuid rasterMapUuid,
   );
+
+  /// The raster maps that pin [cavePlaceUuid], in one query, so callers that
+  /// check several maps do not ask once per map.
+  Future<Set<Uuid>> mapUuidsPinning(Uuid cavePlaceUuid);
+
   Future<List<CavePlaceWithDefinition>>
   getCavePlacesWithDefinitionsForRasterMap(Uuid caveUuid, Uuid rasterMapUuid);
   Future<CavePlaceToRasterMapDefinition> saveDefinition(

@@ -14,11 +14,11 @@ class BestRasterMapFinder {
   Future<Uuid?> bestMapFor(CavePlace place) async {
     final maps = await _maps.getRasterMaps(place.caveUuid);
     if (maps.isEmpty) return null;
+    final pinned = await _pins.mapUuidsPinning(place.uuid);
+    if (pinned.isEmpty) return null;
     final sortOption = await RasterMapSortOption.load();
     for (final map in sortOption.apply(maps, [])) {
-      if (await _pins.findDefinition(place.uuid, map.uuid) != null) {
-        return map.uuid;
-      }
+      if (pinned.contains(map.uuid)) return map.uuid;
     }
     return null;
   }
