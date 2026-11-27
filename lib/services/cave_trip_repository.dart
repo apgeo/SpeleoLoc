@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show TableUpdateQuery;
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/delete_cascades.dart';
@@ -17,9 +18,11 @@ import 'package:speleoloc/utils/app_logger.dart';
 class CaveTripRepository implements ICaveTripRepository {
   final AppDatabase _database;
   final ChangeLogger _logger;
+  final CaveTripStore _tripRows;
   final _log = AppLogger.of('CaveTripRepository');
 
-  CaveTripRepository(this._database, this._logger);
+  CaveTripRepository(this._database, this._logger)
+    : _tripRows = CaveTripStore(_database);
 
   @override
   Future<CaveTrip?> findById(Uuid uuid) async {
@@ -36,7 +39,7 @@ class CaveTripRepository implements ICaveTripRepository {
   @override
   Future<List<CaveTrip>> getCaveTrips(Uuid caveUuid) async {
     try {
-      return await _database.getCaveTrips(caveUuid);
+      return await _tripRows.getCaveTrips(caveUuid);
     } catch (e, st) {
       _log.severe('Failed to load cave trips', e, st);
       throw DbException('Failed to load cave trips', cause: e, stackTrace: st);
@@ -54,7 +57,7 @@ class CaveTripRepository implements ICaveTripRepository {
   @override
   Future<List<String>> getCaveTripTitles(Uuid caveUuid) async {
     try {
-      return await _database.getCaveTripTitles(caveUuid);
+      return await _tripRows.getCaveTripTitles(caveUuid);
     } catch (e, st) {
       _log.severe('Failed to load cave trip titles', e, st);
       throw DbException(
@@ -68,7 +71,7 @@ class CaveTripRepository implements ICaveTripRepository {
   @override
   Future<List<CaveTripPoint>> getTripPoints(Uuid tripUuid) async {
     try {
-      return await _database.getTripPoints(tripUuid);
+      return await _tripRows.getTripPoints(tripUuid);
     } catch (e, st) {
       _log.severe('Failed to load trip points', e, st);
       throw DbException('Failed to load trip points', cause: e, stackTrace: st);
@@ -80,7 +83,7 @@ class CaveTripRepository implements ICaveTripRepository {
     Uuid tripUuid,
   ) async {
     try {
-      return await _database.getTripPointDocuments(tripUuid);
+      return await _tripRows.getTripPointDocuments(tripUuid);
     } catch (e, st) {
       _log.severe('Failed to load trip point documents', e, st);
       throw DbException(
@@ -95,7 +98,7 @@ class CaveTripRepository implements ICaveTripRepository {
   Future<void> renameCaveTrip(Uuid tripUuid, String newTitle) async {
     try {
       final old = await findById(tripUuid);
-      await _database.renameCaveTrip(tripUuid, newTitle);
+      await _tripRows.renameCaveTrip(tripUuid, newTitle);
       if (old != null) {
         await _logger.logUpdate(
           'cave_trips',
@@ -125,7 +128,7 @@ class CaveTripRepository implements ICaveTripRepository {
       final text = (details == null || details.trim().isEmpty)
           ? null
           : details.trimRight();
-      await _database.updateCaveTripDetails(
+      await _tripRows.updateCaveTripDetails(
         tripUuid,
         participants: names,
         description: text,
@@ -169,7 +172,7 @@ class CaveTripRepository implements ICaveTripRepository {
   Future<void> updateTripLog(Uuid tripUuid, String log) async {
     try {
       final old = await findById(tripUuid);
-      await _database.updateTripLog(tripUuid, log);
+      await _tripRows.updateTripLog(tripUuid, log);
       if (old != null) {
         await _logger.logUpdate(
           'cave_trips',
