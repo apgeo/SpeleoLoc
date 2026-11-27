@@ -8,6 +8,7 @@ import 'package:speleoloc/widgets/filterable_list/filterable_list_models.dart';
 import 'package:speleoloc/widgets/filterable_list/filterable_list_sort_picker.dart';
 import 'package:speleoloc/widgets/filterable_list/filterable_list_widgets.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 // Re-export the models (extracted to filterable_list/) so existing callers
 // importing them from this file keep working without changes.
@@ -573,7 +574,7 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme ?? const FilterableListTheme();
-    final dividerColor = theme.dividerColor ?? Colors.grey[300];
+    final dividerColor = theme.dividerColor ?? AppColors.of(context).hairline;
 
     final listBody = _filtered.isEmpty && widget.emptyPlaceholder != null
         ? widget.emptyPlaceholder!
@@ -644,8 +645,9 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
       final custom = primary?.groupHeaderBuilder?.call(context, groupKey);
       if (custom != null) return custom;
     }
+    final colors = AppColors.of(context);
     return Container(
-      color: Colors.grey[200],
+      color: colors.subtleFill,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       width: double.infinity,
       child: Text(
@@ -653,7 +655,7 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: Colors.grey[700],
+          color: colors.secondaryText,
         ),
       ),
     );
@@ -663,7 +665,7 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
     final loc = LocServ.inst;
     final labelStyle =
         theme.headerLabelStyle ??
-        TextStyle(fontSize: 14, color: Colors.grey[600]);
+        TextStyle(fontSize: 14, color: AppColors.of(context).mutedText);
     final destructiveColor = theme.bulkActionDestructiveColor ?? Colors.red;
 
     // Item count suffix appended to the header label:
@@ -679,7 +681,7 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
       fontSize: (labelStyle.fontSize ?? 14.0) * 0.9,
       color: isFiltering
           ? Theme.of(context).colorScheme.primary
-          : Colors.grey[500],
+          : AppColors.of(context).legible(Colors.grey[500]!),
     );
 
     final Widget? baseLabel =

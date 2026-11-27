@@ -11,6 +11,7 @@ import 'package:speleoloc/services/storage/document_import_source.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// One reviewable row: a subdirectory of the chosen import folder and the cave
 /// it will be attached to (auto-matched, user-overridable).
@@ -172,8 +173,9 @@ class _CaveDocumentImportPageState
   //  Import
   // -----------------------------------------------------------------------
 
-  List<_DirRow> get _selectableRows =>
-      _rows.where((r) => r.selectedCaveUuid != null && r.fileCount > 0).toList();
+  List<_DirRow> get _selectableRows => _rows
+      .where((r) => r.selectedCaveUuid != null && r.fileCount > 0)
+      .toList();
 
   /// Subdirectories were found but none of them shows any file — on Android
   /// this is the storage-permission symptom, so the page offers remedies
@@ -450,11 +452,11 @@ class _CaveDocumentImportPageState
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                LinearProgressIndicator(
-                  value: total > 0 ? done / total : null,
-                ),
+                LinearProgressIndicator(value: total > 0 ? done / total : null),
                 const SizedBox(height: 16),
-                Text('${LocServ.inst.t('import_docs_importing')} $done / $total'),
+                Text(
+                  '${LocServ.inst.t('import_docs_importing')} $done / $total',
+                ),
               ],
             );
           },
@@ -494,7 +496,7 @@ class _CaveDocumentImportPageState
                 // 0 files disables the row — make the reason visible.
                 color: row.fileCount == 0
                     ? Colors.orange[800]
-                    : Colors.grey[600],
+                    : AppColors.of(context).mutedText,
               ),
             ),
             const SizedBox(height: 4),
@@ -584,7 +586,6 @@ class _CaveDocumentImportPageState
       ),
     );
   }
-
 }
 
 /// Small badge showing how a directory was matched to its cave.
@@ -621,7 +622,11 @@ class _MethodChip extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w500),
+        style: TextStyle(
+          fontSize: 11,
+          color: color,
+          fontWeight: FontWeight.w500,
+        ),
       ),
     );
   }

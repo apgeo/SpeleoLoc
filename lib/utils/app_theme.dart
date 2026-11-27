@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 import 'package:speleoloc/utils/constants.dart';
 
 /// The app's theme for [brightness]. Light and dark grow from the same seed
@@ -9,5 +10,11 @@ ThemeData buildAppTheme(Brightness brightness) {
     seedColor: primaryColor,
     brightness: brightness,
   );
-  return ThemeData(colorScheme: scheme, useMaterial3: true);
+  return ThemeData(
+    colorScheme: scheme,
+    useMaterial3: true,
+    extensions: [
+      brightness == Brightness.dark ? AppColors.dark(scheme) : AppColors.light,
+    ],
+  );
 }

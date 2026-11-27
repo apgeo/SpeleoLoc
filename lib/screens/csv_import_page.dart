@@ -8,6 +8,7 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Definition of a single CSV column that can be mapped by the user.
 class CSVColumnDefinition {
@@ -261,7 +262,9 @@ class _CSVImportPageState extends State<CSVImportPage>
       scrollDirection: Axis.horizontal,
       child: DataTable(
         columnSpacing: 16,
-        headingRowColor: WidgetStateProperty.all(Colors.grey[200]),
+        headingRowColor: WidgetStateProperty.all(
+          AppColors.of(context).subtleFill,
+        ),
         columns: _headers
             .map(
               (h) => DataColumn(
@@ -311,7 +314,10 @@ class _CSVImportPageState extends State<CSVImportPage>
                   // File selection section
                   Text(
                     LocServ.inst.t('csv_file_requirements'),
-                    style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.of(context).mutedText,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -358,7 +364,10 @@ class _CSVImportPageState extends State<CSVImportPage>
                     ),
                     Text(
                       '${LocServ.inst.t('csv_rows_found')}: ${_csvData!.length - 1}',
-                      style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.of(context).mutedText,
+                      ),
                     ),
                     const SizedBox(height: 12),
 

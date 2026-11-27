@@ -15,6 +15,7 @@ import 'package:speleoloc/widgets/full_screen_image_viewer.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/raster_map/raster_map_thumbnail.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 class RasterMapsPage extends ConsumerStatefulWidget {
   const RasterMapsPage({super.key, required this.caveUuid});
@@ -284,7 +285,7 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
               leading: SizedBox(width: 50, height: 50, child: _thumbnail(rm)),
               title: Text(rm.title),
               onTap: () => _viewImage(rm),
-              hoverColor: Colors.grey[200],
+              hoverColor: AppColors.of(context).subtleFill,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -302,7 +303,7 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
                 ],
               ),
             ),
-            Divider(height: 1, color: Colors.grey[300]),
+            Divider(height: 1, color: AppColors.of(context).hairline),
           ],
         );
       },
@@ -343,7 +344,7 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
                   ],
                 ),
               ),
-              Divider(height: 1, color: Colors.grey[300]),
+              Divider(height: 1, color: AppColors.of(context).hairline),
             ],
           ),
         );

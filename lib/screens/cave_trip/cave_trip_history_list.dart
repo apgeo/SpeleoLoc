@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_origin_service.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// The ended trips of a cave, with another phone's recordings — read from an
 /// installation — kept out of the way: hidden by default, counted, and shown
@@ -87,7 +88,7 @@ class _CaveTripHistoryListState extends State<CaveTripHistoryList> {
               ? Center(
                   child: Text(
                     widget.emptyText,
-                    style: TextStyle(color: Colors.grey[600]),
+                    style: TextStyle(color: AppColors.of(context).mutedText),
                   ),
                 )
               : ListView.separated(

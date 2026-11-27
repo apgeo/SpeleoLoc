@@ -10,6 +10,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/text_prompt_dialog.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Screen for managing trip report document templates.
 ///
@@ -167,7 +168,7 @@ class _TripReportTemplatesPageState
                 padding: const EdgeInsets.all(24),
                 child: Text(
                   LocServ.inst.t('template_none'),
-                  style: TextStyle(color: Colors.grey[600]),
+                  style: TextStyle(color: AppColors.of(context).mutedText),
                 ),
               ),
             )
@@ -178,7 +179,9 @@ class _TripReportTemplatesPageState
                 return ListTile(
                   leading: Icon(
                     t.format == 'odt' ? Icons.description : Icons.article,
-                    color: t.format == 'odt' ? Colors.blue : Colors.indigo,
+                    color: AppColors.of(
+                      context,
+                    ).legible(t.format == 'odt' ? Colors.blue : Colors.indigo),
                   ),
                   title: Text(t.title),
                   subtitle: Text(

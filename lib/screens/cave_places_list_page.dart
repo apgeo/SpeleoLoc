@@ -37,6 +37,7 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/start_trip/start_trip_dialog.dart';
 import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/utils/coalescing_runner.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 class CavePlacesListPage extends ConsumerStatefulWidget {
   const CavePlacesListPage({super.key, required this.caveUuid});
@@ -747,7 +748,7 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
                                 Icon(
                                   Icons.open_in_new,
                                   size: 18,
-                                  color: Colors.grey[600],
+                                  color: AppColors.of(context).mutedText,
                                 ),
                               ],
                             ),
@@ -1115,12 +1116,18 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
                         Icon(
                           Icons.delete,
                           size: 20,
-                          color: Colors.red.shade700,
+                          color: AppColors.of(
+                            context,
+                          ).legible(Colors.red.shade700),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           LocServ.inst.t('delete_cave'),
-                          style: TextStyle(color: Colors.red.shade700),
+                          style: TextStyle(
+                            color: AppColors.of(
+                              context,
+                            ).legible(Colors.red.shade700),
+                          ),
                         ),
                       ],
                     ),
@@ -1305,7 +1312,9 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
         final bool isMainEntrance = cp.isMainEntrance == 1;
         final bool isEntrance = isMainEntrance || cp.isEntrance == 1;
         return ColoredBox(
-          color: isEntrance ? const Color(0xFFF5F5F5) : const Color(0x00000000),
+          color: isEntrance
+              ? AppColors.of(context).highlightedRowBackground
+              : const Color(0x00000000),
           child: child,
         );
       },
@@ -1332,7 +1341,7 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
                         Icon(
                           Icons.door_front_door_outlined,
                           size: 15,
-                          color: Colors.grey[600],
+                          color: AppColors.of(context).mutedText,
                         ),
                         const SizedBox(width: 4),
                       ],
@@ -1353,7 +1362,10 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
                   else if (isEntrance)
                     Text(
                       LocServ.inst.t('entrance'),
-                      style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.of(context).mutedText,
+                      ),
                     ),
                 ],
               ),
