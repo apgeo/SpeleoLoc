@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/data/source/database/legacy_timestamps.dart';
 import 'package:speleoloc/services/trip_log_method.dart';
 import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -113,6 +114,13 @@ class ConfigKey {
   /// is preserved across replace-imports.
   static const String archiveSyncImportExportConfig =
       'archive_sync_import_export_config';
+
+  /// Set once this database file has had its legacy timestamps in seconds
+  /// converted. Device-local, and never in [synced]: a copy carrying it
+  /// would make the receiving database skip its own conversion. Defined
+  /// beside the conversion, which the database runs on open.
+  static const String legacyTimestampsNormalized =
+      legacyTimestampsNormalizedKey;
 }
 
 /// Provides the identity used to populate `created_by_user_uuid` and

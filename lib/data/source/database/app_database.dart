@@ -116,7 +116,7 @@ class AppDatabase extends _$AppDatabase {
         );
       }
       await customStatement('PRAGMA foreign_keys = ON');
-      await normalizeLegacyTimestamps(this);
+      await normalizeLegacyTimestampsOnce(this);
       if (details.hadUpgrade) {
         DatabaseMigrationMonitor.record(
           fromVersion: details.versionBefore ?? 0,

@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/data/source/database/database_file_version.dart';
+import 'package:speleoloc/data/source/database/legacy_timestamps.dart';
 import 'package:speleoloc/services/database_swap/database_file_validator.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
@@ -166,6 +167,34 @@ void main() {
     expect(await marker(current), 'incoming');
     expect(docsEntries(), ['speleo_loc.sqlite']);
     expect(settled, 1);
+  });
+
+  test('a replacing file has its timestamps in seconds converted even when '
+      'it records the conversion as done', () async {
+    // Its record was made on the device that wrote it, and says nothing of
+    // rows that reached the file after.
+    final picked = await appDatabaseFile(p.join(tmp.path, 'good.sqlite'));
+    const seconds = 1600000000;
+    final raw = sqlite3.open(picked.path);
+    try {
+      expect(
+        raw.select('SELECT 1 FROM configurations WHERE title = ?', [
+          legacyTimestampsNormalizedKey,
+        ]),
+        isNotEmpty,
+      );
+      raw.execute(
+        "INSERT INTO caves (uuid, title, created_at) VALUES (?, 'Old', ?)",
+        [Uuid.v7().bytes, seconds],
+      );
+    } finally {
+      raw.close();
+    }
+
+    await swap.replaceWith(picked);
+
+    final cave = await current.select(current.caves).getSingle();
+    expect(cave.createdAt, seconds * 1000);
   });
 
   test('the device\'s own settings go in before the app is switched over, and '

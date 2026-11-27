@@ -25,10 +25,61 @@ int? timestampToMillis(int? value) =>
     ? value * 1000
     : value;
 
+/// The `configurations` row recording that this database file has had
+/// [normalizeLegacyTimestamps]. Device-only: it describes one file, not the
+/// caver's data, so it is outside the synced keys.
+const String legacyTimestampsNormalizedKey = 'legacy_timestamps_normalized';
+
+/// Runs [normalizeLegacyTimestamps] on [db] unless the database records
+/// having done so. For every open: the pass scans every table, and once it
+/// has run only a merge of older data or a replaced file can bring seconds
+/// back, and those call [renormalizeLegacyTimestamps].
+Future<void> normalizeLegacyTimestampsOnce(GeneratedDatabase db) async {
+  if (await _hasConfigurations(db)) {
+    final marked = await db
+        .customSelect(
+          'SELECT 1 FROM configurations WHERE title = ? LIMIT 1',
+          variables: [Variable.withString(legacyTimestampsNormalizedKey)],
+        )
+        .get();
+    if (marked.isNotEmpty) return;
+  }
+  await renormalizeLegacyTimestamps(db);
+}
+
+/// Runs [normalizeLegacyTimestamps] on [db] whether or not it ran before,
+/// and records that it has. For a merge that brought rows in seconds, and
+/// for a replaced database file, whose record may come from another device
+/// or from before rows were added to it.
+Future<void> renormalizeLegacyTimestamps(GeneratedDatabase db) async {
+  await normalizeLegacyTimestamps(db);
+  // A file upgraded from one that held only some tables may still lack
+  // `configurations`; with nowhere to keep the record, it is converted at
+  // every open, as before the record existed.
+  if (!await _hasConfigurations(db)) return;
+  final now = DateTime.now().millisecondsSinceEpoch;
+  await db.customStatement(
+    'INSERT INTO configurations (title, value, created_at, updated_at) '
+    'VALUES (?, ?, ?, ?) '
+    'ON CONFLICT(title) DO UPDATE SET value = excluded.value, '
+    'updated_at = excluded.updated_at',
+    [legacyTimestampsNormalizedKey, '$now', now, now],
+  );
+}
+
+Future<bool> _hasConfigurations(GeneratedDatabase db) async =>
+    (await db
+            .customSelect(
+              "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+              "AND name = 'configurations'",
+            )
+            .get())
+        .isNotEmpty;
+
 /// Rewrites every legacy seconds value of [legacyTimestampColumns] in [db]
 /// to milliseconds. Only such values change, so running it again does
-/// nothing. Done on every open rather than once as a schema step, so a
-/// database file restored from an older app later is converted too.
+/// nothing. Not a schema step, so a database file restored from an older
+/// app later is converted too: a replaced file always runs it again.
 /// Nothing is change-logged, so it does not by itself cause an upload.
 ///
 /// Columns are taken from the file itself, not from the declared schema: a
