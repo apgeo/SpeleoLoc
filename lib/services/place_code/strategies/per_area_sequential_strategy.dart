@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/place_code/place_code_reads.dart';
 import 'package:speleoloc/services/place_code/place_code_strategy.dart';
 import 'package:speleoloc/utils/uuid.dart';
 
@@ -114,23 +115,29 @@ class PerAreaSequentialStrategy extends PlaceCodeStrategy {
     required Uuid caveUuid,
     required Uuid cavePlaceUuid,
     required bool isMainEntrance,
+  }) => generateFrom(
+    DatabasePlaceCodeReads(_db),
+    caveUuid: caveUuid,
+    cavePlaceUuid: cavePlaceUuid,
+    isMainEntrance: isMainEntrance,
+  );
+
+  @override
+  Future<PlaceCodeGenerationResult> generateFrom(
+    PlaceCodeReads reads, {
+    required Uuid caveUuid,
+    required Uuid cavePlaceUuid,
+    required bool isMainEntrance,
   }) async {
-    final areaUuid = await _surfaceAreaOf(caveUuid);
+    final areaUuid = (await reads.cave(caveUuid))?.surfaceAreaUuid;
     if (areaUuid == null) {
       return const PlaceCodeGenerationResult.skipped(
         PlaceCodeSkipReason.caveMissingSurfaceArea,
       );
     }
-    final caveUuids = await _caveUuidsInArea(areaUuid);
 
     final used = <int>{};
-    final rows = await (_db.select(
-      _db.cavePlaces,
-    )..where((cp) => cp.uuid.equalsValue(cavePlaceUuid).not())).get();
-    for (final row in rows) {
-      if (!caveUuids.contains(row.caveUuid)) continue;
-      final v = row.placeCodeIdentifier;
-      if (v == null) continue;
+    for (final v in await reads.pcisInArea(areaUuid, except: cavePlaceUuid)) {
       final n = int.tryParse(v);
       if (n != null) used.add(n);
     }

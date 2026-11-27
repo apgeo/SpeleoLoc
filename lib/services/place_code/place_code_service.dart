@@ -3,23 +3,19 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/current_user_service.dart';
+import 'package:speleoloc/services/place_code/batch/place_code_batch_session.dart';
+import 'package:speleoloc/services/place_code/batch/place_code_snapshot.dart';
 import 'package:speleoloc/services/place_code/cave_local_index_writer.dart';
 import 'package:speleoloc/services/place_code/place_code_strategy.dart';
 import 'package:speleoloc/services/place_code/qcri_hasher.dart';
+import 'package:speleoloc/services/place_code/qcri_rules.dart';
 import 'package:speleoloc/services/place_code/strategies/global_hierarchical_strategy.dart';
 import 'package:speleoloc/services/place_code/strategies/per_area_sequential_strategy.dart';
 import 'package:speleoloc/services/place_code/strategies/per_cave_sequential_strategy.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/uuid.dart';
 
-/// QCRI generation mode.
-enum QcriMode {
-  /// `QCRI = PCI` on every write. Default in fresh datasets.
-  mirror,
-
-  /// `QCRI = base36(sha256(salt || pci))[:length]`. See [QcriHasher].
-  hash,
-}
+export 'package:speleoloc/services/place_code/qcri_rules.dart' show QcriMode;
 
 /// Computed PCI + QCRI pair returned from generation entry points.
 class PlaceCodePair {
@@ -66,66 +62,10 @@ class PlaceCodeService {
     return const {};
   }
 
-  Future<QcriMode> _readQcriMode() async {
-    final raw =
-        (await _readConfig(ConfigKey.qcriMode))?.toLowerCase() ?? 'mirror';
-    return raw == 'hash' ? QcriMode.hash : QcriMode.mirror;
-  }
-
-  Future<int> _readQcriLength() async {
-    final raw = await _readConfig(ConfigKey.qcriHashConfig);
-    if (raw == null || raw.isEmpty) return 8;
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is Map && decoded['length'] is num) {
-        final n = (decoded['length'] as num).toInt();
-        if (n >= QcriHasher.minLength && n <= QcriHasher.maxLength) {
-          return n;
-        }
-      }
-    } catch (e, st) {
-      log.warning(
-        'QCRI hash-config length read failed; using default 8',
-        e,
-        st,
-      );
-    }
-    return 8;
-  }
-
-  /// When true and the current mode is [QcriMode.mirror], cave places that
-  /// are entrances (any `is_entrance = 1`) will use hash behaviour
-  /// (QCRI = hash(PCI)) instead of mirroring. Stored under
-  /// `qcri_hash_config`.`entrance_hash`.
-  Future<bool> _readEntranceHashInMirrorMode() async {
-    final raw = await _readConfig(ConfigKey.qcriHashConfig);
-    if (raw == null || raw.isEmpty) return false;
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is Map && decoded['entrance_hash'] is bool) {
-        return decoded['entrance_hash'] as bool;
-      }
-    } catch (e, st) {
-      log.warning('QCRI entrance_hash flag read failed; assuming false', e, st);
-    }
-    return false;
-  }
-
-  /// Reads the optional user-defined salt string from `qcri_hash_config`.
-  /// Returns an empty string when not set.
-  Future<String> _readQcriSalt() async {
-    final raw = await _readConfig(ConfigKey.qcriHashConfig);
-    if (raw == null || raw.isEmpty) return '';
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is Map && decoded['salt'] is String) {
-        return (decoded['salt'] as String).trim();
-      }
-    } catch (e, st) {
-      log.warning('QCRI salt read failed; using empty salt', e, st);
-    }
-    return '';
-  }
+  Future<QcriRules> _readQcriRules() async => QcriRules.parse(
+    mode: await _readConfig(ConfigKey.qcriMode),
+    hashConfig: await _readConfig(ConfigKey.qcriHashConfig),
+  );
 
   Future<String?> _readConfig(String key) async {
     final row =
@@ -139,21 +79,31 @@ class PlaceCodeService {
   /// Returns true when the current QCRI mode is [QcriMode.mirror]
   /// (i.e. QCRI is an exact copy of the PCI).
   Future<bool> isMirrorMode() async =>
-      (await _readQcriMode()) == QcriMode.mirror;
+      QcriRules.parseMode(await _readConfig(ConfigKey.qcriMode)) ==
+      QcriMode.mirror;
 
   /// Resolves the active [PlaceCodeStrategy] instance from saved
   /// configuration. Strategies are constructed fresh on every call —
   /// they are stateless w.r.t. the database connection.
-  Future<PlaceCodeStrategy> activeStrategy() async {
+  Future<PlaceCodeStrategy> activeStrategy() =>
+      _activeStrategy(_caveIndexWriter);
+
+  Future<PlaceCodeStrategy> _activeStrategy(
+    CaveLocalIndexWriter caveIndexWriter,
+  ) async {
     final id = await _readActiveStrategyId();
     final blob = await _readStrategyConfigBlob();
     final strategyConfig = (blob[id] is Map)
         ? Map<String, dynamic>.from(blob[id] as Map)
         : const <String, dynamic>{};
-    return _build(id, strategyConfig);
+    return _build(id, strategyConfig, caveIndexWriter);
   }
 
-  PlaceCodeStrategy _build(String id, Map<String, dynamic> config) {
+  PlaceCodeStrategy _build(
+    String id,
+    Map<String, dynamic> config,
+    CaveLocalIndexWriter caveIndexWriter,
+  ) {
     switch (id) {
       case PerCaveSequentialStrategy.strategyId:
         return PerCaveSequentialStrategy(_db, config);
@@ -161,8 +111,23 @@ class PlaceCodeService {
         return PerAreaSequentialStrategy(_db, config);
       case GlobalHierarchicalStrategy.strategyId:
       default:
-        return GlobalHierarchicalStrategy(_db, config, _caveIndexWriter);
+        return GlobalHierarchicalStrategy(_db, config, caveIndexWriter);
     }
+  }
+
+  /// Resolves the strategy and QCRI rules once and loads the rows codes are
+  /// allocated from, for generating codes over many places without reading
+  /// them again per place. Call it inside a transaction together with the
+  /// query for the places, so both see the same rows.
+  Future<PlaceCodeBatchSession> openBatch() async {
+    final snapshot = await PlaceCodeSnapshot.load(_db);
+    return PlaceCodeBatchSession(
+      strategy: await _activeStrategy(snapshot),
+      qcriRules: await _readQcriRules(),
+      hasher: _hasher,
+      snapshot: snapshot,
+      caveIndexWriter: _caveIndexWriter,
+    );
   }
 
   // ----- PCI/QCRI generation -----
@@ -183,40 +148,18 @@ class PlaceCodeService {
     required Uuid cavePlaceUuid,
     bool? isEntrance,
   }) async {
-    final mode = await _readQcriMode();
-    if (mode == QcriMode.mirror) {
-      final useHashForEntrance = await _readEntranceHashInMirrorMode();
-      if (useHashForEntrance) {
-        final entrance =
-            isEntrance ?? await _isCavePlaceEntrance(cavePlaceUuid);
-        if (entrance) {
-          // Fall through to hash computation below.
-        } else {
-          return pci;
-        }
-      } else {
-        return pci;
+    final rules = await _readQcriRules();
+    if (rules.mode == QcriMode.mirror) {
+      if (!rules.hashEntrancesInMirrorMode) return pci;
+      final entrance = isEntrance ?? await _isCavePlaceEntrance(cavePlaceUuid);
+      if (!entrance) return pci;
+    }
+    for (final candidate in rules.hashCandidates(pci, _hasher)) {
+      if (!await _qcriTakenExceptSelf(candidate, cavePlaceUuid)) {
+        return candidate;
       }
     }
-    var length = await _readQcriLength();
-    final userSalt = await _readQcriSalt();
-    while (length <= QcriHasher.maxLength) {
-      final candidate = _hasher.hash(
-        pci,
-        length: length,
-        userSalt: userSalt.isEmpty ? null : userSalt,
-      );
-      final taken = await _qcriTakenExceptSelf(candidate, cavePlaceUuid);
-      if (!taken) return candidate;
-      length++;
-    }
-    // Fall back to the maximum-length hash even if it collides; the
-    // caller will see the duplicate and can decide.
-    return _hasher.hash(
-      pci,
-      length: QcriHasher.maxLength,
-      userSalt: userSalt.isEmpty ? null : userSalt,
-    );
+    return rules.longestHash(pci, _hasher);
   }
 
   Future<bool> _isCavePlaceEntrance(Uuid cavePlaceUuid) async {

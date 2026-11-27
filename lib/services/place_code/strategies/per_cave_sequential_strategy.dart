@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/place_code/place_code_reads.dart';
 import 'package:speleoloc/services/place_code/place_code_strategy.dart';
 import 'package:speleoloc/utils/uuid.dart';
 
@@ -98,26 +99,34 @@ class PerCaveSequentialStrategy extends PlaceCodeStrategy {
     required Uuid caveUuid,
     required Uuid cavePlaceUuid,
     required bool isMainEntrance,
+  }) => generateFrom(
+    DatabasePlaceCodeReads(_db),
+    caveUuid: caveUuid,
+    cavePlaceUuid: cavePlaceUuid,
+    isMainEntrance: isMainEntrance,
+  );
+
+  @override
+  Future<PlaceCodeGenerationResult> generateFrom(
+    PlaceCodeReads reads, {
+    required Uuid caveUuid,
+    required Uuid cavePlaceUuid,
+    required bool isMainEntrance,
   }) async {
     if (isMainEntrance && _mainEntranceFirst) {
       // Reserve the start value for the main entrance if free.
       final candidate = _format(_startAt);
-      final taken = await _isTakenInCave(caveUuid, cavePlaceUuid, candidate);
+      final taken = await reads.pciTaken(
+        candidate,
+        except: cavePlaceUuid,
+        caveUuid: caveUuid,
+      );
       if (!taken) return PlaceCodeGenerationResult.ok(candidate);
     }
 
-    // Gather existing numeric codes in this cave (excluding ourselves).
-    final rows =
-        await (_db.select(_db.cavePlaces)..where(
-              (cp) =>
-                  cp.caveUuid.equalsValue(caveUuid) &
-                  cp.uuid.equalsValue(cavePlaceUuid).not(),
-            ))
-            .get();
+    // Existing numeric codes in this cave, excluding ourselves.
     final used = <int>{};
-    for (final row in rows) {
-      final v = row.placeCodeIdentifier;
-      if (v == null) continue;
+    for (final v in await reads.pcisInCave(caveUuid, except: cavePlaceUuid)) {
       final n = int.tryParse(v);
       if (n != null) used.add(n);
     }
@@ -126,21 +135,5 @@ class PerCaveSequentialStrategy extends PlaceCodeStrategy {
       next += _step;
     }
     return PlaceCodeGenerationResult.ok(_format(next));
-  }
-
-  Future<bool> _isTakenInCave(
-    Uuid caveUuid,
-    Uuid cavePlaceUuid,
-    String pci,
-  ) async {
-    final dup =
-        await (_db.select(_db.cavePlaces)..where(
-              (cp) =>
-                  cp.caveUuid.equalsValue(caveUuid) &
-                  cp.uuid.equalsValue(cavePlaceUuid).not() &
-                  cp.placeCodeIdentifier.equals(pci),
-            ))
-            .get();
-    return dup.isNotEmpty;
   }
 }

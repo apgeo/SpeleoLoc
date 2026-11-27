@@ -1,3 +1,4 @@
+import 'package:speleoloc/services/place_code/place_code_reads.dart';
 import 'package:speleoloc/utils/uuid.dart';
 
 /// Outcome of a single PCI generation attempt.
@@ -126,6 +127,15 @@ abstract class PlaceCodeStrategy {
 
   /// Generate the next PCI for a place in [caveUuid].
   Future<PlaceCodeGenerationResult> generate({
+    required Uuid caveUuid,
+    required Uuid cavePlaceUuid,
+    required bool isMainEntrance,
+  });
+
+  /// [generate], reading the codes in use from [reads] rather than the
+  /// database, so a batch allocates exactly as single places do.
+  Future<PlaceCodeGenerationResult> generateFrom(
+    PlaceCodeReads reads, {
     required Uuid caveUuid,
     required Uuid cavePlaceUuid,
     required bool isMainEntrance,
