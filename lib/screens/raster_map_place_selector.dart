@@ -283,7 +283,8 @@ class _RasterMapPlaceSelectorPageState
   }
 
   Future<bool> _confirmAutoSaveIfNeeded() async {
-    if (SessionPrefs.instance.autoSaveConfirmed) return true;
+    final sessionPrefs = ref.read(sessionPrefsProvider);
+    if (sessionPrefs.autoSaveConfirmed) return true;
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -302,7 +303,7 @@ class _RasterMapPlaceSelectorPageState
       ),
     );
     if (result == true) {
-      SessionPrefs.instance.autoSaveConfirmed = true;
+      sessionPrefs.autoSaveConfirmed = true;
       return true;
     }
     return false;

@@ -182,6 +182,22 @@ void main() {
     }
   });
 
+  test('the app-lifetime objects are built once per container', () {
+    // Each holds state that callers share; a second instance would split it.
+    final appLifetime = <String, ProviderBase<Object?>>{
+      'sessionPrefsProvider': sessionPrefsProvider,
+    };
+    for (final entry in appLifetime.entries) {
+      final first = container.read(entry.value);
+      container.invalidate(appDatabaseProvider);
+      expect(
+        identical(container.read(entry.value), first),
+        isTrue,
+        reason: entry.key,
+      );
+    }
+  });
+
   test('the asynchronous providers resolve without an error', () async {
     final asyncProviders = <String, ProviderBase<AsyncValue<Object?>>>{
       'usersStreamProvider': usersStreamProvider,

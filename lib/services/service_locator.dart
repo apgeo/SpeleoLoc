@@ -22,9 +22,6 @@ import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 
-// Re-export SessionPrefs so callers importing this file keep working.
-export 'package:speleoloc/providers/providers.dart' show SessionPrefs;
-
 /// Root [ProviderContainer] assigned once in `main.dart` and shared with the
 /// widget tree via `UncontrolledProviderScope`. Throws if accessed before
 /// [initRootContainer] has run.

@@ -888,9 +888,6 @@ final placeTransferServiceProvider = Provider<PlaceTransferService>(
 
 /// Session-level preferences that persist for the lifetime of the app process.
 class SessionPrefs {
-  SessionPrefs._();
-  static final SessionPrefs instance = SessionPrefs._();
-
   /// User has confirmed auto-save when switching map/place.
   /// Resets on app restart.
   bool autoSaveConfirmed = false;
@@ -900,9 +897,9 @@ class SessionPrefs {
   }
 }
 
-final sessionPrefsProvider = Provider<SessionPrefs>(
-  (ref) => SessionPrefs.instance,
-);
+/// Watches nothing, so a database swap does not reset the answers given
+/// this session.
+final sessionPrefsProvider = Provider<SessionPrefs>((ref) => SessionPrefs());
 
 // -----------------------------------------------------------------------------
 // Stream providers — reactive list of rows backed by Drift `.watch()`.
