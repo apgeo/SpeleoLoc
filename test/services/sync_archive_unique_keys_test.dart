@@ -150,7 +150,7 @@ void main() {
         ),
         'a report template\'s title': (
           'trip_report_templates',
-          (d) => d.trips.insertTripReportTemplate(
+          (d) => d.templates.insertTripReportTemplate(
             title: 'Twin template',
             fileName: 'template_${d.author}.docx',
             fileSize: 1,

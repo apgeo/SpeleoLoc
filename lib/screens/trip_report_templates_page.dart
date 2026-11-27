@@ -38,7 +38,7 @@ class _TripReportTemplatesPageState
 
   Future<void> _load() async {
     final templates = await ref
-        .read(caveTripRepositoryProvider)
+        .read(tripReportTemplateRepositoryProvider)
         .getTripReportTemplates();
     if (mounted) {
       setState(() {
@@ -89,7 +89,7 @@ class _TripReportTemplatesPageState
     try {
       final storedFileName = await service.storeTemplateFile(pickedFile);
       await ref
-          .read(caveTripRepositoryProvider)
+          .read(tripReportTemplateRepositoryProvider)
           .insertTripReportTemplate(
             title: title,
             fileName: storedFileName,
@@ -134,7 +134,7 @@ class _TripReportTemplatesPageState
       // The row goes first: a file that outlives it is a stray, while a row
       // whose file is gone would fail every export that picks it.
       await ref
-          .read(caveTripRepositoryProvider)
+          .read(tripReportTemplateRepositoryProvider)
           .deleteTripReportTemplate(template.uuid);
       await TripReportExportService.instance.deleteTemplateFile(
         template.fileName,

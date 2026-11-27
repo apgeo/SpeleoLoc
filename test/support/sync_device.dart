@@ -15,6 +15,7 @@ import 'package:speleoloc/services/sync/archive_held_row_repository.dart';
 import 'package:speleoloc/services/sync/archive_sync_decisions_service.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/services/sync/sync_merge_engine.dart';
+import 'package:speleoloc/services/trip_report_template_repository.dart';
 import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/utils/clock.dart';
 
@@ -36,6 +37,7 @@ class SyncTestDevice {
     this.caves,
     this.places,
     this.trips,
+    this.templates,
     this.documents,
     this.beacons,
     this.sync,
@@ -51,6 +53,7 @@ class SyncTestDevice {
   final CaveRepository caves;
   final CavePlaceRepository places;
   final CaveTripRepository trips;
+  final TripReportTemplateRepository templates;
   final DocumentationRepository documents;
   final BeaconRepository beacons;
   final SyncArchiveService sync;
@@ -89,6 +92,7 @@ class SyncTestDevice {
       CaveRepository(db, currentUser, logger, clock: clock),
       CavePlaceRepository(db, currentUser, logger, clock: clock),
       CaveTripRepository(db, logger),
+      TripReportTemplateRepository(db, logger),
       DocumentationRepository(db, logger, currentUser),
       BeaconRepository(db, currentUser, logger, clock: clock),
       SyncArchiveService(

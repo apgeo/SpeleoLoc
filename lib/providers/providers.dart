@@ -85,6 +85,7 @@ import 'package:speleoloc/services/sync/sync_merge_engine.dart';
 import 'package:speleoloc/services/trip_media/media_scan_cache.dart';
 import 'package:speleoloc/services/trip_media/trip_media_access.dart';
 import 'package:speleoloc/services/trip_media/trip_media_import_service.dart';
+import 'package:speleoloc/services/trip_report_template_repository.dart';
 import 'package:speleoloc/services/user_identity/current_user_resolver.dart';
 import 'package:speleoloc/services/user_identity/user_handover.dart';
 import 'package:speleoloc/services/user_repository.dart';
@@ -708,16 +709,24 @@ final tripMediaImportServiceProvider = Provider<TripMediaImportService>(
   ),
 );
 
-/// Read/mutation surface for `cave_trips`, `cave_trip_points`, and
-/// `trip_report_templates` tables. Trip runtime state lives in
-/// [CaveTripService]; this provider exposes the pure DB operations so
-/// screens stop reaching into the global [AppDatabase].
+/// Read/mutation surface for the `cave_trips` and `cave_trip_points`
+/// tables. Trip runtime state lives in [CaveTripService]; this provider
+/// exposes the pure DB operations so screens stop reaching into the global
+/// [AppDatabase].
 final caveTripRepositoryProvider = Provider<ICaveTripRepository>(
   (ref) => CaveTripRepository(
     ref.watch(appDatabaseProvider),
     ref.watch(changeLoggerProvider),
   ),
 );
+
+final tripReportTemplateRepositoryProvider =
+    Provider<ITripReportTemplateRepository>(
+      (ref) => TripReportTemplateRepository(
+        ref.watch(appDatabaseProvider),
+        ref.watch(changeLoggerProvider),
+      ),
+    );
 
 /// Canonical QR-code lookup handler (camera scans, manual input, deep links).
 /// Fully injected so it is unit-testable without the service_locator globals.

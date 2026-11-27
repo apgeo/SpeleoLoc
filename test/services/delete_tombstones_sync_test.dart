@@ -77,13 +77,13 @@ void main() {
     final d = await SyncTestDevice.create();
     addTearDown(d.dispose);
 
-    final uuid = await d.trips.insertTripReportTemplate(
+    final uuid = await d.templates.insertTripReportTemplate(
       title: 'Template',
       fileName: 't.odt',
       fileSize: 10,
       format: 'odt',
     );
-    await d.trips.deleteTripReportTemplate(uuid);
+    await d.templates.deleteTripReportTemplate(uuid);
 
     final tombstones = await _tombstones(d.db);
     expect(tombstones, hasLength(1));

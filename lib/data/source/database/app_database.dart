@@ -290,44 +290,6 @@ class AppDatabase extends _$AppDatabase {
   Future<void> updateTripLog(Uuid tripUuid, String log) =>
       _trips.updateTripLog(tripUuid, log);
 
-  Future<List<TripReportTemplate>> getTripReportTemplates() async {
-    return (select(
-      tripReportTemplates,
-    )..orderBy([(t) => OrderingTerm.asc(t.title)])).get();
-  }
-
-  Future<TripReportTemplate?> getTripReportTemplate(Uuid uuid) async {
-    return (select(
-      tripReportTemplates,
-    )..where((t) => t.uuid.equalsValue(uuid))).getSingleOrNull();
-  }
-
-  Future<Uuid> insertTripReportTemplate({
-    required String title,
-    required String fileName,
-    required int fileSize,
-    required String format,
-  }) async {
-    final uuid = Uuid.v7();
-    await into(tripReportTemplates).insert(
-      TripReportTemplatesCompanion.insert(
-        uuid: uuid,
-        title: title,
-        fileName: fileName,
-        fileSize: fileSize,
-        format: format,
-        createdAt: Value(DateTime.now().millisecondsSinceEpoch),
-      ),
-    );
-    return uuid;
-  }
-
-  Future<void> deleteTripReportTemplate(Uuid uuid) async {
-    await (delete(
-      tripReportTemplates,
-    )..where((t) => t.uuid.equalsValue(uuid))).go();
-  }
-
   Future<bool> _geofeatureExists(
     GeofeatureType type,
     Uuid geofeatureUuid,
