@@ -546,9 +546,9 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
   Future<bool?> _askBulkDelete(int count) {
     final loc = LocServ.inst;
     final title = widget.bulkDeleteConfirmTitle ?? loc.t('confirm');
-    final messageTpl =
-        widget.bulkDeleteConfirmMessage ?? loc.t('delete_selected_confirm');
-    final message = messageTpl.replaceAll('{count}', '$count');
+    final message =
+        widget.bulkDeleteConfirmMessage?.replaceAll('{count}', '$count') ??
+        loc.plural('delete_selected_confirm', count, {'count': '$count'});
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(

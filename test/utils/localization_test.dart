@@ -84,6 +84,53 @@ void main() {
     });
   });
 
+  group('counted messages', () {
+    setUp(() => LocServ.inst.load());
+    tearDown(() => LocServ.inst.setLocale('ro'));
+
+    String caves(int n) => LocServ.inst.plural(
+      'delete_selected_caves_confirm',
+      n,
+      {'count': '$n'},
+    );
+    String points(int n) =>
+        LocServ.inst.plural('trip_media_result_points', n, {'n': '$n'});
+
+    test('English names one cave and several', () async {
+      await LocServ.inst.setLocale('en');
+      expect(caves(1), contains('1 cave and all its data'));
+      expect(caves(3), contains('3 caves and all their data'));
+      expect(points(1), '1 point added');
+      expect(points(2), '2 points added');
+    });
+
+    test('Romanian declines the noun and adds "de" from twenty on', () async {
+      await LocServ.inst.setLocale('ro');
+      expect(caves(1), contains('1 peșteră și'));
+      expect(caves(2), contains('2 peșteri și'));
+      expect(caves(20), contains('20 de peșteri și'));
+      expect(points(1), '1 punct adăugat');
+      expect(points(19), '19 puncte adăugate');
+      expect(points(21), '21 de puncte adăugate');
+    });
+
+    test('the other-entrance warning agrees with how many there are', () async {
+      await LocServ.inst.setLocale('en');
+      expect(
+        LocServ.inst.plural('main_entrance_already_defined_body', 1, {
+          'names': 'A',
+        }),
+        contains('Current main entrance: A'),
+      );
+      expect(
+        LocServ.inst.plural('main_entrance_already_defined_body', 2, {
+          'names': 'A, B',
+        }),
+        contains('Current main entrances: A, B'),
+      );
+    });
+  });
+
   group('material locales', () {
     test('a bundle the framework knows keeps its own locale', () {
       expect(materialLocaleFor('ro'), const Locale('ro'));

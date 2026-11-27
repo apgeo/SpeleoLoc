@@ -111,9 +111,9 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
         builder: (context) => AlertDialog(
           title: Text(loc.t('confirm')),
           content: Text(
-            loc
-                    .t('raster_map_has_definitions')
-                    .replaceAll('{count}', '$count') +
+            loc.plural('raster_map_has_definitions', count, {
+                  'count': '$count',
+                }) +
                 travels,
           ),
           actions: [

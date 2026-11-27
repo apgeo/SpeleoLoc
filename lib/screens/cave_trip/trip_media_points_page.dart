@@ -622,7 +622,7 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
 
   void _reportOutcome(TripMediaImportOutcome outcome) {
     final parts = <String>[
-      LocServ.inst.t('trip_media_result_points', {
+      LocServ.inst.plural('trip_media_result_points', outcome.pointsAdded, {
         'n': outcome.pointsAdded.toString(),
       }),
     ];
@@ -635,14 +635,16 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     }
     if (outcome.pointsDeleted > 0) {
       parts.add(
-        LocServ.inst.t('trip_media_result_deleted', {
-          'n': outcome.pointsDeleted.toString(),
-        }),
+        LocServ.inst.plural(
+          'trip_media_result_deleted',
+          outcome.pointsDeleted,
+          {'n': outcome.pointsDeleted.toString()},
+        ),
       );
     }
     if (outcome.filesImported > 0 || outcome.filesDuplicate > 0) {
       parts.add(
-        LocServ.inst.t('trip_media_result_files', {
+        LocServ.inst.plural('trip_media_result_files', outcome.filesImported, {
           'n': outcome.filesImported.toString(),
         }),
       );

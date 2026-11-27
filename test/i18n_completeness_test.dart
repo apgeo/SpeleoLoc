@@ -7,14 +7,28 @@ import 'package:flutter_test/flutter_test.dart';
 /// (documentation examples and the like).
 const _allowlist = {'greeting'};
 
+/// Key families composed at run time (`t('ftp_phase_${phase.name}')`), so no
+/// literal for them exists in lib/. Each prefix must still be composed
+/// somewhere, which the dead-key test checks, so the list cannot go stale.
+const _dynamicPrefixes = {
+  'coordinate_format_',
+  'ftp_phase_',
+  'ftp_protocol_',
+  'place_code_strategy_',
+  'silexgis_docs_kind_',
+  'sort_cave_place_field_',
+  'sort_field_',
+};
+
 /// Guards `assets/i18n/*.json` against code referencing keys that no locale
 /// defines — `LocServ.t` falls back to the raw key string, so a missing key
 /// leaks identifiers like `select_all` straight into the UI (this happened;
 /// see review 2026-07-17 batch 6).
 ///
-/// Only literal `.t('key')` / `.t('key', {...})` call sites are checkable;
-/// keys passed indirectly (e.g. product-tour `titleLocKey` fields) are not
-/// covered, which is also why the reverse check (orphaned keys) is not done.
+/// Only literal `.t('key')` / `.t('key', {...})` call sites are checkable for
+/// the missing-key direction; keys passed indirectly (e.g. product-tour
+/// `titleLocKey` fields) are covered by the dead-key test below, which counts
+/// any quoted occurrence of a key in lib/.
 void main() {
   test('every literal t(<key>) exists in every locale file', () {
     final keyPattern = RegExp(r"\.t\(\s*'([a-z0-9_]+)'");
@@ -139,5 +153,73 @@ void main() {
         if (cedilla.hasMatch('${entry.value}')) entry.key,
     ];
     expect(offenders, isEmpty, reason: 'cedilla letters in ro.json');
+  });
+
+  test('no key in en.json is unused in lib/', () {
+    final source = StringBuffer();
+    for (final entity in Directory('lib').listSync(recursive: true)) {
+      if (entity is File && entity.path.endsWith('.dart')) {
+        source.writeln(entity.readAsStringSync());
+      }
+    }
+    final text = source.toString();
+    final literals = RegExp(
+      r'''['"]([a-z0-9_]+)['"]''',
+    ).allMatches(text).map((m) => m.group(1)!).toSet();
+    final composed = RegExp(
+      r'''['"]([a-z0-9_]+_)\$''',
+    ).allMatches(text).map((m) => m.group(1)!).toSet();
+    expect(
+      _dynamicPrefixes.difference(composed),
+      isEmpty,
+      reason: 'allow-listed prefixes no code composes any more',
+    );
+
+    final plural = RegExp(r'^(.+)_(zero|one|two|few|many|other)$');
+    // A dialog's title and body are looked up as '<base>_title' / '<base>_body'.
+    final titleBody = RegExp(r'^(.+)_(title|body)$');
+    bool used(String key) {
+      if (literals.contains(key)) return true;
+      if (_dynamicPrefixes.any(key.startsWith)) return true;
+      final pluralBase = plural.firstMatch(key)?.group(1);
+      if (pluralBase != null && literals.contains(pluralBase)) return true;
+      final titleBase = titleBody.firstMatch(key)?.group(1);
+      return titleBase != null && literals.contains(titleBase);
+    }
+
+    final en =
+        jsonDecode(File('assets/i18n/en.json').readAsStringSync())
+            as Map<String, dynamic>;
+    final dead = [
+      for (final key in en.keys)
+        if (!used(key)) key,
+    ];
+    expect(
+      dead,
+      isEmpty,
+      reason:
+          'Keys no code in lib/ refers to; remove them from every locale '
+          'file, or allow-list the prefix if they are composed at run time',
+    );
+  });
+
+  test('no translation hedges a plural with "(s)" or a slash', () {
+    // Plural wording belongs in `<key>_one` / `<key>_other` (and `_few`), which
+    // LocServ.plural picks by count.
+    final hedge = RegExp(
+      r'[a-zăâîșț]\((s|e|i|uri|ri|le|ele)\)|peșteră/peșteri',
+    );
+    final offenders = <String>[];
+    for (final locale in ['en', 'ro']) {
+      final bundle =
+          jsonDecode(File('assets/i18n/$locale.json').readAsStringSync())
+              as Map<String, dynamic>;
+      for (final entry in bundle.entries) {
+        if (hedge.hasMatch('${entry.value}')) {
+          offenders.add('$locale: ${entry.key}');
+        }
+      }
+    }
+    expect(offenders, isEmpty);
   });
 }
