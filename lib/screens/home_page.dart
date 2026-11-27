@@ -606,9 +606,9 @@ class _HomePageState extends ConsumerState<HomePage>
         title: Text(loc.t('confirm')),
         content: Text(
           <String>[
-            loc
-                .t('delete_selected_caves_confirm')
-                .replaceAll('{count}', '$count'),
+            loc.plural('delete_selected_caves_confirm', count, {
+              'count': '$count',
+            }),
             if (held != null)
               loc.t('silexgis_delete_travels_some', <String, String>{
                 'server': held.installation,
@@ -636,9 +636,9 @@ class _HomePageState extends ConsumerState<HomePage>
       builder: (ctx) => AlertDialog(
         title: Text(loc.t('confirm')),
         content: Text(
-          loc
-              .t('delete_selected_caves_confirm2')
-              .replaceAll('{count}', '$count'),
+          loc.plural('delete_selected_caves_confirm2', count, {
+            'count': '$count',
+          }),
         ),
         actions: [
           TextButton(

@@ -19,11 +19,18 @@ class _FlakyProfileRepository extends FtpProfileRepository {
 
   bool failSave = false;
   bool failDelete = false;
+  bool failRead = false;
 
   @override
   Future<void> save(FtpProfile profile, {String? password}) async {
     if (failSave) throw StateError('keystore refused the write');
     return super.save(profile, password: password);
+  }
+
+  @override
+  Future<String?> readPassword(String profileUuid) async {
+    if (failRead) throw StateError('keystore is locked');
+    return super.readPassword(profileUuid);
   }
 
   @override
@@ -340,6 +347,35 @@ void main() {
     await tester.tap(find.byIcon(Icons.save).first);
     await tester.pumpAndSettle();
     expect(find.text('ftp_edit_profile'), findsNothing);
+  });
+
+  testWidgets('a password that cannot be read stops the spinner and says so', (
+    tester,
+  ) async {
+    final repository = _FlakyProfileRepository(db, hostKeys: hostKeys);
+    await openEditor(
+      tester,
+      sftp,
+      withToasts: true,
+      password: 'pw',
+      repository: repository,
+    );
+    repository.failRead = true;
+
+    await tester.tap(find.byIcon(Icons.visibility));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ftp_password_read_failed'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byIcon(Icons.visibility), findsOneWidget);
+    expect(find.textContaining('keystore is locked'), findsNothing);
+
+    // The field is still usable once the keystore answers again.
+    repository.failRead = false;
+    await tester.pump(const Duration(seconds: 10));
+    await tester.tap(find.byIcon(Icons.visibility));
+    await tester.pumpAndSettle();
+    expect(find.text('pw'), findsOneWidget);
   });
 
   testWidgets('a delete that fails says so and the profile stays listed', (

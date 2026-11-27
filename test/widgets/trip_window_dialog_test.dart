@@ -42,7 +42,9 @@ void main() {
       ),
     );
     expect(
-      find.text(LocServ.inst.t('trip_window_points_outside', {'n': '2'})),
+      find.text(
+        LocServ.inst.plural('trip_window_points_outside', 2, {'n': '2'}),
+      ),
       findsOneWidget,
     );
   });

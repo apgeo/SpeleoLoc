@@ -88,9 +88,11 @@ class CavePlaceEntranceHandler {
         builder: (ctx) => AlertDialog(
           title: Text(LocServ.inst.t('main_entrance_already_defined_title')),
           content: Text(
-            LocServ.inst
-                .t('main_entrance_already_defined_body')
-                .replaceAll('{names}', names),
+            LocServ.inst.plural(
+              'main_entrance_already_defined_body',
+              otherMains.length,
+              {'names': names},
+            ),
           ),
           actions: [
             TextButton(

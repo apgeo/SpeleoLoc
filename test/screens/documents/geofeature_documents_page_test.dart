@@ -450,6 +450,26 @@ void main() {
       expect(find.byType(ListTile), findsOneWidget);
     });
 
+    testWidgets('does not match the directory the file is stored in', (
+      tester,
+    ) async {
+      await openPage(tester);
+
+      // Every stored name starts with "documentation_files/"; none of the
+      // titles, base names or descriptions contains these.
+      await search(tester, 'documentation_files');
+      expect(find.byType(ListTile), findsNothing);
+
+      // "o" is in the directory of every document, but not in every title,
+      // base name or description (the cave scan
+      // matches through "a6.lox"), so the sketch and the clip stay out.
+      await search(tester, 'o');
+      expect(title('Clip'), findsNothing);
+      expect(title('Entrance sketch'), findsNothing);
+      expect(title('Survey notes'), findsOneWidget);
+      expect(find.byType(ListTile), findsNWidgets(7));
+    });
+
     testWidgets('ignores surrounding blanks', (tester) async {
       await openPage(tester);
 

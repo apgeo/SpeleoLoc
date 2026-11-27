@@ -445,9 +445,21 @@ class _FtpProfileEditPageState extends State<_FtpProfileEditPage> {
     if (_hasPlaceholder) {
       if (!_showPassword) {
         setState(() => _loadingPassword = true);
-        final realPw = await widget.repository.readPassword(
-          widget.existing!.profileUuid,
-        );
+        String? realPw;
+        try {
+          realPw = await widget.repository.readPassword(
+            widget.existing!.profileUuid,
+          );
+        } catch (e, st) {
+          // Neither the password nor anything derived from it is logged.
+          AppLogger.of('FtpSyncSettings').warning('password not read', e, st);
+          if (!mounted) return;
+          // The placeholder stays: revealing it would show asterisks as if
+          // they were the stored password.
+          setState(() => _loadingPassword = false);
+          SnackBarService.showError(LocServ.inst.t('ftp_password_read_failed'));
+          return;
+        }
         if (!mounted) return;
         if (realPw != null && realPw.isNotEmpty) {
           _suppressPasswordListener = true;

@@ -219,6 +219,11 @@ class _GeofeatureDocumentsPageState
     ),
   );
 
+  /// The stored name carries its directory ("documentation_files/..."), which
+  /// every document shares, so a short query would match all of them.
+  static String _baseName(String storedName) =>
+      storedName.substring(storedName.lastIndexOf(RegExp(r'[/\\]')) + 1);
+
   void _applyFilter() {
     final query = _searchCtrl.text.toLowerCase().trim();
     final allDocs = _controller.documents;
@@ -229,7 +234,7 @@ class _GeofeatureDocumentsPageState
               .where(
                 (d) =>
                     d.title.toLowerCase().contains(query) ||
-                    d.fileName.toLowerCase().contains(query) ||
+                    _baseName(d.fileName).toLowerCase().contains(query) ||
                     (d.description?.toLowerCase().contains(query) ?? false),
               )
               .toList();
