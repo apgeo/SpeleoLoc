@@ -6,6 +6,7 @@ import 'package:speleoloc/services/place_code/batch/place_code_overwrite_policy.
 import 'package:speleoloc/services/place_code/place_code_service.dart';
 import 'package:speleoloc/services/place_code/place_code_strategy.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/uuid.dart';
 
@@ -162,6 +163,8 @@ class PlaceCodeBatchSummary {
 /// before every prompt, so no transaction stays open while the user decides.
 class PlaceCodeBatchRunner {
   static const int defaultWriteChunkSize = 200;
+
+  static final _log = AppLogger.of('PlaceCodeBatchRunner');
 
   /// How long the batch computes before it lets a frame and a tap on Stop
   /// through; generation against the snapshot never waits on the database.
@@ -391,11 +394,18 @@ class PlaceCodeBatchRunner {
         updatedCaves.add(place.caveUuid);
         onProgress?.call(i + 1, total);
       }
-    } finally {
-      // Also on an error, so what was decided before it is kept, as when
-      // every place was committed on its own.
-      await writes.flush();
+    } catch (_) {
+      // Commits what was decided before the error, as when every place was
+      // committed on its own. A write failing in this flush must not hide
+      // the error that stopped the batch, so it is only logged.
+      try {
+        await writes.flush();
+      } catch (e, st) {
+        _log.warning('a queued write failed after the batch stopped', e, st);
+      }
+      rethrow;
     }
+    await writes.flush();
 
     stopwatch.stop();
     return PlaceCodeBatchSummary(

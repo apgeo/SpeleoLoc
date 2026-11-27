@@ -5,9 +5,15 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 ///
 /// One transaction per write paid a commit, and an fsync, per write, and
 /// woke every watcher of the written tables each time; one transaction for a
-/// whole batch would hold the database for as long as the batch runs. A
-/// write that fails rolls back its chunk, and the error reaches the caller
-/// of [add] or [flush].
+/// whole batch would hold the database for as long as the batch runs.
+///
+/// A write that fails rolls back its whole chunk, so the chunk is then run
+/// again one write to a transaction: the writes queued before the failing
+/// one are kept, the failing write's error reaches the caller of [add] or
+/// [flush], and the writes queued after it are dropped — what committing
+/// every write on its own and stopping at the first error left behind.
+/// Queued writes must therefore only touch the database, so that running a
+/// rolled-back write again is safe.
 class ChunkedWriteQueue {
   final AppDatabase _db;
   final int chunkSize;
@@ -25,10 +31,16 @@ class ChunkedWriteQueue {
     if (_pending.isEmpty) return;
     final chunk = List.of(_pending);
     _pending.clear();
-    await _db.transaction(() async {
+    try {
+      await _db.transaction(() async {
+        for (final write in chunk) {
+          await write();
+        }
+      });
+    } catch (_) {
       for (final write in chunk) {
-        await write();
+        await _db.transaction(write);
       }
-    });
+    }
   }
 }

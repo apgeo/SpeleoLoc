@@ -20,13 +20,16 @@
 #   --dry-run                 run every check and print the flutter commands;
 #                             build nothing and do not need the upload key
 #   --define-file FILE        check and build with another define file (the
-#                             checks apply unchanged)
+#                             checks apply unchanged); a relative FILE is
+#                             relative to the current directory
 #
 # The checks only ever name a define key. Values — the sample-archive URL, the
 # DSN — are never printed: the URL points at real data.
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+# Resolved before the cd to the repo root below, so --help and a relative
+# --define-file work from any directory.
+script="$(realpath "$0")"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 warn() { echo "WARNING: $*" >&2; }
@@ -40,12 +43,21 @@ while [ "$#" -gt 0 ]; do
     --allow-empty-sentry-dsn) ALLOW_NO_DSN=1 ;;
     --dry-run) DRY=1 ;;
     --define-file) [ "$#" -ge 2 ] || die "--define-file needs a path"; DEFINE_FILE="$2"; shift ;;
-    -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,/^set -euo/p' "$script" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
   shift
 done
 [ "$SPLIT" = 0 ] || [ "$APK" = 1 ] || die "--split-per-abi only applies with --apk"
+
+# A define file named on the command line is relative to the caller's
+# directory; the default ones are relative to the repo root.
+case "$DEFINE_FILE" in
+  ''|/*) ;;
+  *) DEFINE_FILE="$PWD/$DEFINE_FILE" ;;
+esac
+
+cd "$(dirname "$script")/.."
 
 if [ -z "$DEFINE_FILE" ]; then
   if [ "$PRODUCTION" = 1 ]; then
@@ -67,10 +79,18 @@ jq -e 'type == "object"' "$DEFINE_FILE" >/dev/null 2>&1 \
 define() { jq -r --arg k "$1" '(.[$k] // "") | tostring' "$DEFINE_FILE"; }
 
 # 1. The test-archive asset directory is bundled into ALL builds; a
-#    distributable build must not ship it.
-leftovers="$(find assets/test_archive -maxdepth 1 -type f ! -name .gitkeep -printf '%f, ' 2>/dev/null || true)"
-[ -z "$leftovers" ] \
-  || die "assets/test_archive contains: ${leftovers%, } - remove these files before building a release."
+#    distributable build must not ship it. The check fails closed: anything
+#    that is not a directory counts (a symlink is bundled like the file it
+#    points at), and a listing that fails refuses the build rather than
+#    reading as empty. Only names are printed, never contents.
+if [ -d assets/test_archive ]; then
+  leftovers="$(find -H assets/test_archive -mindepth 1 ! -type d ! -name .gitkeep -print)" \
+    || die "could not list assets/test_archive - refusing to build a release that might bundle test archives."
+  [ -z "$leftovers" ] \
+    || die "assets/test_archive contains: $(printf '%s\n' "$leftovers" | paste -sd, - | sed 's/,/, /g') - remove these before building a release."
+elif [ -e assets/test_archive ] || [ -L assets/test_archive ]; then
+  die "assets/test_archive is not a directory - refusing to build a release that might bundle it."
+fi
 
 # 2. Define file: dev tools must be off. A sample-data archive may be offered
 #    in the closed-testing build (SAMPLE_DATA=true), but only as an https

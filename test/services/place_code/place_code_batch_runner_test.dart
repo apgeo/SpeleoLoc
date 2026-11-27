@@ -12,6 +12,7 @@ import 'package:speleoloc/services/place_code/batch/place_code_overwrite_policy.
 import 'package:speleoloc/services/place_code/place_code_service.dart';
 import 'package:speleoloc/services/place_code/strategies/per_cave_sequential_strategy.dart';
 import 'package:speleoloc/services/user_repository.dart';
+import 'package:speleoloc/utils/app_exceptions.dart';
 
 /// A scripted prompt callback used by tests: pops one decision from
 /// [answers] per invocation and records the prompts seen.
@@ -347,4 +348,84 @@ void main() {
       }),
     );
   });
+
+  group('a write that fails mid-chunk', () {
+    // The author exists before the batch, so a rolled-back chunk cannot take
+    // a first-run author with it while its id stays selected.
+    setUp(() => currentUser.currentOrSystem());
+
+    // The order the runner visits a cave's places in.
+    Future<List<Uuid>> visitOrder() async => [
+      for (final p in await (db.select(
+        db.cavePlaces,
+      )..where((cp) => cp.caveUuid.equalsValue(caveUuid))).get())
+        p.uuid,
+    ];
+
+    PlaceCodeBatchRunner runnerFailingOn(Uuid place) => PlaceCodeBatchRunner(
+      db,
+      service,
+      _PlacesDeletedOnWrite({place}, db, currentUser, logger),
+    );
+
+    test('keeps the places before it and surfaces its error', () async {
+      for (final t in ['a', 'b', 'c', 'd', 'e']) {
+        await addPlace(t);
+      }
+      final order = await visitOrder();
+
+      await expectLater(
+        runnerFailingOn(
+          order[2],
+        ).run(scope: PerCaveScope(caveUuid), onPrompt: _failOnPrompt),
+        throwsA(isA<DbException>()),
+      );
+
+      final coded = [
+        for (final id in order) (await reload(id)).placeCodeIdentifier,
+      ];
+      expect(coded.take(2), everyElement(isNotNull));
+      expect(coded.skip(2), everyElement(isNull));
+    });
+
+    test('does not hide the error that stopped the batch', () async {
+      for (final t in ['a', 'b', 'c']) {
+        await addPlace(t);
+      }
+      final order = await visitOrder();
+
+      await expectLater(
+        runnerFailingOn(order[1]).run(
+          scope: PerCaveScope(caveUuid),
+          onPrompt: _failOnPrompt,
+          onProgress: (current, _) {
+            if (current == 3) throw const _InventedFailure();
+          },
+        ),
+        throwsA(isA<_InventedFailure>()),
+      );
+
+      expect((await reload(order[0])).placeCodeIdentifier, isNotNull);
+      expect((await reload(order[1])).placeCodeIdentifier, isNull);
+      expect((await reload(order[2])).placeCodeIdentifier, isNull);
+    });
+  });
+}
+
+class _InventedFailure implements Exception {
+  const _InventedFailure();
+}
+
+/// Fails the update of [_gone] the way the repository does for a place a
+/// sync deleted after the batch had read it.
+class _PlacesDeletedOnWrite extends CavePlaceRepository {
+  _PlacesDeletedOnWrite(this._gone, super.db, super.user, super.logger);
+
+  final Set<Uuid> _gone;
+
+  @override
+  Future<void> updateCavePlace(Uuid id, CavePlacesCompanion patch) async {
+    if (_gone.contains(id)) throw DbException('Cave place $id not found');
+    return super.updateCavePlace(id, patch);
+  }
 }

@@ -155,6 +155,14 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
   /// The initial read failed; the form is replaced by an error view.
   bool _loadFailed = false;
 
+  /// The read completed. Until it has, the form holds no stored values, so
+  /// Save and the map picker stay disabled: a save would write that empty
+  /// form over the stored place, and a picked position would be replaced
+  /// when the read lands.
+  bool _loaded = false;
+
+  bool get _formReady => _loaded && !_loadFailed;
+
   bool get _coordinatesVisible => shouldShowCoordinates(
     userChoice: _latLngUserChoice,
     isEntrance: _form.isEntrance,
@@ -313,6 +321,7 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
       _form.selectedCaveAreaId = resolvedAreaId;
       _tabController = TabController(length: _rasterMaps.length, vsync: this);
       _tabController!.addListener(_onTabChanged);
+      _loaded = true;
     });
   }
 
@@ -328,6 +337,7 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
     // A second Save before a new place's id is known would insert the
     // place a second time.
     if (_saving) return null;
+    if (!_formReady) return null;
     setState(() => _saving = true);
     try {
       return await _runSave(closeAfterSave: closeAfterSave);
@@ -480,6 +490,7 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
   /// the result only fills the form fields — nothing is persisted until
   /// the place is saved.
   Future<void> _openMapPicker() async {
+    if (!_formReady) return;
     final lat = parseCoordinateValue(_form.lat.text);
     final lng = parseCoordinateValue(_form.long.text);
     final hasPosition = lat != null && lng != null;
@@ -585,14 +596,14 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
               tooltip: LocServ.inst.t('map_pick_coordinates'),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              onPressed: _openMapPicker,
+              onPressed: _formReady ? _openMapPicker : null,
             ),
             IconButton(
               icon: const Icon(Icons.save),
               tooltip: LocServ.inst.t('save'),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              onPressed: _saving ? null : () => _save(),
+              onPressed: _saving || !_formReady ? null : () => _save(),
             ),
             KeyedSubtree(key: tourKeys['menu'], child: buildAppBarMenuButton()),
           ],
