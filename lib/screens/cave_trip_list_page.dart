@@ -103,13 +103,9 @@ class _CaveTripListPageState extends ConsumerState<CaveTripListPage>
         .read(silexgisTripOriginServiceProvider)
         .received();
     final listed = CaveTripHistoryList.listed(allTrips, received);
-    Map<Uuid, int> counts = {};
-    for (final trip in listed) {
-      final points = await ref
-          .read(caveTripRepositoryProvider)
-          .getTripPoints(trip.uuid);
-      counts[trip.uuid] = points.length;
-    }
+    final counts = await ref
+        .read(caveTripRepositoryProvider)
+        .getTripPointCountsForCave(widget.caveUuid);
     if (mounted) {
       setState(() {
         _cave = cave;
