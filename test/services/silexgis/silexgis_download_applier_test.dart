@@ -1463,6 +1463,52 @@ void main() {
       },
     );
 
+    test(
+      'removes every place of an area at once, still without a change log',
+      () async {
+        final inArea = <Uuid>[Uuid.v7(), Uuid.v7(), Uuid.v7()];
+        await applier.applyPage(
+          page(<Map<String, Object?>>[
+            feature(
+              id: areaId.toString(),
+              kind: 'generic',
+              featureTypeCode: 'cave_area',
+              name: 'Galeria',
+              parentId: caveId.toString(),
+            ),
+            for (final (i, id) in inArea.indexed)
+              feature(
+                id: id.toString(),
+                kind: 'generic',
+                featureTypeCode: 'cave_place',
+                name: 'Gallery point $i',
+                parentId: areaId.toString(),
+              ),
+          ]),
+          setId: setId,
+        );
+
+        final report = await applier.applyPage(
+          page(
+            const <Map<String, Object?>>[],
+            tombstones: <Map<String, Object?>>[tombstone(areaId)],
+          ),
+          setId: setId,
+        );
+
+        expect(report.deleted, 1);
+        expect(await holds(db.caveAreas, areaId), isFalse);
+        for (final id in inArea) {
+          expect(await holds(db.cavePlaces, id), isFalse);
+          expect(await localState.readRevision(profile, id), isNull);
+        }
+        expect(await holds(db.cavePlaces, placeId), isTrue);
+        // A removal the club made is not the caver's to send back.
+        expect(await db.select(db.changeLog).get(), isEmpty);
+        expect(await db.select(db.changeLogField).get(), isEmpty);
+      },
+    );
+
     test('removes a surface area with the caves inside it', () async {
       final surfaceId = Uuid.v7();
       await applier.applyPage(

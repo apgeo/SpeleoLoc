@@ -745,9 +745,12 @@ class SilexgisDownloadApplier {
         final places = await (_db.select(
           _db.cavePlaces,
         )..where((t) => t.caveAreaUuid.equalsValue(uuid))).get();
-        for (final place in places) {
-          await _places.deleteCavePlace(place.uuid);
-        }
+        // One savepoint for all of them: a failure part way through would
+        // otherwise leave some removed with their revisions still stored,
+        // which reads as removals of the caver's still to send.
+        await _places.deleteCavePlaces([
+          for (final place in places) place.uuid,
+        ]);
         await (_db.update(_db.rasterMaps)
               ..where((t) => t.caveAreaUuid.equalsValue(uuid)))
             .write(const RasterMapsCompanion(caveAreaUuid: Value(null)));
