@@ -4,16 +4,20 @@ import 'dart:io';
 /// [incomingSize] bytes, is a copy an earlier build cut short — the app
 /// killed mid-copy — that the archive's copy should replace.
 ///
-/// New content is stored under a fresh name, so a stored file shorter than
-/// the archive's copy of it is taken for a cut-short one, unless
-/// [recordsSize] finds a record naming its size: then it is a file of its
-/// own that merely shares the name, and is kept. A longer local file is
-/// always kept, as the archive's copy may be the cut-short one, exported
-/// from a phone that held it so. So is one whose size cannot be read.
+/// A stored file is otherwise kept whatever the archive holds under its
+/// name, so the archive's copy has to be vouched for: [recordsSize] must
+/// find a record naming the file at [incomingSize] bytes, as checked
+/// against the records after the archive's rows were merged, and the
+/// stored file must be shorter than that. A file no record describes, or
+/// one whose record leaves the size out, is kept: a shorter one may simply
+/// be the newer. So is one a record also names at its own size, a file of
+/// its own that merely shares the name; a longer one, as the archive's copy
+/// may be the cut-short one, exported from a phone that held it so; and
+/// one whose size cannot be read.
 Future<bool> isCutShortCopy(
   File local,
   int incomingSize,
-  Future<bool> Function(int localSize) recordsSize,
+  Future<bool> Function(int size) recordsSize,
 ) async {
   final int localSize;
   try {
@@ -22,5 +26,5 @@ Future<bool> isCutShortCopy(
     return false;
   }
   if (localSize >= incomingSize) return false;
-  return !await recordsSize(localSize);
+  return await recordsSize(incomingSize) && !await recordsSize(localSize);
 }

@@ -52,6 +52,14 @@ class ConfigKey {
   /// trigger one on every run.
   static const String ftpUploadedFutureChanges = 'ftp_uploaded_future_changes';
 
+  /// JSON map `{ profileUuid: timestampMs }` — the newest stamp of a synced
+  /// setting in the last archive uploaded to that profile. A setting is due
+  /// for upload when the newest stamp differs from it, not when it is newer
+  /// than the upload: a stamp from a peer whose clock ran ahead would pass
+  /// every upload until this clock caught up. Device-local.
+  static const String ftpUploadedSyncedConfigAt =
+      'ftp_uploaded_synced_config_at';
+
   /// Milliseconds of the last FTP sync that finished without an error,
   /// whether or not it moved anything: what a caver checks before going
   /// down is whether the data on the phone is current, and a run that found
@@ -220,32 +228,23 @@ class CurrentUserService {
   static bool isReservedUsername(String username) =>
       username.trim().toLowerCase() == systemUsername;
 
-  Future<Uuid>? _systemUserSelection;
-
   /// Returns the currently selected user's UUID, or creates and selects a
   /// built-in "system" user if none exists. Used on first-run writes before
   /// the user has opened the Users settings page.
   ///
-  /// Concurrent callers share one lookup-or-create: several writes start
-  /// together on a first run, and each creating its own "system" row would
-  /// collide on the unique username. A failed attempt is not cached.
-  Future<Uuid> currentOrSystem() {
+  /// Several writes start together on a first run, so creation is
+  /// idempotent rather than shared: each caller runs its own statements in
+  /// its own zone. Waiting on a lookup started by another caller would hang
+  /// a caller inside a transaction whenever that lookup was queued outside
+  /// it, and would hand out a row that a rolled-back transaction removed.
+  Future<Uuid> currentOrSystem() async {
     final cur = currentUserUuid.value;
-    if (cur != null) return Future.value(cur);
-    return _systemUserSelection ??= _selectSystemUser().whenComplete(
-      () => _systemUserSelection = null,
+    if (cur != null) return cur;
+    final id = await _users.findOrAddSelfAuthored(
+      username: systemUsername,
+      firstName: 'System',
+      details: 'Auto-generated default user.',
     );
-  }
-
-  Future<Uuid> _selectSystemUser() async {
-    final existing = await _users.findByUsername(systemUsername);
-    final id =
-        existing?.uuid ??
-        await _users.addUser(
-          username: systemUsername,
-          firstName: 'System',
-          details: 'Auto-generated default user.',
-        );
     await setCurrentUser(id);
     return id;
   }

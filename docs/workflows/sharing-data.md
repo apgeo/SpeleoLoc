@@ -107,7 +107,8 @@ message says *Import cancelled — no changes were applied*.
   name, you keep the old picture, and the "files" count is lower than
   you expected. Only a file of yours shorter than the archive's copy —
   left half-written by an import or sync interrupted in an earlier
-  version of the app — is replaced with the whole one.
+  version of the app — is replaced with the whole one, and only when the
+  photo's or map's record gives exactly the size of the archive's copy.
 - **A damaged archive still imports.** A corrupt record, or one that
   clashes with an unrelated local record on a unique code, is skipped
   and the rest is merged rather than failing the whole import. Compare

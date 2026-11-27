@@ -70,8 +70,9 @@ class DataExportImportRepository {
   }
 
   /// Whether a documentation file or raster map record names [fileName]
-  /// with [size] as its file's size. Deleted records count too: any record
-  /// vouching for the size is reason enough to keep a file as it is.
+  /// with [size] as its file's size. Deleted records count too: a record
+  /// naming the exact name and size describes that file whether or not it
+  /// is still in use.
   Future<bool> recordsFileOfSize(String fileName, int size) async {
     final rows = await _db
         .customSelect(

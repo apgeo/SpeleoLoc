@@ -228,9 +228,10 @@ gone, and the record is added at the next sync or as soon as you open
   your device. If someone re-shot a photo and kept the file name, you
   keep your old picture, and the "files" count in the summary will be
   lower than you expected. The one exception is a file on your device
-  that is shorter than the archive's copy: that is what a sync
-  interrupted in an earlier version of the app left half-written, and
-  the import replaces it with the whole one. Edits made in the app's own editors are not
+  that is shorter than the archive's copy when the photo's or map's
+  record, once merged, gives exactly the size of the archive's copy:
+  that is what a sync interrupted in an earlier version of the app left
+  half-written, and the import replaces it with the whole one. Edits made in the app's own editors are not
   caught by this: each save stores the new content under a new file
   name, so it reaches the other phones.
 - **Two people with the same user name become one.** An incoming user

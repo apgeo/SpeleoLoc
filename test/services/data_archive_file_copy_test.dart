@@ -45,10 +45,16 @@ void main() {
     if (await tempDir.exists()) await tempDir.delete(recursive: true);
   });
 
-  Future<String> writeZip(Map<String, List<int>> files) async {
+  Future<String> writeZip(
+    Map<String, List<int>> files, {
+    DocumentationFilesCompanion? record,
+  }) async {
     final sourceFile = File(p.join(tempDir.path, 'speleo_loc.sqlite'));
     final source = AppDatabase.file(sourceFile);
     await source.customSelect('SELECT 1').get();
+    if (record != null) {
+      await source.into(source.documentationFiles).insert(record);
+    }
     await source.close();
     final dbBytes = await sourceFile.readAsBytes();
     final zip = Archive()
@@ -151,34 +157,61 @@ void main() {
     const rel = 'documentation_files/doc_1_photo.jpg';
     final whole = utf8.encode('invented photo, all of it');
 
+    DocumentationFilesCompanion recordOf(int size) =>
+        DocumentationFilesCompanion.insert(
+          uuid: Uuid.v7(),
+          title: 'Invented photo',
+          fileName: rel,
+          fileSize: size,
+          fileType: 'image',
+        );
+
+    /// Merges an archive carrying [whole] at [rel] over a local file holding
+    /// [local]. The archive's own record names [archiveSize], by default the
+    /// size of its copy; [archiveRecord] false leaves the record out.
     Future<SyncImportReport> mergeOver(
       List<int> local, {
       DocumentationFilesCompanion? localRecord,
+      bool archiveRecord = true,
+      int? archiveSize,
     }) async {
       final file = docFile(rel);
       await file.parent.create(recursive: true);
       await file.writeAsBytes(local);
-      return merge(await writeZip({rel: whole}), localRecord: localRecord);
+      return merge(
+        await writeZip(
+          {rel: whole},
+          record: archiveRecord ? recordOf(archiveSize ?? whole.length) : null,
+        ),
+        localRecord: localRecord,
+      );
     }
 
-    test('replaces a shorter one, cut short by an earlier build', () async {
+    test('replaces a shorter one, cut short by an earlier build, when the '
+        "archive's record names the archive's size", () async {
       final report = await mergeOver(whole.sublist(0, 7));
       expect(report.filesCopied, 1);
       expect(await docFile(rel).readAsBytes(), whole);
     });
 
+    test('keeps a shorter one when no record names the file', () async {
+      final own = whole.sublist(0, 7);
+      final report = await mergeOver(own, archiveRecord: false);
+      expect(report.filesCopied, 0);
+      expect(await docFile(rel).readAsBytes(), own);
+    });
+
+    test("keeps a shorter one when the record names another size than the "
+        "archive's", () async {
+      final own = whole.sublist(0, 7);
+      final report = await mergeOver(own, archiveSize: whole.length + 3);
+      expect(report.filesCopied, 0);
+      expect(await docFile(rel).readAsBytes(), own);
+    });
+
     test('keeps a shorter one whose size a record names', () async {
       final own = whole.sublist(0, 7);
-      final report = await mergeOver(
-        own,
-        localRecord: DocumentationFilesCompanion.insert(
-          uuid: Uuid.v7(),
-          title: 'Invented photo',
-          fileName: rel,
-          fileSize: own.length,
-          fileType: 'image',
-        ),
-      );
+      final report = await mergeOver(own, localRecord: recordOf(own.length));
       expect(report.filesCopied, 0);
       expect(await docFile(rel).readAsBytes(), own);
     });

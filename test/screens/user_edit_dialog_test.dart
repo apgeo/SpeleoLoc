@@ -173,6 +173,17 @@ class _GatedUsers implements IUserRepository {
   }
 
   @override
+  Future<Uuid> findOrAddSelfAuthored({
+    required String username,
+    String? firstName,
+    String? details,
+  }) => _inner.findOrAddSelfAuthored(
+    username: username,
+    firstName: firstName,
+    details: details,
+  );
+
+  @override
   Future<void> updateUser(
     Uuid uuid, {
     required String username,
