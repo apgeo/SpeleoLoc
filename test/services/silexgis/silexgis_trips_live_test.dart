@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/cave_place_repository.dart';
@@ -218,7 +219,7 @@ void main() {
       db.caveTrips,
     )..where((t) => t.title.equals('Demo trip recording'))).getSingle();
     expect(recording.caveUuid, caveId);
-    final scans = await db.getTripPoints(recording.uuid);
+    final scans = await CaveTripStore(db).getTripPoints(recording.uuid);
     expect(scans, hasLength(1));
     expect(scans.single.cavePlaceUuid, markerId);
 
@@ -302,7 +303,7 @@ void main() {
   });
 
   test('removing it here takes it down there', () async {
-    await db.deleteCaveTrip(recordingId);
+    await CaveTripStore(db).deleteCaveTrip(recordingId);
     await sync();
 
     expect(await readBack(recordingId), isNull);

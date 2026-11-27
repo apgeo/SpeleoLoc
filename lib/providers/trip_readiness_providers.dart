@@ -18,7 +18,7 @@ final tripReadinessServiceProvider = Provider<TripReadinessService>(
   (ref) => TripReadinessService(
     currentUser: ref.watch(currentUserServiceProvider),
     users: ref.watch(userRepositoryProvider),
-    trips: ref.watch(caveTripRepositoryProvider),
+    templates: ref.watch(tripReportTemplateRepositoryProvider),
     ftpProfiles: ref.watch(ftpProfileRepositoryProvider),
     lastSync: ref.watch(lastSyncTimeProvider),
     camera: const PermissionHandlerCameraGate(),

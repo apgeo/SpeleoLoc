@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/silexgis/model/silexgis_capabilities.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
@@ -411,7 +412,7 @@ void main() {
 
     test('a scan removed here names its recording', () async {
       final (trip, point) = await agreed();
-      await db.deleteTripPoint(point);
+      await CaveTripStore(db).deleteTripPoint(point);
       final client = ScriptedClient(<ScriptedResponse>[
         answer(points: <Map<String, Object?>>[verdict(point, 'deleted')]),
       ]);
@@ -429,7 +430,7 @@ void main() {
 
     test('a recording removed here takes its scans along', () async {
       final (trip, point) = await agreed();
-      await db.deleteCaveTrip(trip);
+      await CaveTripStore(db).deleteCaveTrip(trip);
       final client = ScriptedClient(<ScriptedResponse>[
         answer(recordings: <Map<String, Object?>>[verdict(trip, 'deleted')]),
       ]);

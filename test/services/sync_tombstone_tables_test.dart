@@ -32,7 +32,7 @@ void main() {
     a = await SyncTestDevice.create();
     b = await SyncTestDevice.create();
     full = await PopulatedCave.build(a);
-    await a.trips.insertTripReportTemplate(
+    await a.templates.insertTripReportTemplate(
       title: 'Invented template',
       fileName: 'invented_template.docx',
       fileSize: 1,
@@ -121,7 +121,7 @@ void main() {
       d.currentUser,
       d.logger,
     ).clearDefaultModel(full.cave),
-    'trip_report_templates': (d) async => d.trips.deleteTripReportTemplate(
+    'trip_report_templates': (d) async => d.templates.deleteTripReportTemplate(
       (await d.uuidsOf('trip_report_templates')).single,
     ),
   };

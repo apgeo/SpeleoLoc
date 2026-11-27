@@ -14,14 +14,14 @@ class TripReadinessService {
   TripReadinessService({
     required CurrentUserService currentUser,
     required IUserRepository users,
-    required ICaveTripRepository trips,
+    required ITripReportTemplateRepository templates,
     required FtpProfileRepository ftpProfiles,
     required LastSyncTime lastSync,
     required CameraPermissionGate camera,
     required DetectionStatus detection,
   }) : _currentUser = currentUser,
        _users = users,
-       _trips = trips,
+       _templates = templates,
        _ftpProfiles = ftpProfiles,
        _lastSync = lastSync,
        _camera = camera,
@@ -29,7 +29,7 @@ class TripReadinessService {
 
   final CurrentUserService _currentUser;
   final IUserRepository _users;
-  final ICaveTripRepository _trips;
+  final ITripReportTemplateRepository _templates;
   final FtpProfileRepository _ftpProfiles;
   final LastSyncTime _lastSync;
   final CameraPermissionGate _camera;
@@ -39,7 +39,7 @@ class TripReadinessService {
     username: await _username(),
     camera: await _camera.status(),
     detection: _detection.readiness,
-    hasReportTemplate: (await _trips.getTripReportTemplates()).isNotEmpty,
+    hasReportTemplate: (await _templates.getTripReportTemplates()).isNotEmpty,
     lastSync: await _lastSync.latest(),
     ftpConfigured: await _ftpProfiles.getDefaultProfile() != null,
   );

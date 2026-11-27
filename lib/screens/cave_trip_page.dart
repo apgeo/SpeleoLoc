@@ -491,7 +491,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
 
   Future<TripReportTemplate?> _showTemplateSelectionDialog() async {
     final templates = await ref
-        .read(caveTripRepositoryProvider)
+        .read(tripReportTemplateRepositoryProvider)
         .getTripReportTemplates();
 
     if (!mounted) return null;

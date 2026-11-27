@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show QueryExecutor;
 import 'package:drift/native.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/beacon/beacon_repository.dart';
@@ -15,6 +16,7 @@ import 'package:speleoloc/services/sync/archive_held_row_repository.dart';
 import 'package:speleoloc/services/sync/archive_sync_decisions_service.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/services/sync/sync_merge_engine.dart';
+import 'package:speleoloc/services/trip_report_template_repository.dart';
 import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/utils/clock.dart';
 
@@ -24,8 +26,8 @@ import 'package:speleoloc/utils/clock.dart';
 /// leaves. Every row a test puts in is invented.
 ///
 /// The [clock] reaches every service here that takes one. The user,
-/// configuration and trip writes, and the database's own insert helpers,
-/// still read the wall clock, so a test that mixes them with a fake clock
+/// configuration and trip writes, and the [tripRows] and database insert
+/// helpers, still read the wall clock, so a test that mixes them with a fake clock
 /// must keep the fake one close to real time.
 class SyncTestDevice {
   SyncTestDevice._(
@@ -36,6 +38,7 @@ class SyncTestDevice {
     this.caves,
     this.places,
     this.trips,
+    this.templates,
     this.documents,
     this.beacons,
     this.sync,
@@ -51,6 +54,7 @@ class SyncTestDevice {
   final CaveRepository caves;
   final CavePlaceRepository places;
   final CaveTripRepository trips;
+  final TripReportTemplateRepository templates;
   final DocumentationRepository documents;
   final BeaconRepository beacons;
   final SyncArchiveService sync;
@@ -62,6 +66,9 @@ class SyncTestDevice {
   final Directory assetsDir;
 
   Uuid get author => currentUser.currentUserUuid.value!;
+
+  /// Trip rows written straight to the tables, with no change-log entry.
+  CaveTripStore get tripRows => CaveTripStore(db);
 
   static Future<SyncTestDevice> create({
     QueryExecutor? executor,
@@ -89,6 +96,7 @@ class SyncTestDevice {
       CaveRepository(db, currentUser, logger, clock: clock),
       CavePlaceRepository(db, currentUser, logger, clock: clock),
       CaveTripRepository(db, logger),
+      TripReportTemplateRepository(db, logger),
       DocumentationRepository(db, logger, currentUser, clock: clock),
       BeaconRepository(db, currentUser, logger, clock: clock),
       SyncArchiveService(

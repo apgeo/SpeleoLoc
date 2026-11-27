@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_trip/trip_log_stale_banner.dart';
 import 'package:speleoloc/screens/cave_trip/trip_media_tile.dart';
@@ -42,7 +43,9 @@ void main() {
       final trip = await (db.select(
         db.caveTrips,
       )..where((t) => t.title.equals('Fixture trip 1 (ended)'))).getSingle();
-      final pointsBefore = (await db.getTripPoints(trip.uuid)).length;
+      final pointsBefore = (await CaveTripStore(
+        db,
+      ).getTripPoints(trip.uuid)).length;
 
       // Straight to the screen under test. How a caver reaches it through the
       // menus is the trip screen's concern and would only make this brittle.
@@ -116,7 +119,7 @@ void main() {
       );
       await driver.settle();
 
-      final pointsAfter = await db.getTripPoints(trip.uuid);
+      final pointsAfter = await CaveTripStore(db).getTripPoints(trip.uuid);
       expect(pointsAfter.length, pointsBefore + 2);
 
       // The store-pictures switch is on by default: both files are kept, and

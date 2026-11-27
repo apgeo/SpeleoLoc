@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show TableUpdateQuery;
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/delete_cascades.dart';
@@ -7,8 +8,8 @@ import 'package:speleoloc/services/trip_participants.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 
-/// Thin read/mutation wrapper around the `cave_trips`, `cave_trip_points`
-/// and `trip_report_templates` tables.
+/// Thin read/mutation wrapper around the `cave_trips` and
+/// `cave_trip_points` tables.
 ///
 /// Trip *runtime state* (active trip notifier, paused flag, log appending,
 /// playback) is owned by [CaveTripService]. This repository only exposes
@@ -17,9 +18,11 @@ import 'package:speleoloc/utils/app_logger.dart';
 class CaveTripRepository implements ICaveTripRepository {
   final AppDatabase _database;
   final ChangeLogger _logger;
+  final CaveTripStore _tripRows;
   final _log = AppLogger.of('CaveTripRepository');
 
-  CaveTripRepository(this._database, this._logger);
+  CaveTripRepository(this._database, this._logger)
+    : _tripRows = CaveTripStore(_database);
 
   @override
   Future<CaveTrip?> findById(Uuid uuid) async {
@@ -36,7 +39,7 @@ class CaveTripRepository implements ICaveTripRepository {
   @override
   Future<List<CaveTrip>> getCaveTrips(Uuid caveUuid) async {
     try {
-      return await _database.getCaveTrips(caveUuid);
+      return await _tripRows.getCaveTrips(caveUuid);
     } catch (e, st) {
       _log.severe('Failed to load cave trips', e, st);
       throw DbException('Failed to load cave trips', cause: e, stackTrace: st);
@@ -54,7 +57,7 @@ class CaveTripRepository implements ICaveTripRepository {
   @override
   Future<List<String>> getCaveTripTitles(Uuid caveUuid) async {
     try {
-      return await _database.getCaveTripTitles(caveUuid);
+      return await _tripRows.getCaveTripTitles(caveUuid);
     } catch (e, st) {
       _log.severe('Failed to load cave trip titles', e, st);
       throw DbException(
@@ -68,7 +71,7 @@ class CaveTripRepository implements ICaveTripRepository {
   @override
   Future<List<CaveTripPoint>> getTripPoints(Uuid tripUuid) async {
     try {
-      return await _database.getTripPoints(tripUuid);
+      return await _tripRows.getTripPoints(tripUuid);
     } catch (e, st) {
       _log.severe('Failed to load trip points', e, st);
       throw DbException('Failed to load trip points', cause: e, stackTrace: st);
@@ -80,7 +83,7 @@ class CaveTripRepository implements ICaveTripRepository {
     Uuid tripUuid,
   ) async {
     try {
-      return await _database.getTripPointDocuments(tripUuid);
+      return await _tripRows.getTripPointDocuments(tripUuid);
     } catch (e, st) {
       _log.severe('Failed to load trip point documents', e, st);
       throw DbException(
@@ -92,24 +95,10 @@ class CaveTripRepository implements ICaveTripRepository {
   }
 
   @override
-  Future<List<TripReportTemplate>> getTripReportTemplates() async {
-    try {
-      return await _database.getTripReportTemplates();
-    } catch (e, st) {
-      _log.severe('Failed to load trip report templates', e, st);
-      throw DbException(
-        'Failed to load trip report templates',
-        cause: e,
-        stackTrace: st,
-      );
-    }
-  }
-
-  @override
   Future<void> renameCaveTrip(Uuid tripUuid, String newTitle) async {
     try {
       final old = await findById(tripUuid);
-      await _database.renameCaveTrip(tripUuid, newTitle);
+      await _tripRows.renameCaveTrip(tripUuid, newTitle);
       if (old != null) {
         await _logger.logUpdate(
           'cave_trips',
@@ -139,7 +128,7 @@ class CaveTripRepository implements ICaveTripRepository {
       final text = (details == null || details.trim().isEmpty)
           ? null
           : details.trimRight();
-      await _database.updateCaveTripDetails(
+      await _tripRows.updateCaveTripDetails(
         tripUuid,
         participants: names,
         description: text,
@@ -183,7 +172,7 @@ class CaveTripRepository implements ICaveTripRepository {
   Future<void> updateTripLog(Uuid tripUuid, String log) async {
     try {
       final old = await findById(tripUuid);
-      await _database.updateTripLog(tripUuid, log);
+      await _tripRows.updateTripLog(tripUuid, log);
       if (old != null) {
         await _logger.logUpdate(
           'cave_trips',
@@ -195,59 +184,6 @@ class CaveTripRepository implements ICaveTripRepository {
     } catch (e, st) {
       _log.severe('Failed to update trip log', e, st);
       throw DbException('Failed to update trip log', cause: e, stackTrace: st);
-    }
-  }
-
-  @override
-  Future<Uuid> insertTripReportTemplate({
-    required String title,
-    required String fileName,
-    required int fileSize,
-    required String format,
-  }) async {
-    try {
-      final uuid = await _database.insertTripReportTemplate(
-        title: title,
-        fileName: fileName,
-        fileSize: fileSize,
-        format: format,
-      );
-      await _logger.logInsert('trip_report_templates', uuid);
-      return uuid;
-    } catch (e, st) {
-      _log.severe('Failed to insert trip report template', e, st);
-      throw DbException(
-        'Failed to insert trip report template',
-        cause: e,
-        stackTrace: st,
-      );
-    }
-  }
-
-  @override
-  Future<void> deleteTripReportTemplate(Uuid uuid) async {
-    try {
-      await _database.transaction(() async {
-        final template = await _database.getTripReportTemplate(uuid);
-        await _database.deleteTripReportTemplate(uuid);
-        if (template != null) {
-          await _logger.logDelete(
-            'trip_report_templates',
-            uuid,
-            oldValues: {
-              'title': template.title,
-              'file_name': template.fileName,
-            },
-          );
-        }
-      });
-    } catch (e, st) {
-      _log.severe('Failed to delete trip report template', e, st);
-      throw DbException(
-        'Failed to delete trip report template',
-        cause: e,
-        stackTrace: st,
-      );
     }
   }
 }

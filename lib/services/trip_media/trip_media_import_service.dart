@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/cave_document_import_service.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
@@ -52,14 +53,14 @@ class TripMediaImportOutcome {
 /// trip window moves last so the regenerated log reflects the final shape.
 class TripMediaImportService {
   TripMediaImportService(
-    this._db,
+    AppDatabase db,
     this._tripService,
     this._docImport,
     this._logger,
     this._currentUser,
-  );
+  ) : _tripRows = CaveTripStore(db);
 
-  final AppDatabase _db;
+  final CaveTripStore _tripRows;
   final CaveTripService _tripService;
   final CaveDocumentImportService _docImport;
   final ChangeLogger _logger;
@@ -216,9 +217,9 @@ class TripMediaImportService {
   Future<void> _bindToPoint(Uuid docUuid, Uuid pointUuid) async {
     try {
       final author = await _currentUser.currentOrSystem();
-      final existing = await _db.getTripPointDocumentLinks(pointUuid);
+      final existing = await _tripRows.getTripPointDocumentLinks(pointUuid);
       final already = existing.any((l) => l.documentationFileUuid == docUuid);
-      final linkUuid = await _db.linkDocumentToTripPoint(
+      final linkUuid = await _tripRows.linkDocumentToTripPoint(
         docUuid,
         pointUuid,
         authorUuid: author,
@@ -238,7 +239,7 @@ class TripMediaImportService {
   }
 
   Future<Uuid?> _findPointAt(Uuid tripUuid, Uuid placeUuid, DateTime at) async {
-    final points = await _db.getTripPoints(tripUuid);
+    final points = await _tripRows.getTripPoints(tripUuid);
     for (final p in points) {
       if (p.cavePlaceUuid == placeUuid &&
           p.scannedAt == at.millisecondsSinceEpoch) {

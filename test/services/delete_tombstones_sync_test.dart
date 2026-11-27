@@ -37,13 +37,13 @@ void main() {
         caveUuid,
         'P1',
       ))!.uuid;
-      final tripUuid = await d.db.insertCaveTrip(
+      final tripUuid = await d.tripRows.insertCaveTrip(
         caveUuid: caveUuid,
         title: 'Trip',
         startedAt: DateTime.now().millisecondsSinceEpoch,
         authorUuid: d.author,
       );
-      final pointUuid = await d.db.insertTripPoint(
+      final pointUuid = await d.tripRows.insertTripPoint(
         tripUuid: tripUuid,
         cavePlaceUuid: placeUuid,
         authorUuid: d.author,
@@ -57,7 +57,11 @@ void main() {
           fileType: 'text_document',
         ),
       );
-      await d.db.linkDocumentToTrip(docUuid, tripUuid, authorUuid: d.author);
+      await d.tripRows.linkDocumentToTrip(
+        docUuid,
+        tripUuid,
+        authorUuid: d.author,
+      );
       final link =
           (await d.db.select(d.db.documentationFilesToCaveTrips).get()).single;
 
@@ -77,13 +81,13 @@ void main() {
     final d = await SyncTestDevice.create();
     addTearDown(d.dispose);
 
-    final uuid = await d.trips.insertTripReportTemplate(
+    final uuid = await d.templates.insertTripReportTemplate(
       title: 'Template',
       fileName: 't.odt',
       fileSize: 10,
       format: 'odt',
     );
-    await d.trips.deleteTripReportTemplate(uuid);
+    await d.templates.deleteTripReportTemplate(uuid);
 
     final tombstones = await _tombstones(d.db);
     expect(tombstones, hasLength(1));
@@ -139,13 +143,13 @@ void main() {
         caveUuid,
         'P1',
       ))!.uuid;
-      final tripUuid = await a.db.insertCaveTrip(
+      final tripUuid = await a.tripRows.insertCaveTrip(
         caveUuid: caveUuid,
         title: 'Trip',
         startedAt: DateTime.now().millisecondsSinceEpoch,
         authorUuid: a.author,
       );
-      await a.db.insertTripPoint(
+      await a.tripRows.insertTripPoint(
         tripUuid: tripUuid,
         cavePlaceUuid: placeUuid,
         authorUuid: a.author,
@@ -242,7 +246,7 @@ void main() {
     addTearDown(b.dispose);
 
     final caveUuid = await a.caves.addCave('Watched Cave');
-    final tripUuid = await a.db.insertCaveTrip(
+    final tripUuid = await a.tripRows.insertCaveTrip(
       caveUuid: caveUuid,
       title: 'Trip',
       startedAt: DateTime.now().millisecondsSinceEpoch,

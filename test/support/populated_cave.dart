@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/cave_model/cave_default_model_repository.dart';
 import 'package:speleoloc/services/cave_model/place_station_mapping_repository.dart';
@@ -102,18 +103,18 @@ class PopulatedCave {
       minor: 2,
     );
 
-    final trip = await db.insertCaveTrip(
+    final trip = await CaveTripStore(db).insertCaveTrip(
       caveUuid: cave,
       title: 'Invented trip',
       startedAt: DateTime.now().millisecondsSinceEpoch,
       authorUuid: d.author,
     );
-    final atPlace = await db.insertTripPoint(
+    final atPlace = await CaveTripStore(db).insertTripPoint(
       tripUuid: trip,
       cavePlaceUuid: pinned,
       authorUuid: d.author,
     );
-    final atPool = await db.insertTripPoint(
+    final atPool = await CaveTripStore(db).insertTripPoint(
       tripUuid: trip,
       cavePlaceUuid: inArea,
       authorUuid: d.author,
@@ -121,12 +122,12 @@ class PopulatedCave {
     final recording = await _doc(d, 'invented_recording');
     final photo = await _doc(d, 'invented_photo');
     final model = await _doc(d, 'invented_survey');
-    await db.linkDocumentToTrip(recording, trip, authorUuid: d.author);
-    final pointLink = await db.linkDocumentToTripPoint(
-      photo,
-      atPlace,
-      authorUuid: d.author,
-    );
+    await CaveTripStore(
+      db,
+    ).linkDocumentToTrip(recording, trip, authorUuid: d.author);
+    final pointLink = await CaveTripStore(
+      db,
+    ).linkDocumentToTripPoint(photo, atPlace, authorUuid: d.author);
     for (final (type, feature) in [
       (GeofeatureType.cave, cave),
       (GeofeatureType.caveArea, area),

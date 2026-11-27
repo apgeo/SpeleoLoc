@@ -269,8 +269,8 @@ abstract class IDefinitionRepository {
 ///
 /// Note: trip *state* (active trip, paused flag, log appending) is owned by
 /// [CaveTripService]. This repository only exposes table-level operations
-/// (lookup by id, list, rename, delete, report-template lookup) so screens
-/// don't reach into the global `AppDatabase` for them.
+/// (lookup by id, list, rename, delete) so screens don't reach into the
+/// global `AppDatabase` for them.
 abstract class ICaveTripRepository {
   Future<CaveTrip?> findById(Uuid uuid);
   Future<List<CaveTrip>> getCaveTrips(Uuid caveUuid);
@@ -286,7 +286,6 @@ abstract class ICaveTripRepository {
   Future<Map<Uuid, List<DocumentationFile>>> getTripPointDocuments(
     Uuid tripUuid,
   );
-  Future<List<TripReportTemplate>> getTripReportTemplates();
   Future<void> renameCaveTrip(Uuid tripUuid, String newTitle);
 
   /// Sets who took part in the trip — names separated by commas — and its
@@ -300,6 +299,12 @@ abstract class ICaveTripRepository {
 
   /// Replaces the persisted log text for [tripUuid]. Stamps `updatedAt`.
   Future<void> updateTripLog(Uuid tripUuid, String log);
+}
+
+/// The report templates a trip can be exported with.
+abstract class ITripReportTemplateRepository {
+  /// Every template, by title.
+  Future<List<TripReportTemplate>> getTripReportTemplates();
 
   /// Inserts a new trip report template row. Returns the persisted uuid.
   Future<Uuid> insertTripReportTemplate({

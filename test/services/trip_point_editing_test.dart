@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
@@ -77,7 +78,7 @@ void main() {
       at: at,
     );
 
-    final points = await db.getTripPoints(tripUuid);
+    final points = await CaveTripStore(db).getTripPoints(tripUuid);
     expect(points, hasLength(1));
     expect(points.single.uuid, pointUuid);
     expect(points.single.scannedAt, at.millisecondsSinceEpoch);
@@ -90,14 +91,14 @@ void main() {
 
     // recordPoint is the live-scan path and stays suppressed while paused.
     await service.recordPoint(placeA);
-    expect(await db.getTripPoints(tripUuid), isEmpty);
+    expect(await CaveTripStore(db).getTripPoints(tripUuid), isEmpty);
 
     await service.addPointAt(
       tripUuid: tripUuid,
       cavePlaceUuid: placeA,
       at: DateTime(2026, 9, 22, 11, 30),
     );
-    expect(await db.getTripPoints(tripUuid), hasLength(1));
+    expect(await CaveTripStore(db).getTripPoints(tripUuid), hasLength(1));
   });
 
   test('a point time can be moved, and the log re-renders in order', () async {
@@ -120,7 +121,7 @@ void main() {
       logUpdate: TripLogUpdate.regenerate,
     );
 
-    final moved = await db.getTripPoint(first);
+    final moved = await CaveTripStore(db).getTripPoint(first);
     expect(
       moved!.scannedAt,
       DateTime(2026, 9, 22, 13, 0).millisecondsSinceEpoch,
@@ -148,7 +149,7 @@ void main() {
 
     await service.deletePoint(pointUuid);
 
-    expect(await db.getTripPoints(tripUuid), isEmpty);
+    expect(await CaveTripStore(db).getTripPoints(tripUuid), isEmpty);
     expect(await count('cave_trip_points', ChangeType.delete), 1);
   });
 
@@ -163,7 +164,7 @@ void main() {
 
     await service.updatePointTime(pointUuid, DateTime(2026, 9, 22, 12, 0));
     await service.deletePoint(pointUuid);
-    expect(await db.getTripPoints(tripUuid), isEmpty);
+    expect(await CaveTripStore(db).getTripPoints(tripUuid), isEmpty);
   });
 
   test('a same-place, same-time collision surfaces as a duplicate', () async {

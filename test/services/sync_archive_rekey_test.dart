@@ -34,13 +34,13 @@ void main() {
 
     // B records a trip in the cave, with a visit at P, and does not sync.
     await tick();
-    trip = await b.db.insertCaveTrip(
+    trip = await b.tripRows.insertCaveTrip(
       caveUuid: cave,
       title: 'Invented trip B',
       startedAt: DateTime.now().millisecondsSinceEpoch,
       authorUuid: b.author,
     );
-    point = await b.db.insertTripPoint(
+    point = await b.tripRows.insertTripPoint(
       tripUuid: trip,
       cavePlaceUuid: place,
       authorUuid: b.author,

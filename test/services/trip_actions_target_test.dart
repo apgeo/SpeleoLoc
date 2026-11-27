@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
@@ -40,7 +41,7 @@ void main() {
 
   /// An open trip that is not this device's active one, as another phone's
   /// recording arrives through sync.
-  Future<Uuid> openElsewhere() async => db.insertCaveTrip(
+  Future<Uuid> openElsewhere() async => CaveTripStore(db).insertCaveTrip(
     caveUuid: caveUuid,
     title: 'Other phone',
     startedAt: DateTime(2026, 10, 1, 9).millisecondsSinceEpoch,
@@ -74,7 +75,7 @@ void main() {
     test('an ended trip keeps its end time', () async {
       final ended = await service.startTrip(caveUuid, 'Old');
       await service.stopTrip();
-      await db.updateCaveTripWindow(
+      await CaveTripStore(db).updateCaveTripWindow(
         ended,
         endedAt: DateTime(2026, 9, 1, 15).millisecondsSinceEpoch,
         authorUuid: await author(),

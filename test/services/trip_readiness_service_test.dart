@@ -68,7 +68,7 @@ void main() {
   }) => TripReadinessService(
     currentUser: container.read(currentUserServiceProvider),
     users: container.read(userRepositoryProvider),
-    trips: container.read(caveTripRepositoryProvider),
+    templates: container.read(tripReportTemplateRepositoryProvider),
     ftpProfiles: container.read(ftpProfileRepositoryProvider),
     lastSync: container.read(lastSyncTimeProvider),
     camera: camera ?? _FakeCamera(CameraReadiness.granted),
@@ -98,7 +98,7 @@ void main() {
 
   test('sees a report template once one is added', () async {
     await container
-        .read(caveTripRepositoryProvider)
+        .read(tripReportTemplateRepositoryProvider)
         .insertTripReportTemplate(
           title: 'Club report',
           fileName: 'club.odt',
