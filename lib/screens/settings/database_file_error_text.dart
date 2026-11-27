@@ -1,5 +1,7 @@
-import 'package:speleoloc/data/source/database/database_file_version.dart';
-import 'package:speleoloc/data/source/database/test_database_loader.dart';
+import 'package:speleoloc/data/source/database/database_file_version.dart'
+    show DatabaseTooNewException;
+import 'package:speleoloc/data/source/database/test_database_loader.dart'
+    show TestDatabaseUnavailableException;
 import 'package:speleoloc/services/database_swap/database_file_validator.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
 import 'package:speleoloc/utils/localization.dart';
