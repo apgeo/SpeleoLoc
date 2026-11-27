@@ -232,6 +232,12 @@ void main() {
     }),
   );
 
+  /// The start of [bytes]' hash, as a fetched picture's name carries it.
+  String bytesTag(List<int> bytes) => sha256
+      .convert(bytes)
+      .toString()
+      .substring(0, SilexgisRasterPictureFetcher.bytesTagLength);
+
   Future<RasterMap?> mapRow(Uuid id) => (db.select(
     db.rasterMaps,
   )..where((t) => t.uuid.equalsValue(id))).getSingleOrNull();
@@ -337,6 +343,31 @@ void main() {
         'cave_$caveId/raster_$document.jpg',
       );
     });
+  });
+
+  test('a kind this build cannot name is stored as other, and the server\'s '
+      'spelling kept beside it', () async {
+    final map = Uuid.v7();
+    final document = Uuid.v7();
+    await applier.applyPage(
+      page(<Map<String, Object?>>[
+        mapJson(map, mapType: 'isometric', document: document),
+      ]),
+    );
+    expect((await mapRow(map))!.mapType, 'other');
+    expect(
+      (await localState.readRevisions(profile))[map]!.wireKind,
+      'isometric',
+    );
+
+    // Named again in a kind this build knows, nothing is kept aside.
+    await applier.applyPage(
+      page(<Map<String, Object?>>[
+        mapJson(map, mapType: 'planView', document: document),
+      ]),
+    );
+    expect((await mapRow(map))!.mapType, 'plane view');
+    expect((await localState.readRevisions(profile))[map]!.wireKind, isNull);
   });
 
   test('a map of a cave this device does not hold is skipped', () async {
@@ -596,36 +627,96 @@ void main() {
   });
 
   group('collisions', () {
-    test(
-      'a map of the same name keeps the local one and the page goes on',
-      () async {
-        final local = Uuid.v7();
-        await db
-            .into(db.rasterMaps)
-            .insert(
-              RasterMapsCompanion.insert(
-                uuid: local,
-                title: 'Plan',
-                mapType: 'plane view',
-                fileName: 'cave_$caveId/raster_1.jpg',
-                caveUuid: caveId,
-              ),
-            );
-        final theirs = Uuid.v7();
-        final next = Uuid.v7();
-        final applied = await applier.applyPage(
-          page(<Map<String, Object?>>[
-            mapJson(theirs),
-            mapJson(next, title: 'Profile', mapType: 'extendedProfile'),
-          ]),
-        );
-        expect(applied.collisions, <Uuid>[theirs]);
-        expect(applied.mapsInserted, 1);
-        expect(await mapRow(theirs), isNull);
-        expect((await mapRow(next))!.mapType, 'extended profile');
-        expect((await mapRow(local))!.title, 'Plan');
-      },
-    );
+    Future<Uuid> localPlan({String title = 'Plan', String? fileName}) async {
+      final local = Uuid.v7();
+      await db
+          .into(db.rasterMaps)
+          .insert(
+            RasterMapsCompanion.insert(
+              uuid: local,
+              title: title,
+              mapType: 'plane view',
+              fileName: fileName ?? 'cave_$caveId/raster_$local.jpg',
+              caveUuid: caveId,
+            ),
+          );
+      return local;
+    }
+
+    test('a map of a name a map here holds comes in under a numbered name, '
+        'with its pins', () async {
+      final local = await localPlan();
+      final theirs = Uuid.v7();
+      final pin = Uuid.v7();
+      final next = Uuid.v7();
+      final applied = await applier.applyPage(
+        page(<Map<String, Object?>>[
+          mapJson(theirs, pins: <Map<String, Object?>>[pinJson(pin)]),
+          mapJson(next, title: 'Profile', mapType: 'extendedProfile'),
+        ]),
+      );
+      expect(applied.collisions, isEmpty);
+      expect(applied.mapsInserted, 2);
+      expect(applied.pinsInserted, 1);
+      expect((await mapRow(theirs))!.title, 'Plan (2)');
+      expect((await pinsOf(theirs)).map((p) => p.uuid), <Uuid>[pin]);
+      expect((await mapRow(next))!.mapType, 'extended profile');
+      expect((await mapRow(local))!.title, 'Plan');
+      expect(await db.select(db.changeLog).get(), isEmpty);
+    });
+
+    test('read again, it keeps its number; a third takes the next', () async {
+      await localPlan();
+      final theirs = Uuid.v7();
+      final third = Uuid.v7();
+      await applier.applyPage(page(<Map<String, Object?>>[mapJson(theirs)]));
+
+      final applied = await applier.applyPage(
+        page(<Map<String, Object?>>[mapJson(theirs), mapJson(third)]),
+      );
+
+      expect(applied.collisions, isEmpty);
+      expect(applied.mapsUpdated, 1);
+      expect((await mapRow(theirs))!.title, 'Plan (2)');
+      expect((await mapRow(third))!.title, 'Plan (3)');
+    });
+
+    test('a map renamed on the server to a name a map here holds takes a '
+        'number', () async {
+      final theirs = Uuid.v7();
+      await applier.applyPage(
+        page(<Map<String, Object?>>[mapJson(theirs, title: 'Old plan')]),
+      );
+      await localPlan();
+
+      final applied = await applier.applyPage(
+        page(<Map<String, Object?>>[mapJson(theirs)]),
+      );
+
+      expect(applied.collisions, isEmpty);
+      expect((await mapRow(theirs))!.title, 'Plan (2)');
+    });
+
+    test('a map whose picture file a map here holds keeps the local one and '
+        'the page goes on', () async {
+      final document = Uuid.v7();
+      final local = await localPlan(
+        title: 'Mine',
+        fileName: SilexgisRasterApplier.picturePath(caveId, document, 'jpg'),
+      );
+      final theirs = Uuid.v7();
+      final next = Uuid.v7();
+      final applied = await applier.applyPage(
+        page(<Map<String, Object?>>[
+          mapJson(theirs, document: document),
+          mapJson(next, title: 'Profile', mapType: 'extendedProfile'),
+        ]),
+      );
+      expect(applied.collisions, <Uuid>[theirs]);
+      expect(applied.mapsInserted, 1);
+      expect(await mapRow(theirs), isNull);
+      expect((await mapRow(local))!.title, 'Mine');
+    });
 
     test('a pin of a place another pin marks keeps the local one', () async {
       final map = Uuid.v7();
@@ -679,7 +770,11 @@ void main() {
     late _Files files;
     late ScriptedClient api;
 
-    SilexgisRasterPictureFetcher fetcher(List<ScriptedResponse> script) {
+    SilexgisRasterPictureFetcher fetcher(
+      List<ScriptedResponse> script, {
+      SilexgisRasterStateRepository? state,
+      int maxResumes = 5,
+    }) {
       files = _Files();
       api = ScriptedClient(script);
       return SilexgisRasterPictureFetcher(
@@ -692,11 +787,15 @@ void main() {
             client: api,
           ),
         ),
-        fetcher: SilexgisFileFetcher(baseUri: baseUri, client: files),
+        fetcher: SilexgisFileFetcher(
+          baseUri: baseUri,
+          client: files,
+          maxResumes: maxResumes,
+        ),
         localState: localState,
         catalogue: catalogue,
         copies: copies,
-        rasters: rasters,
+        rasters: state ?? rasters,
         baseDir: () async => base,
         profileUuid: profile,
       );
@@ -751,7 +850,10 @@ void main() {
 
       expect(report.fetched, 1);
       final row = (await mapRow(map))!;
-      expect(row.fileName, 'cave_$caveId/raster_$document.webp');
+      expect(
+        row.fileName,
+        'cave_$caveId/raster_$document.${bytesTag(picture)}.webp',
+      );
       expect(await File('${base.path}/${row.fileName}').readAsBytes(), picture);
       expect(row.fileHash, sha256.convert(picture).toString());
       expect(row.fileSize, picture.length);
@@ -793,7 +895,10 @@ void main() {
         await pictures.fetchPending();
 
         final row = (await mapRow(map))!;
-        expect(row.fileName, 'cave_$caveId/raster_$document.png');
+        expect(
+          row.fileName,
+          'cave_$caveId/raster_$document.${bytesTag(picture)}.png',
+        );
         // The name given before the picture said what it is is gone.
         expect(
           await File('${base.path}/cave_$caveId/raster_$document.jpg').exists(),
@@ -830,6 +935,167 @@ void main() {
         );
       },
     );
+
+    test('a picture whose record is cut short leaves the map as it was, '
+        'to be fetched again', () async {
+      final map = Uuid.v7();
+      final document = Uuid.v7();
+      await catalogued(document, mimeType: 'image/webp');
+      await applier.applyPage(
+        page(<Map<String, Object?>>[mapJson(map, document: document)]),
+      );
+      final before = (await mapRow(map))!;
+      final cutShort = fetcher(<ScriptedResponse>[
+        address(document),
+      ], state: _CutShort(db));
+      files.serve('/api/v1/files/f-$document/content', picture, 'image/webp');
+
+      await expectLater(cutShort.fetchPending(), throwsA(isA<_Interrupted>()));
+
+      final row = (await mapRow(map))!;
+      expect(row.fileName, before.fileName);
+      expect(row.fileHash, isNull);
+      expect(await copies.read(document), isNull);
+      expect((await rasters.readAll(profile))[map]!.pictureSha256, isNull);
+
+      final again = fetcher(<ScriptedResponse>[address(document)]);
+      files.serve('/api/v1/files/f-$document/content', picture, 'image/webp');
+      expect((await again.fetchPending()).fetched, 1);
+      expect((await mapRow(map))!.fileHash, sha256.convert(picture).toString());
+    });
+
+    /// Invented bytes of a later revision, as long as [picture].
+    final newer = <int>[
+      ...'RIFF'.codeUnits,
+      7,
+      7,
+      7,
+      7,
+      ...'WEBP'.codeUnits,
+      8,
+      8,
+    ];
+
+    test('a newer revision is stored under a name of its own, and the '
+        'earlier file goes', () async {
+      final map = Uuid.v7();
+      final document = Uuid.v7();
+      await catalogued(document, mimeType: 'image/webp');
+      await applier.applyPage(
+        page(<Map<String, Object?>>[mapJson(map, document: document)]),
+      );
+      final first = fetcher(<ScriptedResponse>[address(document)]);
+      files.serve('/api/v1/files/f-$document/content', picture, 'image/webp');
+      expect((await first.fetchPending()).fetched, 1);
+      final earlier = (await mapRow(map))!.fileName;
+
+      await catalogued(document, mimeType: 'image/webp', version: 'version-2');
+      final second = fetcher(<ScriptedResponse>[address(document)]);
+      files.serve('/api/v1/files/f-$document/content', newer, 'image/webp');
+      expect((await second.fetchPending()).fetched, 1);
+
+      // A picture already decoded under the earlier name is never taken for
+      // this one.
+      final row = (await mapRow(map))!;
+      expect(row.fileName, isNot(earlier));
+      expect(row.fileName, startsWith('cave_$caveId/raster_$document.'));
+      expect(row.fileName, endsWith('.webp'));
+      expect(await File('${base.path}/$earlier').exists(), isFalse);
+      expect(await File('${base.path}/${row.fileName}').readAsBytes(), newer);
+      expect(row.fileHash, sha256.convert(newer).toString());
+      final state = (await rasters.readAll(profile))[map]!;
+      expect(state.pictureVersion, 'version-2');
+      expect(state.pictureSha256, row.fileHash);
+      expect((await copies.read(document))!.versionId, 'version-2');
+      expect(
+        (await localState.readRevisions(
+          profile,
+        ))[map]!.agreesWith(row.updatedAt),
+        isTrue,
+      );
+    });
+
+    group('cut off on the way', () {
+      Future<Uuid> cutOff(Uuid map, Uuid document) async {
+        await applier.applyPage(
+          page(<Map<String, Object?>>[mapJson(map, document: document)]),
+        );
+        final pictures = fetcher(<ScriptedResponse>[
+          address(document),
+        ], maxResumes: 0);
+        files.serve(
+          '/api/v1/files/f-$document/content',
+          picture,
+          'image/webp',
+          cutAfter: 6,
+        );
+        expect((await pictures.fetchPending()).notFetched, 1);
+        return map;
+      }
+
+      Future<List<String>> partials() async => <String>[
+        for (final entry in Directory('${base.path}/cave_$caveId').listSync())
+          if (entry.path.endsWith('.part')) entry.path,
+      ];
+
+      test('is resumed while its revision stands', () async {
+        final document = Uuid.v7();
+        await catalogued(document, mimeType: 'image/webp');
+        final map = await cutOff(Uuid.v7(), document);
+
+        final pictures = fetcher(<ScriptedResponse>[address(document)]);
+        files.serve('/api/v1/files/f-$document/content', picture, 'image/webp');
+        expect((await pictures.fetchPending()).fetched, 1);
+
+        expect(files.ranges, <String?>['bytes=6-']);
+        final row = (await mapRow(map))!;
+        expect(
+          await File('${base.path}/${row.fileName}').readAsBytes(),
+          picture,
+        );
+      });
+
+      test(
+        'is fetched whole once the catalogue names a newer revision',
+        () async {
+          final document = Uuid.v7();
+          await catalogued(document, mimeType: 'image/webp');
+          final map = await cutOff(Uuid.v7(), document);
+          await catalogued(
+            document,
+            mimeType: 'image/webp',
+            version: 'version-2',
+          );
+
+          final pictures = fetcher(<ScriptedResponse>[address(document)]);
+          files.serve('/api/v1/files/f-$document/content', newer, 'image/webp');
+          expect((await pictures.fetchPending()).fetched, 1);
+
+          expect(files.ranges, <String?>[null]);
+          final row = (await mapRow(map))!;
+          expect(
+            await File('${base.path}/${row.fileName}').readAsBytes(),
+            newer,
+          );
+          expect(row.fileHash, sha256.convert(newer).toString());
+          expect(await partials(), isEmpty);
+        },
+      );
+
+      test('is fetched whole when no revision is known to resume', () async {
+        final document = Uuid.v7();
+        final map = await cutOff(Uuid.v7(), document);
+
+        final pictures = fetcher(<ScriptedResponse>[address(document)]);
+        files.serve('/api/v1/files/f-$document/content', newer, 'image/webp');
+        expect((await pictures.fetchPending()).fetched, 1);
+
+        expect(files.ranges, <String?>[null]);
+        final row = (await mapRow(map))!;
+        expect(await File('${base.path}/${row.fileName}').readAsBytes(), newer);
+        expect(await partials(), isEmpty);
+      });
+    });
 
     test('a server error on one picture is that picture\'s alone', () async {
       final map = Uuid.v7();
@@ -1002,10 +1268,13 @@ void main() {
       final (map, document) = await heldUnder(0);
       await turnedTo(map, document, 90);
 
+      final before = (await mapRow(map))!.fileName;
       expect(await fetchAgain(map, document), 1);
 
       expect(await held(map), turned);
       final row = (await mapRow(map))!;
+      expect(row.fileName, isNot(before));
+      expect(await File('${base.path}/$before').exists(), isFalse);
       expect(row.fileHash, sha256.convert(turned).toString());
       final state = (await rasters.readAll(profile))[map]!;
       expect(state.pictureSha256, row.fileHash);
@@ -1132,27 +1401,70 @@ void main() {
   });
 }
 
-/// Serves invented file bytes at fixed paths.
+/// Serves invented file bytes at fixed paths, from where a `Range` asks.
 class _Files extends http.BaseClient {
-  final Map<String, (List<int>, String)> _served =
-      <String, (List<int>, String)>{};
+  final Map<String, (List<int>, String, int?)> _served =
+      <String, (List<int>, String, int?)>{};
 
-  void serve(String path, List<int> bytes, String contentType) =>
-      _served[path] = (bytes, contentType);
+  /// The `Range` each request asked for, null for none.
+  final List<String?> ranges = <String?>[];
+
+  /// [cutAfter] drops the connection after that many bytes of each answer.
+  void serve(
+    String path,
+    List<int> bytes,
+    String contentType, {
+    int? cutAfter,
+  }) => _served[path] = (bytes, contentType, cutAfter);
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final range = request.headers['Range'];
+    ranges.add(range);
     final served = _served[request.url.path];
     if (served == null) {
       return http.StreamedResponse(const Stream<List<int>>.empty(), 404);
     }
-    final (bytes, type) = served;
+    final (bytes, type, cutAfter) = served;
+    final from = RegExp(r'^bytes=(\d+)-$').firstMatch(range ?? '')?.group(1);
+    final start = from == null ? 0 : int.parse(from);
+    final body = bytes.sublist(start);
     return http.StreamedResponse(
-      Stream<List<int>>.value(bytes),
-      200,
-      contentLength: bytes.length,
-      headers: <String, String>{'content-type': type},
+      cutAfter == null ? Stream<List<int>>.value(body) : _cut(body, cutAfter),
+      start == 0 ? 200 : 206,
+      contentLength: body.length,
+      headers: <String, String>{
+        'content-type': type,
+        if (start > 0)
+          'content-range':
+              'bytes $start-${bytes.length - 1}/'
+              '${bytes.length}',
+      },
       request: request,
     );
   }
+
+  static Stream<List<int>> _cut(List<int> body, int after) async* {
+    yield body.sublist(0, after);
+    throw const SocketException('the connection dropped');
+  }
+}
+
+/// Stands for the app dying after the picture's file and map were written and
+/// before what it stands for was recorded.
+class _CutShort extends SilexgisRasterStateRepository {
+  _CutShort(super.db);
+
+  @override
+  Future<void> recordPicture(
+    String profileUuid,
+    Uuid mapUuid, {
+    required String sha256,
+    String? version,
+    SilexgisPictureFrame? fetchedUnder,
+  }) => Future<void>.error(const _Interrupted());
+}
+
+class _Interrupted implements Exception {
+  const _Interrupted();
 }

@@ -19,6 +19,10 @@ abstract interface class SilexgisServerRowHandler {
   /// row of [held]. Returns true when the server's row is now in place; false
   /// when it could not be written here — its parent is not on this device,
   /// say — and only a fresh read of [stream] can bring it.
+  ///
+  /// [current] is read before anything is written, through
+  /// `SilexgisUnreadableServerRow.read`, so a row in a shape this build
+  /// cannot read fails as that and nothing else.
   Future<bool> write(
     String profileUuid,
     SilexgisHeldItem held,

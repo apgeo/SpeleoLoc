@@ -7,13 +7,13 @@ import 'package:speleoloc/services/silexgis/silexgis_document_downloader.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_session.dart';
-import 'package:speleoloc/services/silexgis/silexgis_sync_api.dart';
 
-/// Builds the downloader for one installation, talking through [api].
+/// Builds the downloader for one installation, talking through [session],
+/// which outlives it.
 typedef SilexgisDocumentDownloaderBuilder =
     SilexgisDocumentDownloader Function(
       SilexgisProfile profile,
-      SilexgisSyncApi api,
+      SilexgisSession session,
     );
 
 /// One catalogue entry not held on this device, as a documents list shows it.
@@ -223,21 +223,25 @@ class SilexgisDocumentsService {
       throw const SilexgisDocumentsBlocked(SilexgisDocumentsBlock.noProfile);
     }
     final session = _sessionBuilder(profile);
-    if (!await session.auth.restore()) {
-      throw const SilexgisDocumentsBlocked(SilexgisDocumentsBlock.signIn);
+    try {
+      if (!await session.auth.restore()) {
+        throw const SilexgisDocumentsBlocked(SilexgisDocumentsBlock.signIn);
+      }
+      final capabilities = await session.api.capabilities();
+      if (!capabilities.speaksOurContract) {
+        throw const SilexgisDocumentsBlocked(SilexgisDocumentsBlock.notServed);
+      }
+      if (!capabilities.servesDocuments) {
+        await _catalogue.clear(profile.profileUuid);
+        throw const SilexgisDocumentsBlocked(SilexgisDocumentsBlock.notServed);
+      }
+      final results = await _downloaderBuilder(
+        profile,
+        session,
+      ).download(requests, onProgress: onProgress);
+      return SilexgisDownloadSummary(results);
+    } finally {
+      session.close();
     }
-    final capabilities = await session.api.capabilities();
-    if (!capabilities.speaksOurContract) {
-      throw const SilexgisDocumentsBlocked(SilexgisDocumentsBlock.notServed);
-    }
-    if (!capabilities.servesDocuments) {
-      await _catalogue.clear(profile.profileUuid);
-      throw const SilexgisDocumentsBlocked(SilexgisDocumentsBlock.notServed);
-    }
-    final results = await _downloaderBuilder(
-      profile,
-      session.api,
-    ).download(requests, onProgress: onProgress);
-    return SilexgisDownloadSummary(results);
   }
 }

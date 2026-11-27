@@ -12,7 +12,12 @@ enum SilexgisStagedState {
 
   /// A document row made them the document's file. The hash is then what the
   /// installation holds for the document.
-  adopted('adopted');
+  adopted('adopted'),
+
+  /// The document was thrown away on this device, so nothing will adopt
+  /// them. The next run withdraws them, rather than leave them counting
+  /// against the account's room until the server's sweep.
+  abandoned('abandoned');
 
   const SilexgisStagedState(this.wireName);
   final String wireName;
@@ -143,6 +148,47 @@ class SilexgisStagedUploadRepository {
       profileUuid,
       upload.copyWith(state: SilexgisStagedState.adopted),
     );
+  }
+
+  /// The document [documentUuid] is gone from this device. Bytes still on
+  /// their way, or waiting, are kept to be withdrawn; a record with nothing
+  /// to withdraw is dropped. Adopted bytes are the installation's document
+  /// and are not this record's to withdraw.
+  Future<void> abandon(String profileUuid, Uuid documentUuid) async {
+    final upload = await read(profileUuid, documentUuid);
+    if (upload == null) return;
+    if (upload.transferId == null ||
+        upload.state == SilexgisStagedState.adopted) {
+      await delete(profileUuid, documentUuid);
+      return;
+    }
+    await write(
+      profileUuid,
+      upload.copyWith(state: SilexgisStagedState.abandoned),
+    );
+  }
+
+  /// The records [abandon] kept for withdrawal.
+  Future<List<SilexgisStagedFile>> abandoned(String profileUuid) async {
+    final rows =
+        await (_db.select(_db.silexgisStagedUpload)..where(
+              (t) =>
+                  t.profileUuid.equals(profileUuid) &
+                  t.state.equals(SilexgisStagedState.abandoned.wireName),
+            ))
+            .get();
+    return <SilexgisStagedFile>[
+      for (final row in rows)
+        SilexgisStagedFile(
+          documentUuid: row.documentUuid,
+          sha256: row.sha256,
+          sizeBytes: row.sizeBytes,
+          state: SilexgisStagedState.abandoned,
+          transferId: row.transferId,
+          receivedBytes: row.receivedBytes,
+          expiresAt: row.expiresAt,
+        ),
+    ];
   }
 
   Future<void> delete(String profileUuid, Uuid documentUuid) =>

@@ -2,7 +2,9 @@
 # One command to check the UI, for a person or an agent iterating on a change.
 #
 # Runs the cheap layers first and always: analysis held against its
-# recorded backlog, the layout and golden widget tests. Then the `pulse`
+# recorded backlog, the layout and golden widget tests, and the 3D viewer's
+# host page in headless Chromium where Node and Playwright are installed
+# (tool/caveview/host_page_check.mjs). Then the `pulse`
 # tier of the test matrix: every core screen in every phone shape on the
 # app's Linux build, and the same screens plus the media flow on one
 # Android emulator, which it boots itself.
@@ -52,6 +54,22 @@ flutter test --no-pub test/widgets/trip_media_layout_test.dart || status=1
 
 step "golden images"
 flutter test --no-pub "${GOLDEN_ARGS[@]}" test/widgets/trip_media_golden_test.dart || status=1
+
+step "3D viewer host page in headless Chromium"
+# Needs Node and Playwright's Chromium, which this script never installs: on
+# a machine without them the step says so and is not a failure.
+if ! command -v node >/dev/null 2>&1; then
+  echo "skipped: node is not on PATH"
+else
+  viewer_status=0
+  node tool/caveview/host_page_check.mjs --focus test_cave.main.3 \
+    || viewer_status=$?
+  case "$viewer_status" in
+    0) ;;
+    2) echo "skipped: Playwright or its Chromium is not available here" ;;
+    *) status=1 ;;
+  esac
+fi
 
 step "test matrix: pulse"
 matrix_args=(--tier pulse)

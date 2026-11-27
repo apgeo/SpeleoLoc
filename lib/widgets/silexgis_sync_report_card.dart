@@ -34,6 +34,7 @@ class SilexgisSyncReportCard extends StatelessWidget {
     final tripCollisions = progress.trips?.collisions ?? const [];
     final mapCollisions = progress.rasters?.applied.collisions ?? const [];
     final picturesMissing = progress.rasters?.pictures.notFetched ?? 0;
+    final mappingsDropped = progress.surveyModels?.unsentMappingsDropped ?? 0;
 
     return Card(
       child: Column(
@@ -159,6 +160,19 @@ class SilexgisSyncReportCard extends StatelessWidget {
               ),
               subtitle: Text(
                 LocServ.inst.t('silexgis_raster_pictures_missing_desc'),
+              ),
+            ),
+          if (mappingsDropped > 0)
+            ListTile(
+              leading: const Icon(Icons.view_in_ar_outlined),
+              title: Text(
+                LocServ.inst.t(
+                  'silexgis_model_mappings_dropped',
+                  <String, String>{'count': '$mappingsDropped'},
+                ),
+              ),
+              subtitle: Text(
+                LocServ.inst.t('silexgis_model_mappings_dropped_desc'),
               ),
             ),
         ],

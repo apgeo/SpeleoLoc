@@ -362,6 +362,14 @@ abstract class IDocumentationRepository {
     DocumentationGeofeatureLink? parentLink,
   });
 
+  /// The documentation files of every geofeature in [geofeatureUuids] of
+  /// [type], read at once, under the geofeature each hangs on. A geofeature
+  /// with none, or not on this device, has no entry.
+  Future<Map<Uuid, List<DocumentationFile>>> documentationFilesByGeofeature(
+    GeofeatureType type,
+    Iterable<Uuid> geofeatureUuids,
+  );
+
   /// Returns `true` when at least one documentation file exists (not
   /// soft-deleted).
   Future<bool> hasAnyDocumentationFiles();

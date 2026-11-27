@@ -137,6 +137,8 @@ void main() {
     String? author,
     String? caver,
     String rev = revision,
+    String startedAt = '2026-10-27T08:00:00Z',
+    String endedAt = '2026-10-27T12:00:00Z',
     List<Map<String, Object?>> points = const <Map<String, Object?>>[],
   }) => <String, Object?>{
     'id': id.toString(),
@@ -144,8 +146,8 @@ void main() {
     'title': title,
     'description': null,
     'log': 'from the server',
-    'startedAt': '2026-10-27T08:00:00Z',
-    'endedAt': '2026-10-27T12:00:00Z',
+    'startedAt': startedAt,
+    'endedAt': endedAt,
     'createdByDeviceUserId': author,
     'createdByCaverId': caver,
     'revision': rev,
@@ -252,6 +254,39 @@ void main() {
       expect(revisions[asMoment]!.revision, '2020-01-01T00:00:00Z');
       expect(revisions[opaque]!.revision, 'r7');
       expect(revisions[opaque]!.agreesWith(clock.nowMs()), isTrue);
+    });
+
+    test('a moment is read at its offset, and one with none as UTC', () async {
+      final recording = Uuid.v7();
+      final scan = Uuid.v7();
+      await applier.applyPage(
+        page(<Map<String, Object?>>[
+          recordingJson(
+            recording,
+            startedAt: '2026-10-27T10:00:00+02:00',
+            // Not what the contract sends; the server's clock, not this
+            // phone's, is the only one it could mean.
+            endedAt: '2026-10-27T12:00:00',
+            points: <Map<String, Object?>>[
+              pointJson(scan, scannedAt: '2026-10-27T09:00:00.250'),
+            ],
+          ),
+        ]),
+      );
+
+      final trip = (await tripRow(recording))!;
+      expect(
+        trip.tripStartedAt,
+        DateTime.utc(2026, 10, 27, 8).millisecondsSinceEpoch,
+      );
+      expect(
+        trip.tripEndedAt,
+        DateTime.utc(2026, 10, 27, 12).millisecondsSinceEpoch,
+      );
+      expect(
+        (await scansOf(recording)).single.scannedAt,
+        DateTime.utc(2026, 10, 27, 9, 0, 0, 250).millisecondsSinceEpoch,
+      );
     });
 
     test('an author this device has is the row\'s own', () async {

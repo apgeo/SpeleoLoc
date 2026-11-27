@@ -21,6 +21,8 @@ import 'package:speleoloc/utils/clock.dart';
 /// export would carry off.
 abstract class SilexgisRefreshTokenStore {
   Future<String?> read(String profileUuid);
+
+  /// Throws [SilexgisTokenStoreException] when the token could not be kept.
   Future<void> write(String profileUuid, String refreshToken);
   Future<void> delete(String profileUuid);
 }
@@ -344,9 +346,23 @@ class SilexgisAuthService implements SilexgisTokenSource {
     bool replacesStored = false,
   }) async {
     if (_retired) return;
+    final generation = _generation;
     final refreshToken = tokens.refreshToken;
     if (refreshToken != null) {
-      await _store.write(_profileUuid, refreshToken);
+      try {
+        await _store.write(_profileUuid, refreshToken);
+      } on SilexgisTokenStoreException {
+        // What the store still holds is the token this refresh spent, or an
+        // earlier sign-in's: presented on a later run it would revoke the
+        // chain, or sign in as somebody else. Neither it nor the new pair,
+        // which nothing could renew, is kept. A sign-in made meanwhile owns
+        // the store now and is left alone.
+        if (!_isStale(generation)) {
+          _tokens = null;
+          await _store.delete(_profileUuid);
+        }
+        rethrow;
+      }
     } else if (replacesStored) {
       await _store.delete(_profileUuid);
     }
@@ -650,6 +666,19 @@ class TwoFactorRequiredException extends SilexgisAuthException {
       );
 
   final TwoFactorChallenge challenge;
+}
+
+/// The platform keystore would not keep a new refresh token, so the sign-in
+/// it belonged to could not be kept either and the caver signs in again.
+class SilexgisTokenStoreException extends SilexgisException {
+  const SilexgisTokenStoreException({super.cause, super.stackTrace})
+    : super(
+        'This device could not keep the sign-in in its secure storage. '
+        'Sign in again.',
+      );
+
+  @override
+  SilexgisAction get action => SilexgisAction.reAuth;
 }
 
 /// The account is locked — suspended, not ended.

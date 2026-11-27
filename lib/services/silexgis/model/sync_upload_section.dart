@@ -35,6 +35,17 @@ abstract interface class SyncUploadItem {
   Map<String, Object?> toJson();
 }
 
+/// An item exactly as an earlier attempt sent it, going again under that
+/// attempt's identifier.
+class SyncUploadStoredItem implements SyncUploadItem {
+  const SyncUploadStoredItem(this.json);
+
+  final Map<String, Object?> json;
+
+  @override
+  Map<String, Object?> toJson() => json;
+}
+
 /// Splits [items] into parts of at most [max] items each, counted across every
 /// section together, and taken in [SyncUploadSection] order.
 ///

@@ -24,6 +24,7 @@ import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_fetcher.dart';
 import 'package:speleoloc/services/silexgis/silexgis_http.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_partial_file_locks.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sync_api.dart';
 import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/utils/clock.dart';
@@ -45,6 +46,7 @@ void main() {
   late SilexgisDocumentCatalogueRepository catalogue;
   late SilexgisFileCopyRepository copies;
   late FakeFileServer files;
+  late SilexgisPartialFileLocks partials;
 
   final caveId = Uuid.v7();
 
@@ -64,6 +66,7 @@ void main() {
     catalogue = SilexgisDocumentCatalogueRepository(db);
     copies = SilexgisFileCopyRepository(db, clock: clock);
     files = FakeFileServer();
+    partials = SilexgisPartialFileLocks();
     await db
         .into(db.caves)
         .insert(Cave(uuid: caveId, title: 'Peștera Inventată'));
@@ -154,9 +157,28 @@ void main() {
     json: <String, Object?>{'links': links, 'refused': refused},
   );
 
+  SilexgisDocumentImporter importer() => SilexgisDocumentImporter(
+    db: db,
+    logger: logger,
+    localState: localState,
+    copies: copies,
+    linker: SilexgisDocumentLinker(
+      db: db,
+      logger: logger,
+      catalogue: catalogue,
+      copies: copies,
+      serverLinks: SilexgisServerLinkRepository(db),
+      profileUuid: profileUuid,
+      clock: clock,
+    ),
+    profileUuid: profileUuid,
+    clock: clock,
+  );
+
   ({SilexgisDocumentDownloader downloader, ScriptedClient api}) downloaderFor(
-    List<ScriptedResponse> script,
-  ) {
+    List<ScriptedResponse> script, {
+    SilexgisDocumentImporter? importing,
+  }) {
     final api = ScriptedClient(script);
     return (
       downloader: SilexgisDocumentDownloader(
@@ -169,29 +191,26 @@ void main() {
           ),
         ),
         fetcher: SilexgisFileFetcher(baseUri: baseUri, client: files),
-        store: SilexgisDocumentFileStore(baseDir: () async => base),
-        catalogue: catalogue,
-        importer: SilexgisDocumentImporter(
-          db: db,
-          logger: logger,
-          localState: localState,
-          copies: copies,
-          linker: SilexgisDocumentLinker(
-            db: db,
-            logger: logger,
-            catalogue: catalogue,
-            copies: copies,
-            serverLinks: SilexgisServerLinkRepository(db),
-            profileUuid: profileUuid,
-            clock: clock,
-          ),
-          profileUuid: profileUuid,
-          clock: clock,
+        store: SilexgisDocumentFileStore(
+          baseDir: () async => base,
+          locks: partials,
         ),
+        catalogue: catalogue,
+        importer: importing ?? importer(),
         profileUuid: profileUuid,
       ),
       api: api,
     );
+  }
+
+  /// The documentation folder's files, partial ones apart.
+  List<String> storedFiles() {
+    final folder = Directory('${base.path}/documentation_files');
+    if (!folder.existsSync()) return const <String>[];
+    return <String>[
+      for (final entry in folder.listSync())
+        if (entry is File) entry.uri.pathSegments.last,
+    ];
   }
 
   Future<DocumentationFile?> localFile(Uuid id) => (db.select(
@@ -516,6 +535,99 @@ void main() {
     );
   });
 
+  test('a file another fetch is writing is not fetched a second time '
+      'into the same partial file', () async {
+    final documentId = Uuid.v7();
+    final bytes = bytesOf(500);
+    await catalogued(<Map<String, Object?>>[
+      catalogueLink(
+        'l1',
+        documentId,
+        sizeBytes: bytes.length,
+        sha: hashOf(bytes),
+      ),
+    ]);
+    files.serve('/api/v1/files/f-$documentId/content', bytes);
+    final other = SilexgisDocumentFileStore(
+      baseDir: () async => base,
+      locks: partials,
+    );
+    final held = (await other.holdPartial(
+      documentId.toString(),
+      'version-1',
+      SyncRendition.original,
+    ))!;
+    final run = downloaderFor(<ScriptedResponse>[
+      addresses(links: <Map<String, Object?>>[address(documentId)]),
+    ]);
+
+    final result = await run.downloader.download(<SilexgisDownloadRequest>[
+      SilexgisDownloadRequest(
+        documentId: documentId,
+        rendition: SyncRendition.original,
+      ),
+    ]);
+
+    expect(result.single.outcome, SilexgisDownloadOutcome.failed);
+    expect(files.requests, isEmpty);
+    expect(await localFile(documentId), isNull);
+    other.release(held);
+  });
+
+  group('a file that cannot be recorded', () {
+    test('is not left in the documentation folder, and the next file still '
+        'comes', () async {
+      final failing = Uuid.v7();
+      final next = Uuid.v7();
+      final first = bytesOf(300, 3);
+      final second = bytesOf(400, 5);
+      await catalogued(<Map<String, Object?>>[
+        catalogueLink(
+          'l1',
+          failing,
+          sizeBytes: first.length,
+          sha: hashOf(first),
+          title: 'first.jpg',
+        ),
+        catalogueLink(
+          'l2',
+          next,
+          sizeBytes: second.length,
+          sha: hashOf(second),
+          title: 'second.jpg',
+        ),
+      ]);
+      files
+        ..serve('/api/v1/files/f-$failing/content', first)
+        ..serve('/api/v1/files/f-$next/content', second);
+      final run = downloaderFor(<ScriptedResponse>[
+        addresses(
+          links: <Map<String, Object?>>[address(failing), address(next)],
+        ),
+      ], importing: _FailingImporter(importer(), failing));
+
+      final results = await run.downloader.download(<SilexgisDownloadRequest>[
+        SilexgisDownloadRequest(
+          documentId: failing,
+          rendition: SyncRendition.original,
+        ),
+        SilexgisDownloadRequest(
+          documentId: next,
+          rendition: SyncRendition.original,
+        ),
+      ]);
+
+      final byId = <Uuid, SilexgisDownloadOutcome>{
+        for (final r in results) r.documentId: r.outcome,
+      };
+      expect(byId[failing], SilexgisDownloadOutcome.failed);
+      expect(byId[next], SilexgisDownloadOutcome.downloaded);
+      expect(await localFile(failing), isNull);
+      final kept = (await localFile(next))!;
+      expect(storedFiles(), <String>[kept.fileName.split('/').last]);
+    });
+  });
+
   group('the address route', () {
     test('is asked at most 200 items at a time', () async {
       final ids = List<Uuid>.generate(450, (_) => Uuid.v7());
@@ -715,4 +827,21 @@ class _Served {
   final List<int> bytes;
   final int? dropAfter;
   final String contentType;
+}
+
+/// Records every document but one, which fails as a full disk or a locked
+/// database would.
+class _FailingImporter implements SilexgisDocumentImporter {
+  _FailingImporter(this._real, this._failing);
+
+  final SilexgisDocumentImporter _real;
+  final Uuid _failing;
+
+  @override
+  Future<int> import(SilexgisFetchedDocument fetched) {
+    if (fetched.document.documentId == _failing) {
+      throw const FileSystemException('invented failure');
+    }
+    return _real.import(fetched);
+  }
 }

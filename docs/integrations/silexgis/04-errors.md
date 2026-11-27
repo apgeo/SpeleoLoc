@@ -213,7 +213,7 @@ being allowed to write again.
 | 409 | `sync.contract_unsupported` | The device sent a `contractVersion` this server does not speak. Asked before the rows are looked at, so nothing was written. The server's own version is in `detail` | `stop` — and tell the caver the application needs updating, or the installation does. Retrying cannot help |
 | 400 | `sync.batch_too_large` | More items than `uploadRowsMax` from the capabilities answer, counted over every section of the upload together | `apply-and-resubmit` — split the batch. **Mint a new batch identifier for each part**; a batch identifier stands for one attempt |
 | 404 | `sync.set_not_found` | No sync set with that id belongs to this account | `surface-to-user` — as in section 3 |
-| 409 | `sync.batch_conflict` | The same batch identifier arrived twice at once, and the first copy is still being applied | `retry` — after a short wait. The winner's answer is what a later send returns |
+| 409 | `sync.batch_conflict` | The same batch identifier arrived twice at once, and the first copy is still being applied — or a row this batch creates was being created by another upload at the same moment (the same rows resent under a new batch identifier while the first attempt was still in flight). Nothing of the batch was written | `retry` — after a short wait. The winner's answer is what a later send returns |
 | 409 | `sync.client_update_required` | The account's uploads wait for a reviewer, and the request did not list `held` in `clientFeatures` — so the device could not be told that a row was kept for review rather than written. Refused whole; nothing was written or kept | `stop` — and tell the caver the application needs updating. A build that sends `held` gets the row status `held` instead |
 | 400 | `validation.failed` | The body failed validation — a row, a recording or a scan named twice, a recording without `caveId` or `startedAt`, a scan without `recordingId` or `scannedAt`, an upload with no item in any section, a property document that is not an object, more than 16 `clientFeatures` or one longer than 64 characters | `stop` — fix the client |
 | 403 | `sync.caving_group_forbidden` | The set is bound to a caving group this account is no longer entitled to bind rows to. Nothing was written | `surface-to-user` — only an administrator can restore the membership |
@@ -390,6 +390,7 @@ routes' own:
 | 403 | `access.create_forbidden` | This account may not add documents anywhere | `stop` — keep the file on the phone |
 | 409 | `file.quota_exceeded` | Not enough storage room left for this account or for the installation; staged bytes already count | `surface-to-user` — send the rows that need no file, or withdraw staged files nothing will adopt |
 | 409 | `upload.chunk_out_of_order` | The piece does not continue the file; the integer member `expectedOffset` names the offset to send from (the detail says the same in words) | `apply-and-resubmit` — send from `expectedOffset`, or, when the answer was lost, from the `receivedBytes` that `GET /api/v1/files/uploads/{id}` reports |
+| 411 | `upload.length_required` | A piece sent without a `Content-Length` (for example with chunked transfer encoding). Without the length a piece cut short by a dropped connection cannot be told from a whole one, so none of it is taken | `stop` — fix the client: send each piece with its length |
 | 400 | `upload.size_mismatch` | The pieces add up to more than the declared size — including any piece sent after the bytes were staged | `stop` — open a new transfer with the right size |
 | 409 | `upload.incomplete` | Completed before every byte arrived | `apply-and-resubmit` — ask how far it got (`GET`), send the rest, complete again |
 | 404 | `upload.session_not_found` | No such transfer for this account: it never existed, belongs to another account, was withdrawn, or waited past its retention (or 24 hours idle while still arriving) | `apply-and-resubmit` — open a new transfer and send the bytes again |
@@ -417,8 +418,10 @@ boundary is stated so that a gap is not mistaken for an omission.
   may neither read the review queue nor is the uploader), `acl.forbidden` (403 — may read the queue
   but not decide), `review.own_batch` (403 — nobody decides about their own uploads),
   `review.not_pending` (409 — nothing in it waits any more, or another decision reached one of its
-  lines first; a turned-down line can still be accepted on its own while its bytes are kept and no later
-  upload replaced it, and is answered this once that is no longer so), `review.source_unsupported` (409 —
+  lines first; a turned-down line can still be accepted on its own while its bytes are kept, no later
+  upload replaced it and its upload was not undone, and is answered this once that is no longer so),
+  `review.batch_reverted` (409 — the upload was undone, so a turned-down line of it can no longer be
+  accepted; nothing was decided), `review.source_unsupported` (409 —
   this server cannot decide that kind of held batch; its lines still wait), `review.changed_since` (409 — a held edit's
   row was written by somebody else since the phone read it; the problem lists the `reviewIds`, and
   nothing was decided — send `overCurrent: true` to write the accepted fields onto the current row),

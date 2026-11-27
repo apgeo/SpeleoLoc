@@ -425,6 +425,43 @@ void main() {
       );
     });
 
+    test('whose answer was lost goes again as it went, link and all, under '
+        'the same identifier', () async {
+      final (id, bytes) = await photo('IMG_0005.jpg', description: 'Shaft');
+      final client = ScriptedClient(<ScriptedResponse>[
+        config(),
+        ...staging(bytes),
+        // Lost on the way back: what answers is not this API.
+        ScriptedResponse(path: uploadPath, status: 502, body: '<html>'),
+        answer(
+          documents: <Map<String, Object?>>[verdict(id.toString(), 'created')],
+          links: <Map<String, Object?>>[verdict('link-9', 'created')],
+        ),
+      ]);
+
+      await expectLater(run(client), throwsA(anything));
+      final (report, _) = await run(client);
+
+      expect(report.refusals, isEmpty);
+      expect(client.isExhausted, isTrue);
+      final uploads = client.sent.where((r) => r.url.path == uploadPath);
+      expect(uploads, hasLength(2));
+      expect(uploads.last.jsonBody, uploads.first.jsonBody);
+      expect(
+        (await localState.readRevisions(profile))[id]!.revision,
+        '2026-10-28T08:00:00Z',
+      );
+      expect(
+        (await staged.read(profile, id))!.state,
+        SilexgisStagedState.adopted,
+      );
+      expect(
+        (await serverLinks.readAll(profile))[(id, caveId)]!.linkId,
+        'link-9',
+      );
+      expect(await localState.readUploadAttempts(profile, setId), isEmpty);
+    });
+
     test('a survey model goes up filed as survey data', () async {
       final (id, bytes) = await photo('cave.lox', fileType: 'survey_model');
       final client = ScriptedClient(<ScriptedResponse>[
@@ -1005,7 +1042,7 @@ void main() {
         ),
       ]);
 
-      final (_, documents) = await run(client, gate: const _NotNow());
+      final (_, documents) = await run(client, gate: _NotNow());
 
       expect(touchedTransfers(client), isFalse);
       expect(
@@ -1017,6 +1054,59 @@ void main() {
       expect(documents.keptBack, contains(waiting));
       expect(documents.files.waitingForNetwork, 1);
     });
+
+    test('are weighed by size, before any of them is read', () async {
+      // A file that waits is not hashed: on a large video that is seconds of
+      // work for nothing. A file not matching its row is only found when
+      // read, so here it waits like any other.
+      final (id, bytes) = await photo('unread.jpg');
+      await (db.update(
+        db.documentationFiles,
+      )..where((t) => t.uuid.equalsValue(id))).write(
+        DocumentationFilesCompanion(
+          fileHash: Value(sha256.convert(utf8.encode('other')).toString()),
+        ),
+      );
+      final gate = _NotNow();
+
+      final (_, documents) = await run(
+        ScriptedClient(<ScriptedResponse>[]),
+        gate: gate,
+      );
+
+      expect(gate.asked, <(int, int)>[(1, bytes.length)]);
+      expect(documents.files.waitingForNetwork, 1);
+      expect(documents.files.notMatching, 0);
+      expect(documents.keptBack, contains(id));
+    });
+  });
+
+  test('bytes staged for a document thrown away here are withdrawn', () async {
+    final gone = Uuid.v7();
+    await staged.write(
+      profile,
+      SilexgisStagedFile(
+        documentUuid: gone,
+        sha256: 'a' * 64,
+        sizeBytes: 1,
+        state: SilexgisStagedState.staged,
+        transferId: transferId,
+        expiresAt: '2026-11-04T08:00:00Z',
+      ),
+    );
+    await staged.abandon(profile, gone);
+    final client = ScriptedClient(<ScriptedResponse>[
+      ScriptedResponse(
+        path: SilexgisContract.fileUploadPath(transferId),
+        method: 'DELETE',
+        status: 204,
+      ),
+    ]);
+
+    await run(client);
+
+    expect(client.sent.map((r) => r.method), contains('DELETE'));
+    expect(await staged.read(profile, gone), isNull);
   });
 
   group('a row naming a file outside the documentation folder', () {
@@ -1107,9 +1197,14 @@ void main() {
 }
 
 class _NotNow implements SilexgisFileSendingGate {
-  const _NotNow();
+  _NotNow();
+
+  /// The files and bytes of each question, in order.
+  final List<(int, int)> asked = <(int, int)>[];
 
   @override
-  Future<bool> mayFilesGo({required int files, required int bytes}) async =>
-      false;
+  Future<bool> mayFilesGo({required int files, required int bytes}) async {
+    asked.add((files, bytes));
+    return false;
+  }
 }

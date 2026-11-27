@@ -48,7 +48,10 @@ Punctele puse la stațiile unui model pleacă spre SilexGIS și ajung la
 celelalte telefoane ale clubului. Dacă SilexGIS are deja punctul la altă
 stație a aceluiași model, sincronizarea îl păstrează pe al dumneavoastră și
 vă întreabă pe pagina de decizii SilexGIS. Când SilexGIS nu mai oferă un
-model, acesta pleacă de pe telefon împreună cu punctele puse pe el.
+model, acesta pleacă de pe telefon împreună cu punctele puse pe el. Dacă
+unele dintre aceste puncte au fost puse aici și nu au fost trimise încă,
+sincronizarea spune câte sunt la **Necesită atenția ta**, ca să le puneți
+din nou pe modelul care l-a înlocuit.
 
 Un model atașat pe telefon pleacă spre SilexGIS ca date topografice; devine
 unul dintre modelele clubului doar când cineva îl face model în browser.

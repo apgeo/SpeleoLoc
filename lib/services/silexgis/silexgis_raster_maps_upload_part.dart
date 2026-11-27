@@ -208,12 +208,14 @@ class SilexgisRasterMapsUploadPart implements SilexgisUploadPart {
         baseRevision: pending.stored?.revision,
         stagedUploadId: transferId,
         areaId: pending.state?.areaId,
+        unnamedMapType: pending.stored?.wireKind,
       );
       _planned[item.id] = SilexgisPlannedRasterItem(
         id: map.uuid,
         mapId: map.uuid,
         isPin: false,
         localUpdatedAt: map.updatedAt,
+        wireMapType: item.wireMapType,
         pictureSha256: transferId == null ? null : pending.picture.sha256,
         transferId: transferId,
       );
@@ -274,6 +276,18 @@ class SilexgisRasterMapsUploadPart implements SilexgisUploadPart {
       held: stored.held,
     );
   }
+
+  @override
+  Object? keep(List<SyncUploadItem> sent) =>
+      SilexgisPlannedRasterItem.kept.keep(sent, _planned);
+
+  /// Read back, a map goes again exactly as it went: its staged bytes are
+  /// not staged anew in that run.
+  @override
+  List<SyncUploadItem> restore(
+    List<Map<String, Object?>> items,
+    Object? kept,
+  ) => SilexgisPlannedRasterItem.kept.restore(items, kept, _planned);
 
   /// The map again, naming freshly staged bytes, or null when they could not
   /// be staged or the map brought none.

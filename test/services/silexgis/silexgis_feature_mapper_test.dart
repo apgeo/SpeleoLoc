@@ -143,6 +143,30 @@ void main() {
       expect(row.toJson()['altitude'], 1240);
     });
 
+    test('an altitude the server refuses stays on the phone', () {
+      // One such value refuses the whole upload, every run.
+      for (final altitude in <double>[-12000.5, 9000.5, -99999]) {
+        final row = mapper.cavePlaceRow(
+          CavePlaceUpload(place: aPlace(altitude: altitude)),
+          baseRevision: null,
+          parentId: caveUuid.toString(),
+        );
+        expect(
+          row.toJson().containsKey('altitude'),
+          isFalse,
+          reason: '$altitude',
+        );
+      }
+      for (final altitude in <double>[-12000, 9000, -430]) {
+        final row = mapper.cavePlaceRow(
+          CavePlaceUpload(place: aPlace(altitude: altitude)),
+          baseRevision: null,
+          parentId: caveUuid.toString(),
+        );
+        expect(row.toJson()['altitude'], altitude);
+      }
+    });
+
     test('a place with no fix is a legitimate row, not an error', () {
       final row = mapper.cavePlaceRow(
         CavePlaceUpload(place: aPlace(latitude: null, longitude: null)),
@@ -337,6 +361,59 @@ void main() {
               )
               as MappedCavePlace;
       expect(mapped.description, isNull);
+    });
+  });
+
+  group('a name longer than the server keeps', () {
+    final long = 'P' * 300;
+
+    test('goes up cut to 255 characters, on every kind', () {
+      final rows = <SyncUploadRow>[
+        mapper.caveRow(aCave().copyWith(title: long), baseRevision: null),
+        mapper.surfaceAreaRow(
+          SurfaceArea(uuid: areaUuid, title: long),
+          baseRevision: null,
+        ),
+        mapper.caveAreaRow(
+          CaveArea(uuid: areaUuid, title: long, caveUuid: caveUuid),
+          baseRevision: null,
+          parentCaveId: caveUuid.toString(),
+        ),
+        mapper.cavePlaceRow(
+          CavePlaceUpload(place: aPlace().copyWith(title: long)),
+          baseRevision: null,
+          parentId: caveUuid.toString(),
+        ),
+      ];
+      for (final row in rows) {
+        expect(row.name, 'P' * 255, reason: row.kind.name);
+      }
+    });
+
+    test('a name of exactly 255 goes up as written', () {
+      final row = mapper.caveRow(
+        aCave().copyWith(title: 'P' * 255),
+        baseRevision: null,
+      );
+      expect(row.name, 'P' * 255);
+    });
+
+    test('is never cut between the two halves of one character', () {
+      // A cut through a surrogate pair would send text that is not valid.
+      final title = '${'P' * 254}🦇tail';
+      final row = mapper.caveRow(
+        aCave().copyWith(title: title),
+        baseRevision: null,
+      );
+      expect(row.name, 'P' * 254);
+    });
+
+    test('the full name stays on the phone when the cut one comes back', () {
+      expect(SilexgisFeatureMapper.keptTitle('P' * 255, long), long);
+      // Anything else the server says is the name now.
+      expect(SilexgisFeatureMapper.keptTitle('Other', long), 'Other');
+      expect(SilexgisFeatureMapper.keptTitle('P' * 10, 'P' * 20), 'P' * 10);
+      expect(SilexgisFeatureMapper.keptTitle(null, long), long);
     });
   });
 

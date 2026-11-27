@@ -572,12 +572,27 @@ class SilexgisTripApplier {
       )..where((t) => t.uuid.equalsValue(place))).getSingleOrNull() !=
       null;
 
-  /// A moment the stream states as a field, as local epoch milliseconds.
+  /// A moment the stream states as a field, as epoch milliseconds.
+  ///
+  /// The contract states every moment with its offset. One without is read
+  /// as UTC: the server stamps from its own clock, and read in this phone's
+  /// zone it would move by the phone's offset.
   ///
   /// Never applied to a `revision`: revisions are opaque and travel back
   /// verbatim, so a row's local stamp is the moment of the read.
   static int? _epoch(String? iso) {
-    if (iso == null) return null;
-    return DateTime.tryParse(iso)?.millisecondsSinceEpoch;
+    final read = iso == null ? null : DateTime.tryParse(iso);
+    if (read == null) return null;
+    if (read.isUtc) return read.millisecondsSinceEpoch;
+    return DateTime.utc(
+      read.year,
+      read.month,
+      read.day,
+      read.hour,
+      read.minute,
+      read.second,
+      read.millisecond,
+      read.microsecond,
+    ).millisecondsSinceEpoch;
   }
 }

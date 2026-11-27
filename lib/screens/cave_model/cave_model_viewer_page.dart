@@ -260,9 +260,11 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
           when _phase == _Phase.starting || _phase == _Phase.loading:
         _log.warning('viewer reported ${event.code}: ${event.message}');
         _fail(
-          event.code == 'load'
-              ? event.message
-              : LocServ.inst.t('model_viewer_cannot_show'),
+          LocServ.inst.t(
+            event.code == 'load'
+                ? 'model_viewer_cannot_read'
+                : 'model_viewer_cannot_show',
+          ),
         );
       case ModelViewerFailed(code: 'notFound'):
         SnackBarService.showWarning(
@@ -332,7 +334,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   }
 
   /// Counts the media pushes: the mapping can change while a push is still
-  /// reading photos place by place, and only the latest may reach the viewer.
+  /// reading photos, and only the latest may reach the viewer.
   int _mediaGeneration = 0;
 
   /// The photos of each mapped place, shown on its station.
@@ -344,16 +346,17 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     final documents = ref.read(documentationRepositoryProvider);
     final media = <String, List<ModelStationPhoto>>{};
     if (_mappingOn) {
-      for (final place in mapping.mappedPlaces) {
+      final places = mapping.mappedPlaces.toList(growable: false);
+      final byPlace = await documents.documentationFilesByGeofeature(
+        GeofeatureType.cavePlace,
+        places.map((p) => p.uuid),
+      );
+      for (final place in places) {
         if (!mounted || generation != _mediaGeneration) return;
         final station = mapping.mappingOf(place.uuid)?.station;
         if (station == null) continue;
-        final photos = (await documents.getDocumentationFiles(
-          parentLink: DocumentationGeofeatureLink(
-            type: GeofeatureType.cavePlace,
-            geofeatureUuid: place.uuid,
-          ),
-        )).where((d) => d.fileType == 'photo');
+        final photos = (byPlace[place.uuid] ?? const <DocumentationFile>[])
+            .where((d) => d.fileType == 'photo');
         for (final photo in photos) {
           final file = await getDocumentsFile(photo.fileName);
           if (file == null) continue;

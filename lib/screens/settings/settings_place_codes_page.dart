@@ -108,7 +108,11 @@ class _SettingsPlaceCodesPageState extends ConsumerState<SettingsPlaceCodesPage>
       final n = (hashCfg['length'] is num)
           ? (hashCfg['length'] as num).toInt()
           : 8;
-      _qcriLength = n.clamp(QcriHasher.minLength, QcriHasher.maxLength);
+      // A length out of range (it can arrive by sync) is not clamped: the
+      // generator ignores it and hashes with 8, so the slider shows 8 too.
+      _qcriLength = n >= QcriHasher.minLength && n <= QcriHasher.maxLength
+          ? n
+          : 8;
       _qcriEntranceHash = (hashCfg['entrance_hash'] is bool)
           ? hashCfg['entrance_hash'] as bool
           : false;
@@ -121,34 +125,25 @@ class _SettingsPlaceCodesPageState extends ConsumerState<SettingsPlaceCodesPage>
     });
   }
 
+  /// Only what has been stored: a key left out takes the generator's own
+  /// default, so filling one in here would freeze today's default into the
+  /// synced config the first time any other rule is edited.
   Map<String, dynamic> _currentStrategyConfig() {
     final v = _strategyConfigs[_strategyId];
     if (v is Map) return Map<String, dynamic>.from(v);
-    return _defaultStrategyConfig(_strategyId);
+    return <String, dynamic>{};
   }
 
-  Map<String, dynamic> _defaultStrategyConfig(String id) {
-    switch (id) {
+  /// The value [key] has when the active strategy generates codes.
+  Object? _effective(Map<String, dynamic> cfg, String key) {
+    switch (_strategyId) {
       case PerCaveSequentialStrategy.strategyId:
+        return PerCaveSequentialStrategy.effectiveValue(cfg, key);
       case PerAreaSequentialStrategy.strategyId:
-        return {
-          'start_at': 1,
-          'step': 1,
-          'zero_pad_width': 3,
-          'main_entrance_first': false,
-        };
+        return PerAreaSequentialStrategy.effectiveValue(cfg, key);
       case GlobalHierarchicalStrategy.strategyId:
       default:
-        return {
-          'country_code': '',
-          'organization_code': '',
-          'general_area_identifier_width': 3,
-          'cave_local_index_width': 3,
-          'cave_place_local_index_width': 3,
-          'main_entrance_suffix': '0',
-          'segment_separator': '',
-          'allow_non_digit': false,
-        };
+        return GlobalHierarchicalStrategy.effectiveValue(cfg, key);
     }
   }
 
@@ -250,20 +245,35 @@ class _SettingsPlaceCodesPageState extends ConsumerState<SettingsPlaceCodesPage>
 
   Widget _strategyForm() {
     final cfg = _currentStrategyConfig();
+    int intOf(String key) => (_effective(cfg, key) as num).toInt();
+    String stringOf(String key) => _effective(cfg, key) as String;
+    bool boolOf(String key) => _effective(cfg, key) as bool;
     switch (_strategyId) {
       case PerCaveSequentialStrategy.strategyId:
       case PerAreaSequentialStrategy.strategyId:
+        // Both sequential strategies share these keys.
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _intField('start_at', cfg['start_at'] ?? 1),
-            _intField('step', cfg['step'] ?? 1),
-            _intField('zero_pad_width', cfg['zero_pad_width'] ?? 3),
+            _intField(
+              PerCaveSequentialStrategy.kStartAt,
+              intOf(PerCaveSequentialStrategy.kStartAt),
+            ),
+            _intField(
+              PerCaveSequentialStrategy.kStep,
+              intOf(PerCaveSequentialStrategy.kStep),
+            ),
+            _intField(
+              PerCaveSequentialStrategy.kZeroPadWidth,
+              intOf(PerCaveSequentialStrategy.kZeroPadWidth),
+            ),
             SwitchListTile(
               title: Text(LocServ.inst.t('main_entrance_first')),
-              value: cfg['main_entrance_first'] == true,
-              onChanged: (v) =>
-                  _saveStrategyConfigField('main_entrance_first', v),
+              value: boolOf(PerCaveSequentialStrategy.kMainEntranceFirst),
+              onChanged: (v) => _saveStrategyConfigField(
+                PerCaveSequentialStrategy.kMainEntranceFirst,
+                v,
+              ),
             ),
           ],
         );
@@ -272,27 +282,36 @@ class _SettingsPlaceCodesPageState extends ConsumerState<SettingsPlaceCodesPage>
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _stringField('country_code', cfg['country_code'] ?? ''),
-            _stringField('organization_code', cfg['organization_code'] ?? ''),
-            _intField(
-              'general_area_identifier_width',
-              cfg['general_area_identifier_width'] ?? 3,
-            ),
-            _intField(
-              'cave_local_index_width',
-              cfg['cave_local_index_width'] ?? 3,
-            ),
-            _intField(
-              'cave_place_local_index_width',
-              cfg['cave_place_local_index_width'] ?? 3,
+            _stringField(
+              GlobalHierarchicalStrategy.kCountryCode,
+              stringOf(GlobalHierarchicalStrategy.kCountryCode),
             ),
             _stringField(
-              'main_entrance_suffix',
-              cfg['main_entrance_suffix'] ?? '0',
+              GlobalHierarchicalStrategy.kOrganizationCode,
+              stringOf(GlobalHierarchicalStrategy.kOrganizationCode),
+            ),
+            _intField(
+              GlobalHierarchicalStrategy.kAreaIdentifierWidth,
+              intOf(GlobalHierarchicalStrategy.kAreaIdentifierWidth),
+              // The label predates the key and names what the width is for:
+              // the placeholder standing in for a general area identifier.
+              labelKey: 'general_area_identifier_width',
+            ),
+            _intField(
+              GlobalHierarchicalStrategy.kCaveLocalIndexWidth,
+              intOf(GlobalHierarchicalStrategy.kCaveLocalIndexWidth),
+            ),
+            _intField(
+              GlobalHierarchicalStrategy.kCavePlaceLocalIndexWidth,
+              intOf(GlobalHierarchicalStrategy.kCavePlaceLocalIndexWidth),
             ),
             _stringField(
-              'segment_separator',
-              cfg['segment_separator'] ?? '',
+              GlobalHierarchicalStrategy.kMainEntranceSuffix,
+              stringOf(GlobalHierarchicalStrategy.kMainEntranceSuffix),
+            ),
+            _stringField(
+              GlobalHierarchicalStrategy.kSegmentSeparator,
+              stringOf(GlobalHierarchicalStrategy.kSegmentSeparator),
               // The one condition on a printed label that nothing else
               // enforces. The scanner splits a URL on its last `/` or `=`, so
               // either character inside a mirror-mode code silently truncates
@@ -305,8 +324,11 @@ class _SettingsPlaceCodesPageState extends ConsumerState<SettingsPlaceCodesPage>
             ),
             SwitchListTile(
               title: Text(LocServ.inst.t('allow_non_digit')),
-              value: cfg['allow_non_digit'] == true,
-              onChanged: (v) => _saveStrategyConfigField('allow_non_digit', v),
+              value: boolOf(GlobalHierarchicalStrategy.kAllowNonDigit),
+              onChanged: (v) => _saveStrategyConfigField(
+                GlobalHierarchicalStrategy.kAllowNonDigit,
+                v,
+              ),
             ),
           ],
         );
@@ -337,13 +359,13 @@ class _SettingsPlaceCodesPageState extends ConsumerState<SettingsPlaceCodesPage>
     );
   }
 
-  Widget _intField(String key, int value) {
+  Widget _intField(String key, int value, {String? labelKey}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: TextFormField(
         initialValue: value.toString(),
         keyboardType: TextInputType.number,
-        decoration: InputDecoration(labelText: LocServ.inst.t(key)),
+        decoration: InputDecoration(labelText: LocServ.inst.t(labelKey ?? key)),
         onChanged: (v) {
           final parsed = int.tryParse(v.trim());
           if (parsed != null) _saveStrategyConfigField(key, parsed);

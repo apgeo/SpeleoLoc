@@ -31,7 +31,8 @@ class SilexgisSurveyModelsReport {
 ///
 /// - A read from the beginning lists every model the account may hold now,
 ///   so the models it did not list are dropped: a change to the account's own
-///   rights is never told as a tombstone.
+///   rights is never told as a tombstone. One cut short is begun again on
+///   the next run.
 /// - A mapping arrives only while its survey's file is here, so a run that
 ///   fetched a model's file for the first time reads the stream once more
 ///   from the beginning to bring that model's mappings.
@@ -111,13 +112,31 @@ class SilexgisSurveyModelsRunner {
     final pageSize = capabilities.pageSizeMax < preferredPageSize
         ? capabilities.pageSizeMax
         : preferredPageSize;
-    final full = fromBeginning || await cursors.read() == null;
+    // A read from the beginning cut short is begun again rather than resumed:
+    // only a whole one says which models the account may no longer hold.
+    final full =
+        fromBeginning ||
+        await cursors.read() == null ||
+        await _localState.readFromBeginningPending(
+          _profileUuid,
+          setId,
+          SyncStream.surveyModels,
+        );
+    final marked = _MarkedCursorStore(
+      cursors,
+      mark: () => _localState.markReadFromBeginning(
+        _profileUuid,
+        setId,
+        SyncStream.surveyModels,
+      ),
+    );
+    if (full) await marked.mark();
     final listed = <Uuid>{};
 
     var applied = const SilexgisSurveyModelsApplied();
     final read = await SilexgisPagedStreamRunner<SyncSurveyModelsPage>(
       name: 'survey models',
-      cursors: cursors,
+      cursors: marked,
       fetch: (cursor) => _api.surveyModels(
         setId,
         cursor: cursor,
@@ -131,7 +150,7 @@ class SilexgisSurveyModelsRunner {
           await _applier.applyPage(page, afterwards: () => cursors.write(page)),
         );
       },
-    ).run(fromBeginning: fromBeginning);
+    ).run(fromBeginning: full);
 
     if (full || read.restarted) {
       final unlisted = <Uuid>[
@@ -139,11 +158,34 @@ class SilexgisSurveyModelsRunner {
           if (!listed.contains(id)) id,
       ];
       applied = applied.plus(await _applier.removeModels(unlisted));
+      await _localState.clearReadFromBeginning(
+        _profileUuid,
+        setId,
+        SyncStream.surveyModels,
+      );
     }
     return SilexgisSurveyModelsReport(
       pages: read.pages,
       restarted: read.restarted,
       applied: applied,
     );
+  }
+}
+
+/// The stream's own position, marking a read from the beginning whenever the
+/// position is thrown away — asked for, or refused by the server mid-run.
+class _MarkedCursorStore implements SilexgisCursorStore {
+  _MarkedCursorStore(this._cursors, {required this.mark});
+
+  final SilexgisCursorStore _cursors;
+  final Future<void> Function() mark;
+
+  @override
+  Future<String?> read() => _cursors.read();
+
+  @override
+  Future<void> drop() async {
+    await mark();
+    await _cursors.drop();
   }
 }

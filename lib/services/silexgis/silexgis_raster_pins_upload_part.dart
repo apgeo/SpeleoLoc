@@ -145,4 +145,14 @@ class SilexgisRasterPinsUploadPart implements SilexgisUploadPart {
     List<SyncRowResult> answers, {
     required bool resent,
   }) => _answers.apply(section, _planned, answers);
+
+  @override
+  Object? keep(List<SyncUploadItem> sent) =>
+      SilexgisPlannedRasterItem.kept.keep(sent, _planned);
+
+  @override
+  List<SyncUploadItem> restore(
+    List<Map<String, Object?>> items,
+    Object? kept,
+  ) => SilexgisPlannedRasterItem.kept.restore(items, kept, _planned);
 }

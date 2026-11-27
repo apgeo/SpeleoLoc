@@ -109,4 +109,23 @@ class SyncUploadPerson implements SyncUploadItem {
     'lastName': lastName,
     'caverId': ?caverId,
   };
+
+  /// A person as [toJson] wrote it, read back to send again exactly. Throws a
+  /// [FormatException] for anything else.
+  static SyncUploadPerson fromJson(Map<String, Object?> json) => switch (json) {
+    {'deviceUserId': final String id, 'username': final String username}
+        when _isText(json['firstName']) &&
+            _isText(json['lastName']) &&
+            _isText(json['caverId']) =>
+      SyncUploadPerson(
+        deviceUserId: id,
+        username: username,
+        firstName: json['firstName'] as String?,
+        lastName: json['lastName'] as String?,
+        caverId: json['caverId'] as String?,
+      ),
+    _ => throw const FormatException('not an uploaded person'),
+  };
+
+  static bool _isText(Object? value) => value == null || value is String;
 }

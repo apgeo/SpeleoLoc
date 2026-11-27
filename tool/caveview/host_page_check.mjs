@@ -75,9 +75,18 @@ const server = createServer((request, response) => {
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
-const browser = await chromium.launch({
-  args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
-});
+// A machine without Playwright's Chromium cannot run the check, which is not
+// the page failing it.
+let browser;
+try {
+  browser = await chromium.launch({
+    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
+  });
+} catch (error) {
+  console.log(`could not start Chromium: ${error.message.split('\n')[0]}`);
+  server.close();
+  process.exit(2);
+}
 const page = await browser.newPage({ viewport: { width: 412, height: 780 }, hasTouch: true });
 const messages = [];
 let outside = 0;

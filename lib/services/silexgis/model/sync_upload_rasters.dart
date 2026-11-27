@@ -14,6 +14,7 @@ class SyncUploadRasterMap implements SyncUploadItem {
     required this.title,
     required this.mapType,
     required this.sha256,
+    this.wireMapType,
     this.caveAreaId,
     this.sortOrder,
     this.fileName,
@@ -31,6 +32,7 @@ class SyncUploadRasterMap implements SyncUploadItem {
        caveId = null,
        title = null,
        mapType = null,
+       wireMapType = null,
        sha256 = null,
        caveAreaId = null,
        sortOrder = null,
@@ -50,6 +52,11 @@ class SyncUploadRasterMap implements SyncUploadItem {
   final String? caveAreaId;
   final String? title;
   final SyncRasterMapType? mapType;
+
+  /// A kind this build cannot name, as the server spelled it: sent in place
+  /// of [mapType], which can only say `other`, so an edit leaves the map's
+  /// kind as it is there.
+  final String? wireMapType;
   final int? sortOrder;
   final String? fileName;
 
@@ -73,6 +80,7 @@ class SyncUploadRasterMap implements SyncUploadItem {
         caveAreaId: caveAreaId,
         title: title,
         mapType: mapType,
+        wireMapType: wireMapType,
         sortOrder: sortOrder,
         fileName: fileName,
         sha256: sha256,
@@ -93,7 +101,7 @@ class SyncUploadRasterMap implements SyncUploadItem {
       'caveId': caveId,
       'caveAreaId': ?caveAreaId,
       'title': title,
-      'mapType': mapType?.wireName,
+      'mapType': wireMapType ?? mapType?.wireName,
       'sortOrder': ?sortOrder,
       'fileName': ?fileName,
       'sha256': sha256,

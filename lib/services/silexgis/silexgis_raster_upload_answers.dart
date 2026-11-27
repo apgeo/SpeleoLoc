@@ -3,6 +3,7 @@ import 'package:speleoloc/services/silexgis/model/silexgis_problem.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_result.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_kept_plan.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_paged_stream_runner.dart';
 import 'package:speleoloc/services/silexgis/silexgis_raster_state_repository.dart';
@@ -19,6 +20,7 @@ class SilexgisPlannedRasterItem {
     required this.isPin,
     this.isDelete = false,
     this.localUpdatedAt,
+    this.wireMapType,
     this.pictureSha256,
     this.transferId,
   });
@@ -33,6 +35,10 @@ class SilexgisPlannedRasterItem {
   /// The local row's stamp as sent; null for a removal.
   final int? localUpdatedAt;
 
+  /// The installation's spelling of a map's kind this build cannot name, as
+  /// sent. Kept with the map's revision so the next edit sends it again.
+  final String? wireMapType;
+
   /// The hash of the picture whose bytes went with a map, which becomes the
   /// installation's current picture once written.
   final String? pictureSha256;
@@ -43,6 +49,38 @@ class SilexgisPlannedRasterItem {
   String get entityTable =>
       isPin ? SilexgisRasterTables.pins : SilexgisRasterTables.maps;
 
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id.toString(),
+    'mapId': mapId.toString(),
+    'isPin': isPin,
+    'isDelete': isDelete,
+    'localUpdatedAt': localUpdatedAt,
+    'pictureSha256': pictureSha256,
+    'transferId': transferId,
+  };
+
+  /// Throws a [FormatException] for a record this build cannot read.
+  static SilexgisPlannedRasterItem fromJson(Map<String, Object?> json) =>
+      SilexgisPlannedRasterItem(
+        id: keptUuid(json['id']),
+        mapId: keptUuid(json['mapId']),
+        isPin: keptBool(json['isPin']),
+        isDelete: keptBool(json['isDelete']),
+        localUpdatedAt: keptInt(json['localUpdatedAt']),
+        pictureSha256: keptString(json['pictureSha256']),
+        transferId: keptString(json['transferId']),
+      );
+
+  /// How a raster part keeps its plan for a later run.
+  static const SilexgisKeptPlan<SilexgisPlannedRasterItem> kept =
+      SilexgisKeptPlan<SilexgisPlannedRasterItem>(
+        toJson: _toJson,
+        fromJson: fromJson,
+      );
+
+  static Map<String, Object?> _toJson(SilexgisPlannedRasterItem item) =>
+      item.toJson();
+
   SilexgisPlannedRasterItem withTransfer(String transferId) =>
       SilexgisPlannedRasterItem(
         id: id,
@@ -50,6 +88,7 @@ class SilexgisPlannedRasterItem {
         isPin: isPin,
         isDelete: isDelete,
         localUpdatedAt: localUpdatedAt,
+        wireMapType: wireMapType,
         pictureSha256: pictureSha256,
         transferId: transferId,
       );
@@ -124,6 +163,7 @@ class SilexgisRasterUploadAnswers {
                 entityUuid: item.id,
                 entityTable: item.entityTable,
                 revision: revision,
+                wireKind: item.wireMapType,
                 localUpdatedAt: item.localUpdatedAt,
               ),
             );
@@ -158,6 +198,7 @@ class SilexgisRasterUploadAnswers {
               entityUuid: item.id,
               entityTable: item.entityTable,
               reviewId: reviewId,
+              wireKind: item.wireMapType,
               isDelete: item.isDelete,
               sentLocalUpdatedAt: item.localUpdatedAt,
             ),

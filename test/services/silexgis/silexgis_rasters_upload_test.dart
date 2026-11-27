@@ -484,6 +484,102 @@ void main() {
     });
   });
 
+  group('a kind this build cannot name', () {
+    /// [id] as handed down in a kind this build reads as `other`.
+    Future<List<int>> unnamed(Uuid id, List<int> bytes) async {
+      clock.advance(const Duration(minutes: 1));
+      await (db.update(
+        db.rasterMaps,
+      )..where((t) => t.uuid.equalsValue(id))).write(
+        RasterMapsCompanion(
+          mapType: const Value('other'),
+          updatedAt: Value(clock.nowMs()),
+        ),
+      );
+      await agreed(
+        id,
+        table: SilexgisRasterTables.maps,
+        mapId: id,
+        picture: bytes,
+      );
+      final stored = (await localState.readRevisions(profile))[id]!;
+      await localState.writeRevision(
+        profile,
+        id,
+        entityTable: stored.entityTable,
+        revision: stored.revision,
+        wireKind: 'isometric',
+        localUpdatedAt: stored.localUpdatedAt,
+      );
+      return bytes;
+    }
+
+    test('goes back as the server spelled it, edit after edit', () async {
+      final (id, bytes) = await map();
+      await unnamed(id, bytes);
+
+      for (final title in <String>['Renamed', 'Renamed again']) {
+        await rename(id, title);
+        final client = ScriptedClient(<ScriptedResponse>[
+          answer(maps: <Map<String, Object?>>[verdict(id, 'updated')]),
+        ]);
+        await run(client);
+
+        final sent = sentSection(client, SyncUploadSection.rasterMaps).single;
+        expect(sent['title'], title);
+        expect(sent['mapType'], 'isometric');
+        expect(
+          (await localState.readRevisions(profile))[id]!.wireKind,
+          'isometric',
+        );
+      }
+    });
+
+    test('held for a reviewer, it is still the server\'s spelling', () async {
+      final (id, bytes) = await map();
+      await unnamed(id, bytes);
+      await rename(id, 'Renamed');
+      final client = ScriptedClient(<ScriptedResponse>[
+        answer(
+          maps: <Map<String, Object?>>[
+            verdict(id, 'held', code: 'sync.held', reviewId: 'review-1'),
+          ],
+        ),
+      ]);
+      await run(client);
+
+      expect(
+        (await heldRows.readSection(
+          profile,
+          SyncUploadSection.rasterMaps,
+        ))[id]!.wireKind,
+        'isometric',
+      );
+    });
+
+    test('a kind the caver picks here goes up as theirs', () async {
+      final (id, bytes) = await map();
+      await unnamed(id, bytes);
+      clock.advance(const Duration(minutes: 1));
+      await (db.update(
+        db.rasterMaps,
+      )..where((t) => t.uuid.equalsValue(id))).write(
+        RasterMapsCompanion(
+          mapType: const Value('plane view'),
+          updatedAt: Value(clock.nowMs()),
+        ),
+      );
+      final client = ScriptedClient(<ScriptedResponse>[
+        answer(maps: <Map<String, Object?>>[verdict(id, 'updated')]),
+      ]);
+      await run(client);
+
+      final sent = sentSection(client, SyncUploadSection.rasterMaps).single;
+      expect(sent['mapType'], 'planView');
+      expect((await localState.readRevisions(profile))[id]!.wireKind, isNull);
+    });
+  });
+
   group('rule 13', () {
     test('a picture fetched without its location never goes back up', () async {
       final (id, fetched) = await map();
@@ -759,6 +855,62 @@ void main() {
       final revisions = await localState.readRevisions(profile);
       expect(revisions[oldPin], isNull);
       expect(revisions[newPin], isNotNull);
+    });
+
+    test('a pin moved whose answer was lost is asked for again under the '
+        'same identifier, and is no conflict with itself', () async {
+      final server = FakeSilexgisServer(clock: clock)
+        ..issueAccessToken(token: 'access-1');
+      final (id, bytes) = await map();
+      await agreed(
+        id,
+        table: SilexgisRasterTables.maps,
+        mapId: id,
+        picture: bytes,
+      );
+      final pinId = await pin(id);
+      await agreed(pinId, table: SilexgisRasterTables.pins, mapId: id);
+      server
+        ..putItem(SyncUploadSection.rasterMaps, <String, Object?>{
+          'id': id.toString(),
+          'caveId': caveId.toString(),
+        }, revision: 'rev-$id')
+        ..putItem(SyncUploadSection.rasterPins, <String, Object?>{
+          'id': pinId.toString(),
+          'rasterMapId': id.toString(),
+          'placeId': placeId.toString(),
+          'x': 120,
+          'y': 80,
+        }, revision: 'rev-$pinId')
+        ..loseNextAnswer(uploadPath);
+      clock.advance(const Duration(minutes: 1));
+      final moved = clock.nowMs();
+      await (db.update(
+        db.cavePlaceToRasterMapDefinitions,
+      )..where((t) => t.uuid.equalsValue(pinId))).write(
+        CavePlaceToRasterMapDefinitionsCompanion(
+          xCoordinate: const Value(300),
+          updatedAt: Value(moved),
+        ),
+      );
+
+      await expectLater(run(server.client()), throwsA(anything));
+      final (report, _) = await run(server.client());
+
+      final uploads = server.requests
+          .where((r) => r.path == uploadPath)
+          .toList();
+      expect(uploads, hasLength(2));
+      expect(uploads[1].jsonBody['batchId'], uploads[0].jsonBody['batchId']);
+      expect(report.replayed, 1);
+      expect(report.refusals, isEmpty);
+      expect(await heldRows.readAll(profile), isEmpty);
+      expect(server.items(SyncUploadSection.rasterPins)['$pinId']?['x'], 300);
+      final revisions = await localState.readRevisions(profile);
+      expect(revisions[pinId]!.agreesWith(moved), isTrue);
+
+      await run(server.client());
+      expect(server.requests.where((r) => r.path == uploadPath), hasLength(2));
     });
 
     test('a removed pin names its map', () async {

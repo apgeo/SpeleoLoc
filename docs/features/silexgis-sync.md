@@ -192,8 +192,13 @@ dialog appears before the sign-in finishes.
   given when two-factor was set up. This is the way back in when the phone
   that receives the codes is not with you.
 
-Press **OK** to finish. Cancelling the dialog stops the sign-in; nothing is
-stored and you can start again.
+Press **OK** to finish. A code the server does not accept brings the dialog
+back with **That code was not accepted. Check it and type it again; an
+authenticator app shows a new one every 30 seconds.** under the box — type
+it again, or a new one, without going back to the password. Cancelling the
+dialog stops the sign-in; nothing is stored and you can start again. After
+too many wrong codes the server locks the account for a while, and the
+dialog closes with the server's own sentence.
 
 ### "The server did not grant a lasting session"
 
@@ -222,6 +227,37 @@ just now; the stored credential is kept, and the next run carries on with
 it. Only the server saying that the credential is no longer valid asks for
 your password. If the answer to a renewal is lost on a poor connection, the
 device repeats it at once, while the server still accepts it.
+
+Now and then a phone's secure keystore refuses to store a new credential.
+The app tries once more; if it is refused again, the device lets go of the
+sign-in rather than keep one it could not renew. A run then stops with
+**This device could not keep the sign-in in its secure storage. Sign in
+again.**, and a sign-in shows **The sign-in worked, but this device's secure
+storage would not keep it. Sign in again; if this keeps happening, restart
+the device.** Nothing else is lost.
+
+### Signing in as another account
+
+Typing another email than the account shown on the server card asks first:
+
+> **Sign in as another account?**
+> This device is signed in to the server as *account*. Signing in as another
+> account removes the chosen selection and everything this device remembers
+> about that account's conversation with the server, and you will choose a
+> selection again. Your caves stay on this device. If *account* still has
+> changes to send, sync before you switch.
+
+**Switch account** goes on to the sign-in; **Cancel** stops before anything
+is sent. Only once the new sign-in succeeds does the device let go of the
+earlier account's selection and of what [Forget](#forget) removes, except
+the server itself: the name, the address, what the installation offers and
+your switches stay. The selection, the people list and the changes waiting
+for review were the earlier account's, and the new one may not be allowed
+to see them. The first sync afterwards behaves like the first after a
+forget and re-add, so read the note at the end of [Forget](#forget).
+
+Signing in again as the same account — even with the email in other
+letter case — asks nothing and keeps everything.
 
 ## Caves this device carries
 
@@ -476,9 +512,14 @@ scales the points to fit, and a note above the map says what you can do:
 When a map's picture is turned or flipped in the web interface, the reduced
 picture is fetched again, unless you have changed the map here since.
 
+A map that comes down with the name and type of a map of the same cave
+already on this phone is stored with a number after its name, for example
+**Plan (2)**, and its points come with it. You can rename it; if you change
+that map here, the next sync sends the name it has on the phone.
+
 Under **Needs your attention**, **2 raster maps or map points were not
-stored** means one with the same name, or a point of the same place on the
-same map, was already on this phone and was kept. **2 map pictures were not
+stored** means a map with the same picture file, or a point of the same
+place on the same map, was already on this phone and was kept. **2 map pictures were not
 fetched** means those maps are here without a picture; the next sync tries
 again.
 
@@ -638,14 +679,17 @@ saying what moves it forward:
 | **Sign in again.** | The credential lapsed mid-run. Press **Sign in** and run again. |
 | **It will be sent again on the next sync.** | Nothing to do; the device has kept the row and will retry it. |
 | **Someone has to change something on the server.** | The app cannot fix it. Usually a permission, a missing caving club on the selection, or a cave type the installation does not know. Read the server's sentence and take it to whoever administers the installation. |
-| **This one cannot be sent as it is.** | Your account is not allowed to write that row, or to write it there. The rest of the run was unaffected, and the row stays safe on your device. |
+| **This one cannot be sent as it is.** | Your account is not allowed to write that row, or to write it there — or the row needs a change only you can make, such as what it hangs under or its shape. The rest of the run was unaffected, and the row stays safe on your device. |
 
 A refusal is per row. Forty caves edited underground and one refused means
 thirty-nine went up.
 
-A cave, area or place refused with **This one cannot be sent as it is.** is
-also put on the **Needs a decision** page as **Could not be written**, and is
-not sent again until you edit it or choose there. An edit of a row the server
+A cave, area or place refused with **This one cannot be sent as it is.**, or
+refused because the server already uses its identifier or does not know its
+type, is also put on the **Needs a decision** page as **Could not be
+written**, and is not sent again until you edit it or choose there. One
+refused because the cave or area it sits in was not on the server goes again
+by itself, on the sync after that cave or area gets there. An edit of a row the server
 turns out not to have goes up as a new row on the next sync. An edit of a row
 the server deleted meanwhile is kept here and put on that page as **Deleted
 on the server, but holds work of yours it never had**. A deletion your account

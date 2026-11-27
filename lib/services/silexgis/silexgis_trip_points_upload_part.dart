@@ -141,4 +141,14 @@ class SilexgisTripPointsUploadPart implements SilexgisUploadPart {
     List<SyncRowResult> answers, {
     required bool resent,
   }) => _answers.apply(section, _planned, answers);
+
+  @override
+  Object? keep(List<SyncUploadItem> sent) =>
+      SilexgisPlannedTripItem.kept.keep(sent, _planned);
+
+  @override
+  List<SyncUploadItem> restore(
+    List<Map<String, Object?>> items,
+    Object? kept,
+  ) => SilexgisPlannedTripItem.kept.restore(items, kept, _planned);
 }

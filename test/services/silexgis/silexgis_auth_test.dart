@@ -800,6 +800,50 @@ void main() {
     );
   });
 
+  group('a keystore that will not keep the new token', () {
+    test('after a refresh, drops the spent one rather than keep it for the '
+        'next run', () async {
+      // Presented again outside the grace window, the spent token revokes
+      // the whole chain.
+      final store = _RefusesWrites();
+      await store.seed(profile, 'refresh-1');
+      final client = ScriptedClient(<ScriptedResponse>[
+        tokenOk(access: 'access-2', refresh: 'refresh-2'),
+      ]);
+      final auth = build(client, store: store);
+
+      await expectLater(
+        auth.restore(),
+        throwsA(isA<SilexgisTokenStoreException>()),
+      );
+      expect(await store.read(profile), isNull);
+      expect(auth.isSignedIn, isFalse);
+      expect(await auth.accessToken(), isNull);
+    });
+
+    test(
+      'after a sign-in, drops the earlier sign-in\'s token and says so',
+      () async {
+        final store = _RefusesWrites();
+        await store.seed(profile, 'earlier-account');
+        final auth = build(signInScript(), store: store);
+
+        await expectLater(
+          auth.signIn(email: 'someone@example.org', password: 'secret'),
+          throwsA(
+            isA<SilexgisException>().having(
+              (e) => e.action,
+              'action',
+              SilexgisAction.reAuth,
+            ),
+          ),
+        );
+        expect(await store.read(profile), isNull);
+        expect(auth.isSignedIn, isFalse);
+      },
+    );
+  });
+
   group('one sign-in per profile', () {
     const club = SilexgisProfile(
       profileUuid: profile,
@@ -1101,4 +1145,15 @@ class _FailsReadsAfter extends InMemoryRefreshTokenStore {
     if (failing && _reads > okReads) return null;
     return super.read(profileUuid);
   }
+}
+
+/// A keystore whose every write is refused, as [SilexgisSecureTokenStore]
+/// reports it once its repeat failed too.
+class _RefusesWrites extends InMemoryRefreshTokenStore {
+  Future<void> seed(String profileUuid, String token) =>
+      super.write(profileUuid, token);
+
+  @override
+  Future<void> write(String profileUuid, String refreshToken) async =>
+      throw const SilexgisTokenStoreException();
 }

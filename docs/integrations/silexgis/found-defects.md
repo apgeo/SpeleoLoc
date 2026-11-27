@@ -274,6 +274,22 @@ working; no recorded exchange was re-written; `sync.set_unbound` appeared as a r
 code; an upload no longer writes `name` or `description` it was not sent, and cannot clear either;
 an altitude now survives on every kind that carries a point.
 
+### It happened again (2026-11-26, upstream `8a72a663`–`4871a13c`)
+
+Three changes a client sees reached `01-protocol.md` and `04-errors.md` with no changelog entry; the
+last entry is still `2026-11-01 — survey models and places at their stations`, so the roll-up digest
+again did not move:
+
+- `411 upload.length_required` appeared: a transfer piece sent without `Content-Length` is refused.
+  This client already sends one with every piece.
+- An altitude, or a point's third ordinate, outside −12 000 … 9 000 metres now refuses the whole
+  upload with `400 validation.failed`. That is a behaviour change with a real cost to a phone — one
+  bad value stops every row behind it, every run — and it is what made this client leave such an
+  altitude out of the upload.
+- `review.batch_reverted` appeared on the reviewer routes, and `sync.batch_conflict` now also covers
+  rows resent under a new batch identifier while the first attempt is in flight. Neither changes
+  what this client does.
+
 ---
 
 ## Confirmed, not defects

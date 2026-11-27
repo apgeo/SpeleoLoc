@@ -126,8 +126,8 @@ void main() {
       final stored = SilexgisUploadInFlight.fromJson(
         jsonDecode(jsonEncode(kept.toJson())) as Map<String, Object?>,
       );
-      final again = stored.batch.toJson();
-      expect(again, kept.batch.toJson());
+      final again = stored.batch(const {}).toJson();
+      expect(again, kept.batch(const {}).toJson());
       expect(again.keys.toList(), exchange.requestBody.keys.toList());
       expect(again['batchId'], exchange.requestBody['batchId']);
       expectComposes(
@@ -477,6 +477,16 @@ void main() {
       final ours = batch.toJson();
       expect(ours.keys.toList(), exchange.requestBody.keys.toList());
       expect(ours['clientFeatures'], exchange.requestBody['clientFeatures']);
+    });
+
+    test('names only the position qualities a recording sends', () {
+      // A value no recording shows may be refused for the whole row, and the
+      // first caller to send it would find out from the server.
+      final recorded = <Object?>{
+        for (final row in (exchange.requestBody['rows']! as List))
+          (row as Map)['positionQuality'],
+      }..remove(null);
+      expect(PositionQuality.values.map((q) => q.wireName).toSet(), recorded);
     });
 
     test('a held row carries its review and no revision', () {

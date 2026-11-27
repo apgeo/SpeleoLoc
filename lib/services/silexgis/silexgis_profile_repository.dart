@@ -70,14 +70,30 @@ class SilexgisProfileRepository {
   /// everything the old installation issued are dropped first, and the caver
   /// signs in again. Here rather than in whatever edits the address, so no way
   /// of changing it can carry a 45-day refresh token to another host.
+  ///
+  /// When another account has signed in on the same server, what this device
+  /// was told as the earlier one goes the same way, and so does its
+  /// selection: the new account may not be entitled to that set or to those
+  /// people, and uploads built from the earlier account's row versions would
+  /// be sent as this one's. The credential stays — it is already the new
+  /// account's — and so does everything about the server itself.
   Future<void> save(SilexgisProfile profile) async {
     final current = await list();
     final previous = current
         .where((p) => p.profileUuid == profile.profileUuid)
         .firstOrNull;
     final moved = previous != null && !previous.isSameServerAs(profile);
+    final switched =
+        previous != null &&
+        !moved &&
+        previous.isAnotherAccount(profile.accountEmail);
     if (moved) await _unbind(profile.profileUuid);
-    final stored = moved ? profile.unboundFromServer() : profile;
+    if (switched) await _localState.forgetProfile(profile.profileUuid);
+    final stored = moved
+        ? profile.unboundFromServer()
+        : switched
+        ? profile.copyWith(clearSyncSet: true)
+        : profile;
     final updated = <SilexgisProfile>[
       for (final existing in current)
         if (existing.profileUuid != profile.profileUuid) existing,

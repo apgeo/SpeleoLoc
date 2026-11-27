@@ -38,11 +38,14 @@ class SilexgisMapPicturesReport {
 /// file-address route like any photograph: the file itself where the reach
 /// hands it over — the copy without location data when that is what this
 /// account gets — or else the largest picture the server draws. It is stored
-/// as `cave_<cave>/raster_<document>.<extension>`, the extension read from the
-/// catalogue's type, else from what arrived; recorded in the copy register,
-/// so what it is a copy of is known; and recorded as the local picture that
-/// stands for the installation's, so it never goes back up as new bytes. It
-/// is never made a documentation file: the picture belongs to its map.
+/// as `cave_<cave>/raster_<document>.<hash>.<extension>`, the start of its
+/// hash naming the bytes — decoded pictures are cached by path for the life
+/// of the process, so a picture fetched again in place would be drawn from
+/// the earlier one — and the extension read from the catalogue's type, else
+/// from what arrived; recorded in the copy register, so what it is a copy of
+/// is known; and recorded as the local picture that stands for the
+/// installation's, so it never goes back up as new bytes. It is never made a
+/// documentation file: the picture belongs to its map.
 ///
 /// A picture is fetched when the map has none yet, or when the catalogue names
 /// a newer revision than the one held, or the held picture is one the server
@@ -87,6 +90,9 @@ class SilexgisRasterPictureFetcher {
   /// The picture asked for when the catalogue does not describe the document
   /// and the file itself is withheld.
   static const int fallbackPicture = 2400;
+
+  /// Hex digits of the picture's hash in its file name.
+  static const int bytesTagLength = 16;
 
   Future<SilexgisMapPicturesReport> fetchPending() async {
     final revisions = await _localState.readRevisions(_profileUuid);
@@ -160,10 +166,23 @@ class SilexgisRasterPictureFetcher {
 
     final base = await _baseDir();
     final folder = Directory('${base.path}/cave_${map.caveUuid}');
-    final partial = File('${folder.path}/.raster_$documentId.part');
+    final version = document?.versionId;
+    final partial = await _partialFor(
+      folder,
+      documentId,
+      version,
+      link.rendition,
+    );
     SilexgisFetchedFile arrived;
     try {
-      arrived = await _fetchFrom(link, partial);
+      // What is here resumes only into the revision it was started on. With
+      // none known, the bytes behind the address may have changed since, and
+      // a resumed tail of another picture passes every length check.
+      arrived = await _fetchFrom(
+        link,
+        partial,
+        resumable: version != null && link.rendition.isOriginal,
+      );
     } on SilexgisException catch (e) {
       // What arrived stays, for the next run to resume from.
       _log.info('a map picture did not arrive: ${e.message}');
@@ -194,6 +213,7 @@ class SilexgisRasterPictureFetcher {
       map.caveUuid,
       documentId,
       extension,
+      bytesTag: arrived.sha256.substring(0, bytesTagLength),
     );
     final collides =
         relative != map.fileName &&
@@ -214,42 +234,50 @@ class SilexgisRasterPictureFetcher {
       return false;
     }
     await partial.rename('${base.path}/$relative');
+
+    final drawnAt = link.rendition.size;
+    // One transaction: a map whose hash moved without the record of what it
+    // stands for would pass for the caver's own picture from then on — never
+    // fetched again, and sent back up as new bytes at its next edit. The
+    // map's own stamp stays: the picture is the installation's, and the map
+    // agrees with it as it did before.
+    await _logger.runSuspended(
+      () => _db.transaction(() async {
+        await (_db.update(
+          _db.rasterMaps,
+        )..where((t) => t.uuid.equalsValue(map.uuid))).write(
+          RasterMapsCompanion(
+            fileName: Value(relative),
+            fileHash: Value(arrived.sha256),
+            fileSize: Value(arrived.length),
+          ),
+        );
+        await _copies.register(
+          SilexgisFileCopyEntry(
+            documentUuid: documentId,
+            heldAs: heldAs,
+            origin: SilexgisCopyOrigin.server,
+            versionId: document?.versionId,
+            rendition: drawnAt,
+          ),
+        );
+        await _rasters.recordPicture(
+          _profileUuid,
+          map.uuid,
+          sha256: arrived.sha256,
+          version: document?.versionId,
+          fetchedUnder: frame,
+        );
+      }),
+    );
+
+    // Only once the map names the new file: until then the earlier one is
+    // the picture it shows.
     if (relative != map.fileName && _isFetchedName(map, documentId)) {
-      // The name given before the picture said what it is.
       final earlierPath = containedDocumentsPath(base.path, map.fileName);
       final earlier = earlierPath == null ? null : File(earlierPath);
       if (earlier != null && await earlier.exists()) await earlier.delete();
     }
-
-    // The map's own stamp stays: the picture is the installation's, and the
-    // map agrees with it as it did before.
-    await _logger.runSuspended(() async {
-      await (_db.update(
-        _db.rasterMaps,
-      )..where((t) => t.uuid.equalsValue(map.uuid))).write(
-        RasterMapsCompanion(
-          fileName: Value(relative),
-          fileHash: Value(arrived.sha256),
-          fileSize: Value(arrived.length),
-        ),
-      );
-    });
-    await _copies.register(
-      SilexgisFileCopyEntry(
-        documentUuid: documentId,
-        heldAs: heldAs,
-        origin: SilexgisCopyOrigin.server,
-        versionId: document?.versionId,
-        rendition: link.rendition.size,
-      ),
-    );
-    await _rasters.recordPicture(
-      _profileUuid,
-      map.uuid,
-      sha256: arrived.sha256,
-      version: document?.versionId,
-      fetchedUnder: frame,
-    );
     return true;
   }
 
@@ -317,13 +345,42 @@ class SilexgisRasterPictureFetcher {
     return null;
   }
 
+  /// Where a fetch of [documentId] at [version] in [rendition] gathers its
+  /// bytes. Partials of the document's other revisions and renditions are of
+  /// no further use and go.
+  static Future<File> _partialFor(
+    Directory folder,
+    Uuid documentId,
+    String? version,
+    SyncRendition rendition,
+  ) async {
+    final stem = '.raster_$documentId.';
+    final tag = '${version ?? 'unversioned'}.$rendition'.replaceAll(
+      RegExp(r'[^A-Za-z0-9._-]+'),
+      '_',
+    );
+    final partial = File('${folder.path}/$stem$tag.part');
+    if (await folder.exists()) {
+      await for (final entry in folder.list()) {
+        final name = entry.uri.pathSegments.last;
+        if (entry is File &&
+            name.startsWith(stem) &&
+            name.endsWith('.part') &&
+            entry.path != partial.path) {
+          await entry.delete();
+        }
+      }
+    }
+    return partial;
+  }
+
   /// Fetches [link] into [partial], asking for a new address once when it
   /// expired on the way.
   Future<SilexgisFetchedFile> _fetchFrom(
     SyncFileLink link,
-    File partial,
-  ) async {
-    final resumable = link.rendition.isOriginal;
+    File partial, {
+    required bool resumable,
+  }) async {
     try {
       return await _fetcher.fetch(link.url, partial, resumable: resumable);
     } on SilexgisAddressExpired {

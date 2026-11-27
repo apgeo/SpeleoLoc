@@ -30,9 +30,29 @@ class SilexgisSecureTokenStore implements SilexgisRefreshTokenStore {
     }
   }
 
+  /// Tried twice: some devices' keystores refuse a write now and then and
+  /// take it when it is repeated. A second refusal is reported as
+  /// [SilexgisTokenStoreException], which the sign-in callers recognise, and
+  /// not as the platform's own error, which they would not.
   @override
-  Future<void> write(String profileUuid, String refreshToken) =>
-      _storage.write(key: _key(profileUuid), value: refreshToken);
+  Future<void> write(String profileUuid, String refreshToken) async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        await _storage.write(key: _key(profileUuid), value: refreshToken);
+        return;
+      } on Exception catch (e, st) {
+        _log.warning(
+          'Secure-storage write failed for $profileUuid '
+          '(attempt $attempt of $_writeAttempts): $e',
+        );
+        if (attempt >= _writeAttempts) {
+          throw SilexgisTokenStoreException(cause: e, stackTrace: st);
+        }
+      }
+    }
+  }
+
+  static const int _writeAttempts = 2;
 
   @override
   Future<void> delete(String profileUuid) async {

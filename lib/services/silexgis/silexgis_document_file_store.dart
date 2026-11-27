@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:speleoloc/services/silexgis/model/sync_file_links.dart';
+import 'package:speleoloc/services/silexgis/silexgis_partial_file_locks.dart';
 
 /// Where fetched files are written: under the documentation storage folder,
 /// always under a new name.
@@ -9,25 +10,74 @@ import 'package:speleoloc/services/silexgis/model/sync_file_links.dart';
 /// and the form asked for, so a dropped fetch resumes into the same file and
 /// a new revision never resumes into an old one. Only a verified file is moved
 /// into the folder, and never over a file already there.
+///
+/// A partial file is held by one fetch at a time. One no fetch came back for
+/// — a document no longer wanted, a revision since replaced — is swept once
+/// nothing has written to it for [partialsKeptFor].
 class SilexgisDocumentFileStore {
-  SilexgisDocumentFileStore({required Future<Directory> Function() baseDir})
-    : _baseDir = baseDir;
+  SilexgisDocumentFileStore({
+    required Future<Directory> Function() baseDir,
+    SilexgisPartialFileLocks? locks,
+  }) : _baseDir = baseDir,
+       _locks = locks ?? SilexgisPartialFileLocks();
 
   /// The app documents directory, which stored paths are relative to.
   final Future<Directory> Function() _baseDir;
+
+  /// Shared with every other store in the app, so that their fetches see
+  /// each other's files.
+  final SilexgisPartialFileLocks _locks;
 
   /// The folder every documentation file lives in, relative to the base.
   static const String storageSubDir = 'documentation_files';
   static const String _partialSubDir = '.silexgis_partial';
 
-  Future<File> partialFile(
+  /// How long a partial file waits to be resumed. An original's address
+  /// lasts hours, but the next address for the same revision resumes into
+  /// the same file, so a fetch dropped underground can be picked up days
+  /// later.
+  static const Duration partialsKeptFor = Duration(days: 14);
+
+  /// The partial file of one fetch, held for it until [release]. Null while
+  /// another fetch holds it.
+  Future<File?> holdPartial(
     String documentId,
     String? versionId,
     SyncRendition rendition,
   ) async {
     final base = await _baseDir();
     final name = _safe('${documentId}_${versionId ?? 'current'}_$rendition');
-    return File('${base.path}/$storageSubDir/$_partialSubDir/$name.part');
+    final file = File('${base.path}/$storageSubDir/$_partialSubDir/$name.part');
+    return _locks.tryHold(file.path) ? file : null;
+  }
+
+  /// Lets another fetch, or a sweep, have [partial].
+  void release(File partial) => _locks.release(partial.path);
+
+  /// Deletes the partial files no fetch holds and nothing has written to for
+  /// [partialsKeptFor]. Returns how many went.
+  Future<int> sweepPartials({DateTime? now}) async {
+    final base = await _baseDir();
+    final folder = Directory('${base.path}/$storageSubDir/$_partialSubDir');
+    if (!await folder.exists()) return 0;
+    final before = (now ?? DateTime.now()).subtract(partialsKeptFor);
+    var swept = 0;
+    await for (final entry in folder.list(followLinks: false)) {
+      // Held while it is looked at, so no fetch starts on it meanwhile.
+      if (entry is! File || !_locks.tryHold(entry.path)) continue;
+      try {
+        if ((await entry.lastModified()).isBefore(before)) {
+          await entry.delete();
+          swept++;
+        }
+      } on FileSystemException {
+        // Gone already, or not ours to delete; the next sweep sees it again.
+        continue;
+      } finally {
+        _locks.release(entry.path);
+      }
+    }
+    return swept;
   }
 
   /// Moves [partial] into the storage folder under a name made from
@@ -51,6 +101,13 @@ class SilexgisDocumentFileStore {
   /// Removes what a failed fetch left behind.
   Future<void> discard(File partial) async {
     if (await partial.exists()) await partial.delete();
+  }
+
+  /// Removes a file [commit] stored that no record came to name.
+  Future<void> remove(String relativePath) async {
+    final base = await _baseDir();
+    final file = File('${base.path}/$relativePath');
+    if (await file.exists()) await file.delete();
   }
 
   /// The file name a fetched document is stored under: its title, with the

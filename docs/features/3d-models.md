@@ -47,7 +47,9 @@ The places you put on a model's stations go up to SilexGIS and come back
 down to the club's other phones. If SilexGIS already has the place at
 another station of the same model, the sync keeps yours and asks you on the
 SilexGIS decisions page. When SilexGIS stops handing out a model, it leaves
-the phone together with the places marked on it.
+the phone together with the places marked on it. If some of those places
+were marked here and not sent yet, the sync says how many under **Needs
+your attention**, so you can mark them again on the model that replaced it.
 
 A model you attach on the phone goes up to SilexGIS filed as survey data;
 it becomes one of the club's models only when someone makes it one in the

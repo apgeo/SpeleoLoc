@@ -13,6 +13,7 @@ import 'package:speleoloc/services/silexgis/model/sync_file_links.dart';
 import 'package:speleoloc/services/silexgis/silexgis_contract.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_catalogue_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_documents_service.dart';
+import 'package:speleoloc/services/silexgis/silexgis_file_fetcher.dart';
 import 'package:speleoloc/services/silexgis/silexgis_http.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
@@ -289,4 +290,76 @@ void main() {
       expect(await serviceFor().forFeature(caveId), isNull);
     },
   );
+
+  test('a fetch lets go of its session\'s connections, whatever became of '
+      'it', () async {
+    await profiles.save(profile);
+    await tokens.write('p-1', 'refresh-1');
+    await catalogued(<Map<String, Object?>>[link('a', Uuid.v7())]);
+    final api = _ClosingClient(<ScriptedResponse>[
+      ScriptedResponse.json(
+        path: SilexgisContract.tokenPath,
+        json: <String, Object?>{
+          'access_token': 'access-1',
+          'token_type': 'Bearer',
+          'expires_in': 900,
+          'refresh_token': 'refresh-2',
+        },
+      ),
+      ScriptedResponse.json(
+        path: SilexgisContract.capabilitiesPath,
+        json: <String, Object?>{
+          'contractVersion': 1,
+          'pageSizeMax': 500,
+          'uploadRowsMax': 500,
+          'features': <String>['download', 'upload'],
+        },
+      ),
+    ]);
+    final files = _ClosingClient(<ScriptedResponse>[]);
+    final service = SilexgisDocumentsService(
+      profiles: profiles,
+      catalogue: catalogue,
+      documents: documents,
+      sessionBuilder: (p) {
+        final auth = SilexgisAuthService(
+          baseUri: p.baseUri,
+          profileUuid: p.profileUuid,
+          store: tokens,
+          client: api,
+        );
+        final http = SilexgisHttp(
+          baseUri: p.baseUri,
+          tokens: auth,
+          client: api,
+        );
+        return SilexgisSession(
+          auth: auth,
+          api: SilexgisSyncApi(http),
+          transfers: SilexgisTransferApi(http),
+          files: SilexgisFileFetcher(baseUri: p.baseUri, client: files),
+          http: http,
+        );
+      },
+      downloaderBuilder: (_, _) =>
+          throw StateError('nothing is fetched in this test'),
+    );
+
+    await expectLater(
+      service.download(const []),
+      throwsA(isA<SilexgisDocumentsBlocked>()),
+    );
+
+    expect(files.closed, isTrue);
+    expect(api.closed, isTrue);
+  });
+}
+
+class _ClosingClient extends ScriptedClient {
+  _ClosingClient(super.script);
+
+  bool closed = false;
+
+  @override
+  void close() => closed = true;
 }

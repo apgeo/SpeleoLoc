@@ -8,6 +8,7 @@ import 'package:speleoloc/services/silexgis/silexgis_download_applier.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_row_handler.dart';
+import 'package:speleoloc/services/silexgis/silexgis_unreadable_server_row.dart';
 
 /// The server's row of a cave, area or place: a feature of the feature
 /// download, written by the download's applier with change logging
@@ -50,15 +51,20 @@ class SilexgisFeatureServerRow implements SilexgisServerRowHandler {
     SilexgisHeldItem held,
     Map<String, Object?> current,
   ) async {
-    final report = await SilexgisDownloadApplier(
-      db: _db,
-      logger: _logger,
-      localState: _localState,
-      heldRows: _heldRows,
-      caves: _caves,
-      places: _places,
-      profileUuid: profileUuid,
-    ).applyRows(<SyncFeatureRow>[SyncFeatureRow.fromJson(current)]);
+    final report =
+        await SilexgisDownloadApplier(
+          db: _db,
+          logger: _logger,
+          localState: _localState,
+          heldRows: _heldRows,
+          caves: _caves,
+          places: _places,
+          profileUuid: profileUuid,
+        ).applyRows(<SyncFeatureRow>[
+          SilexgisUnreadableServerRow.read(
+            () => SyncFeatureRow.fromJson(current),
+          ),
+        ]);
     return report.inserted + report.updated > 0;
   }
 }

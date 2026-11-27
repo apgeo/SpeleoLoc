@@ -242,6 +242,35 @@ void main() {
       expect(cave.createdByUserUuid, user);
     });
 
+    test('a name that came back cut leaves the full title here', () async {
+      // The server keeps 255 characters of a name, so a longer title goes up
+      // cut and comes back that way.
+      final long = 'P' * 300;
+      await applier.applyPage(
+        page(<Map<String, Object?>>[aCave()]),
+        setId: setId,
+      );
+      await (db.update(db.caves)..where((t) => t.uuid.equalsValue(caveId)))
+          .write(CavesCompanion(title: Value(long)));
+
+      await applier.applyPage(
+        page(<Map<String, Object?>>[
+          feature(
+            id: caveId.toString(),
+            kind: 'cave',
+            name: 'P' * 255,
+            updatedAt: '2026-08-30T09:00:00.000Z',
+          ),
+        ]),
+        setId: setId,
+      );
+
+      final cave = await (db.select(
+        db.caves,
+      )..where((t) => t.uuid.equalsValue(caveId))).getSingle();
+      expect(cave.title, long);
+    });
+
     test('a second page updates rather than duplicating', () async {
       await applier.applyPage(
         page(<Map<String, Object?>>[aCave()]),

@@ -10,6 +10,7 @@ import 'package:speleoloc/screens/geofeature_documents_page.dart';
 import 'package:speleoloc/services/documents_controller.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/file_utils.dart';
+import 'package:speleoloc/widgets/raster_map/drawn_places_reporter.dart';
 import 'package:speleoloc/widgets/raster_map/raster_map_pins_gate.dart';
 import 'package:speleoloc/widgets/raster_map_place_point_editor.dart';
 import 'package:speleoloc/widgets/raster_map_nav_bar.dart';
@@ -374,8 +375,11 @@ class _MapViewerPageState extends ConsumerState<MapViewerPage>
       rasterMapUuid: _selectedRasterMap?.uuid,
       picture: _imageProviderCache[imagePath] ??= FileImage(file),
       places: _placesWithDefs,
-      builder: (context, places, _) =>
-          _buildEditor(file, imagePath, _drawnPlaces = places),
+      builder: (context, places, _) => DrawnPlacesReporter(
+        places: places,
+        onDrawn: (drawn) => _drawnPlaces = drawn,
+        child: _buildEditor(file, imagePath, places),
+      ),
     );
   }
 

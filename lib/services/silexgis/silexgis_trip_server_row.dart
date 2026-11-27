@@ -9,6 +9,7 @@ import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart
 import 'package:speleoloc/services/silexgis/silexgis_server_row_handler.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_applier.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_unreadable_server_row.dart';
 import 'package:speleoloc/utils/clock.dart';
 
 /// The server's row of a recording — with its scans — or of one scan, written
@@ -66,7 +67,11 @@ class SilexgisTripServerRow implements SilexgisServerRowHandler {
       final applied = await applier.applyPage(
         SyncTripsPage(
           setRevision: 0,
-          recordings: <SyncTripRecording>[SyncTripRecording.fromJson(current)],
+          recordings: <SyncTripRecording>[
+            SilexgisUnreadableServerRow.read(
+              () => SyncTripRecording.fromJson(current),
+            ),
+          ],
           tombstones: const <SyncTombstone>[],
           // The decision hands over the recording, not its removed scans:
           // those come on the stream, and a scan merely missing here is kept.
@@ -77,12 +82,12 @@ class SilexgisTripServerRow implements SilexgisServerRowHandler {
       );
       return applied.recordingsInserted + applied.recordingsUpdated > 0;
     }
+    final scan = SilexgisUnreadableServerRow.read(
+      () => SyncTripPoint.fromJson(current),
+    );
     final recording = await _recordingOf(profileUuid, held.entityUuid);
     if (recording == null) return false;
-    final applied = await applier.applyScan(
-      recording,
-      SyncTripPoint.fromJson(current),
-    );
+    final applied = await applier.applyScan(recording, scan);
     return applied.scansInserted + applied.scansUpdated > 0;
   }
 

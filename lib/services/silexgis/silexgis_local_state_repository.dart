@@ -293,6 +293,65 @@ class SilexgisLocalStateRepository {
         .write(const SilexgisStreamCursorCompanion(cursor: Value(null)));
   }
 
+  /// Records that a read of [stream] from the beginning has started. The
+  /// position is stored page by page, so a read cut short resumes from the
+  /// middle next time, and without this mark nothing would say that the
+  /// models it never reached were not listed rather than gone.
+  ///
+  /// Kept as a row of its own in the position table, under a key no stream's
+  /// route name can be, so it goes wherever the installation's positions go.
+  Future<void> markReadFromBeginning(
+    String profileUuid,
+    String setId,
+    SyncStream stream,
+  ) async {
+    await _db
+        .into(_db.silexgisStreamCursor)
+        .insertOnConflictUpdate(
+          SilexgisStreamCursorCompanion.insert(
+            profileUuid: profileUuid,
+            setId: setId,
+            stream: _fromBeginningKey(stream),
+            lastSyncedAt: Value(_clock.nowMs()),
+          ),
+        );
+  }
+
+  /// Whether a read of [stream] from the beginning started and did not
+  /// finish.
+  Future<bool> readFromBeginningPending(
+    String profileUuid,
+    String setId,
+    SyncStream stream,
+  ) async =>
+      await (_db.select(_db.silexgisStreamCursor)..where(
+            (t) =>
+                t.profileUuid.equals(profileUuid) &
+                t.setId.equals(setId) &
+                t.stream.equals(_fromBeginningKey(stream)),
+          ))
+          .getSingleOrNull() !=
+      null;
+
+  /// The read from the beginning of [stream] finished.
+  Future<void> clearReadFromBeginning(
+    String profileUuid,
+    String setId,
+    SyncStream stream,
+  ) async {
+    await (_db.delete(_db.silexgisStreamCursor)..where(
+          (t) =>
+              t.profileUuid.equals(profileUuid) &
+              t.setId.equals(setId) &
+              t.stream.equals(_fromBeginningKey(stream)),
+        ))
+        .go();
+  }
+
+  /// A route name is lower-case letters and hyphens, so it never holds `+`.
+  static String _fromBeginningKey(SyncStream stream) =>
+      '${stream.routeName}+from-start';
+
   /// Left out of the write when the page named no position, so an existing
   /// row keeps its cursor and a new one starts with none.
   static Value<String?> _keptUnlessNamed(String? cursor) =>
@@ -541,9 +600,12 @@ class StoredRevision {
   final String revision;
   final String entityTable;
 
-  /// When this device wrote the entry. Diagnostic only — what decides whether
-  /// a row is due to be sent again is [localUpdatedAt], because comparing a
-  /// row's stamp against a clock reading leaves a window at both ends.
+  /// When this device wrote the entry, by this device's clock. What decides
+  /// whether a row is due to be sent again is [localUpdatedAt], because
+  /// comparing a row's stamp against a clock reading leaves a window at both
+  /// ends. Compared only with other readings of the same clock: whether the
+  /// installation was heard from about the row after something else here was
+  /// recorded.
   final int? recordedAt;
 
   /// The local row's `updated_at` when the two sides last agreed about it. A
@@ -554,6 +616,10 @@ class StoredRevision {
   /// once the row is gone the device can no longer tell whether it was an
   /// entrance or a place, and the tombstone still names one. Null for a
   /// revision stored before this was recorded.
+  ///
+  /// For a raster map it is the map's kind as the installation spelled it,
+  /// kept only when this build cannot name that kind and stores it as
+  /// `other`; null otherwise.
   final String? wireKind;
 
   /// Whether a local row carrying [updatedAt] still says what the two sides

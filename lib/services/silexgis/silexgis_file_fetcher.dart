@@ -122,7 +122,6 @@ class SilexgisFileFetcher {
       }
 
       final status = response.statusCode;
-      contentType = response.headers['content-type'] ?? contentType;
       if (status == 404) {
         await response.stream.drain<void>();
         throw const SilexgisAddressExpired();
@@ -141,6 +140,11 @@ class SilexgisFileFetcher {
       }
 
       final IOSink sink;
+      if (status == 200 || status == 206) {
+        // Only an answer that carries the file says what it is: a refusal's
+        // type is the refusal's.
+        contentType = response.headers['content-type'] ?? contentType;
+      }
       if (status == 206 && have > 0) {
         final range = response.headers['content-range'];
         if (_startOf(range) != have) {
