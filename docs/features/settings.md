@@ -255,7 +255,8 @@ Code Generation page, not here.
   of the same name is already there, the app asks before overwriting.
 - **Detected files** — every file found. Each raster file has a dropdown
   choosing whether it is used as a **Base map** or an **Overlay**; a
-  vector file is listed as unsupported and has no dropdown. The app bar
+  vector file is listed as unsupported and has no dropdown. Every row
+  has a bin button that deletes the file after asking. The app bar
   also has a rescan button.
 
 See [Surface map](surface-map.md) and [MBTiles

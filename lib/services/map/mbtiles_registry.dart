@@ -152,6 +152,22 @@ class MbTilesRegistry {
     }
   }
 
+  /// Removes [fileName] from the scan folder and reports it on [changes],
+  /// so whoever holds a reader on it closes that reader. A file that is
+  /// already gone is not an error.
+  Future<void> delete(String fileName) async {
+    // The name comes from a scan; anything else must not reach outside
+    // the folder or remove a file the folder does not list.
+    if (p.basename(fileName) != fileName ||
+        !fileName.toLowerCase().endsWith('.mbtiles')) {
+      throw ArgumentError.value(fileName, 'fileName', 'not an MBTiles name');
+    }
+    final dir = await ensureDirectory();
+    final file = File(p.join(dir.path, fileName));
+    if (file.existsSync()) await file.delete();
+    _emit(MbTilesFileChange(path: file.path, removed: true));
+  }
+
   /// Copies the `.mbtiles` file at [sourcePath] into the scan folder.
   ///
   /// [sourcePath] is the cached copy handed back by the system document

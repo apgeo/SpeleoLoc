@@ -283,7 +283,8 @@ pagina Generare grafică cod QR, nu aici.
 - **Fișiere detectate** — fiecare fișier găsit. Fiecare fișier raster
   are o listă derulantă prin care se alege dacă este folosit ca **Hartă
   de bază** sau ca **Suprapunere**; un fișier vectorial este trecut ca
-  nesuportat și nu are listă derulantă. Bara de sus are și un buton de
+  nesuportat și nu are listă derulantă. Fiecare rând are un buton coș care
+  șterge fișierul după ce cere confirmare. Bara de sus are și un buton de
   rescanare.
 
 Vedeți [Harta peșterii](surface-map.md) și [Straturi

@@ -210,6 +210,9 @@ class CaveMapLayersController extends ChangeNotifier {
     return null;
   }
 
+  @visibleForTesting
+  bool hasOpenReader(String path) => _readers[path] != null;
+
   Future<void> _openReader(MbTilesDescriptor descriptor) async {
     final path = descriptor.path;
     final generation = _readerGenerations[path] ?? 0;
@@ -231,13 +234,25 @@ class CaveMapLayersController extends ChangeNotifier {
   }
 
   /// Drops the reader of a file that was replaced, so the next build opens
-  /// the new content; the old handle would keep serving the old tiles.
+  /// the new content; the old handle would keep serving the old tiles. A
+  /// removed file also leaves the layer choice, so a later [savePrefs]
+  /// does not write the deleted file back into the prefs.
   void _onMbTilesChanged(MbTilesFileChange change) {
     if (_disposed) return;
     final path = change.path;
     _readerGenerations[path] = (_readerGenerations[path] ?? 0) + 1;
     _readerOpensInFlight.remove(path);
     _readers.remove(path)?.dispose();
+    if (change.removed) {
+      _mbtiles = [
+        for (final d in _mbtiles)
+          if (d.path != path) d,
+      ];
+      _enabledOverlays = {..._enabledOverlays}..remove(change.fileName);
+      if (_baseId == mbTilesBaseLayerId(change.fileName)) {
+        _baseId = builtInTileSourcesDefaultId;
+      }
+    }
     notifyListeners();
   }
 
