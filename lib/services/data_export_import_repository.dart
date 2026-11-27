@@ -52,8 +52,15 @@ class DataExportImportRepository {
     final args = <Variable<Object>>[];
 
     if (afterTimestamp != null) {
-      conditions.add('(created_at > ? OR created_at IS NULL)');
-      args.add(Variable.withInt(afterTimestamp));
+      // A replaced map image bumps updated_at, so an edited map belongs in
+      // the diff as well; a row never edited has no updated_at and is
+      // judged by created_at alone.
+      conditions.add(
+        '(created_at > ? OR updated_at > ? OR created_at IS NULL)',
+      );
+      args
+        ..add(Variable.withInt(afterTimestamp))
+        ..add(Variable.withInt(afterTimestamp));
     }
 
     final query =
