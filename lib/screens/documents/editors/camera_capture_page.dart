@@ -6,7 +6,6 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/documents/editors/image_editor_page.dart';
-import 'package:speleoloc/utils/documentation_file_helper.dart';
 import 'package:speleoloc/utils/image_compression_settings.dart';
 import 'package:speleoloc/utils/image_compressor.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -115,13 +114,12 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     setState(() => _isSaving = true);
 
     try {
+      final files = ref.read(documentationFileServiceProvider);
       // Apply image compression if enabled in settings.
       final compressionSettings = await ImageCompressionSettings.load();
       await ImageCompressor.compressFile(_capturedFile!, compressionSettings);
 
-      final saved = await DocumentationFileHelper.saveExternalFile(
-        _capturedFile!,
-      );
+      final saved = await files.saveExternalFile(_capturedFile!);
       final parentLink = await ref
           .read(documentationRepositoryProvider)
           .getDocumentationParentLink(
@@ -129,7 +127,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
             caveUuid: widget.caveUuid,
             caveAreaUuid: widget.caveAreaUuid,
           );
-      await DocumentationFileHelper.insertRecord(
+      await files.insertRecord(
         title: LocServ.inst.t('photo_default_title', {
           'at': DateTime.now().toIso8601String().substring(0, 19),
         }),

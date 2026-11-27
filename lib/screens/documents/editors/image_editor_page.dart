@@ -7,7 +7,6 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/documents/editors/image_editor_i18n.dart';
-import 'package:speleoloc/utils/documentation_file_helper.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -93,7 +92,8 @@ class _ImageEditorPageState extends ConsumerState<ImageEditorPage> {
       } else {
         // ---- CREATE new image ----
         final baseName = 'image_${DateTime.now().millisecondsSinceEpoch}.png';
-        final saved = await DocumentationFileHelper.saveBytes(
+        final files = ref.read(documentationFileServiceProvider);
+        final saved = await files.saveBytes(
           baseName: baseName,
           bytes: editedBytes,
         );
@@ -106,7 +106,7 @@ class _ImageEditorPageState extends ConsumerState<ImageEditorPage> {
               caveAreaUuid: widget.caveAreaUuid,
             );
 
-        await DocumentationFileHelper.insertRecord(
+        await files.insertRecord(
           title: baseName,
           savedFile: saved,
           fileType: 'photo',
