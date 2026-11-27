@@ -220,32 +220,23 @@ class CurrentUserService {
   static bool isReservedUsername(String username) =>
       username.trim().toLowerCase() == systemUsername;
 
-  Future<Uuid>? _systemUserSelection;
-
   /// Returns the currently selected user's UUID, or creates and selects a
   /// built-in "system" user if none exists. Used on first-run writes before
   /// the user has opened the Users settings page.
   ///
-  /// Concurrent callers share one lookup-or-create: several writes start
-  /// together on a first run, and each creating its own "system" row would
-  /// collide on the unique username. A failed attempt is not cached.
-  Future<Uuid> currentOrSystem() {
+  /// Several writes start together on a first run, so creation is
+  /// idempotent rather than shared: each caller runs its own statements in
+  /// its own zone. Waiting on a lookup started by another caller would hang
+  /// a caller inside a transaction whenever that lookup was queued outside
+  /// it, and would hand out a row that a rolled-back transaction removed.
+  Future<Uuid> currentOrSystem() async {
     final cur = currentUserUuid.value;
-    if (cur != null) return Future.value(cur);
-    return _systemUserSelection ??= _selectSystemUser().whenComplete(
-      () => _systemUserSelection = null,
+    if (cur != null) return cur;
+    final id = await _users.findOrAddSelfAuthored(
+      username: systemUsername,
+      firstName: 'System',
+      details: 'Auto-generated default user.',
     );
-  }
-
-  Future<Uuid> _selectSystemUser() async {
-    final existing = await _users.findByUsername(systemUsername);
-    final id =
-        existing?.uuid ??
-        await _users.addUser(
-          username: systemUsername,
-          firstName: 'System',
-          details: 'Auto-generated default user.',
-        );
     await setCurrentUser(id);
     return id;
   }

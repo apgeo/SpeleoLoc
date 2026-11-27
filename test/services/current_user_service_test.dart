@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -149,6 +150,68 @@ void main() {
 
     expect(second, first);
     expect(await db.select(db.users).get(), hasLength(1));
+  });
+
+  test('currentOrSystem() inside a transaction does not wait on a caller '
+      'outside it', () async {
+    // The outside call's statements queue behind the open transaction. If
+    // the call inside it waited on that same lookup, the transaction could
+    // never finish and the database would hang.
+    final svc = build(ConfigurationRepository(db));
+    await svc.initialize();
+    final txOpen = Completer<void>();
+    final outsideStarted = Completer<void>();
+
+    final inside = db.transaction(() async {
+      await db.customSelect('SELECT 1').get();
+      txOpen.complete();
+      await outsideStarted.future;
+      return svc.currentOrSystem();
+    });
+    await txOpen.future;
+    final outside = svc.currentOrSystem();
+    outsideStarted.complete();
+
+    final insideId = await inside.timeout(const Duration(seconds: 5));
+    final outsideId = await outside.timeout(const Duration(seconds: 5));
+
+    expect(outsideId, insideId);
+    final rows =
+        await (db.select(db.users)..where(
+              (u) => u.username.equals(CurrentUserService.systemUsername),
+            ))
+            .get();
+    expect(rows.map((u) => u.uuid), [insideId]);
+  });
+
+  test('a caller outside a transaction that rolls back is not handed the '
+      'system user created inside it', () async {
+    final svc = build(ConfigurationRepository(db));
+    await svc.initialize();
+    final insideStarted = Completer<void>();
+    final outsideStarted = Completer<void>();
+
+    final inside = db.transaction(() async {
+      await db.customSelect('SELECT 1').get();
+      final selection = svc.currentOrSystem();
+      insideStarted.complete();
+      await outsideStarted.future;
+      await selection;
+      throw StateError('invented: roll back');
+    });
+    await insideStarted.future;
+    final outside = svc.currentOrSystem();
+    outsideStarted.complete();
+
+    await expectLater(
+      inside.timeout(const Duration(seconds: 5)),
+      throwsA(isA<StateError>()),
+    );
+    final outsideId = await outside.timeout(const Duration(seconds: 5));
+
+    final rows = await db.select(db.users).get();
+    expect(rows.map((u) => u.uuid), [outsideId]);
+    expect(svc.currentUserUuid.value, outsideId);
   });
 
   test('"system" is reserved whatever its case or surrounding blanks', () {
