@@ -42,12 +42,13 @@ import 'package:speleoloc/utils/serial_queue.dart';
 ///     and has it open the place when [BeaconDetectionConfig.autoOpenPlace]
 ///     is on.
 ///
-/// Entrance start/stop-trip prompts remain QR-only for now: modal dialogs
-/// firing while walking past a beacon would be intrusive; Phase 4 revisits
-/// this with notifications.
+/// Entrance start/stop-trip prompts remain QR-only: a modal dialog firing
+/// while a caver walks past a beacon would be intrusive.
 ///
-/// Lifecycle: [SpeleoLocApp] calls [onLifecycle]; scanning stops in the
-/// background (background detection is plan Phase 4). Never requests
+/// Lifecycle: [SpeleoLocApp] calls [onLifecycle]. Off screen, detection
+/// switches to background mode when the caver enabled it, otherwise it
+/// stops; start, stop and lifecycle changes run one at a time and the last
+/// request wins. Never requests
 /// permissions itself — [start] silently stays off until the user enables
 /// detection in Settings → Beacon detection (which runs the request flow).
 class BeaconDetectionService {
