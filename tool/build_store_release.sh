@@ -67,10 +67,18 @@ jq -e 'type == "object"' "$DEFINE_FILE" >/dev/null 2>&1 \
 define() { jq -r --arg k "$1" '(.[$k] // "") | tostring' "$DEFINE_FILE"; }
 
 # 1. The test-archive asset directory is bundled into ALL builds; a
-#    distributable build must not ship it.
-leftovers="$(find assets/test_archive -maxdepth 1 -type f ! -name .gitkeep -printf '%f, ' 2>/dev/null || true)"
-[ -z "$leftovers" ] \
-  || die "assets/test_archive contains: ${leftovers%, } - remove these files before building a release."
+#    distributable build must not ship it. The check fails closed: anything
+#    that is not a directory counts (a symlink is bundled like the file it
+#    points at), and a listing that fails refuses the build rather than
+#    reading as empty. Only names are printed, never contents.
+if [ -d assets/test_archive ]; then
+  leftovers="$(find -H assets/test_archive -mindepth 1 ! -type d ! -name .gitkeep -print)" \
+    || die "could not list assets/test_archive - refusing to build a release that might bundle test archives."
+  [ -z "$leftovers" ] \
+    || die "assets/test_archive contains: $(printf '%s\n' "$leftovers" | paste -sd, - | sed 's/,/, /g') - remove these before building a release."
+elif [ -e assets/test_archive ] || [ -L assets/test_archive ]; then
+  die "assets/test_archive is not a directory - refusing to build a release that might bundle it."
+fi
 
 # 2. Define file: dev tools must be off. A sample-data archive may be offered
 #    in the closed-testing build (SAMPLE_DATA=true), but only as an https
