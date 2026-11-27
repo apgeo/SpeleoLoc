@@ -1,7 +1,7 @@
 /// Shared data classes for [DataArchiveService] (export / import).
 ///
-/// Extracted during Phase 2.4 of the refactoring to isolate plain data
-/// structures from the service orchestration logic. Re-exported by
+/// Kept apart from the service orchestration logic so the plain data
+/// structures can be used without it. Re-exported by
 /// `data_archive_service.dart` so existing imports continue to compile
 /// unchanged.
 library;

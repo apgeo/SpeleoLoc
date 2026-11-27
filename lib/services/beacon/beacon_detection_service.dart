@@ -27,7 +27,7 @@ import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/serial_queue.dart';
 
-/// Foreground automatic beacon detection (plan Phase 2).
+/// Foreground automatic beacon detection.
 ///
 /// While the app is in the foreground and detection is enabled, two frame
 /// sources — iBeacon ranging and the shared Ruuvi advertisement scan
@@ -45,11 +45,11 @@ import 'package:speleoloc/utils/serial_queue.dart';
 ///     is on.
 ///
 /// Entrance start/stop-trip prompts remain QR-only for now: modal dialogs
-/// firing while walking past a beacon would be intrusive; Phase 4 revisits
-/// this with notifications.
+/// firing while walking past a beacon would be intrusive; notifications would
+/// be the way to offer them.
 ///
 /// Lifecycle: [SpeleoLocApp] calls [onLifecycle]; scanning stops in the
-/// background (background detection is plan Phase 4). Never requests
+/// background (there is no background detection). Never requests
 /// permissions itself — [start] silently stays off until the user enables
 /// detection in Settings → Beacon detection (which runs the request flow).
 class BeaconDetectionService {

@@ -579,10 +579,10 @@ class CaveTripService {
   /// Appends the rendered text for the most recently added event to
   /// `cave_trips.log`, preserving any free-form text the user has typed.
   ///
-  /// PR 11c: uses `TripLogRenderer.renderTailDelta` to render only the
-  /// last event's line (O(1) for raw/classic, O(N) bounded counting for
-  /// journal). Previous implementation rendered all N events twice
-  /// (before + after) per call, giving O(N²) over the trip's lifetime.
+  /// Uses `TripLogRenderer.renderTailDelta` to render only the last event's
+  /// line (O(1) for raw/classic, O(N) bounded counting for journal).
+  /// Rendering all N events twice (before + after) per call would give O(N²)
+  /// over the trip's lifetime.
   /// Narrative method still requires a full regen because its paragraph
   /// grouping can't be performed from the tail alone.
   Future<void> _appendForNewEvent(Uuid tripUuid) async {

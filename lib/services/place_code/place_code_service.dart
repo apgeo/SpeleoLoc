@@ -238,7 +238,7 @@ class PlaceCodeService {
     );
   }
 
-  // ----- Write integration (Phase 3) -----
+  // ----- Write integration -----
 
   /// Returns a copy of [companion] with [CavePlaces.qrCodeResourceIdentifier]
   /// recomputed whenever [CavePlaces.placeCodeIdentifier] is being set.

@@ -14,7 +14,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 /// Trip *runtime state* (active trip notifier, paused flag, log appending,
 /// playback) is owned by [CaveTripService]. This repository only exposes
 /// the table-level operations that screens currently invoke directly on
-/// [AppDatabase]. Full DI of the trip service is the subject of PR 3.
+/// [AppDatabase].
 class CaveTripRepository implements ICaveTripRepository {
   final AppDatabase _database;
   final ChangeLogger _logger;

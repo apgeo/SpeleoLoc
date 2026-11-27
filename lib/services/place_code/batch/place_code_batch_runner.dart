@@ -9,7 +9,7 @@ import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/uuid.dart';
 
-/// Scope of a single batch run. See §5.4 of
+/// Scope of a single batch run. See
 /// `docs/features/place-code-identifiers.md`.
 sealed class PlaceCodeBatchScope {
   const PlaceCodeBatchScope();
