@@ -36,6 +36,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/start_trip/start_trip_dialog.dart';
 import 'package:speleoloc/utils/build_config.dart';
+import 'package:speleoloc/utils/coalescing_runner.dart';
 
 class CavePlacesListPage extends ConsumerStatefulWidget {
   const CavePlacesListPage({super.key, required this.caveUuid});
@@ -254,6 +255,14 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
   StreamSubscription<List<CavePlace>>? _cavePlacesSub;
   StreamSubscription<void>? _tripChangesSub;
 
+  // Every write to this cave's places asks for a reload. A sync or a batch
+  // of edits writes many times in a row; those requests fold into one
+  // reload behind the running one, so reloads neither pile up nor finish
+  // out of order and leave an older list on screen.
+  late final CoalescingRunner _placesReload = CoalescingRunner(
+    _fetchCavePlaces,
+  );
+
   // Kept from initState rather than read again in dispose: by the time
   // dispose runs, `ref` can no longer be used, and the read there threw —
   // leaving this page's listener attached to the long-lived service.
@@ -277,7 +286,7 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
         .skip(1) // initial load is handled by explicit _loadCavePlaces above
         .listen((_) {
           if (!mounted) return;
-          _loadCavePlaces();
+          unawaited(_loadCavePlaces());
         });
     _tripChangesSub = ref
         .read(caveTripRepositoryProvider)
@@ -425,15 +434,12 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
       );
       if (confirmed != true || !mounted) return;
     }
-    try {
-      for (final cp in selected) {
-        await ref.read(cavePlaceRepositoryProvider).deleteCavePlace(cp.uuid);
-      }
-    } finally {
-      // A failure midway leaves the earlier places deleted; the list has to
-      // show that rather than rows that are already gone.
-      await _loadCavePlaces();
-    }
+    // One transaction: the list's watch hears of it once, and a failure
+    // leaves every selected place in place rather than some of them.
+    await ref.read(cavePlaceRepositoryProvider).deleteCavePlaces([
+      for (final cp in selected) cp.uuid,
+    ]);
+    if (mounted) await _loadCavePlaces();
   }
 
   Future<void> _printQRCodes() async {
@@ -591,41 +597,49 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
     setState(() {});
   }
 
-  Future<void> _loadCavePlaces() async {
+  Future<void> _loadCavePlaces() => _placesReload.request();
+
+  Future<void> _fetchCavePlaces() async {
+    // A reload queued behind one that was running can start after the page
+    // has gone, when `ref` can no longer be read.
+    if (!mounted) return;
     AppLogger.of(
       'CavePlacesListPage',
     ).fine('_loadCavePlaces() for caveUuid=${widget.caveUuid}');
+    final rasterMapRepository = ref.read(rasterMapRepositoryProvider);
+    final definitionRepository = ref.read(definitionRepositoryProvider);
 
-    _cavePlaces = await ref
+    final cavePlaces = await ref
         .read(cavePlaceRepositoryProvider)
         .getCavePlaces(widget.caveUuid);
+    if (!mounted) return;
     await _loadCaveAreas();
 
     // Compute raster maps count and how many raster maps have definitions for each cave place
-    final rasterMaps = await ref
-        .read(rasterMapRepositoryProvider)
-        .getRasterMaps(widget.caveUuid);
+    final rasterMaps = await rasterMapRepository.getRasterMaps(widget.caveUuid);
     final rasterMapIds = rasterMaps.map((r) => r.uuid).toList();
-    _rasterMapsCountForCave = rasterMapIds.length;
 
     Map<Uuid, Set<Uuid>> placeToRasters = {};
     if (rasterMapIds.isNotEmpty) {
-      final defs = await ref
-          .read(definitionRepositoryProvider)
-          .getDefinitionsForRasterMaps(rasterMapIds);
+      final defs = await definitionRepository.getDefinitionsForRasterMaps(
+        rasterMapIds,
+      );
       for (final d in defs) {
         final cpId = d.cavePlaceUuid;
         final rmId = d.rasterMapUuid;
         placeToRasters.putIfAbsent(cpId, () => <Uuid>{}).add(rmId);
       }
     }
-    _definitionCountByPlace = {
-      for (var cp in _cavePlaces)
-        cp.uuid: (placeToRasters[cp.uuid]?.length ?? 0),
-    };
 
     if (!mounted) return;
-    setState(() {});
+    setState(() {
+      _cavePlaces = cavePlaces;
+      _rasterMapsCountForCave = rasterMapIds.length;
+      _definitionCountByPlace = {
+        for (var cp in cavePlaces)
+          cp.uuid: (placeToRasters[cp.uuid]?.length ?? 0),
+      };
+    });
 
     // Update arrow visibility after layout
     WidgetsBinding.instance.addPostFrameCallback((_) {
