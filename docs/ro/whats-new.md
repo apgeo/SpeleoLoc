@@ -41,6 +41,11 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   sunt retrimise la fiecare rulare; altitudinile pe care serverul nu le
   acceptă rămân pe telefon în loc să oprească toată trimiterea; resturile
   descărcărilor întrerupte de hărți și documente sunt curățate.
+- **Hărți offline (MBTiles)**: un fișier importat poate fi șters din
+  **Setări → Hartă**, ceea ce îi șterge și rolul și locul în alegerea
+  straturilor hărții. Un import întrerupt nu mai lasă în urmă un fișier
+  stricat, iar înlocuirea unui fișier arată imediat plăcile noi pe hartă.
+  Vedeți [Straturi MBTiles](workflows/mbtiles-layers.md).
 
 ## 0.4.2-alpha — 9 noiembrie 2026
 

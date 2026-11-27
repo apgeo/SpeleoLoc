@@ -19,10 +19,10 @@ vectorial nesuportat*, fără rol de ales și fără intrare în selectorul de
 straturi al hărții. Când exportați din MOBAC, QGIS sau SAS Planet, alegeți
 ieșirea raster / imagini în plăci.
 
-Dimensiunea contează mai mult decât v-ar plăcea: odată importat, un fișier
-nu mai poate fi șters din aplicație (vedeți *Înlocuirea și ștergerea
-fișierelor* mai jos), așa că restrângeți exportul la zona pe care chiar o
-străbateți înainte de a-l copia.
+Dimensiunea contează în continuare pe un telefon: restrângeți exportul la
+zona pe care chiar o străbateți înainte de a-l copia. Un fișier de care nu
+mai aveți nevoie poate fi șters din **Setări → Hartă** (vedeți *Înlocuirea
+și ștergerea fișierelor* mai jos).
 
 ## Adăugarea unui fișier MBTiles
 
@@ -98,16 +98,20 @@ inclusiv o altă suprapunere al cărei nume vine mai devreme în ordine.
 
 ## Înlocuirea și ștergerea fișierelor
 
-- **Nu există ștergere.** Rândul unui fișier oferă doar lista derulantă
-  Hartă de bază / Suprapunere; nimic din aplicație nu elimină un fișier
-  importat, iar pe Android și iOS folderul este privat aplicației, deci
-  niciun manager de fișiere nu ajunge la el. Scoaterea de pe dispozitiv a
-  unei greșeli de 2 GB înseamnă în general adb sau un telefon rootat.
-  Importați cu grijă.
+- **Pentru a șterge un fișier**, apăsați pictograma coș de pe rândul lui
+  din **Setări → Hartă → Fișiere detectate** și confirmați. Fișierul este
+  șters de pe telefon, iar rolul lui și locul lui în alegerea straturilor
+  hărții dispar odată cu el: dacă era harta de bază selectată, harta revine
+  la **OpenTopoMap**. Un fișier importat mai târziu cu același nume pornește
+  de la rolul implicit **Suprapunere**. Pe Android și iOS folderul este
+  privat aplicației, așa că acest buton este singura cale de a elimina un
+  fișier.
 - **Pentru a înlocui un fișier** cu un export mai nou, importați-l cu
   același nume de fișier și acceptați întrebarea **Suprascrie**. Rolurile
   se rețin după numele fișierului, așa că înlocuitorul păstrează rolul pe
-  care i l-ați dat celui vechi.
+  care i l-ați dat celui vechi, iar harta arată imediat plăcile noului
+  fișier. Fișierul vechi rămâne pe loc până când cel nou este copiat
+  complet: un import întrerupt sau eșuat lasă fișierul vechi neatins.
 - **Încărcare automată MBTiles** din **Setări → Hartă** este comutatorul
   principal: dezactivați-l și harta nu mai scanează folderul, deci niciun
   strat MBTiles nu mai apare în selectorul de straturi. Este totul sau

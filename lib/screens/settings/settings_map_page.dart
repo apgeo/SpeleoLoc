@@ -13,10 +13,11 @@ import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/coordinate_formats.dart';
 import 'package:speleoloc/utils/format_bytes.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/map/mbtiles_delete_dialog.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// Surface-map settings: MBTiles auto-load toggle, the app-managed folder
-/// the files are read from, and the per-file base/overlay role.
+/// the files are read from, and the per-file base/overlay role and delete.
 class SettingsMapPage extends ConsumerStatefulWidget {
   const SettingsMapPage({super.key});
 
@@ -30,8 +31,11 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
   String _folderPath = '';
   bool _loading = true;
   bool _importing = false;
+  bool _deleting = false;
   bool _tileCacheEnabled = true;
   int? _tileCacheBytes;
+
+  bool get _busy => _loading || _importing || _deleting;
 
   @override
   void initState() {
@@ -167,6 +171,35 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
     }
   }
 
+  Future<void> _deleteFile(MbTilesDescriptor file) async {
+    final loc = LocServ.inst;
+    final confirmed = await showMbTilesDeleteDialog(
+      context,
+      name: file.displayName,
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _deleting = true);
+    try {
+      await ref.read(mbTilesDeletionServiceProvider).delete(file.fileName);
+      SnackBarService.showSuccess(
+        loc.t('map_mbtiles_deleted').replaceAll('{name}', file.fileName),
+      );
+    } catch (e, st) {
+      log.warning('deleting the MBTiles file failed', e, st);
+      SnackBarService.showError(
+        loc.t('map_mbtiles_delete_failed').replaceAll('{name}', file.fileName),
+      );
+    }
+    if (!mounted) return;
+    // The deletion also changed the stored roles; reload both so a later
+    // role change does not write the deleted file's role back.
+    setState(() {
+      _deleting = false;
+      _loading = true;
+    });
+    await _load();
+  }
+
   Future<void> _confirmAndOverwrite(String sourcePath, String fileName) async {
     final loc = LocServ.inst;
     final overwrite = await showDialog<bool>(
@@ -205,12 +238,12 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
           IconButton(
             icon: const Icon(Icons.file_upload),
             tooltip: loc.t('map_mbtiles_import'),
-            onPressed: (_loading || _importing) ? null : _importMbTiles,
+            onPressed: _busy ? null : _importMbTiles,
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: loc.t('map_mbtiles_refresh'),
-            onPressed: (_loading || _importing) ? null : _refresh,
+            onPressed: _busy ? null : _refresh,
           ),
         ],
       ),
@@ -276,7 +309,7 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
                       : const Icon(Icons.file_upload),
                   title: Text(loc.t('map_mbtiles_import')),
                   subtitle: Text(loc.t('map_mbtiles_import_desc')),
-                  onTap: (_loading || _importing) ? null : _importMbTiles,
+                  onTap: _busy ? null : _importMbTiles,
                 ),
                 const Divider(),
                 Padding(
@@ -345,8 +378,11 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
             ? '${file.fileName} · ${meta.format}$zoomInfo'
             : '${file.fileName} · ${loc.t('map_mbtiles_unsupported_format')}',
       ),
-      trailing: meta.isRaster
-          ? DropdownButton<MbTilesRole>(
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (meta.isRaster)
+            DropdownButton<MbTilesRole>(
               value: _config.roleOf(file.fileName),
               underline: const SizedBox.shrink(),
               items: [
@@ -364,8 +400,14 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
                   unawaited(_saveConfig(_config.withRole(file.fileName, role)));
                 }
               },
-            )
-          : null,
+            ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: loc.t('map_mbtiles_delete'),
+            onPressed: _busy ? null : () => unawaited(_deleteFile(file)),
+          ),
+        ],
+      ),
     );
   }
 }

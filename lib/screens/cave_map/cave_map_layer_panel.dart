@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:speleoloc/services/map/map_mbtiles_config.dart';
 import 'package:speleoloc/services/map/mbtiles_registry.dart';
 import 'package:speleoloc/services/map/tile_layer_sources.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -27,7 +28,8 @@ class CaveMapLayerPanel extends StatelessWidget {
   final ValueChanged<String> onBaseSelected;
   final void Function(String fileName, bool enabled) onOverlayToggled;
 
-  static String baseIdForMbTiles(String fileName) => 'mbtiles:$fileName';
+  static String baseIdForMbTiles(String fileName) =>
+      mbTilesBaseLayerId(fileName);
 
   @override
   Widget build(BuildContext context) {

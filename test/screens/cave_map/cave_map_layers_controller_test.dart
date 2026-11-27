@@ -158,6 +158,49 @@ void main() {
     },
   );
 
+  Future<void> nextNotification(CaveMapLayersController layers) {
+    final notified = Completer<void>();
+    void listener() {
+      layers.removeListener(listener);
+      notified.complete();
+    }
+
+    layers.addListener(listener);
+    return notified.future;
+  }
+
+  test('a replaced mbtiles file is read through a fresh reader', () async {
+    final path = createMbTiles('real.mbtiles');
+    await config.writeJson(mapMbtilesConfigKey, {
+      'roles': {'real.mbtiles': 'base'},
+    });
+    await config.writeJson(mapScreenPrefsKey, {'base': 'mbtiles:real.mbtiles'});
+    final changes = StreamController<MbTilesFileChange>.broadcast();
+    addTearDown(changes.close);
+    final layers = CaveMapLayersController(
+      configRepository: config,
+      scanMbTiles: () async => [descriptor('real.mbtiles')],
+      mbTilesChanges: changes.stream,
+    );
+    addTearDown(layers.dispose);
+    await layers.load();
+
+    Object tileKey(TileLayer layer) =>
+        layer.tileProvider.getImage(const TileCoordinates(0, 0, 0), layer);
+
+    expect(layers.buildBaseLayer(), isNull);
+    await nextNotification(layers);
+    final before = tileKey(layers.buildBaseLayer()!);
+
+    changes.add(MbTilesFileChange(path: path, removed: false));
+    await nextNotification(layers);
+    expect(layers.buildBaseLayer(), isNull, reason: 'reopening');
+    await nextNotification(layers);
+    final after = tileKey(layers.buildBaseLayer()!);
+
+    expect(after, isNot(before));
+  });
+
   test('unreadable mbtiles base falls back to the online source', () async {
     final bogusPath = '${tempDir.path}${Platform.pathSeparator}bad.mbtiles';
     File(bogusPath).writeAsStringSync('not a database');

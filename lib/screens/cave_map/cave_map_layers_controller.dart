@@ -26,10 +26,13 @@ class CaveMapLayersController extends ChangeNotifier {
   CaveMapLayersController({
     required IConfigurationRepository configRepository,
     required Future<List<MbTilesDescriptor>> Function() scanMbTiles,
+    Stream<MbTilesFileChange>? mbTilesChanges,
     TileFailureMonitor? tileFailures,
   }) : _configRepository = configRepository,
        _scanMbTiles = scanMbTiles,
-       _tileFailures = tileFailures ?? TileFailureMonitor();
+       _tileFailures = tileFailures ?? TileFailureMonitor() {
+    _mbTilesChangesSub = mbTilesChanges?.listen(_onMbTilesChanged);
+  }
 
   // Tile servers such as OpenStreetMap's identify, and block, clients by
   // this id, so it is the one the app is published under.
@@ -45,6 +48,11 @@ class CaveMapLayersController extends ChangeNotifier {
   List<MbTilesDescriptor> _mbtiles = [];
   final Map<String, MbTilesIsolateReader?> _readers = {};
   final Set<String> _readerOpensInFlight = {};
+
+  /// Bumped per path when its file is replaced, so an open that started
+  /// on the old file is discarded instead of cached.
+  final Map<String, int> _readerGenerations = {};
+  StreamSubscription<MbTilesFileChange>? _mbTilesChangesSub;
   bool _disposed = false;
   bool _tileCacheEnabled = true;
   final TileFailureMonitor _tileFailures;
@@ -202,20 +210,49 @@ class CaveMapLayersController extends ChangeNotifier {
     return null;
   }
 
+  @visibleForTesting
+  bool hasOpenReader(String path) => _readers[path] != null;
+
   Future<void> _openReader(MbTilesDescriptor descriptor) async {
+    final path = descriptor.path;
+    final generation = _readerGenerations[path] ?? 0;
     MbTilesIsolateReader? reader;
     try {
-      reader = await MbTilesIsolateReader.open(descriptor.path);
+      reader = await MbTilesIsolateReader.open(path);
     } catch (e, st) {
       _log.warning('Failed to open MBTiles ${descriptor.fileName}', e, st);
     }
-    if (_disposed) {
+    if (_disposed || generation != (_readerGenerations[path] ?? 0)) {
       reader?.dispose();
       return;
     }
+    _readerOpensInFlight.remove(path);
     // Failures are cached as null so a corrupt file is not re-opened on
     // every rebuild.
-    _readers[descriptor.path] = reader;
+    _readers[path] = reader;
+    notifyListeners();
+  }
+
+  /// Drops the reader of a file that was replaced, so the next build opens
+  /// the new content; the old handle would keep serving the old tiles. A
+  /// removed file also leaves the layer choice, so a later [savePrefs]
+  /// does not write the deleted file back into the prefs.
+  void _onMbTilesChanged(MbTilesFileChange change) {
+    if (_disposed) return;
+    final path = change.path;
+    _readerGenerations[path] = (_readerGenerations[path] ?? 0) + 1;
+    _readerOpensInFlight.remove(path);
+    _readers.remove(path)?.dispose();
+    if (change.removed) {
+      _mbtiles = [
+        for (final d in _mbtiles)
+          if (d.path != path) d,
+      ];
+      _enabledOverlays = {..._enabledOverlays}..remove(change.fileName);
+      if (_baseId == mbTilesBaseLayerId(change.fileName)) {
+        _baseId = builtInTileSourcesDefaultId;
+      }
+    }
     notifyListeners();
   }
 
@@ -286,6 +323,7 @@ class CaveMapLayersController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(_mbTilesChangesSub?.cancel());
     for (final reader in _readers.values) {
       reader?.dispose();
     }

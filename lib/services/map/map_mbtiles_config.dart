@@ -1,3 +1,7 @@
+/// Id of the base-layer choice that selects the MBTiles file [fileName],
+/// as stored in the map screen prefs.
+String mbTilesBaseLayerId(String fileName) => 'mbtiles:$fileName';
+
 /// How one MBTiles file participates in the surface map's layer stack.
 enum MbTilesRole {
   /// Selectable in the base-layer picker alongside the online sources.
@@ -19,8 +23,7 @@ class MapMbTilesConfig {
 
   const MapMbTilesConfig({this.autoLoad = true, this.roles = const {}});
 
-  MbTilesRole roleOf(String fileName) =>
-      roles[fileName] ?? MbTilesRole.overlay;
+  MbTilesRole roleOf(String fileName) => roles[fileName] ?? MbTilesRole.overlay;
 
   MapMbTilesConfig copyWith({
     bool? autoLoad,
@@ -33,6 +36,9 @@ class MapMbTilesConfig {
   MapMbTilesConfig withRole(String fileName, MbTilesRole role) =>
       copyWith(roles: {...roles, fileName: role});
 
+  MapMbTilesConfig withoutRole(String fileName) =>
+      copyWith(roles: {...roles}..remove(fileName));
+
   factory MapMbTilesConfig.fromJson(Map<String, dynamic>? json) {
     if (json == null) return const MapMbTilesConfig();
     final rawRoles = json['roles'];
@@ -44,10 +50,7 @@ class MapMbTilesConfig {
             : MbTilesRole.overlay;
       }
     }
-    return MapMbTilesConfig(
-      autoLoad: json['autoLoad'] != false,
-      roles: roles,
-    );
+    return MapMbTilesConfig(autoLoad: json['autoLoad'] != false, roles: roles);
   }
 
   Map<String, dynamic> toJson() => {

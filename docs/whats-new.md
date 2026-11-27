@@ -39,6 +39,11 @@ Already in the app's source, not yet in a published APK:
   outside what the server accepts stay on the phone instead of failing the
   whole upload; leftovers of interrupted map and document downloads are
   cleaned up.
+- **Offline maps (MBTiles)**: an imported file can be deleted from
+  **Settings → Map**, which also clears its role and its place in the
+  map's layer choice. An interrupted import no longer leaves a broken
+  file behind, and replacing a file shows the new tiles on the map
+  straight away. See [MBTiles layers](workflows/mbtiles-layers.md).
 
 ## 0.4.2-alpha — 9 November 2026
 

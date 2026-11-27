@@ -21,6 +21,7 @@ import 'package:speleoloc/services/documentation_repository.dart';
 import 'package:speleoloc/services/geo_transfer/place_transfer_service.dart';
 import 'package:speleoloc/services/location/last_located_place.dart';
 import 'package:speleoloc/services/location/location_service.dart';
+import 'package:speleoloc/services/map/mbtiles_deletion_service.dart';
 import 'package:speleoloc/services/map/mbtiles_registry.dart';
 import 'package:speleoloc/services/map/tile_disk_cache.dart';
 import 'package:speleoloc/services/network/connectivity_network_kind_probe.dart';
@@ -770,8 +771,18 @@ final documentationRepositoryProvider = Provider<IDocumentationRepository>(
 
 /// Discovers `.mbtiles` basemap/overlay files in the app-managed folder
 /// used by the surface map (see docs/workflows/mbtiles-layers.md).
-final mbTilesRegistryProvider = Provider<MbTilesRegistry>(
-  (ref) => MbTilesRegistry(),
+final mbTilesRegistryProvider = Provider<MbTilesRegistry>((ref) {
+  final registry = MbTilesRegistry();
+  ref.onDispose(registry.dispose);
+  return registry;
+});
+
+/// Deletes an imported MBTiles file and the settings that name it.
+final mbTilesDeletionServiceProvider = Provider<MbTilesDeletionService>(
+  (ref) => MbTilesDeletionService(
+    registry: ref.watch(mbTilesRegistryProvider),
+    configRepository: ref.watch(configurationRepositoryProvider),
+  ),
 );
 
 /// Disk cache for online base-map tiles, under the app-support directory
