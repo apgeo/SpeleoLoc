@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/data/source/database/legacy_timestamps.dart';
 import 'package:speleoloc/services/database_swap/database_file_validator.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -150,6 +151,10 @@ class LiveDatabaseSwap {
       // The first query opens the file and runs any upgrade, so a file that
       // passed the checks but cannot be brought up to date fails here.
       await opened.customSelect('SELECT 1').get();
+      // A file's record that its timestamps were converted was made on
+      // whichever device wrote it, perhaps before rows came into it there,
+      // so a replacing file is converted here whatever it records.
+      if (candidate != null) await renormalizeLegacyTimestamps(opened);
       if (beforeInstall != null) await beforeInstall(opened);
       _install(opened);
       if (afterOpen != null) await afterOpen(opened);

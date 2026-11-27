@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/data/source/database/legacy_timestamps.dart';
 import 'package:speleoloc/services/storage/saf_storage_service.dart';
 
 /// Thrown when there is no database file to export yet.
@@ -57,6 +58,7 @@ class DatabaseFileExportService {
     // VACUUM INTO refuses a target that already holds data.
     if (await target.exists()) await target.delete();
     await database.customStatement('VACUUM INTO ?', [target.path]);
+    await dropLegacyTimestampsMarkerFrom(database, target.path);
   }
 
   /// Saves a copy of the file [source]. For a database nothing has open,
