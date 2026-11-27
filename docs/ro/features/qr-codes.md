@@ -249,7 +249,7 @@ excepția grilei, care este în **Setări → Ieșire PDF**.
 | **Dimensiune font etichetă** | Folosită ca atare pentru etichetele PNG. În PDF, părțile din șablon care nu au propria dimensiune `#fz` sunt desenate la jumătate din această valoare, limitată între 6 și 14 pt. |
 | **Familie font etichetă** | Afișată, dar deocamdată nu schimbă nimic — etichetele din PDF sunt scrise întotdeauna cu fontul inclus în aplicație, ca diacriticele românești să se printeze corect. |
 | **Culoare prim-plan QR** | Culoarea modulelor codului, atât pe foi cât și pe imagini. Tastați o valoare `0xAARRGGBB` sau apăsați pastila de culoare de lângă ea pentru **Alege culoare** dintr-o paletă sau din roata de culori. |
-| **Culoare fond QR** | Afectează doar previzualizarea QR a unui singur loc și imaginea exportată din acea previzualizare. PDF-urile și PNG-urile generate în lot sunt produse întotdeauna pe alb. |
+| **Culoare fond QR** | Culoarea din spatele modulelor codului și a marginii lui, atât pe foi cât și pe imagini. Eticheta de sub cod rămâne pe alb. |
 | **DPI (calitate)** | Afișată, dar deocamdată nu schimbă nimic în rezultat. |
 | **Corecția erorii** | **L**, **M** (implicit), **Q** sau **H** — cât dintr-un cod deteriorat mai poate fi citit. Se aplică la PDF, la imagini și la previzualizare. |
 | **Exportă imaginile ca zip** | Nu are efect în ecranul **Coduri QR generate**, care exportă întotdeauna imaginile ca un singur ZIP. |

@@ -240,7 +240,7 @@ the grid, which is under **Settings → PDF Output**.
 | **Label font size** | Used as typed for PNG labels. In the PDF, parts of the template that carry no `#fz` size of their own are drawn at half this value, capped between 6 and 14 pt. |
 | **Label font family** | Shown, but currently changes nothing — PDF labels are always set in the app's bundled font so Romanian diacritics print correctly. |
 | **QR foreground color** | The colour of the code's modules, on sheets and on images alike. Type a `0xAARRGGBB` value or tap the swatch beside it to **Pick colour** from a palette or colour wheel. |
-| **QR background color** | Affects only the single-place QR preview and the image you export from that preview. Batch PDFs and PNGs are always produced on white. |
+| **QR background color** | The colour behind the code's modules and its margin, on sheets and on images alike. The label under the code stays on white. |
 | **DPI (quality)** | Shown, but currently changes nothing in the output. |
 | **Error correction** | **L**, **M** (default), **Q** or **H** — how much of a damaged code can still be read. Applies to PDF, images and preview. |
 | **Export images as zip** | Has no effect on the **Generated QR Codes** screen, which always exports images as one ZIP. |
