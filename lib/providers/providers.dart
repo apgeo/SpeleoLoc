@@ -14,6 +14,8 @@ import 'package:speleoloc/services/cave_repository.dart';
 import 'package:speleoloc/services/cave_trip_repository.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
 import 'package:speleoloc/services/change_logger.dart';
+import 'package:speleoloc/services/csv_cave_importer.dart';
+import 'package:speleoloc/services/csv_cave_place_importer.dart';
 import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/definition_repository.dart';
 import 'package:speleoloc/services/documentation_byte_edit_service.dart';
@@ -580,6 +582,28 @@ final cavePlaceRepositoryProvider = Provider<ICavePlaceRepository>(
   (ref) => CavePlaceRepository(
     ref.watch(appDatabaseProvider),
     ref.watch(currentUserServiceProvider),
+    ref.watch(changeLoggerProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// Imports caves from a mapped CSV file, logging every row it writes.
+final csvCaveImporterProvider = Provider<CSVCaveImporter>(
+  (ref) => CSVCaveImporter(
+    ref.watch(appDatabaseProvider),
+    ref.watch(currentUserServiceProvider),
+    ref.watch(cavePlaceRepositoryProvider),
+    ref.watch(changeLoggerProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// Imports cave places from a mapped CSV file, logging every row it writes.
+final csvCavePlaceImporterProvider = Provider<CSVCavePlaceImporter>(
+  (ref) => CSVCavePlaceImporter(
+    ref.watch(appDatabaseProvider),
+    ref.watch(currentUserServiceProvider),
+    ref.watch(placeCodeServiceProvider),
     ref.watch(changeLoggerProvider),
     clock: ref.watch(clockProvider),
   ),

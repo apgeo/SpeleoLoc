@@ -57,12 +57,7 @@ class _CSVCavesImportPageState extends ConsumerState<CSVCavesImportPage> {
   @override
   void initState() {
     super.initState();
-    _importer = CSVCaveImporter(
-      ref.read(appDatabaseProvider),
-      ref.read(currentUserServiceProvider),
-      ref.read(cavePlaceRepositoryProvider),
-      ref.read(changeLoggerProvider),
-    );
+    _importer = ref.read(csvCaveImporterProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) => _navigateToCSVImport());
   }
 

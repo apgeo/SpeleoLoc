@@ -91,6 +91,8 @@ void main() {
     'silexgisSyncControllerProvider': silexgisSyncControllerProvider,
     'silexgisSurveyModelsProvider': silexgisSurveyModelsProvider,
     'cavePlaceRepositoryProvider': cavePlaceRepositoryProvider,
+    'csvCaveImporterProvider': csvCaveImporterProvider,
+    'csvCavePlaceImporterProvider': csvCavePlaceImporterProvider,
     'beaconRepositoryProvider': beaconRepositoryProvider,
     'ruuviHistoryRepositoryProvider': ruuviHistoryRepositoryProvider,
     'ruuviHistoryServiceProvider': ruuviHistoryServiceProvider,
