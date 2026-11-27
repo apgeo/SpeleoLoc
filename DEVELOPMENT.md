@@ -213,14 +213,21 @@ The define files in the repository root:
 - `build_settings.store.production.json` — the public release: no dev tools, no sample data, no
   crash reporting, English first.
 
-Release artifacts come from two PowerShell scripts that refuse a configuration that must not ship —
+Release artifacts come from one bash script that refuses a configuration that must not ship —
 files left in `assets/test_archive/`, `DEV_TOOLS` not `false`, a sample archive that is not an
-`https://` URL, any `ftp_seed_*` key, a missing `android/key.properties` (debug signing), or an empty
-`SENTRY_DSN` on the closed-testing build unless `-AllowEmptySentryDsn` is passed:
+`https://` URL (and none at all in the public release), any `ftp_seed_*` key, a plugin registrant
+left behind by a test build that registers `integration_test`, a missing `android/key.properties`
+(debug signing), or an empty `SENTRY_DSN` on the closed-testing build unless
+`--allow-empty-sentry-dsn` is passed. It names the offending key, never its value.
 
-- `tool/build_store_release.ps1 [-Production]` — the Google Play `.aab`.
-- `tool/build_store_apk.ps1 [-Production] [-SplitPerAbi]` — a release-signed APK for sideloading,
-  universal by default or one per CPU architecture.
+- `tool/build_store_release.sh [--production]` — the Google Play `.aab`.
+- `tool/build_store_release.sh [--production] --apk [--split-per-abi]` — also a release-signed APK
+  for sideloading, universal by default or one per CPU architecture.
+- `--dry-run` runs every check and prints the flutter commands without building; it needs no
+  upload key. `tool/matrix/release_gates.sh` then inspects the built APK (16 KB alignment,
+  permissions, bundled test data).
+
+The upload keystore is created once with `tool/generate_upload_keystore.ps1` (still PowerShell).
 
 Hand-out builds that carry a shared sync account are a separate case; see
 [seeded sync profile](docs/workflows/seeded-sync-profile.md).

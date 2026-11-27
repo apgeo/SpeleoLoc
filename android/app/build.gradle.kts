@@ -63,7 +63,7 @@ android {
         release {
             // Store builds sign with the upload key from key.properties.
             // Without it, fall back to the debug key so `flutter run --release`
-            // still works on dev machines; tool/build_store_release.ps1 refuses
+            // still works on dev machines; tool/build_store_release.sh refuses
             // to build a store artifact in that state.
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
