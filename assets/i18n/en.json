@@ -939,6 +939,7 @@
   "trip_media_qr_unsupported": "This device cannot read QR codes from saved pictures — choose the places yourself.",
   "trip_media_apply": "Add {n}",
   "trip_media_applying": "Adding points: {done}/{total}",
+  "trip_media_storing_files": "Storing files: {done}/{total}",
   "trip_media_busy": "Still working — wait for it to finish.",
   "trip_media_nothing_ticked": "Tick at least one picture with a place.",
   "trip_media_apply_partial": "Adding stopped part way, so some points or pictures may already be on the trip. Check the trip before adding these pictures again.",

@@ -945,6 +945,7 @@
   "trip_media_qr_unsupported": "Acest dispozitiv nu poate citi coduri QR din poze salvate — alege punctele manual.",
   "trip_media_apply": "Adaugă {n}",
   "trip_media_applying": "Se adaugă punctele: {done}/{total}",
+  "trip_media_storing_files": "Se salvează fișierele: {done}/{total}",
   "trip_media_busy": "Încă lucrează — așteaptă să termine.",
   "trip_media_nothing_ticked": "Bifează cel puțin o poză care are un punct ales.",
   "trip_media_apply_partial": "Adăugarea s-a oprit la jumătate, așa că unele puncte sau poze pot fi deja pe tură. Verifică tura înainte să adaugi din nou aceste poze.",

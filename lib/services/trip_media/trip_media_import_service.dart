@@ -71,7 +71,10 @@ class TripMediaImportService {
   /// [deletePointUuids] are pre-existing points the user agreed to drop.
   /// [newTripStart] / [newTripEnd] move the trip's window when the user
   /// accepted the entrance-marker proposals. [onProgress] fires once per
-  /// processed commit so a 200-item run can show where it is.
+  /// processed commit so a 200-item run can show where it is, and
+  /// [onFileProgress] once per stored file after that: copying and hashing
+  /// the media is the long part of a run, and would otherwise sit at a
+  /// finished bar.
   Future<TripMediaImportOutcome> apply({
     required Uuid tripUuid,
     required List<TripMediaCommit> commits,
@@ -82,6 +85,7 @@ class TripMediaImportService {
     DateTime? newTripEnd,
     TripLogUpdate? logUpdate,
     void Function(int done, int total)? onProgress,
+    void Function(int done, int total)? onFileProgress,
   }) async {
     final outcome = TripMediaImportOutcome();
     // Every change below leaves the log alone; it is settled once at the
@@ -133,7 +137,13 @@ class TripMediaImportService {
     }
 
     if (importFiles) {
-      await _importFiles(commits, pointByItem, compressImages, outcome);
+      await _importFiles(
+        commits,
+        pointByItem,
+        compressImages,
+        outcome,
+        onFileProgress,
+      );
     }
 
     if (newTripStart != null || newTripEnd != null) {
@@ -171,15 +181,20 @@ class TripMediaImportService {
     Map<String, Uuid> pointByItem,
     bool compressImages,
     TripMediaImportOutcome outcome,
+    void Function(int done, int total)? onProgress,
   ) async {
     final byPlace = <Uuid, List<TripMediaCommit>>{};
     for (final c in commits) {
       if (c.file == null) continue;
       byPlace.putIfAbsent(c.cavePlaceUuid, () => []).add(c);
     }
+    final total = byPlace.values.fold(0, (sum, g) => sum + g.length);
+    var done = 0;
+    if (total > 0) onProgress?.call(0, total);
 
     for (final entry in byPlace.entries) {
       final group = entry.value;
+      final groupStart = done;
       final CaveDirImportOutcome result;
       try {
         result = await _docImport.importFilesToGeofeature(
@@ -189,9 +204,14 @@ class TripMediaImportService {
           ),
           files: [for (final c in group) c.file!],
           compressImages: compressImages,
+          onFileDone: () => onProgress?.call(++done, total),
         );
       } catch (e, st) {
         _log.warning('media import failed for place ${entry.key}', e, st);
+        // The files of this group it never reached count as handled too,
+        // so the bar still ends full.
+        done = groupStart + group.length;
+        onProgress?.call(done, total);
         outcome.filesFailed += group.length;
         outcome.warnings.add('media_import_failed');
         continue;

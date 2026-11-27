@@ -385,9 +385,9 @@ am ieșit la ultima”; una singură mută capătul turei de care este mai
 aproape. **Totul în acest dialog pornește dezactivat** — apăsați **OK**
 fără să atingeți nimic și punctele sunt pur și simplu adăugate.
 
-Punctele sunt apoi adăugate, cu o linie de progres, iar ecranul se
-închide cu un rezumat ca *„7 punct(e) adăugate · 2 deja înregistrate ·
-7 poză(e) salvate”*. O poză al cărei loc este deja înregistrat exact în
+Punctele sunt apoi adăugate, cu o linie de progres care numără apoi și
+fișierele pe măsură ce sunt salvate, iar ecranul se închide cu un rezumat
+ca *„7 punct(e) adăugate · 2 deja înregistrate · 7 poză(e) salvate”*. O poză al cărei loc este deja înregistrat exact în
 acel moment nu adaugă un al doilea punct, dar este totuși legată de cel
 existent. Cât timp se adaugă punctele, ecranul nu poate fi părăsit. Dacă
 adăugarea se oprește la jumătate, ecranul se închide oricum, cu un mesaj

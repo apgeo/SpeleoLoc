@@ -90,6 +90,10 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
   int _applyDone = 0;
   int _applyTotal = 0;
 
+  /// The run has moved from adding points to storing the files, which the
+  /// bar then counts instead.
+  bool _applyStoringFiles = false;
+
   TripMediaAccessResolver get _access =>
       ref.read(tripMediaAccessResolverProvider);
 
@@ -548,6 +552,7 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     // progress bar is already up while it runs.
     setState(() {
       _applying = true;
+      _applyStoringFiles = false;
       _applyDone = 0;
       _applyTotal = selectedIds.length;
     });
@@ -596,6 +601,15 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
             onProgress: (done, total) {
               if (mounted) {
                 setState(() {
+                  _applyDone = done;
+                  _applyTotal = total;
+                });
+              }
+            },
+            onFileProgress: (done, total) {
+              if (mounted) {
+                setState(() {
+                  _applyStoringFiles = true;
                   _applyDone = done;
                   _applyTotal = total;
                 });
@@ -903,10 +917,12 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            LocServ.inst.t('trip_media_applying', {
-              'done': _applyDone.toString(),
-              'total': _applyTotal.toString(),
-            }),
+            LocServ.inst.t(
+              _applyStoringFiles
+                  ? 'trip_media_storing_files'
+                  : 'trip_media_applying',
+              {'done': _applyDone.toString(), 'total': _applyTotal.toString()},
+            ),
             style: const TextStyle(fontSize: 11),
           ),
           const SizedBox(height: 2),
