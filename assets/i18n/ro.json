@@ -2038,6 +2038,7 @@
   "ftp_profile_delete_failed": "Nu s-a putut șterge profilul.",
   "ftp_default_change_failed": "Nu s-a putut schimba profilul implicit.",
   "ftp_profile_save_failed": "Nu s-a putut salva profilul.",
+  "ftp_password_read_failed": "Parola salvată nu a putut fi citită.",
   "map_tile_cache_clear_failed": "Nu s-a putut goli cache-ul de hartă.",
   "users_load_failed": "Nu s-au putut încărca utilizatorii.",
   "user_save_failed": "Nu s-a putut salva utilizatorul. Este posibil ca numele de utilizator să existe deja.",

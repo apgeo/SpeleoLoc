@@ -2032,6 +2032,7 @@
   "ftp_profile_delete_failed": "Could not delete the profile.",
   "ftp_default_change_failed": "Could not change the default profile.",
   "ftp_profile_save_failed": "Could not save the profile.",
+  "ftp_password_read_failed": "Could not read the saved password.",
   "map_tile_cache_clear_failed": "Could not clear the tile cache.",
   "users_load_failed": "Could not load the users.",
   "user_save_failed": "Could not save the user. The username may already exist.",
