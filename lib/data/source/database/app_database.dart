@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/legacy_timestamps.dart';
 import 'package:speleoloc/data/source/database/migrations/schema_upgrade.dart';
 import 'package:speleoloc/data/source/database/test_data_helper.dart';
@@ -128,6 +129,10 @@ class AppDatabase extends _$AppDatabase {
         upgradeSchema(this, migrator, from: from, to: to),
   );
 
+  // Trip row access lives in CaveTripStore; these forward to it until the
+  // remaining callers have moved there.
+  CaveTripStore get _trips => CaveTripStore(this);
+
   Future<Uuid> insertCaveTrip({
     required Uuid caveUuid,
     required String title,
@@ -135,72 +140,39 @@ class AppDatabase extends _$AppDatabase {
     required int startedAt,
     required Uuid authorUuid,
     Uuid? deviceUuid,
-  }) async {
-    final uuid = Uuid.v7();
-    final now = DateTime.now().millisecondsSinceEpoch;
-    await into(caveTrips).insert(
-      CaveTripsCompanion.insert(
-        uuid: uuid,
-        caveUuid: caveUuid,
-        title: title,
-        description: Value(description),
-        tripStartedAt: startedAt,
-        createdAt: Value(now),
-        updatedAt: Value(now),
-        createdByUserUuid: Value(authorUuid),
-        lastModifiedByUserUuid: Value(authorUuid),
-        deviceUuid: Value(deviceUuid),
-      ),
-    );
-    return uuid;
-  }
+  }) => _trips.insertCaveTrip(
+    caveUuid: caveUuid,
+    title: title,
+    description: description,
+    startedAt: startedAt,
+    authorUuid: authorUuid,
+    deviceUuid: deviceUuid,
+  );
 
-  Future<void> endCaveTrip(Uuid tripUuid, {required Uuid authorUuid}) async {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    await (update(caveTrips)..where((t) => t.uuid.equalsValue(tripUuid))).write(
-      CaveTripsCompanion(
-        tripEndedAt: Value(now),
-        updatedAt: Value(now),
-        lastModifiedByUserUuid: Value(authorUuid),
-      ),
-    );
-  }
+  Future<void> endCaveTrip(Uuid tripUuid, {required Uuid authorUuid}) =>
+      _trips.endCaveTrip(tripUuid, authorUuid: authorUuid);
 
-  /// Moves a trip's recorded window. Only the values passed are written, so
-  /// a caller correcting the start cannot accidentally clear the end.
   Future<void> updateCaveTripWindow(
     Uuid tripUuid, {
     int? startedAt,
     int? endedAt,
     required Uuid authorUuid,
-  }) async {
-    if (startedAt == null && endedAt == null) return;
-    await (update(caveTrips)..where((t) => t.uuid.equalsValue(tripUuid))).write(
-      CaveTripsCompanion(
-        tripStartedAt: startedAt == null
-            ? const Value.absent()
-            : Value(startedAt),
-        tripEndedAt: endedAt == null ? const Value.absent() : Value(endedAt),
-        updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
-        lastModifiedByUserUuid: Value(authorUuid),
-      ),
-    );
-  }
+  }) => _trips.updateCaveTripWindow(
+    tripUuid,
+    startedAt: startedAt,
+    endedAt: endedAt,
+    authorUuid: authorUuid,
+  );
 
-  /// Writes who took part in the trip and its free-text details.
   Future<void> updateCaveTripDetails(
     Uuid tripUuid, {
     required String? participants,
     required String? description,
-  }) async {
-    await (update(caveTrips)..where((t) => t.uuid.equalsValue(tripUuid))).write(
-      CaveTripsCompanion(
-        participants: Value(participants),
-        description: Value(description),
-        updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
-      ),
-    );
-  }
+  }) => _trips.updateCaveTripDetails(
+    tripUuid,
+    participants: participants,
+    description: description,
+  );
 
   Future<CaveTrip?> getActiveTripForCave(Uuid caveUuid) async {
     return (select(caveTrips)
@@ -212,241 +184,81 @@ class AppDatabase extends _$AppDatabase {
         .getSingleOrNull();
   }
 
-  Future<CaveTrip?> getActiveTrip() async {
-    return (select(caveTrips)
-          ..where((t) => t.tripEndedAt.isNull())
-          ..orderBy([(t) => OrderingTerm.desc(t.tripStartedAt)])
-          ..limit(1))
-        .getSingleOrNull();
-  }
+  Future<CaveTrip?> getActiveTrip() => _trips.getActiveTrip();
 
-  /// [scannedAt] (epoch ms) overrides the scan time, for points the user
-  /// fills in after the fact; omitted it defaults to now.
   Future<Uuid> insertTripPoint({
     required Uuid tripUuid,
     required Uuid cavePlaceUuid,
     String? notes,
     required Uuid authorUuid,
     int? scannedAt,
-  }) async {
-    final uuid = Uuid.v7();
-    final now = DateTime.now().millisecondsSinceEpoch;
-    await into(caveTripPoints).insert(
-      CaveTripPointsCompanion.insert(
-        uuid: uuid,
-        caveTripUuid: tripUuid,
-        cavePlaceUuid: Value(cavePlaceUuid),
-        scannedAt: scannedAt ?? now,
-        notes: Value(notes),
-        createdAt: Value(now),
-        updatedAt: Value(now),
-        createdByUserUuid: Value(authorUuid),
-        lastModifiedByUserUuid: Value(authorUuid),
-      ),
-    );
-    return uuid;
-  }
+  }) => _trips.insertTripPoint(
+    tripUuid: tripUuid,
+    cavePlaceUuid: cavePlaceUuid,
+    notes: notes,
+    authorUuid: authorUuid,
+    scannedAt: scannedAt,
+  );
 
-  Future<List<CaveTripPoint>> getTripPoints(Uuid tripUuid) async {
-    return (select(caveTripPoints)
-          ..where((t) => t.caveTripUuid.equalsValue(tripUuid))
-          ..orderBy([(t) => OrderingTerm.asc(t.scannedAt)]))
-        .get();
-  }
+  Future<List<CaveTripPoint>> getTripPoints(Uuid tripUuid) =>
+      _trips.getTripPoints(tripUuid);
 
-  Future<CaveTripPoint?> getTripPoint(Uuid pointUuid) async {
-    return (select(
-      caveTripPoints,
-    )..where((t) => t.uuid.equalsValue(pointUuid))).getSingleOrNull();
-  }
+  Future<CaveTripPoint?> getTripPoint(Uuid pointUuid) =>
+      _trips.getTripPoint(pointUuid);
 
   Future<void> updateTripPointScannedAt(
     Uuid pointUuid,
     int scannedAt, {
     required Uuid authorUuid,
-  }) async {
-    await (update(
-      caveTripPoints,
-    )..where((t) => t.uuid.equalsValue(pointUuid))).write(
-      CaveTripPointsCompanion(
-        scannedAt: Value(scannedAt),
-        updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
-        lastModifiedByUserUuid: Value(authorUuid),
-      ),
-    );
-  }
+  }) => _trips.updateTripPointScannedAt(
+    pointUuid,
+    scannedAt,
+    authorUuid: authorUuid,
+  );
 
-  Future<void> deleteTripPoint(Uuid pointUuid) async {
-    await (delete(
-      caveTripPoints,
-    )..where((t) => t.uuid.equalsValue(pointUuid))).go();
-  }
+  Future<void> deleteTripPoint(Uuid pointUuid) =>
+      _trips.deleteTripPoint(pointUuid);
 
-  /// Binds [docUuid] to the track point it was captured at. Upserts, so a
-  /// re-run of the media import does not duplicate the link.
   Future<Uuid> linkDocumentToTripPoint(
     Uuid docUuid,
     Uuid pointUuid, {
     required Uuid authorUuid,
-  }) async {
-    final existing =
-        await (select(documentationFilesToCaveTripPoints)..where(
-              (t) =>
-                  t.documentationFileUuid.equalsValue(docUuid) &
-                  t.caveTripPointUuid.equalsValue(pointUuid),
-            ))
-            .getSingleOrNull();
-    if (existing != null) return existing.uuid;
-    final uuid = Uuid.v7();
-    await into(documentationFilesToCaveTripPoints).insert(
-      DocumentationFilesToCaveTripPointsCompanion.insert(
-        uuid: uuid,
-        documentationFileUuid: docUuid,
-        caveTripPointUuid: pointUuid,
-        createdAt: Value(DateTime.now().millisecondsSinceEpoch),
-        createdByUserUuid: Value(authorUuid),
-        lastModifiedByUserUuid: Value(authorUuid),
-      ),
-    );
-    return uuid;
-  }
+  }) => _trips.linkDocumentToTripPoint(
+    docUuid,
+    pointUuid,
+    authorUuid: authorUuid,
+  );
 
   Future<List<DocumentationFilesToCaveTripPoint>> getTripPointDocumentLinks(
     Uuid pointUuid,
-  ) async {
-    return (select(
-      documentationFilesToCaveTripPoints,
-    )..where((t) => t.caveTripPointUuid.equalsValue(pointUuid))).get();
-  }
+  ) => _trips.getTripPointDocumentLinks(pointUuid);
 
-  /// The documents bound to each track point of [tripUuid], keyed by point,
-  /// in the order they were attached. One query for the whole trip, so the
-  /// trip screen does not ask once per row.
   Future<Map<Uuid, List<DocumentationFile>>> getTripPointDocuments(
     Uuid tripUuid,
-  ) async {
-    final links = documentationFilesToCaveTripPoints;
-    final rows =
-        await (select(links).join([
-                innerJoin(
-                  documentationFiles,
-                  documentationFiles.uuid.equalsExp(
-                    links.documentationFileUuid,
-                  ),
-                ),
-                innerJoin(
-                  caveTripPoints,
-                  caveTripPoints.uuid.equalsExp(links.caveTripPointUuid),
-                ),
-              ])
-              ..where(caveTripPoints.caveTripUuid.equalsValue(tripUuid))
-              ..orderBy([OrderingTerm.asc(links.createdAt)]))
-            .get();
-    final byPoint = <Uuid, List<DocumentationFile>>{};
-    for (final row in rows) {
-      byPoint
-          .putIfAbsent(row.readTable(links).caveTripPointUuid, () => [])
-          .add(row.readTable(documentationFiles));
-    }
-    return byPoint;
-  }
+  ) => _trips.getTripPointDocuments(tripUuid);
 
-  Future<void> deleteTripPointDocumentLinks(Uuid pointUuid) async {
-    await (delete(
-      documentationFilesToCaveTripPoints,
-    )..where((t) => t.caveTripPointUuid.equalsValue(pointUuid))).go();
-  }
+  Future<void> deleteTripPointDocumentLinks(Uuid pointUuid) =>
+      _trips.deleteTripPointDocumentLinks(pointUuid);
 
-  Future<List<CaveTrip>> getCaveTrips(Uuid caveUuid) async {
-    return (select(caveTrips)
-          ..where((t) => t.caveUuid.equalsValue(caveUuid))
-          ..orderBy([(t) => OrderingTerm.desc(t.tripStartedAt)]))
-        .get();
-  }
+  Future<List<CaveTrip>> getCaveTrips(Uuid caveUuid) =>
+      _trips.getCaveTrips(caveUuid);
 
-  Future<List<String>> getCaveTripTitles(Uuid caveUuid) async {
-    final trips = await (select(
-      caveTrips,
-    )..where((t) => t.caveUuid.equalsValue(caveUuid))).get();
-    return trips.map((t) => t.title).toList();
-  }
+  Future<List<String>> getCaveTripTitles(Uuid caveUuid) =>
+      _trips.getCaveTripTitles(caveUuid);
 
-  /// Binds [docUuid] to [tripUuid] and returns the new link's uuid, or null
-  /// when the two are linked already. Looked up first: the pair is a unique
-  /// key whose conflict clause would roll back the caller's transaction.
   Future<Uuid?> linkDocumentToTrip(
     Uuid docUuid,
     Uuid tripUuid, {
     required Uuid authorUuid,
-  }) async {
-    final existing =
-        await (select(documentationFilesToCaveTrips)
-              ..where(
-                (t) =>
-                    t.documentationFileUuid.equalsValue(docUuid) &
-                    t.caveTripUuid.equalsValue(tripUuid),
-              )
-              ..limit(1))
-            .getSingleOrNull();
-    if (existing != null) return null;
-    final uuid = Uuid.v7();
-    await into(documentationFilesToCaveTrips).insert(
-      DocumentationFilesToCaveTripsCompanion.insert(
-        uuid: uuid,
-        documentationFileUuid: docUuid,
-        caveTripUuid: tripUuid,
-        createdAt: Value(DateTime.now().millisecondsSinceEpoch),
-        createdByUserUuid: Value(authorUuid),
-        lastModifiedByUserUuid: Value(authorUuid),
-      ),
-    );
-    return uuid;
-  }
+  }) => _trips.linkDocumentToTrip(docUuid, tripUuid, authorUuid: authorUuid);
 
-  Future<void> deleteCaveTrip(Uuid tripUuid) async {
-    await transaction(() async {
-      await (delete(
-        documentationFilesToCaveTrips,
-      )..where((t) => t.caveTripUuid.equalsValue(tripUuid))).go();
-      // Point links reference the points, so they go first.
-      await customStatement(
-        'DELETE FROM documentation_files_to_cave_trip_points '
-        'WHERE cave_trip_point_uuid IN '
-        '(SELECT uuid FROM cave_trip_points WHERE cave_trip_uuid = ?)',
-        [tripUuid.bytes],
-      );
-      await (delete(
-        caveTripPoints,
-      )..where((t) => t.caveTripUuid.equalsValue(tripUuid))).go();
-      await (delete(
-        caveTrips,
-      )..where((t) => t.uuid.equalsValue(tripUuid))).go();
-    });
-  }
+  Future<void> deleteCaveTrip(Uuid tripUuid) => _trips.deleteCaveTrip(tripUuid);
 
-  /// Reactivates a previously ended trip: clears [tripEndedAt], resets
-  /// [tripStartedAt] to now, and records the author.
-  Future<void> restartCaveTrip(
-    Uuid tripUuid, {
-    required Uuid authorUuid,
-  }) async {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    await (update(caveTrips)..where((t) => t.uuid.equalsValue(tripUuid))).write(
-      CaveTripsCompanion(
-        tripEndedAt: const Value(null),
-        tripStartedAt: Value(now),
-        updatedAt: Value(now),
-        lastModifiedByUserUuid: Value(authorUuid),
-      ),
-    );
-  }
+  Future<void> restartCaveTrip(Uuid tripUuid, {required Uuid authorUuid}) =>
+      _trips.restartCaveTrip(tripUuid, authorUuid: authorUuid);
 
-  Future<void> renameCaveTrip(Uuid tripUuid, String newTitle) async {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    await (update(caveTrips)..where((t) => t.uuid.equalsValue(tripUuid))).write(
-      CaveTripsCompanion(title: Value(newTitle), updatedAt: Value(now)),
-    );
-  }
+  Future<void> renameCaveTrip(Uuid tripUuid, String newTitle) =>
+      _trips.renameCaveTrip(tripUuid, newTitle);
 
   Future<void> appendToTripLog(Uuid tripUuid, String formattedLine) async {
     await transaction(() async {
@@ -469,37 +281,14 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  /// Writes a log rendered from the trip's own points. Such a log matches
-  /// them by definition, so any out-of-date mark goes in the same write.
-  Future<void> writeRenderedTripLog(Uuid tripUuid, String log) async {
-    await (update(caveTrips)..where((t) => t.uuid.equalsValue(tripUuid))).write(
-      CaveTripsCompanion(
-        log: Value(log),
-        logStaleSince: const Value(null),
-        updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
-      ),
-    );
-  }
+  Future<void> writeRenderedTripLog(Uuid tripUuid, String log) =>
+      _trips.writeRenderedTripLog(tripUuid, log);
 
-  /// Marks the trip's log out of date since [at] (epoch ms), or clears the
-  /// mark when [at] is null.
-  Future<void> setTripLogStaleSince(Uuid tripUuid, int? at) async {
-    await (update(caveTrips)..where((t) => t.uuid.equalsValue(tripUuid))).write(
-      CaveTripsCompanion(
-        logStaleSince: Value(at),
-        updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
-      ),
-    );
-  }
+  Future<void> setTripLogStaleSince(Uuid tripUuid, int? at) =>
+      _trips.setTripLogStaleSince(tripUuid, at);
 
-  Future<void> updateTripLog(Uuid tripUuid, String log) async {
-    await (update(caveTrips)..where((t) => t.uuid.equalsValue(tripUuid))).write(
-      CaveTripsCompanion(
-        log: Value(log),
-        updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
-      ),
-    );
-  }
+  Future<void> updateTripLog(Uuid tripUuid, String log) =>
+      _trips.updateTripLog(tripUuid, log);
 
   Future<List<TripReportTemplate>> getTripReportTemplates() async {
     return (select(
