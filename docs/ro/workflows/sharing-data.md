@@ -115,11 +115,14 @@ mesajul spune *Import anulat — nicio modificare nu a fost aplicată*.
   pe mai multe telefoane — dar dacă doi speologi și-au făcut independent
   conturi cu același nume, istoricul modificărilor îi va trece de atunci
   încolo pe amândoi sub un singur nume.
-- **Fotografiile și imaginile hărților nu sunt niciodată suprascrise.** Un
+- **Fotografiile și imaginile hărților nu sunt suprascrise.** Un
   fișier este copiat din arhivă doar dacă nu aveți deja unul cu acel nume.
   Dacă cineva a refotografiat o poză sau a reexportat o imagine de hartă
   sub același nume de fișier, rămâneți cu imaginea veche, iar numărul de
-  „fișiere” este mai mic decât vă așteptați.
+  „fișiere” este mai mic decât vă așteptați. Doar un fișier de-al
+  dumneavoastră mai scurt decât copia din arhivă — rămas scris pe
+  jumătate de un import sau de o sincronizare întreruptă într-o versiune
+  mai veche a aplicației — este înlocuit cu cel întreg.
 - **O arhivă stricată tot se importă.** O înregistrare coruptă, sau una
   care se lovește pe un cod unic de o înregistrare locală fără legătură,
   este omisă, iar restul este îmbinat, în loc să pice tot importul.

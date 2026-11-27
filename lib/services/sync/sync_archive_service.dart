@@ -6,8 +6,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/archive/archive_extraction.dart';
+import 'package:speleoloc/services/archive/cut_short_file.dart';
 import 'package:speleoloc/services/archive/zip_file_writer.dart';
 import 'package:speleoloc/services/change_logger.dart';
+import 'package:speleoloc/services/data_export_import_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_map_picture_copies.dart';
 import 'package:speleoloc/services/sync/sync_merge_engine.dart';
@@ -266,13 +268,15 @@ class SyncArchiveService {
            assetsBaseDirResolver ?? getApplicationDocumentsDirectory,
        _clock = clock,
        _registry = SyncTableRegistry(_db),
-       _engine = SyncMergeEngine(_db, logger, clock: clock);
+       _engine = SyncMergeEngine(_db, logger, clock: clock),
+       _fileRecords = DataExportImportRepository(_db);
 
   final AppDatabase _db;
   final Future<Directory> Function() _assetsBaseDirResolver;
   final Clock _clock;
   final SyncTableRegistry _registry;
   final SyncMergeEngine _engine;
+  final DataExportImportRepository _fileRecords;
   final _log = AppLogger.of('SyncArchiveService');
 
   static const _serializer = SyncValueSerializer();
@@ -547,7 +551,7 @@ class SyncArchiveService {
     // and the table dumps come into memory, and the asset entries are later
     // copied or inflated to disk in chunks, so an archive carrying large
     // photos or videos neither blocks the UI nor costs their size in memory.
-    final (:fileNames, :contents) = await readZipEntries(zipPath, {
+    final (:fileNames, :sizes, :contents) = await readZipEntries(zipPath, {
       _manifestEntry,
       _changeLogEntry,
       _changeLogFieldEntry,
@@ -569,6 +573,7 @@ class SyncArchiveService {
 
     final assetResult = await _extractAssets(
       assetEntryNames,
+      sizes,
       zipPath,
       partial.warnings,
     );
@@ -860,12 +865,15 @@ class SyncArchiveService {
   /// Copies each `assets/*` archive entry (named in [assetEntryNames]) into
   /// the local documents directory. Existing local files are preserved (LWW
   /// on content: last export wins only for DB rows; filesystem assets are
-  /// treated as immutable-per-name).
+  /// treated as immutable-per-name), except one shorter than the entry's
+  /// size in [entrySizes] that an earlier build cut short; see
+  /// [isCutShortCopy].
   ///
   /// Each entry is copied or inflated from [zipPath] to its file in chunks
   /// on a background isolate, so memory stays flat however large the file.
   Future<_AssetResult> _extractAssets(
     List<String> assetEntryNames,
+    Map<String, int> entrySizes,
     String zipPath,
     List<String> warnings,
   ) async {
@@ -892,10 +900,8 @@ class SyncArchiveService {
     // Which entries to write, and where; their folders are created here.
     final toExtract = <String, String>{};
     for (final entryName in assetEntryNames) {
-      final destPath = containedDocumentsPath(
-        baseDir.path,
-        entryName.substring(_assetsPrefix.length),
-      );
+      final relPath = entryName.substring(_assetsPrefix.length);
+      final destPath = containedDocumentsPath(baseDir.path, relPath);
       if (destPath == null) {
         warnings.add(
           'skipping archive entry outside the documents folder or named as '
@@ -905,8 +911,19 @@ class SyncArchiveService {
       }
       final dest = File(destPath);
       if (await dest.exists()) {
-        skipped++;
-        continue;
+        final size = entrySizes[entryName];
+        if (size == null ||
+            !await isCutShortCopy(
+              dest,
+              size,
+              (localSize) => _fileRecords.recordsFileOfSize(relPath, localSize),
+            )) {
+          skipped++;
+          continue;
+        }
+        _log.warning(
+          'replacing a local file shorter than the archive\'s copy: $relPath',
+        );
       }
       try {
         await dest.parent.create(recursive: true);

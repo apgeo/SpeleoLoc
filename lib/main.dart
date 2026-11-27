@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:speleoloc/app.dart';
 import 'package:speleoloc/app_bootstrap.dart';
@@ -9,6 +10,7 @@ import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/ftp_sync_attendance_provider.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/documents/document_format_registry.dart';
+import 'package:speleoloc/services/archive/stale_part_file_sweeper.dart';
 import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
@@ -96,6 +98,9 @@ Future<void> _startServices(
   await swap.recoverInterruptedSwap();
   // Only after the recovery, which may have set a copy aside just now.
   await const SetAsideDatabasePruner().prune(await swap.liveDatabaseFile());
+  // Before anything can start writing files, so no write of this run is
+  // taken for a stale one.
+  await const StalePartFileSweeper().sweep(getApplicationDocumentsDirectory);
 
   // Track application start count. Only statistics: a full disk must not
   // stop the app over it.

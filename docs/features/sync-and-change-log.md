@@ -223,11 +223,14 @@ gone, and the record is added at the next sync or as soon as you open
 
 ### Other things worth knowing before you import
 
-- **Media files are never overwritten.** A photo or map image is copied
+- **Media files are not overwritten.** A photo or map image is copied
   out of the archive only when no file of that name already exists on
   your device. If someone re-shot a photo and kept the file name, you
   keep your old picture, and the "files" count in the summary will be
-  lower than you expected. Edits made in the app's own editors are not
+  lower than you expected. The one exception is a file on your device
+  that is shorter than the archive's copy: that is what a sync
+  interrupted in an earlier version of the app left half-written, and
+  the import replaces it with the whole one. Edits made in the app's own editors are not
   caught by this: each save stores the new content under a new file
   name, so it reaches the other phones.
 - **Two people with the same user name become one.** An incoming user
