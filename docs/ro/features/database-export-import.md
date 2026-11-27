@@ -287,9 +287,10 @@ dumneavoastră este omis — așa că, dacă cineva a refotografiat o poză sau 
 reexportat o imagine de hartă sub același nume, păstrați poza veche, iar
 numărul de la **Fișiere copiate** iese mai mic decât vă așteptați.
 Singura excepție este un fișier de pe dispozitivul dumneavoastră mai scurt
-decât copia din arhivă: așa rămâne un fișier copiat pe jumătate de un
-import întrerupt într-o versiune mai veche a aplicației, iar îmbinarea îl
-înlocuiește cu cel întreg. În rest, doar **Înlocuire totală** suprascrie
+decât copia din arhivă, atunci când înregistrarea fotografiei sau a
+hărții, după îmbinare, indică exact mărimea copiei din arhivă: așa rămâne
+un fișier copiat pe jumătate de un import întrerupt într-o versiune mai
+veche a aplicației, iar îmbinarea îl înlocuiește cu cel întreg. În rest, doar **Înlocuire totală** suprascrie
 fișierele media. Un document modificat în
 editorul de text, de text formatat, audio sau de imagini al aplicației
 este salvat sub un nume de fișier nou, așa că noul conținut ajunge.

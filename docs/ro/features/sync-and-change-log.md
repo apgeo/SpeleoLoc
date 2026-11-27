@@ -252,9 +252,11 @@ imediat ce deschideți **Necesită o decizie**.
   refăcut o fotografie și a păstrat numele fișierului, rămâneți cu
   imaginea veche, iar numărul de fișiere din rezumat va fi mai mic decât
   vă așteptați. Singura excepție este un fișier de pe dispozitivul
-  dumneavoastră mai scurt decât copia din arhivă: așa rămâne un fișier
-  scris pe jumătate de o sincronizare întreruptă într-o versiune mai veche
-  a aplicației, iar importul îl înlocuiește cu cel întreg. Modificările făcute în editoarele aplicației nu sunt afectate: fiecare
+  dumneavoastră mai scurt decât copia din arhivă, atunci când
+  înregistrarea fotografiei sau a hărții, după îmbinare, indică exact
+  mărimea copiei din arhivă: așa rămâne un fișier scris pe jumătate de o
+  sincronizare întreruptă într-o versiune mai veche a aplicației, iar
+  importul îl înlocuiește cu cel întreg. Modificările făcute în editoarele aplicației nu sunt afectate: fiecare
   salvare pune conținutul nou sub un nume de fișier nou, așa că ajunge
   și pe celelalte telefoane.
 - **Doi oameni cu același nume de utilizator devin unul singur.** Un

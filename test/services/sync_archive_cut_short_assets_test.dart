@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,9 +14,9 @@ import 'package:speleoloc/services/user_repository.dart';
 
 /// A sync import keeps a file it already has by name, so one an earlier
 /// build cut short — killed mid-write — would stay cut short for good. A
-/// local file shorter than the archive's copy is written again, unless a
-/// record vouches for its size; a longer one is kept. Every file and row
-/// here is invented.
+/// local file shorter than the archive's copy is written again when a
+/// record names the archive's size, and none names the local one; any other
+/// local file is kept. Every file and row here is invented.
 void main() {
   late Directory root;
 
@@ -116,6 +117,29 @@ void main() {
     expect(await pair.local.readAsBytes(), short);
     expect(report.filesCopied, 0);
     expect(report.filesSkipped, 1);
+  });
+
+  test('a shorter local file no record names is kept', () async {
+    // A hand-made archive can carry any file under any name; without a
+    // record naming the archive's size, the shorter local file may be the
+    // newer one.
+    const unrecorded = 'beacon_photos/invented_beacon.jpg';
+    final pair = await setUpPair(whole);
+    final zip = ZipDecoder().decodeBytes(await File(pair.zip).readAsBytes())
+      ..addFile(ArchiveFile('assets/$unrecorded', whole.length, whole));
+    await File(pair.zip).writeAsBytes(ZipEncoder().encode(zip)!);
+    final short = whole.sublist(0, 1000);
+    final mine = File(
+      p.join(p.dirname(p.dirname(pair.local.path)), unrecorded),
+    );
+    await mine.parent.create(recursive: true);
+    await mine.writeAsBytes(short);
+
+    final report = await pair.sync.importFromZip(pair.zip);
+
+    expect(await mine.readAsBytes(), short);
+    expect(report.filesCopied, 0);
+    expect(report.filesSkipped, 2);
   });
 
   test('a local file longer than the archive\'s copy is kept', () async {

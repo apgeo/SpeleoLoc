@@ -313,7 +313,8 @@ class DataArchiveService {
   /// uuid and deletes recorded in the archive's change log are applied.
   /// [conflictResolver] is asked whenever an incoming row would change a
   /// local one; files are copied only where none exists locally, or where
-  /// the local one is shorter than the archive's and so was cut short.
+  /// the local one is shorter than the archive's and a merged record names
+  /// the archive's size, so it was cut short.
   Future<SyncImportReport> importArchiveMerge({
     required String zipPath,
     required SyncArchiveService merger,
@@ -444,7 +445,7 @@ class DataArchiveService {
   }
 
   /// Copy only files that don't yet exist locally (for merge-import), or
-  /// whose local copy is shorter than the archive's; see [_isCutShort]. An
+  /// whose local copy was cut short; see [_isCutShort]. An
   /// entry named in [failed] is never copied, as in [_copyAllExtractedFiles].
   Future<int> _copyNewFiles(
     String extractDir,
@@ -488,7 +489,8 @@ class DataArchiveService {
 
   /// Whether [local], stored as [relPath], is a copy an earlier build cut
   /// short that the archive's [incoming] should replace; see
-  /// [isCutShortCopy].
+  /// [isCutShortCopy]. Asked after the archive's rows are merged, so the
+  /// records it checks include the ones the archive brought.
   Future<bool> _isCutShort(File local, File incoming, String relPath) async {
     final int incomingSize;
     try {

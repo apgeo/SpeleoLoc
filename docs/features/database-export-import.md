@@ -263,9 +263,10 @@ shares a name with one you have is skipped — so if someone re-shot a photo
 or re-exported a map image under the same name, you keep the old picture
 and the **Files copied** count comes out lower than you expected. The one
 exception is a file on your device that is shorter than the archive's
-copy: that is what an import interrupted in an earlier version of the
-app left half-copied, and the merge replaces it with the whole one.
-Otherwise only **Replace all data** overwrites media. A document edited in the app's
+copy when the photo's or map's record, once merged, gives exactly the
+size of the archive's copy: that is what an import interrupted in an
+earlier version of the app left half-copied, and the merge replaces it
+with the whole one. Otherwise only **Replace all data** overwrites media. A document edited in the app's
 text, rich-text, audio or image editor is saved under a new file name,
 so its new content does arrive.
 

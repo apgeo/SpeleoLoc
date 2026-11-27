@@ -122,7 +122,9 @@ mesajul spune *Import anulat — nicio modificare nu a fost aplicată*.
   „fișiere” este mai mic decât vă așteptați. Doar un fișier de-al
   dumneavoastră mai scurt decât copia din arhivă — rămas scris pe
   jumătate de un import sau de o sincronizare întreruptă într-o versiune
-  mai veche a aplicației — este înlocuit cu cel întreg.
+  mai veche a aplicației — este înlocuit cu cel întreg, și numai când
+  înregistrarea fotografiei sau a hărții indică exact mărimea copiei din
+  arhivă.
 - **O arhivă stricată tot se importă.** O înregistrare coruptă, sau una
   care se lovește pe un cod unic de o înregistrare locală fără legătură,
   este omisă, iar restul este îmbinat, în loc să pice tot importul.

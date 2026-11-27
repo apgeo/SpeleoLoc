@@ -866,8 +866,8 @@ class SyncArchiveService {
   /// the local documents directory. Existing local files are preserved (LWW
   /// on content: last export wins only for DB rows; filesystem assets are
   /// treated as immutable-per-name), except one shorter than the entry's
-  /// size in [entrySizes] that an earlier build cut short; see
-  /// [isCutShortCopy].
+  /// size in [entrySizes] that an earlier build cut short, as the merged
+  /// rows vouch; see [isCutShortCopy]. Called after the rows are merged.
   ///
   /// Each entry is copied or inflated from [zipPath] to its file in chunks
   /// on a background isolate, so memory stays flat however large the file.
@@ -916,7 +916,7 @@ class SyncArchiveService {
             !await isCutShortCopy(
               dest,
               size,
-              (localSize) => _fileRecords.recordsFileOfSize(relPath, localSize),
+              (size) => _fileRecords.recordsFileOfSize(relPath, size),
             )) {
           skipped++;
           continue;
