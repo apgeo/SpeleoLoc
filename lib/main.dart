@@ -113,7 +113,7 @@ Future<void> _startServices(
   // Load localization strings from JSON assets.
   await LocServ.inst.load();
 
-  // Load saved language preference before building the widget tree (#14, #25)
+  // Load saved language preference before building the widget tree.
   try {
     final lang = await container
         .read(configurationRepositoryProvider)

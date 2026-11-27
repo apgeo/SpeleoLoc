@@ -769,7 +769,7 @@ final lastLocatedPlaceProvider = Provider<LastLocatedPlace>(
 /// Documentation-file helper surface used by editor pages and the
 /// documentation list. Currently only exposes `getDocumentationParentLink`;
 /// other writes still flow through [DocumentationFileHelper] until those
-/// call-sites are migrated in a follow-up PR-2 slice.
+/// call-sites are migrated.
 final documentationRepositoryProvider = Provider<IDocumentationRepository>(
   (ref) => DocumentationRepository(
     ref.watch(appDatabaseProvider),

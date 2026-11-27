@@ -2,7 +2,7 @@
 ///
 /// Extracted from `cave_place_qr_generator.dart` and
 /// `cave_place_qr_preview_dialog.dart` so preview and generator agree on
-/// fallbacks when user config is absent (Phase 4.2 of refactoring roadmap).
+/// fallbacks when user config is absent.
 class QrGenerationDefaults {
   const QrGenerationDefaults._();
 
