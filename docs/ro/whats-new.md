@@ -50,6 +50,20 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   straturilor hărții. Un import întrerupt nu mai lasă în urmă un fișier
   stricat, iar înlocuirea unui fișier arată imediat plăcile noi pe hartă.
   Vedeți [Straturi MBTiles](workflows/mbtiles-layers.md).
+- **Coduri QR**: imaginile PNG și foile PDF exportate pictează în spatele
+  codului culoarea de fundal aleasă, ca în previzualizare, astfel încât un
+  cod deschis pe o culoare închisă rămâne scanabil. Vedeți
+  [Coduri QR](features/qr-codes.md).
+- **Ture**: importul de imagini ca puncte ale turei arată progresul cât
+  timp fișierele sunt stocate, nu doar cât sunt adăugate punctele.
+  Vedeți [Ture](features/trips.md).
+- **Linkuri**: linkurile `sp://` funcționează și scrise `SP://`, iar un
+  link prea lung sau care conține un caracter de control invizibil este
+  refuzat în loc să fie căutat. Vedeți
+  [Linkuri directe](features/deep-links.md).
+- **Erori la încărcare**: când o pagină nu își poate încărca datele (ture,
+  balize, coduri de loc, setările hărții și ale sincronizării), arată o
+  eroare cu butonul **Reîncearcă**, în loc să rămână goală.
 
 ## 0.4.2-alpha — 9 noiembrie 2026
 
