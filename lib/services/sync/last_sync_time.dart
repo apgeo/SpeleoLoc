@@ -1,6 +1,7 @@
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_profile_numbers.dart';
 
 /// When this device last exchanged data with the others: the later of the
 /// last finished FTP sync and the last page read from a club server.
@@ -27,15 +28,11 @@ class LastSyncTime {
   }
 
   /// A device that synced before finish times were kept has only its upload
-  /// times, one `profileUuid=ms` per line; the newest stands in until its
-  /// next sync finishes.
+  /// times; the newest stands in until its next sync finishes.
   Future<int?> _latestUpload() async {
-    final raw = await _configs.readString(ConfigKey.ftpLastUploadAt);
-    int? latest;
-    for (final line in (raw ?? '').split('\n')) {
-      final ms = int.tryParse(line.substring(line.indexOf('=') + 1));
-      if (ms != null && (latest == null || ms > latest)) latest = ms;
-    }
-    return latest;
+    final times = FtpProfileNumbers.decode(
+      await _configs.readString(ConfigKey.ftpLastUploadAt),
+    ).values;
+    return times.isEmpty ? null : times.reduce((a, b) => a > b ? a : b);
   }
 }

@@ -45,7 +45,7 @@ class ConfigKey {
   /// newer than this timestamp).
   static const String ftpLastUploadAt = 'ftp_last_upload_at';
 
-  /// `profileUuid=count` per line — how many of this device's changes were
+  /// JSON map `{ profileUuid: count }` — how many of this device's changes were
   /// dated after its clock (made while it ran ahead) at the last upload to
   /// that profile, so a new one triggers an upload but the old ones do not
   /// trigger one on every run.

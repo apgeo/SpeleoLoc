@@ -909,6 +909,36 @@ void main() {
     );
   });
 
+  test('an upload time stored by an older build still counts, and is kept '
+      'as JSON from then on', () async {
+    final h = await _buildHarness();
+    await h.caveRepo.addCave('Alpha');
+    final configs = ConfigurationRepository(h.db);
+    final (controller, fake) = await makeController(h);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    // No own archive on the server, so the stored time is the reference.
+    await configs.writeString(
+      ConfigKey.ftpLastUploadAt,
+      'other-profile=1\ntest-uuid=${DateTime.now().millisecondsSinceEpoch}',
+    );
+
+    await controller.startDefault();
+    await _waitForTerminal(controller);
+    expect(controller.progress.phase, FtpSyncPhase.completed);
+    expect(fake.uploadedNames, isEmpty);
+
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await h.caveRepo.addCave('Beta');
+    await controller.startDefault();
+    await _waitForTerminal(controller);
+    expect(_zipsOnly(fake.uploadedNames), hasLength(1));
+    final stored = jsonDecode(
+      (await configs.readString(ConfigKey.ftpLastUploadAt))!,
+    );
+    expect(stored, containsPair('other-profile', 1));
+    expect(stored['test-uuid'], isA<int>());
+  });
+
   group('configuration-only changes', () {
     // Settings writes leave no change_log row; the synced ones must still
     // reach the other devices.

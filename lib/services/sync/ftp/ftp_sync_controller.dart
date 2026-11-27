@@ -12,6 +12,7 @@ import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_archive_deferrals.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_host_key_store.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_profile_numbers.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_progress.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transfer_progress_throttle.dart';
@@ -1547,42 +1548,23 @@ class FtpSyncController extends ChangeNotifier {
   /// upload to [profileUuid], or `null` if we've never uploaded.
   Future<int?> _loadLastUploadAt(String profileUuid) async {
     final raw = await _readConfig(ConfigKey.ftpLastUploadAt);
-    if (raw == null || raw.isEmpty) return null;
-    final map = _decodeUploadMap(raw);
-    return map[profileUuid];
+    return FtpProfileNumbers.decode(raw)[profileUuid];
   }
 
   Future<void> _saveLastUploadAt(String profileUuid, int timestampMs) async {
     final raw = await _readConfig(ConfigKey.ftpLastUploadAt);
-    final map = raw == null || raw.isEmpty
-        ? <String, int>{}
-        : _decodeUploadMap(raw);
+    final map = FtpProfileNumbers.decode(raw);
     map[profileUuid] = timestampMs;
-    await _writeConfig(ConfigKey.ftpLastUploadAt, _encodeUploadMap(map));
+    await _writeConfig(
+      ConfigKey.ftpLastUploadAt,
+      FtpProfileNumbers.encode(map),
+    );
   }
 
   Future<void> _markSynced() => _writeConfig(
     ConfigKey.ftpLastSyncedAt,
     DateTime.now().millisecondsSinceEpoch.toString(),
   );
-
-  /// Tiny "uuid=ts\n" encoding to avoid pulling in dart:convert just for
-  /// this helper (matches the seen-archives newline-separated convention).
-  Map<String, int> _decodeUploadMap(String raw) {
-    final out = <String, int>{};
-    for (final line in raw.split('\n')) {
-      if (line.isEmpty) continue;
-      final eq = line.indexOf('=');
-      if (eq <= 0) continue;
-      final key = line.substring(0, eq);
-      final ts = int.tryParse(line.substring(eq + 1));
-      if (ts != null) out[key] = ts;
-    }
-    return out;
-  }
-
-  String _encodeUploadMap(Map<String, int> m) =>
-      m.entries.map((e) => '${e.key}=${e.value}').join('\n');
 
   /// Local-change detector. Uses [change_log.changed_at] as the canonical
   /// "something changed" signal (every repository write produces a row);
@@ -1677,19 +1659,16 @@ class FtpSyncController extends ChangeNotifier {
 
   Future<int> _loadUploadedFutureChanges(String profileUuid) async {
     final raw = await _readConfig(ConfigKey.ftpUploadedFutureChanges);
-    if (raw == null || raw.isEmpty) return 0;
-    return _decodeUploadMap(raw)[profileUuid] ?? 0;
+    return FtpProfileNumbers.decode(raw)[profileUuid] ?? 0;
   }
 
   Future<void> _saveUploadedFutureChanges(String profileUuid, int n) async {
     final raw = await _readConfig(ConfigKey.ftpUploadedFutureChanges);
-    final map = raw == null || raw.isEmpty
-        ? <String, int>{}
-        : _decodeUploadMap(raw);
+    final map = FtpProfileNumbers.decode(raw);
     map[profileUuid] = n;
     await _writeConfig(
       ConfigKey.ftpUploadedFutureChanges,
-      _encodeUploadMap(map),
+      FtpProfileNumbers.encode(map),
     );
   }
 
