@@ -117,19 +117,29 @@ Future<ZipEntriesExtraction> extractZipEntriesTo(
   }),
 );
 
-/// The names of every file entry of the zip at [zipPath], and the content
-/// of those named in [wanted] that it holds, read on a background isolate.
+/// The names of every file entry of the zip at [zipPath], the size each
+/// one unpacks to, and the content of those named in [wanted] that it
+/// holds, read on a background isolate.
 ///
 /// Only for small entries such as a manifest or table dumps: each wanted
-/// entry is held whole. The rest of the zip is never read.
-Future<({List<String> fileNames, Map<String, Uint8List> contents})>
+/// entry is held whole. The rest of the zip is never read; the sizes come
+/// from its directory.
+Future<
+  ({
+    List<String> fileNames,
+    Map<String, int> sizes,
+    Map<String, Uint8List> contents,
+  })
+>
 readZipEntries(String zipPath, Set<String> wanted) => Isolate.run(
   () => _withZip(zipPath, (archive) {
     final fileNames = <String>[];
+    final sizes = <String, int>{};
     final contents = <String, Uint8List>{};
     for (final entry in archive) {
       if (!entry.isFile) continue;
       fileNames.add(entry.name);
+      sizes[entry.name] = entry.size;
       if (wanted.contains(entry.name)) {
         final content = entry.content as List<int>;
         contents[entry.name] = content is Uint8List
@@ -137,7 +147,7 @@ readZipEntries(String zipPath, Set<String> wanted) => Isolate.run(
             : Uint8List.fromList(content);
       }
     }
-    return (fileNames: fileNames, contents: contents);
+    return (fileNames: fileNames, sizes: sizes, contents: contents);
   }),
 );
 

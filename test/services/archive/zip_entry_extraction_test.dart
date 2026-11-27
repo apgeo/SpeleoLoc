@@ -41,13 +41,18 @@ void main() {
       'assets/big.bin': pattern(2 << 20),
     });
 
-    final (:fileNames, :contents) = await readZipEntries(zip, {
+    final (:fileNames, :sizes, :contents) = await readZipEntries(zip, {
       'manifest.json',
       'tables/a.jsonl',
       'tables/absent.jsonl',
     });
 
     expect(fileNames, ['manifest.json', 'tables/a.jsonl', 'assets/big.bin']);
+    expect(sizes, {
+      'manifest.json': 7,
+      'tables/a.jsonl': 8,
+      'assets/big.bin': 2 << 20,
+    });
     expect(contents.keys, unorderedEquals(['manifest.json', 'tables/a.jsonl']));
     expect(utf8.decode(contents['manifest.json']!), '{"v":1}');
   });
