@@ -130,6 +130,7 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
     _layers = CaveMapLayersController(
       configRepository: ref.read(configurationRepositoryProvider),
       scanMbTiles: ref.read(mbTilesRegistryProvider).scan,
+      mbTilesChanges: ref.read(mbTilesRegistryProvider).changes,
     );
     _map.addListener(_onControllersChanged);
     _layers.addListener(_onControllersChanged);

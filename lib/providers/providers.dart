@@ -770,9 +770,11 @@ final documentationRepositoryProvider = Provider<IDocumentationRepository>(
 
 /// Discovers `.mbtiles` basemap/overlay files in the app-managed folder
 /// used by the surface map (see docs/workflows/mbtiles-layers.md).
-final mbTilesRegistryProvider = Provider<MbTilesRegistry>(
-  (ref) => MbTilesRegistry(),
-);
+final mbTilesRegistryProvider = Provider<MbTilesRegistry>((ref) {
+  final registry = MbTilesRegistry();
+  ref.onDispose(registry.dispose);
+  return registry;
+});
 
 /// Disk cache for online base-map tiles, under the app-support directory
 /// (not documents — it is disposable data the user never browses).

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:meta/meta.dart';
@@ -35,25 +36,67 @@ class MbTilesDescriptor {
   });
 
   /// Display name: the metadata `name` when present, else the file name.
-  String get displayName =>
-      (metadata.name?.trim().isNotEmpty ?? false)
-          ? metadata.name!.trim()
-          : fileName;
+  String get displayName => (metadata.name?.trim().isNotEmpty ?? false)
+      ? metadata.name!.trim()
+      : fileName;
+}
+
+/// A file in the scan folder was replaced or removed. Whoever holds a
+/// reader on [path] must drop it: after a replace the handle still reads the
+/// old content, after a removal it pins disk space nobody can see.
+class MbTilesFileChange {
+  final String path;
+  final bool removed;
+
+  const MbTilesFileChange({required this.path, required this.removed});
+
+  String get fileName => p.basename(path);
 }
 
 /// Discovers MBTiles files dropped into the app-managed `mbtiles/` folder
 /// inside the application documents directory (next to the app database).
 /// See docs/workflows/mbtiles-layers.md for the user-facing workflow.
 class MbTilesRegistry {
+  MbTilesRegistry({
+    @visibleForTesting Future<void> Function(String from, String to)? copyFile,
+  }) : _copyFile = copyFile ?? _defaultCopy;
+
   static const String directoryName = 'mbtiles';
 
+  /// Suffix of the file an import copies into before renaming it into
+  /// place. Scans never list it, so a half-written copy is never opened.
+  static const String partSuffix = '.part';
+
+  static Future<void> _defaultCopy(String from, String to) async {
+    await File(from).copy(to);
+  }
+
+  final Future<void> Function(String from, String to) _copyFile;
   final _log = AppLogger.of('MbTilesRegistry');
+  final _changes = StreamController<MbTilesFileChange>.broadcast();
+
+  /// Paths of `.part` files an import of this process is writing right
+  /// now, which a scan must not mistake for leftovers.
+  final Set<String> _partsInFlight = {};
+
+  /// Emits after an import replaced a file or a file was removed.
+  Stream<MbTilesFileChange> get changes => _changes.stream;
+
+  void dispose() {
+    unawaited(_changes.close());
+  }
+
+  void _emit(MbTilesFileChange change) {
+    if (!_changes.isClosed) _changes.add(change);
+  }
 
   /// Returns the scan folder, creating it on first use so users can find
   /// it via a file manager even before dropping any file in.
   Future<Directory> ensureDirectory() async {
     final docs = await getApplicationDocumentsDirectory();
-    final dir = Directory('${docs.path}${Platform.pathSeparator}$directoryName');
+    final dir = Directory(
+      '${docs.path}${Platform.pathSeparator}$directoryName',
+    );
     if (!dir.existsSync()) {
       dir.createSync(recursive: true);
     }
@@ -68,6 +111,10 @@ class MbTilesRegistry {
     final result = <MbTilesDescriptor>[];
     for (final entity in dir.listSync()) {
       if (entity is! File) continue;
+      if (entity.path.toLowerCase().endsWith('.mbtiles$partSuffix')) {
+        _removeLeftoverPart(entity);
+        continue;
+      }
       if (!entity.path.toLowerCase().endsWith('.mbtiles')) continue;
       final fileName = entity.uri.pathSegments.last;
       try {
@@ -88,11 +135,21 @@ class MbTilesRegistry {
       }
     }
     result.sort(
-      (a, b) => a.displayName.toLowerCase().compareTo(
-        b.displayName.toLowerCase(),
-      ),
+      (a, b) =>
+          a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()),
     );
     return result;
+  }
+
+  /// A `.part` file no import is writing was left by a copy the app did
+  /// not live to finish; it can be hundreds of megabytes on a phone.
+  void _removeLeftoverPart(File part) {
+    if (_partsInFlight.contains(part.path)) return;
+    try {
+      part.deleteSync();
+    } catch (e, st) {
+      _log.warning('Could not remove leftover ${part.path}', e, st);
+    }
   }
 
   /// Copies the `.mbtiles` file at [sourcePath] into the scan folder.
@@ -158,7 +215,28 @@ class MbTilesRegistry {
       );
     }
 
-    await File(sourcePath).copy(target.path);
+    // The copy lands under a name no scan lists and is renamed into place
+    // only once complete, so an interrupted copy never leaves a truncated
+    // file that later opens as a corrupt map. The rename also keeps a
+    // reader that is still open on the old file safe: on Android and iOS
+    // its handle stays on the old content instead of watching the file
+    // being rewritten under it.
+    final part = File('${target.path}$partSuffix');
+    _partsInFlight.add(part.path);
+    try {
+      await _copyFile(sourcePath, part.path);
+      await part.rename(target.path);
+    } catch (_) {
+      try {
+        if (part.existsSync()) part.deleteSync();
+      } catch (e, st) {
+        _log.warning('Could not remove ${part.path}', e, st);
+      }
+      rethrow;
+    } finally {
+      _partsInFlight.remove(part.path);
+    }
+    _emit(MbTilesFileChange(path: target.path, removed: false));
     return MbTilesDescriptor(
       fileName: fileName,
       path: target.path,
