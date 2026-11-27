@@ -20,6 +20,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/contained_path.dart';
+import 'package:speleoloc/utils/part_file_write.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sign_in_carry_over.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_auth_registry.dart';
@@ -408,6 +409,8 @@ class DataArchiveService {
   /// Copy all extracted files (except DB & manifest) into [docsDir],
   /// overwriting existing files. An entry named in [failed] is never copied:
   /// whatever its failed write left behind would replace a whole local file.
+  /// Each copy goes through [copyThroughPart], so one cut short leaves the
+  /// local file as it was rather than a truncated one under its name.
   Future<void> _copyAllExtractedFiles(
     Directory extractDir,
     Directory docsDir,
@@ -431,7 +434,7 @@ class DataArchiveService {
         }
         final dest = File(destPath);
         await dest.parent.create(recursive: true);
-        await entity.copy(dest.path);
+        await copyThroughPart(entity, dest);
       }
     }
   }
@@ -467,7 +470,7 @@ class DataArchiveService {
         if (!await dest.exists()) {
           try {
             await dest.parent.create(recursive: true);
-            await entity.copy(dest.path);
+            await copyThroughPart(entity, dest);
             copied++;
           } catch (e) {
             warnings.add('Failed to copy $relPath: $e');
