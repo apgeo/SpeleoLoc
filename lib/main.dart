@@ -17,6 +17,7 @@ import 'package:speleoloc/services/database_swap/live_database_swap.dart';
 import 'package:speleoloc/services/database_swap/set_aside_database_pruner.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/services/startup/startup_recovery.dart';
+import 'package:speleoloc/services/startup/startup_sequence.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_seed.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_start_counter.dart';
@@ -92,7 +93,16 @@ Future<void> _runApp() async {
 Future<void> _startServices(
   ProviderContainer container,
   LiveDatabaseSwap swap,
-) async {
+) => runStartupSequence(
+  loadStrings: LocServ.inst.load,
+  prepareFiles: () => _prepareFiles(swap),
+  countStart: _countStart,
+  readLanguage: () => _readSavedLanguage(container),
+  applyLanguage: LocServ.inst.setLocale,
+  startServices: () => _startDatabaseServices(container),
+);
+
+Future<void> _prepareFiles(LiveDatabaseSwap swap) async {
   // Before anything opens the database: a swap cut short by a kill left the
   // caver's previous database aside, and it goes back now.
   await swap.recoverInterruptedSwap();
@@ -101,35 +111,37 @@ Future<void> _startServices(
   // Before anything can start writing files, so no write of this run is
   // taken for a stale one.
   await const StalePartFileSweeper().sweep(getApplicationDocumentsDirectory);
+}
 
-  // Track application start count. Only statistics: a full disk must not
-  // stop the app over it.
+/// Only statistics: a full disk must not stop the app over it.
+Future<void> _countStart() async {
   try {
     await AppStartCounter.increment();
   } catch (e, st) {
     AppLogger.of('Main').warning('Start count could not be saved', e, st);
   }
+}
 
-  // Load localization strings from JSON assets.
-  await LocServ.inst.load();
-
-  // Load saved language preference before building the widget tree (#14, #25)
+/// The saved language, applied before the widget tree is built.
+Future<String?> _readSavedLanguage(ProviderContainer container) async {
   try {
-    final lang = await container
+    return await container
         .read(configurationRepositoryProvider)
         .readString(appLanguageKey);
-    if (lang != null && lang.isNotEmpty) {
-      await LocServ.inst.setLocale(lang);
-    }
   } catch (e, st) {
-    // DB not ready yet — use default locale
+    // A database that does not open fails again in the steps after this
+    // one, and those stop the start; the default locale serves until then.
     AppLogger.of('Main').warning(
       'Saved language preference could not be loaded; using default locale',
       e,
       st,
     );
+    return null;
   }
+}
 
+/// The steps that need the database open and the strings loaded.
+Future<void> _startDatabaseServices(ProviderContainer container) async {
   // Load persisted menu mode preference (popup vs drawer).
   await initAppMenuMode();
 
