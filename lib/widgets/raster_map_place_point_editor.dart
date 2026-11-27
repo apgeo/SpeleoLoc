@@ -1016,13 +1016,13 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
   @override
   void zoomIn() {
     final scale = _photoViewController.scale;
-    if (scale != null) _zoomAtViewportCenter(clampZoom(scale * 1.2));
+    if (scale != null) _zoomAtViewportCenter(clampZoomStep(scale, scale * 1.2));
   }
 
   @override
   void zoomOut() {
     final scale = _photoViewController.scale;
-    if (scale != null) _zoomAtViewportCenter(clampZoom(scale / 1.2));
+    if (scale != null) _zoomAtViewportCenter(clampZoomStep(scale, scale / 1.2));
   }
 
   /// Zoom to [newScale] while keeping the image point currently at the
@@ -1070,7 +1070,8 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
     final focalInImage = _gestureFocalInImage;
     if (startScale == null || focalInImage == null) return;
     // Apply zoom only when gesture zoom is enabled; otherwise treat as pan only.
-    final newScale = clampZoom(
+    final newScale = clampZoomStep(
+      startScale,
       startScale * (_gestureZoomEnabled ? details.scale : 1.0),
     );
     // New position: keep the stored image-space focal point under the current
