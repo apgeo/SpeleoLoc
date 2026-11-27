@@ -22,6 +22,7 @@ import 'package:speleoloc/screens/cave_trip/trip_restart_dialog.dart';
 import 'package:speleoloc/screens/cave_trip/trip_window_dialog.dart';
 import 'package:speleoloc/screens/cave_trip/trip_log_update_prompt.dart';
 import 'package:speleoloc/services/trip_participants.dart';
+import 'package:speleoloc/state/raster_map_reselection.dart';
 import 'package:speleoloc/services/trip_report_export_service.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -238,7 +239,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   void initState() {
     super.initState();
     _editorController.externalNavBarKey = _navBarKey;
-    _loadCavePlaceSortOption();
+    _sortsLoaded = _loadSortOptions();
     _load();
     _tripService = ref.read(caveTripServiceProvider);
     _tripService.activeTripIdNotifier.addListener(_onTripStateChanged);
@@ -298,8 +299,17 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
           .read(rasterMapRepositoryProvider)
           .getRasterMaps(cave.uuid);
     }
+    await _sortsLoaded;
 
     if (mounted) {
+      final sorted = _editorController.sortOption.apply(
+        rasterMaps,
+        _placesWithDefs,
+      );
+      // The map shown may be gone — deleted in "Manage raster maps" or by
+      // a sync — and its places would then be drawn over no map at all.
+      final selected = reselectRasterMap(sorted, _selectedRasterMap?.uuid);
+      final selectionMoved = selected?.uuid != _selectedRasterMap?.uuid;
       setState(() {
         _trip = trip;
         _received = received;
@@ -307,13 +317,14 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
         _points = points;
         _placesById = placesById;
         _pointDocs = pointDocs;
-        _rasterMaps = rasterMaps;
+        _rasterMaps = sorted;
+        _selectedRasterMap = selected;
+        if (selected == null) {
+          _placesWithDefs = [];
+          _rasterImageFile = null;
+        }
       });
-      // Load definitions for the first raster map if available
-      if (_selectedRasterMap == null && rasterMaps.isNotEmpty) {
-        _selectedRasterMap = rasterMaps.first;
-        await _loadRasterMapData();
-      }
+      if (selectionMoved && selected != null) await _loadRasterMapData();
     }
   }
 
@@ -337,7 +348,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
 
     if (mounted) {
       setState(() {
-        _placesWithDefs = defs;
+        _placesWithDefs = _cavePlaceSortOption.apply(defs, const {}, const {});
         _rasterImageFile = imageFile;
       });
     }
@@ -1383,9 +1394,17 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
     await option.save();
   }
 
-  Future<void> _loadCavePlaceSortOption() async {
-    final option = await CavePlaceSortOption.load();
-    if (mounted) setState(() => _cavePlaceSortOption = option);
+  /// Both saved nav-bar sorts. Every load applies them, so a reload or a
+  /// switch to another map keeps the caver's order instead of the
+  /// repository's.
+  late final Future<void> _sortsLoaded;
+
+  Future<void> _loadSortOptions() async {
+    final places = await CavePlaceSortOption.load();
+    final maps = await RasterMapSortOption.load();
+    if (!mounted) return;
+    _cavePlaceSortOption = places;
+    _editorController.sortOption = maps;
   }
 
   Future<void> _showCavePlacesSortDialog() async {
