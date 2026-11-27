@@ -205,6 +205,12 @@ class CurrentUserService {
     return id;
   }
 
+  /// Whether [username] may not be given to a person: it would pass for the
+  /// automatic user. Compared without case or surrounding blanks, so
+  /// "System" cannot sit beside it looking the same in every list.
+  static bool isReservedUsername(String username) =>
+      username.trim().toLowerCase() == systemUsername;
+
   Future<Uuid>? _systemUserSelection;
 
   /// Returns the currently selected user's UUID, or creates and selects a

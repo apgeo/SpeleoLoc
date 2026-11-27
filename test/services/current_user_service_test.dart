@@ -150,4 +150,17 @@ void main() {
     expect(second, first);
     expect(await db.select(db.users).get(), hasLength(1));
   });
+
+  test('"system" is reserved whatever its case or surrounding blanks', () {
+    for (final name in ['system', 'System', ' SYSTEM ', 'sYsTeM']) {
+      expect(CurrentUserService.isReservedUsername(name), isTrue, reason: name);
+    }
+    for (final name in ['systems', 'sys tem', 'ana', '']) {
+      expect(
+        CurrentUserService.isReservedUsername(name),
+        isFalse,
+        reason: name,
+      );
+    }
+  });
 }

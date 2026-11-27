@@ -1895,6 +1895,7 @@
   "user_setup_create_and_continue": "Create and continue",
   "user_setup_username_required": "Enter a username",
   "user_setup_username_taken": "This username is already in use",
+  "username_reserved": "“system” is reserved for the automatic user. Choose another username",
   "user_setup_failed": "Could not set the user",
   "model_viewer_loading": "Loading the 3D model…",
   "model_viewer_failed": "The 3D model could not be shown",
