@@ -1,161 +1,180 @@
-// Parked: these tests hang for testWidgets' full 10-minute timeout at
-// baseline. A 2026-07-03 fix attempt (tester.runAsync so the FileImage can
-// decode + bounded pumps instead of pumpAndSettle, see _pumpUntilImageReady)
-// did NOT cure the hang — the widget blocks on something beyond the image
-// loading spinner, so the diagnosis needs the editor decomposition work.
-// Re-enable during WS-H2 HW1 (.claude/refactoring20260702/phase-2-plan.md).
-@Skip('hangs at baseline; runAsync image-decode fix insufficient — WS-H2 HW1')
-library;
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:photo_view/photo_view.dart';
+import 'package:speleoloc/widgets/raster_map/raster_map_zoom_math.dart';
 import 'package:speleoloc/widgets/raster_map_place_point_editor.dart';
 
-/// Writes a solid-color PNG fixture to a temp file.
-Future<File> _writePng(int width, int height, List<int> rgba) async {
-  final tmp = await Directory.systemTemp.createTemp('rmp_test');
-  final file = File('${tmp.path}/test.png');
-  final im = img.Image(width: width, height: height);
-  for (var y = 0; y < im.height; y++) {
-    for (var x = 0; x < im.width; x++) {
-      im.setPixelRgba(x, y, rgba[0], rgba[1], rgba[2], rgba[3]);
-    }
-  }
-  file.writeAsBytesSync(img.encodePng(im));
-  return file;
-}
-
-/// Pumps [widget] and lets the editor's FileImage decode.
+/// The editor reading its picture from a file, with no provider handed in:
+/// the path the map editor screen takes.
 ///
-/// Image decoding needs the real event loop: under plain fake-async pumping
-/// the FileImage never resolves, PhotoView keeps its indeterminate loading
-/// spinner animating forever, and `pumpAndSettle` spins until its 10-minute
-/// timeout (the historical hang in this file). `runAsync` + a real delay
-/// completes the decode; afterwards use bounded `pump`s, never
-/// `pumpAndSettle`.
-Future<void> _pumpUntilImageReady(WidgetTester tester, Widget widget) async {
-  await tester.runAsync(() async {
-    await tester.pumpWidget(widget);
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-  });
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 50));
-}
-
+/// Every fixture file is written in `setUpAll`, outside the widget tests:
+/// asynchronous file I/O awaited inside a `testWidgets` body completes on
+/// the real event loop but resumes in the fake-async zone, which nothing
+/// advances while the body is suspended, so the test waits forever.
 void main() {
-  testWidgets('tapping in editor calls onImagePointChanged when not readonly', (
+  late Directory tmp;
+  late File redPicture;
+  late File greenPicture;
+  late File bluePicture;
+  late File tinyPicture;
+
+  File writePng(String name, int side, img.Color color) {
+    final picture = img.Image(width: side, height: side);
+    img.fill(picture, color: color);
+    return File('${tmp.path}/$name.png')
+      ..writeAsBytesSync(img.encodePng(picture));
+  }
+
+  setUpAll(() async {
+    tmp = await Directory.systemTemp.createTemp('speleoloc_rmp_editor_');
+    redPicture = writePng('invented_red', 100, img.ColorRgb8(255, 0, 0));
+    greenPicture = writePng('invented_green', 100, img.ColorRgb8(0, 255, 0));
+    bluePicture = writePng('invented_blue', 800, img.ColorRgb8(0, 0, 255));
+    // Contained at 8x across the 400 px wide map, beyond the zoom maximum.
+    tinyPicture = writePng('invented_tiny', 50, img.ColorRgb8(90, 90, 90));
+  });
+  tearDownAll(() => tmp.delete(recursive: true));
+
+  /// Pumps [editor] and waits until PhotoView lays the picture out.
+  ///
+  /// The picture's size is read from the file by the engine, which needs
+  /// the real event loop, so the wait runs inside `runAsync`. It ends as
+  /// soon as PhotoView is in the tree and fails, rather than hangs, when
+  /// the picture never arrives.
+  Future<void> pumpEditor(
+    WidgetTester tester,
+    RasterMapPlacePointEditor editor,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: editor)));
+    await tester.runAsync(() async {
+      for (
+        var i = 0;
+        i < 100 && find.byType(PhotoView).evaluate().isEmpty;
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+    });
+    expect(find.byType(PhotoView), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+
+  PhotoViewControllerBase photoViewController(WidgetTester tester) =>
+      tester.widget<PhotoView>(find.byType(PhotoView)).controller!;
+
+  testWidgets('a tap in define mode reports the picture point under it', (
     tester,
   ) async {
-    final file = await _writePng(100, 100, [255, 0, 0, 255]);
-
-    double? rx, ry;
-
-    await _pumpUntilImageReady(
+    final points = <Offset>[];
+    await pumpEditor(
       tester,
-      MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
-            width: 100,
-            height: 100,
-            child: RasterMapPlacePointEditor(
-              imageFile: file,
-              cavePlacesWithDefinitions: [],
-              onImagePointChanged: (x, y) {
-                rx = x;
-                ry = y;
-              },
-            ),
-          ),
+      RasterMapPlacePointEditor(
+        controller: RasterMapPlacePointEditorController(
+          initialTapDefinesNewPoint: true,
         ),
+        imageFile: redPicture,
+        cavePlacesWithDefinitions: const [],
+        onImagePointChanged: (x, y) => points.add(Offset(x, y)),
       ),
     );
 
-    final center = tester.getCenter(find.byType(RasterMapPlacePointEditor));
-    await tester.tapAt(center);
-    await tester.pump(const Duration(milliseconds: 100));
+    // The square picture is contained, so it spans the map's width from
+    // its top-left corner; a quarter of the way in is picture point 25,25.
+    final map = tester.getRect(find.byType(PhotoView));
+    final scale = map.width / 100;
+    await tester.tapAt(map.topLeft + const Offset(25, 25) * scale);
+    await tester.pump(const Duration(milliseconds: 400));
 
-    expect(rx, isNotNull);
-    expect(ry, isNotNull);
-    expect(
-      rx!,
-      closeTo(50, 25),
-    ); // allow some tolerance depending on PhotoView scale
-    expect(ry!, closeTo(50, 25));
+    expect(points, hasLength(1));
+    expect(points.single.dx, closeTo(25, 1));
+    expect(points.single.dy, closeTo(25, 1));
   });
 
-  testWidgets('tapping in readonly editor does NOT call onImagePointChanged', (
-    tester,
-  ) async {
-    final file = await _writePng(100, 100, [0, 255, 0, 255]);
-
-    bool called = false;
-
-    await _pumpUntilImageReady(
+  testWidgets('a tap in the read-only editor reports no point', (tester) async {
+    var called = false;
+    await pumpEditor(
       tester,
-      MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
-            width: 100,
-            height: 100,
-            child: RasterMapPlacePointEditor(
-              imageFile: file,
-              cavePlacesWithDefinitions: [],
-              isReadonly: true,
-              onImagePointChanged: (_, __) {
-                called = true;
-              },
-            ),
-          ),
+      RasterMapPlacePointEditor(
+        controller: RasterMapPlacePointEditorController(
+          initialTapDefinesNewPoint: true,
         ),
+        imageFile: greenPicture,
+        cavePlacesWithDefinitions: const [],
+        isReadonly: true,
+        onImagePointChanged: (_, _) => called = true,
       ),
     );
 
-    final center = tester.getCenter(find.byType(RasterMapPlacePointEditor));
-    await tester.tapAt(center);
-    await tester.pump(const Duration(milliseconds: 100));
+    final map = tester.getRect(find.byType(PhotoView));
+    await tester.tapAt(map.topLeft + Offset(map.width / 2, map.width / 2));
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(called, isFalse);
   });
 
-  testWidgets('controller methods are callable and do not throw', (
-    tester,
-  ) async {
-    final file = await _writePng(50, 50, [0, 0, 255, 255]);
-
+  testWidgets('the controller zooms the attached editor', (tester) async {
     final controller = RasterMapPlacePointEditorController();
-
-    await _pumpUntilImageReady(
+    await pumpEditor(
       tester,
-      MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
-            width: 50,
-            height: 50,
-            child: RasterMapPlacePointEditor(
-              controller: controller,
-              imageFile: file,
-              cavePlacesWithDefinitions: [],
-            ),
-          ),
-        ),
+      RasterMapPlacePointEditor(
+        controller: controller,
+        imageFile: bluePicture,
+        cavePlacesWithDefinitions: const [],
       ),
     );
+    final view = photoViewController(tester);
+    final contained = view.scale!;
+    expect(contained, closeTo(0.5, 1e-9));
 
-    // Ensure controller methods can be invoked after widget is built
-    expect(() => controller.zoomIn(), returnsNormally);
-    expect(() => controller.zoomOut(), returnsNormally);
-    expect(() => controller.resetZoom(), returnsNormally);
-    expect(
-      () => controller.zoomToPoint(10, 10, zoomLevel: 2.0),
-      returnsNormally,
+    controller.zoomIn();
+    await tester.pump();
+    expect(view.scale, closeTo(contained * 1.2, 1e-9));
+
+    controller.zoomOut();
+    await tester.pump();
+    expect(view.scale, closeTo(contained, 1e-9));
+
+    controller.zoomToPoint(10, 10, zoomLevel: 2.0);
+    await tester.pump();
+    expect(view.scale, 2.0);
+
+    controller.resetZoom();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(view.position, Offset.zero);
+  });
+
+  testWidgets('zooming in or panning never shrinks a picture contained '
+      'beyond the zoom maximum', (tester) async {
+    final controller = RasterMapPlacePointEditorController();
+    await pumpEditor(
+      tester,
+      RasterMapPlacePointEditor(
+        controller: controller,
+        imageFile: tinyPicture,
+        cavePlacesWithDefinitions: const [],
+      ),
     );
+    final view = photoViewController(tester);
+    final contained = view.scale!;
+    expect(contained, greaterThan(kMaxZoom));
 
-    // Drive the pan/zoom animation (220 ms) to completion so no ticker is
-    // active when the test framework's leftover-callback check runs.
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
+    controller.zoomIn();
+    await tester.pump();
+    expect(view.scale, contained);
+
+    final map = tester.getRect(find.byType(PhotoView));
+    await tester.dragFrom(map.center, const Offset(30, 20));
+    await tester.pump();
+    expect(view.scale, contained);
+
+    controller.zoomOut();
+    await tester.pump();
+    expect(view.scale, closeTo(contained / 1.2, 1e-9));
   });
 }

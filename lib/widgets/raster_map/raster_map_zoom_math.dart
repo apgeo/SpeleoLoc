@@ -15,6 +15,18 @@ const double kMaxZoom = 5.0;
 /// Clamp [zoom] into the legal [kMinZoom] - [kMaxZoom] range.
 double clampZoom(double zoom) => zoom.clamp(kMinZoom, kMaxZoom);
 
+/// Clamp a zoom step from [from] to [to] into the legal range, widened to
+/// include [from].
+///
+/// A picture smaller than a fifth of the viewport is contained at a scale
+/// above [kMaxZoom]; clamping the step into the plain range would make
+/// zooming in, or a pan that keeps the scale, shrink it. Such a picture
+/// stays where it is instead of jumping back inside the range.
+double clampZoomStep(double from, double to) => to.clamp(
+  from < kMinZoom ? from : kMinZoom,
+  from > kMaxZoom ? from : kMaxZoom,
+);
+
 /// Returns the PhotoView `position` offset that centers the given image-space
 /// point in [viewport] at the given [scale].
 Offset offsetForPoint(

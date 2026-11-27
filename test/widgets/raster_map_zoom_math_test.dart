@@ -16,6 +16,23 @@ void main() {
     });
   });
 
+  group('clampZoomStep', () {
+    test('clamps a step inside the range as clampZoom does', () {
+      expect(clampZoomStep(4, 6), kMaxZoom);
+      expect(clampZoomStep(0.02, 0.001), kMinZoom);
+      expect(clampZoomStep(1, 1.2), 1.2);
+    });
+    test('never shrinks a picture already zoomed beyond the maximum', () {
+      expect(clampZoomStep(8, 9.6), 8);
+      expect(clampZoomStep(8, 8), 8);
+      expect(clampZoomStep(8, 8 / 1.2), closeTo(8 / 1.2, 1e-12));
+    });
+    test('never enlarges a picture already zoomed below the minimum', () {
+      expect(clampZoomStep(0.005, 0.004), 0.005);
+      expect(clampZoomStep(0.005, 0.006), 0.006);
+    });
+  });
+
   group('offsetForPoint', () {
     const viewport = Size(800, 600);
 
