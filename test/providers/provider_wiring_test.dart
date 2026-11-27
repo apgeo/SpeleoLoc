@@ -116,6 +116,7 @@ void main() {
     'scannerTorchMemoryProvider': scannerTorchMemoryProvider,
     'lastLocatedPlaceProvider': lastLocatedPlaceProvider,
     'documentationRepositoryProvider': documentationRepositoryProvider,
+    'documentationFileServiceProvider': documentationFileServiceProvider,
     'mbTilesRegistryProvider': mbTilesRegistryProvider,
     'mbTilesDeletionServiceProvider': mbTilesDeletionServiceProvider,
     'databaseSnapshotExporterProvider': databaseSnapshotExporterProvider,

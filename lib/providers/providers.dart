@@ -20,6 +20,7 @@ import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/data_export_import_repository.dart';
 import 'package:speleoloc/services/definition_repository.dart';
 import 'package:speleoloc/services/documentation_byte_edit_service.dart';
+import 'package:speleoloc/services/documentation_file_service.dart';
 import 'package:speleoloc/services/documentation_repository.dart';
 import 'package:speleoloc/services/geo_transfer/place_transfer_service.dart';
 import 'package:speleoloc/services/location/last_located_place.dart';
@@ -707,13 +708,12 @@ final caveTripServiceProvider = Provider<CaveTripService>(
   ),
 );
 
-/// Bulk file-to-geofeature importer. New call sites take it from here;
-/// the two document screens that predate this provider still build their
-/// own instance.
+/// Bulk file-to-geofeature importer.
 final caveDocumentImportServiceProvider = Provider<CaveDocumentImportService>(
   (ref) => CaveDocumentImportService(
     ref.watch(documentationRepositoryProvider),
     ref.watch(changeLoggerProvider),
+    ref.watch(documentationFileServiceProvider),
   ),
 );
 
@@ -806,15 +806,24 @@ final lastLocatedPlaceProvider = Provider<LastLocatedPlace>(
   (ref) => BeaconDetectionService.instance.lastLocated,
 );
 
-/// Documentation-file helper surface used by editor pages and the
-/// documentation list. Currently only exposes `getDocumentationParentLink`;
-/// other writes still flow through [DocumentationFileHelper] until those
-/// call-sites are migrated.
+/// Documentation-file rows and their links to geofeatures.
 final documentationRepositoryProvider = Provider<IDocumentationRepository>(
   (ref) => DocumentationRepository(
     ref.watch(appDatabaseProvider),
     ref.watch(changeLoggerProvider),
     ref.watch(currentUserServiceProvider),
+  ),
+);
+
+/// Saves documentation files into app storage and records them, for the
+/// editors and the bulk importer.
+final documentationFileServiceProvider = Provider<DocumentationFileService>(
+  (ref) => DocumentationFileService(
+    repository: ref.watch(documentationRepositoryProvider),
+    changeLogger: ref.watch(changeLoggerProvider),
+    caveTripService: ref.watch(caveTripServiceProvider),
+    baseDir: getApplicationDocumentsDirectory,
+    clock: ref.watch(clockProvider),
   ),
 );
 

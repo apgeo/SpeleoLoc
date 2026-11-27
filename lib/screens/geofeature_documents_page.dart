@@ -604,10 +604,7 @@ class _GeofeatureDocumentsPageState
       ),
     );
 
-    final service = CaveDocumentImportService(
-      ref.read(documentationRepositoryProvider),
-      ref.read(changeLoggerProvider),
-    );
+    final service = ref.read(caveDocumentImportServiceProvider);
     CaveDirImportOutcome? outcome;
     var failed = false;
     try {

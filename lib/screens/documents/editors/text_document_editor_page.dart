@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/documents/editors/document_load_error_view.dart';
-import 'package:speleoloc/utils/documentation_file_helper.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -196,13 +195,14 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
             .replaceAll(RegExp(r'\s+'), '_');
         final baseName = '$sanitised.txt';
 
-        final savedFile = await DocumentationFileHelper.saveText(
+        final files = ref.read(documentationFileServiceProvider);
+        final savedFile = await files.saveText(
           baseName: baseName,
           content: content,
         );
 
         // Check for duplicates
-        final dupes = await DocumentationFileHelper.findDuplicates(
+        final dupes = await files.findDuplicates(
           fileSize: savedFile.fileSize,
           fileHash: savedFile.fileHash,
         );
@@ -218,7 +218,7 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
               caveAreaUuid: widget.caveAreaUuid,
             );
 
-        await DocumentationFileHelper.insertRecord(
+        await files.insertRecord(
           title: title,
           description: null,
           savedFile: savedFile,

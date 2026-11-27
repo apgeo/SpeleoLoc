@@ -117,7 +117,6 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
     }
   }
 
-  // Using global appDatabase instance
   CavePlace? _cavePlace;
   Uuid? _currentCavePlaceId;
   Cave? _cave;

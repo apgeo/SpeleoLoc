@@ -7,7 +7,6 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/documents/editors/document_load_error_view.dart';
-import 'package:speleoloc/utils/documentation_file_helper.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -211,7 +210,8 @@ class _RichTextEditorPageState extends ConsumerState<RichTextEditorPage>
             .replaceAll(RegExp(r'\s+'), '_');
         final baseName = '$sanitised.qldoc';
 
-        final saved = await DocumentationFileHelper.saveText(
+        final files = ref.read(documentationFileServiceProvider);
+        final saved = await files.saveText(
           baseName: baseName,
           content: deltaJson,
         );
@@ -224,7 +224,7 @@ class _RichTextEditorPageState extends ConsumerState<RichTextEditorPage>
               caveAreaUuid: widget.caveAreaUuid,
             );
 
-        await DocumentationFileHelper.insertRecord(
+        await files.insertRecord(
           title: title,
           savedFile: saved,
           fileType: 'text_document',

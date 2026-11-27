@@ -68,10 +68,7 @@ class _CaveDocumentImportPageState
   @override
   void initState() {
     super.initState();
-    _service = CaveDocumentImportService(
-      ref.read(documentationRepositoryProvider),
-      ref.read(changeLoggerProvider),
-    );
+    _service = ref.read(caveDocumentImportServiceProvider);
     _sortedCaves = [...widget.caves]
       ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     WidgetsBinding.instance.addPostFrameCallback((_) => _pickAndScan());
