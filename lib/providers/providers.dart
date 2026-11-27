@@ -20,6 +20,7 @@ import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/data_export_import_repository.dart';
 import 'package:speleoloc/services/definition_repository.dart';
 import 'package:speleoloc/services/documentation_byte_edit_service.dart';
+import 'package:speleoloc/services/documentation_file_service.dart';
 import 'package:speleoloc/services/documentation_repository.dart';
 import 'package:speleoloc/services/geo_transfer/place_transfer_service.dart';
 import 'package:speleoloc/services/location/last_located_place.dart';
@@ -815,6 +816,18 @@ final documentationRepositoryProvider = Provider<IDocumentationRepository>(
     ref.watch(appDatabaseProvider),
     ref.watch(changeLoggerProvider),
     ref.watch(currentUserServiceProvider),
+  ),
+);
+
+/// Saves documentation files into app storage and records them, for the
+/// editors and the bulk importer.
+final documentationFileServiceProvider = Provider<DocumentationFileService>(
+  (ref) => DocumentationFileService(
+    repository: ref.watch(documentationRepositoryProvider),
+    changeLogger: ref.watch(changeLoggerProvider),
+    caveTripService: ref.watch(caveTripServiceProvider),
+    baseDir: getApplicationDocumentsDirectory,
+    clock: ref.watch(clockProvider),
   ),
 );
 
