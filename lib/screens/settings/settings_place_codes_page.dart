@@ -14,6 +14,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/qr_label_payload.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/place_code_batch_ui.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 
@@ -39,6 +40,7 @@ class _SettingsPlaceCodesPageState extends ConsumerState<SettingsPlaceCodesPage>
   List<TourStepDef> get tourSteps => [];
 
   bool _loading = true;
+  bool _loadFailed = false;
   String _strategyId = GlobalHierarchicalStrategy.strategyId;
   Map<String, dynamic> _strategyConfigs = {};
   String _qcriMode = 'mirror';
@@ -82,24 +84,42 @@ class _SettingsPlaceCodesPageState extends ConsumerState<SettingsPlaceCodesPage>
   }
 
   Future<void> _load() async {
-    final strategy = await SettingsHelper.loadStringConfig(
-      ConfigKey.placeCodeStrategy,
-      GlobalHierarchicalStrategy.strategyId,
-    );
-    final blob = await SettingsHelper.loadJsonConfig(
-      ConfigKey.placeCodeStrategyConfig,
-      () => <String, dynamic>{},
-    );
-    final mode = await SettingsHelper.loadStringConfig(
-      ConfigKey.qcriMode,
-      'mirror',
-    );
-    final hashCfg = await SettingsHelper.loadJsonConfig(
-      ConfigKey.qcriHashConfig,
-      () => <String, dynamic>{'length': 8},
-    );
+    final String strategy;
+    final Map<String, dynamic> blob;
+    final String mode;
+    final Map<String, dynamic> hashCfg;
+    try {
+      strategy = await SettingsHelper.loadStringConfig(
+        ConfigKey.placeCodeStrategy,
+        GlobalHierarchicalStrategy.strategyId,
+      );
+      blob = await SettingsHelper.loadJsonConfig(
+        ConfigKey.placeCodeStrategyConfig,
+        () => <String, dynamic>{},
+      );
+      mode = await SettingsHelper.loadStringConfig(
+        ConfigKey.qcriMode,
+        'mirror',
+      );
+      hashCfg = await SettingsHelper.loadJsonConfig(
+        ConfigKey.qcriHashConfig,
+        () => <String, dynamic>{'length': 8},
+      );
+    } catch (e, st) {
+      AppLogger.of(
+        'SettingsPlaceCodes',
+      ).warning('loading the place code settings failed', e, st);
+      if (mounted) {
+        setState(() {
+          _loadFailed = true;
+          _loading = false;
+        });
+      }
+      return;
+    }
     if (!mounted) return;
     setState(() {
+      _loadFailed = false;
       _strategyId = _strategies.contains(strategy)
           ? strategy
           : _strategies.first;
@@ -391,12 +411,22 @@ class _SettingsPlaceCodesPageState extends ConsumerState<SettingsPlaceCodesPage>
     return sample;
   }
 
+  void _retry() {
+    setState(() {
+      _loadFailed = false;
+      _loading = true;
+    });
+    unawaited(_load());
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
+    if (_loading || _loadFailed) {
       return Scaffold(
         appBar: AppBar(title: Text(LocServ.inst.t('settings_place_codes'))),
-        body: const Center(child: CircularProgressIndicator()),
+        body: _loadFailed
+            ? LoadErrorView(onRetry: _retry)
+            : const Center(child: CircularProgressIndicator()),
       );
     }
     return DefaultTabController(

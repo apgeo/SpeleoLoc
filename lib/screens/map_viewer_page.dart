@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ import 'package:speleoloc/widgets/raster_map/raster_map_screen_mixin.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
@@ -116,6 +118,7 @@ class _MapViewerPageState extends ConsumerState<MapViewerPage>
 
   // loading flag to show progress while raster maps are being loaded
   bool _isLoading = true;
+  bool _loadFailed = false;
 
   // Compact nav bar mode toggle
   bool _compactNavBar = false;
@@ -159,6 +162,28 @@ class _MapViewerPageState extends ConsumerState<MapViewerPage>
   }
 
   Future<void> _loadAll() async {
+    try {
+      await _readAll();
+    } catch (e, st) {
+      _log.warning('loading the map viewer failed', e, st);
+      if (mounted) {
+        setState(() {
+          _loadFailed = true;
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  void _retryLoad() {
+    setState(() {
+      _loadFailed = false;
+      _isLoading = true;
+    });
+    unawaited(_loadAll());
+  }
+
+  Future<void> _readAll() async {
     // Load persisted sort option so the initial order matches the user's preference.
     final savedSort = await RasterMapSortOption.load();
     _editorController.sortOption = savedSort;
@@ -574,6 +599,8 @@ class _MapViewerPageState extends ConsumerState<MapViewerPage>
             ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: _retryLoad)
           : _selectedRasterMap == null
           ? Center(child: Text(LocServ.inst.t('no_raster_maps_for_cave')))
           : Builder(
