@@ -5,10 +5,15 @@ import 'package:speleoloc/utils/localization.dart';
 ///
 /// The message is deliberately generic: the exception text can carry names
 /// and values from the stored data, so it goes to the log, not to the screen.
+/// A page may say what could not be read with [message], which must be a
+/// fixed translated text for the same reason.
 class LoadErrorView extends StatelessWidget {
-  const LoadErrorView({super.key, required this.onRetry});
+  const LoadErrorView({super.key, required this.onRetry, this.message});
 
   final VoidCallback onRetry;
+
+  /// Replaces the generic text when given.
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +30,7 @@ class LoadErrorView extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              LocServ.inst.t('load_failed_message'),
+              message ?? LocServ.inst.t('load_failed_message'),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),

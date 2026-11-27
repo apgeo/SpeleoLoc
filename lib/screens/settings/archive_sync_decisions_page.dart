@@ -10,6 +10,7 @@ import 'package:speleoloc/services/sync/archive_sync_decisions_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/text_prompt_dialog.dart';
 
@@ -183,24 +184,9 @@ class _ArchiveSyncDecisionsPageState
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _loadFailed
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      LocServ.inst.t('archive_decisions_load_failed'),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: _retry,
-                      child: Text(LocServ.inst.t('retry')),
-                    ),
-                  ],
-                ),
-              ),
+          ? LoadErrorView(
+              onRetry: _retry,
+              message: LocServ.inst.t('archive_decisions_load_failed'),
             )
           : _decisions.isEmpty
           ? Center(child: Text(LocServ.inst.t('archive_decisions_none')))
