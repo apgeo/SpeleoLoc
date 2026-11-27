@@ -47,7 +47,12 @@ Două reguli contează în practică:
   cale în plus sau un `?query=…` devin parte din valoarea căutată, așa că
   `sp://1547/` *nu* va găsi locul pe care îl deschide `sp://1547`.
 - **Literele mari și mici nu contează.** `sp://AB12CD34` și
-  `sp://ab12cd34` deschid același loc.
+  `sp://ab12cd34` deschid același loc, iar prefixul însuși poate fi scris
+  și `SP://`.
+
+Un link mai lung de 512 caractere sau unul care conține un caracter de
+control invizibil, de exemplu un rând nou la mijloc, este refuzat înainte
+de orice căutare: niciun cod tipărit de SpeleoLoc nu arată așa.
 
 ## Cum ajunge un link la SpeleoLoc
 
@@ -201,10 +206,13 @@ cele două caractere.
 - **„Cod QR invalid”** — după eliminarea prefixului nu a mai rămas nimic
   de căutat. Din scaner sau din introducerea manuală, mesajul este *Cod
   QR invalid (nu poate fi interpretat conform regulilor)*, împreună cu
-  valoarea citită; dintr-un link, apare ca dialog cu titlul **Link
-  direct**. Un link care nu conține decât `sp://` este ignorat fără
-  niciun mesaj. Rețineți că o valoare care există, dar este necunoscută,
-  nu este „invalidă” — aceea dă *Locul din peșteră nu a fost găsit*.
+  valoarea citită. Dintr-un link, apare ca dialog cu titlul **Link
+  direct**, pentru un link prea lung sau care conține un caracter de
+  control. Un link care după `sp://` nu mai conține decât spații este
+  ignorat fără niciun mesaj. Rețineți că o valoare care există, dar este
+  necunoscută, nu este „invalidă” — aceea dă *Locul din peșteră nu a fost
+  găsit*. O valoare lungă este afișată scurtată, terminată cu `…`, iar
+  caracterele invizibile din ea apar ca `�`.
 - **Dialogul de alegere apare de fiecare dată** — apăsați **Deschide
   setări** în el și dezactivați *Selectează peștera la deep link ambiguu*
   (sau *Selectează peștera la scanare QR ambiguă*) pentru ca SpeleoLoc să

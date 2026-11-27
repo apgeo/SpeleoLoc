@@ -44,7 +44,12 @@ Two rules matter in practice:
   `?query=…` becomes part of the value being searched for, so
   `sp://1547/` will *not* find the place that `sp://1547` opens.
 - **Upper and lower case do not matter.** `sp://AB12CD34` and
-  `sp://ab12cd34` open the same place.
+  `sp://ab12cd34` open the same place, and the prefix itself may be
+  written `SP://` as well.
+
+A link longer than 512 characters, or one holding an invisible control
+character such as a line break in the middle, is refused before anything
+is searched for: no code SpeleoLoc prints looks like that.
 
 ## How a link reaches SpeleoLoc
 
@@ -182,10 +187,12 @@ yourself. Hashed QR payloads never contain either character.
 - **"Invalid QR code"** — nothing was left to search for once the prefix
   was stripped. From the scanner or manual input this reads
   *Invalid QR code (not parsable per rules)* together with the value that
-  was read; from a link it appears as a dialog titled **Deep Link**. A
-  link that is nothing but `sp://` is discarded without any message at
+  was read. From a link it appears as a dialog titled **Deep Link**, for a
+  link that is too long or holds a control character. A link with
+  nothing but spaces after `sp://` is discarded without any message at
   all. Note that a value which is present but unknown is not "invalid" —
-  that gives *Cave place not found* instead.
+  that gives *Cave place not found* instead. A long value is shown cut
+  short, ending in `…`, and invisible characters in it appear as `�`.
 - **The chooser dialog appears every time** — press **Open Settings** in
   it and turn off *Ask which cave on ambiguous deep link* (or *…on
   ambiguous QR scan*) to have SpeleoLoc pick the last cave you opened.
