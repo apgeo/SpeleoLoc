@@ -231,7 +231,6 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
     await presentRangeCodeResult(context, result);
   }
 
-  // Using global appDatabase instance
   Cave? _cave;
   List<CavePlace> _cavePlaces = [];
   final _qrCodeController = TextEditingController();

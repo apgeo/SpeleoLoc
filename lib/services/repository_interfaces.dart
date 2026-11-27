@@ -324,14 +324,7 @@ abstract class ITripReportTemplateRepository {
   Future<void> deleteTripReportTemplate(Uuid uuid);
 }
 
-/// Abstract contract for documentation-file metadata operations that
-/// screens currently invoke directly on [AppDatabase].
-///
-/// Only adds methods the document editors and documentation list pages
-/// currently need; the bulk of the writes (insert/update/delete of
-/// `DocumentationFile` rows, link insertion) still flow through
-/// [AppDatabase] helpers and [DocumentationFileHelper] until those
-/// call-sites are migrated.
+/// Documentation-file rows and their links to geofeatures.
 abstract class IDocumentationRepository {
   /// Builds a [DocumentationGeofeatureLink] from the (mutually exclusive)
   /// uuids supplied. Returns `null` when none of the uuids are provided.

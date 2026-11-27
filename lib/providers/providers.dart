@@ -806,10 +806,7 @@ final lastLocatedPlaceProvider = Provider<LastLocatedPlace>(
   (ref) => BeaconDetectionService.instance.lastLocated,
 );
 
-/// Documentation-file helper surface used by editor pages and the
-/// documentation list. Currently only exposes `getDocumentationParentLink`;
-/// other writes still flow through [DocumentationFileHelper] until those
-/// call-sites are migrated.
+/// Documentation-file rows and their links to geofeatures.
 final documentationRepositoryProvider = Provider<IDocumentationRepository>(
   (ref) => DocumentationRepository(
     ref.watch(appDatabaseProvider),
