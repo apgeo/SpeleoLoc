@@ -454,12 +454,14 @@ class _HomePageState extends ConsumerState<HomePage>
           .read(documentationRepositoryProvider)
           .hasAnyDocumentationFiles();
     } catch (e, st) {
+      // Failing open would let a replace-import wipe maps and documents
+      // without the warning, so an unanswerable check counts as "has data".
       log.warning(
-        '_hasResidualUserData query failed; treating as empty',
+        '_hasResidualUserData query failed; warning as if data exists',
         e,
         st,
       );
-      return false;
+      return true;
     }
   }
 
