@@ -355,7 +355,7 @@
   "legend_original": "Original",
   "legend_existing": "Existent",
   "settings_general": "General",
-  "settings_general_desc": "Limba și preferințe generale",
+  "settings_general_desc": "Limba, tema și preferințe generale",
   "settings_qr_generation": "Generare grafică cod QR",
   "settings_qr_generation_desc": "Dimensiune QR, culori, corecția erorilor",
   "settings_pdf_output": "Ieșire PDF",

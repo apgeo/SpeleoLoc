@@ -353,7 +353,7 @@
   "legend_original": "Original",
   "legend_existing": "Existing",
   "settings_general": "General",
-  "settings_general_desc": "Language and general preferences",
+  "settings_general_desc": "Language, theme and general preferences",
   "settings_qr_generation": "QR Code Generation",
   "settings_qr_generation_desc": "QR code size, colors, error correction",
   "settings_pdf_output": "PDF Output",

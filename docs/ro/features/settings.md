@@ -54,7 +54,7 @@ Lista este grupată sub titluri, în ordinea în care aveți nevoie de ele:
 
 | Intrare | Ce cuprinde |
 |---|---|
-| **General** | Limba și preferințe generale |
+| **General** | Limba, tema și preferințe generale |
 | **Hartă** | Straturile hărții de suprafață și fișierele MBTiles offline |
 | **Modele 3D** | Puncte pe model, culori, descărcări |
 | **Utilizatori** | Gestionează utilizatorii și selectează utilizatorul curent |
@@ -78,6 +78,11 @@ Lista este grupată sub titluri, în ordinea în care aveți nevoie de ele:
   reveniți la el. Și părțile oferite de sistem — eticheta butonului înapoi,
   selectoarele de dată și oră, bara editorului de text și editorul de
   fotografii — urmează această setare, nu limba telefonului.
+- **Tema aplicației** — **Luminoasă** (implicit), **Întunecată** sau
+  **Ca sistemul**, care se schimbă odată cu modul întunecat al
+  telefonului. Toată aplicația se schimbă imediat. Hărțile, fotografiile,
+  codurile QR și modelele 3D își păstrează culorile. Alegerea ține de
+  acest telefon și nu se sincronizează niciodată.
 - **Afișează bara de acțiuni pe pagina principală** — activată implicit; arată butoanele de
   scanare / adăugare / documente / setări într-o bară pe pagina
   principală. Cu opțiunea dezactivată, **Scanează QR**, **Adaugă peșteră

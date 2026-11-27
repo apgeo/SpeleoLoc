@@ -15,6 +15,10 @@ are întotdeauna cel mai nou APK — vedeți [Instalarea APK-ului de Android](ge
 
 Deja în sursele aplicației, dar încă nu într-un APK publicat:
 
+- **Temă întunecată**: Setări → General → **Tema aplicației** oferă tema
+  luminoasă, cea întunecată sau pe cea aleasă în setările telefonului.
+  Tema luminoasă rămâne cea implicită. Vedeți
+  [Setări](features/settings.md#general).
 - **Documente**: fotografiile și celelalte documente pot fi redenumite, din
   meniul de apăsare lungă sau din antetul galeriei foto. Se schimbă doar
   titlul, iar redenumirea se sincronizează ca orice altă modificare. Vedeți
