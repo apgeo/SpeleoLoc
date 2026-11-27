@@ -3,14 +3,13 @@ import 'dart:io';
 
 import 'package:dchs_flutter_beacon/dchs_flutter_beacon.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/scheduler.dart'
-    show AppLifecycleState, SchedulerBinding;
+import 'package:flutter/scheduler.dart' show AppLifecycleState;
 import 'package:flutter/services.dart' show PlatformException;
-import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
 import 'package:speleoloc/services/beacon/beacon_alert_sound.dart';
+import 'package:speleoloc/services/beacon/beacon_detection_platform.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_host.dart';
 import 'package:speleoloc/services/beacon/beacon_enabled_notice.dart';
 import 'package:speleoloc/services/beacon/beacon_match_engine.dart';
@@ -24,7 +23,6 @@ import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/utils/constants.dart';
-import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/serial_queue.dart';
 
 /// Foreground automatic beacon detection (plan Phase 2).
@@ -57,9 +55,13 @@ class BeaconDetectionService {
     bool featureEnabled = BuildConfig.beaconsEnabled,
     Future<BeaconDetectionConfig> Function()? loadConfig,
     BeaconDetectionHost? host,
+    BeaconDetectionPlatform? platform,
+    SharedBeaconRanging? ranging,
   }) : _featureEnabled = featureEnabled,
        _loadConfig = loadConfig ?? BeaconDetectionConfig.load,
-       _host = host {
+       _host = host,
+       _platform = platform ?? PluginBeaconDetectionPlatform(),
+       _ranging = ranging ?? SharedBeaconRanging.instance {
     // The registration watch subscribes against the appDatabase instance
     // current at start; re-subscribe whenever a restore/import swaps it.
     onAppDatabaseReplaced(() => unawaited(restart()));
@@ -70,6 +72,8 @@ class BeaconDetectionService {
     required bool featureEnabled,
     required Future<BeaconDetectionConfig> Function() loadConfig,
     BeaconDetectionHost? host,
+    BeaconDetectionPlatform? platform,
+    SharedBeaconRanging? ranging,
   }) = BeaconDetectionService._;
 
   static final BeaconDetectionService instance = BeaconDetectionService._();
@@ -80,6 +84,8 @@ class BeaconDetectionService {
   /// has no screen to switch it off.
   final bool _featureEnabled;
   final Future<BeaconDetectionConfig> Function() _loadConfig;
+  final BeaconDetectionPlatform _platform;
+  final SharedBeaconRanging _ranging;
 
   /// The screens' side of detection. Until the app attaches one, detection
   /// still records trip points and alerts in the background, but says
@@ -144,7 +150,6 @@ class BeaconDetectionService {
   /// True between app-pause and app-resume while the foreground service
   /// keeps scanning; triggers then alert via notification + loud sound.
   bool _inBackground = false;
-  bool _fgsInitialized = false;
 
   /// The background-scanning foreground service, and whether it holds the
   /// location type that lets BLE scans deliver results in the background.
@@ -180,14 +185,14 @@ class BeaconDetectionService {
       final config = await _loadConfig();
       enabledListenable.value = config.enabled;
       if (!config.enabled) return;
-      if (!await _permissionsAlreadyGranted()) {
+      if (!await _platform.permissionsAlreadyGranted()) {
         _log.info(
           'Beacon detection enabled but permissions missing; '
           'staying off until granted via settings',
         );
         return;
       }
-      if (!await BeaconScanHelper.isLocationServiceEnabled()) {
+      if (!await _platform.locationServiceEnabled()) {
         // Android silently returns no BLE results with the location master
         // switch off; keep going (the switch may come on any time) but
         // leave a trace for "detection is enabled yet finds nothing".
@@ -196,13 +201,13 @@ class BeaconDetectionService {
           'Android will deliver no scan results until they are enabled',
         );
       }
-      await BeaconScanHelper.initializeScanning(checkPermissions: false);
+      await _platform.initializeScanning();
 
       _engine = BeaconMatchEngine(config);
       _watchRegistrations();
       _watchBluetoothState();
 
-      _listenRanging(await BeaconScanHelper.loadRegionUuids());
+      _listenRanging(await _platform.loadRegionUuids());
       _running = true;
       if (config.backgroundEnabled) await _startServiceWhileVisible();
       _log.info(
@@ -352,8 +357,8 @@ class BeaconDetectionService {
   /// to start a location-typed service from the background at all. So the
   /// service starts with detection, not when the app leaves the screen.
   Future<void> _startServiceWhileVisible() async {
-    if (!Platform.isAndroid || _serviceHasLocation) return;
-    final lifecycle = SchedulerBinding.instance.lifecycleState;
+    if (!_platform.isAndroid || _serviceHasLocation) return;
+    final lifecycle = _platform.lifecycleState;
     if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
     // A service started from the background lacks the location type;
     // replace it now that the app is visible.
@@ -368,19 +373,10 @@ class BeaconDetectionService {
   }
 
   Future<bool> _startForegroundService({required bool withLocation}) async {
-    _initForegroundTask();
-    final result = await FlutterForegroundTask.startService(
-      serviceId: 7001,
-      serviceTypes: [
-        ForegroundServiceTypes.connectedDevice,
-        if (withLocation) ForegroundServiceTypes.location,
-      ],
-      notificationTitle: LocServ.inst.t('beacon_background_notif_title'),
-      notificationText: LocServ.inst.t('beacon_background_notif_text'),
+    _serviceRunning = await _platform.startForegroundService(
+      withLocation: withLocation,
     );
-    _serviceRunning = result is ServiceRequestSuccess;
     _serviceHasLocation = _serviceRunning && withLocation;
-    if (!_serviceRunning) _log.warning('Foreground service refused: $result');
     return _serviceRunning;
   }
 
@@ -389,14 +385,14 @@ class BeaconDetectionService {
     _serviceRunning = false;
     _serviceHasLocation = false;
     try {
-      await FlutterForegroundTask.stopService();
+      await _platform.stopForegroundService();
     } catch (e, st) {
       _log.warning('Foreground service stop failed', e, st);
     }
   }
 
   Future<void> _enterBackgroundMode() async {
-    if (_inBackground || !Platform.isAndroid) return;
+    if (_inBackground || !_platform.isAndroid) return;
     try {
       final config = _engine?.config;
       if (config == null) return;
@@ -416,8 +412,10 @@ class BeaconDetectionService {
       final between =
           (config.backgroundScanIntervalSec * 1000 - _backgroundScanBurstMs)
               .clamp(0, 3600000);
-      await flutterBeacon.setScanPeriod(_backgroundScanBurstMs);
-      await flutterBeacon.setBetweenScanPeriod(between);
+      await _platform.setScanPeriods(
+        scanMs: _backgroundScanBurstMs,
+        betweenMs: between,
+      );
       _engine?.config = config.copyWith(debounceCount: 1);
       _inBackground = true;
       // The Ruuvi scan has no AltBeacon-style duty cycle, so burst it with
@@ -465,12 +463,14 @@ class BeaconDetectionService {
     _ruuviDutyTimer?.cancel();
     _ruuviDutyTimer = null;
     _syncRuuviSubscription();
-    if (!Platform.isAndroid) return;
+    if (!_platform.isAndroid) return;
     // The service keeps running, ready for the next time the app leaves
     // the screen: started then, it could not be typed location.
     try {
-      await flutterBeacon.setScanPeriod(_foregroundScanPeriodMs);
-      await flutterBeacon.setBetweenScanPeriod(0);
+      await _platform.setScanPeriods(
+        scanMs: _foregroundScanPeriodMs,
+        betweenMs: 0,
+      );
     } catch (e, st) {
       _log.warning('Restoring scan periods failed', e, st);
     }
@@ -495,40 +495,12 @@ class BeaconDetectionService {
     }
   }
 
-  void _initForegroundTask() {
-    if (_fgsInitialized) return;
-    FlutterForegroundTask.init(
-      androidNotificationOptions: AndroidNotificationOptions(
-        channelId: 'beacon_background_service',
-        channelName: 'Beacon background scanning',
-        channelDescription:
-            'Keeps beacon detection running while SpeleoLoc is not on screen',
-        channelImportance: NotificationChannelImportance.LOW,
-        priority: NotificationPriority.LOW,
-      ),
-      iosNotificationOptions: const IOSNotificationOptions(
-        showNotification: false,
-      ),
-      foregroundTaskOptions: ForegroundTaskOptions(
-        eventAction: ForegroundTaskEventAction.nothing(),
-        allowWakeLock: true,
-      ),
-    );
-    _fgsInitialized = true;
-  }
-
-  Future<bool> _permissionsAlreadyGranted() async {
-    if (!Platform.isAndroid) return true;
-    return await Permission.bluetoothScan.isGranted &&
-        await Permission.locationWhenInUse.isGranted;
-  }
-
   /// Re-arms iBeacon ranging when Bluetooth turns (back) on. A ranging
   /// subscription opened while the adapter is off/still initializing —
   /// e.g. detection auto-starting at app launch — can otherwise stay
   /// silent until the next full restart.
   void _watchBluetoothState() {
-    _btStateSub = flutterBeacon.bluetoothStateChanged().listen(
+    _btStateSub = _platform.bluetoothStateChanged().listen(
       (state) {
         if (state != BluetoothState.stateOn || !_running) return;
         unawaited(
@@ -547,7 +519,7 @@ class BeaconDetectionService {
 
   Future<void> _resubscribeRanging({bool restartNative = false}) async {
     final uuids = {
-      ...await BeaconScanHelper.loadRegionUuids(),
+      ...await _platform.loadRegionUuids(),
       ..._registeredProximityUuids,
     }.toList();
     await _rangingSub?.cancel();
@@ -556,14 +528,14 @@ class BeaconDetectionService {
     _listenRanging(uuids);
     // Another screen may hold the shared ranging open, so re-listening
     // alone would not restart it.
-    if (restartNative) await SharedBeaconRanging.instance.restart();
+    if (restartNative) await _ranging.restart();
   }
 
   /// Through the shared ranging, never the plugin directly: a second
   /// direct listener (the picker, Beacon Lab) would take the plugin's one
   /// ranging channel over and end detection's ranging when it closed.
   void _listenRanging(List<String> uuids) {
-    _rangingSub = SharedBeaconRanging.instance
+    _rangingSub = _ranging
         .ranging(uuids)
         .listen(
           _onRangingResult,
