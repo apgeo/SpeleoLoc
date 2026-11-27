@@ -88,7 +88,7 @@ class BeaconRepository {
       final beacons = await (_database.select(
         _database.cavePlaceBeacons,
       )..where((b) => b.deletedAt.isNull())).get();
-      return _joinPlaces(beacons);
+      return await _joinPlaces(beacons);
     } catch (e, st) {
       _log.severe('Failed to load all beacons', e, st);
       throw DbException('Failed to load all beacons', cause: e, stackTrace: st);
@@ -104,7 +104,7 @@ class BeaconRepository {
                 (b) => b.caveUuid.equalsValue(caveUuid) & b.deletedAt.isNull(),
               ))
               .get();
-      return _joinPlaces(beacons);
+      return await _joinPlaces(beacons);
     } catch (e, st) {
       _log.severe('Failed to load beacons for cave', e, st);
       throw DbException(
@@ -137,7 +137,7 @@ class BeaconRepository {
       if (currentCaveId != null) {
         beacons = beacons.where((b) => b.caveUuid == currentCaveId).toList();
       }
-      return _joinPlaces(beacons);
+      return await _joinPlaces(beacons);
     } catch (e, st) {
       _log.severe('Failed to find beacon by identity', e, st);
       throw DbException(
@@ -276,7 +276,7 @@ class BeaconRepository {
       if (currentCaveId != null) {
         beacons = beacons.where((b) => b.caveUuid == currentCaveId).toList();
       }
-      return _joinPlaces(beacons);
+      return await _joinPlaces(beacons);
     } catch (e, st) {
       _log.severe('Failed to find beacon by MAC', e, st);
       throw DbException(
