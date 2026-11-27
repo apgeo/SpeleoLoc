@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/service_locator.dart';
@@ -24,16 +25,17 @@ void main() {
     await db.close();
   });
 
-  Future<Uuid> trip(Uuid cave, String title, Uuid author) => db.insertCaveTrip(
-    caveUuid: cave,
-    title: title,
-    startedAt: DateTime(2026, 10, 1, 9).millisecondsSinceEpoch,
-    authorUuid: author,
-  );
+  Future<Uuid> trip(Uuid cave, String title, Uuid author) =>
+      CaveTripStore(db).insertCaveTrip(
+        caveUuid: cave,
+        title: title,
+        startedAt: DateTime(2026, 10, 1, 9).millisecondsSinceEpoch,
+        authorUuid: author,
+      );
 
   Future<void> points(Uuid trip, Uuid place, int n, Uuid author) async {
     for (var i = 0; i < n; i++) {
-      await db.insertTripPoint(
+      await CaveTripStore(db).insertTripPoint(
         tripUuid: trip,
         cavePlaceUuid: place,
         authorUuid: author,
