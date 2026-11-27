@@ -70,6 +70,8 @@ void main() {
     expect(find.byType(LoadErrorView), findsOneWidget);
     expect(find.text(LocServ.inst.t('load_failed_message')), findsOneWidget);
     expect(find.byType(TextFormField), findsNothing);
+    expect(_appBarButton(Icons.save).onPressed, isNull);
+    expect(_appBarButton(Icons.travel_explore).onPressed, isNull);
 
     failing = false;
     await tester.tap(find.text(LocServ.inst.t('retry')));
@@ -77,11 +79,19 @@ void main() {
 
     expect(find.byType(LoadErrorView), findsNothing);
     expect(find.text('Invented chamber'), findsWidgets);
+    expect(_appBarButton(Icons.save).onPressed, isNotNull);
+    expect(_appBarButton(Icons.travel_explore).onPressed, isNotNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));
   });
 }
+
+IconButton _appBarButton(IconData icon) => find
+    .descendant(of: find.byType(AppBar), matching: find.byIcon(icon))
+    .evaluate()
+    .single
+    .findAncestorWidgetOfExactType<IconButton>()!;
 
 class _FlakyPlaces extends CavePlaceRepository {
   _FlakyPlaces(this._failing, super.db, super.user, super.logger);
