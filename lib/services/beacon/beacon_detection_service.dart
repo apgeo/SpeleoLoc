@@ -172,10 +172,76 @@ class BeaconDetectionService {
   /// AltBeacon foreground defaults, restored when returning to the app.
   static const int _foregroundScanPeriodMs = 1100;
 
+  /// What detection was last asked to be. Start, stop, restart and the
+  /// app's lifecycle changes run one at a time on [_transitions], and each
+  /// moves detection towards the target as it stands when it runs, not as
+  /// it stood when it was asked for. Overlapping requests (a pause while a
+  /// start awaits the platform, a resume while background mode is being
+  /// entered) so end in the last one, and repeated ones change nothing.
+  _Target _target = _Target.stopped;
+
+  /// A restart re-reads the config even when detection already runs.
+  bool _restartPending = false;
+
+  /// Separate from [_triggers]: a transition must not wait behind trigger
+  /// handling, nor a trigger behind a platform call of a transition.
+  final SerialQueue _transitions = SerialQueue();
+
   /// Starts detection when enabled AND permissions are already granted.
   /// Safe to call unconditionally (app start, resume, settings change) —
   /// every failure path only logs.
-  Future<void> start() async {
+  Future<void> start() => _request(_Target.foreground);
+
+  Future<void> stop() => _request(_Target.stopped);
+
+  /// Re-reads config and restarts (settings page calls this on save).
+  Future<void> restart() {
+    _restartPending = true;
+    return _request(_target == _Target.stopped ? _Target.foreground : _target);
+  }
+
+  Future<void> _request(_Target target) {
+    _target = target;
+    return _transitions.add(_applyTarget);
+  }
+
+  Future<void> _applyTarget() async {
+    final restarting = _restartPending;
+    _restartPending = false;
+    switch (_target) {
+      case _Target.stopped:
+        await _stop();
+      case _Target.foreground:
+        if (restarting) {
+          await _stop();
+          await _start();
+        } else if (_inBackground) {
+          await _exitBackgroundMode();
+        } else {
+          await _start();
+        }
+      case _Target.background:
+        if (restarting) {
+          await _stop();
+          await _start();
+        }
+        if (_running && (_engine?.config.backgroundEnabled ?? false)) {
+          await _enterBackgroundMode();
+        } else {
+          await _stop();
+        }
+    }
+  }
+
+  /// Whether a start that has just finished awaiting the platform should
+  /// still begin scanning, or a stop requested meanwhile makes it moot.
+  bool _startStillWanted(BeaconDetectionConfig config) => switch (_target) {
+    _Target.stopped => false,
+    _Target.foreground => true,
+    _Target.background => config.backgroundEnabled,
+  };
+
+  Future<void> _start() async {
     // Every path that starts detection (launch, resume, settings, a
     // database swap, the start retry) comes through here.
     if (_running || !_featureEnabled) return;
@@ -202,12 +268,14 @@ class BeaconDetectionService {
         );
       }
       await _platform.initializeScanning();
+      final regionUuids = await _platform.loadRegionUuids();
+      if (!_startStillWanted(config)) return;
 
       _engine = BeaconMatchEngine(config);
       _watchRegistrations();
       _watchBluetoothState();
 
-      _listenRanging(await _platform.loadRegionUuids());
+      _listenRanging(regionUuids);
       _running = true;
       if (config.backgroundEnabled) await _startServiceWhileVisible();
       _log.info(
@@ -220,15 +288,19 @@ class BeaconDetectionService {
       // must never break app startup — log, stay off, and retry once the
       // transient cold-start condition may have cleared.
       _log.warning('Beacon detection failed to start', e, st);
-      await stop();
+      await _stop();
       _startRetryTimer = Timer(_startRetryDelay, () {
         _startRetryTimer = null;
-        if (!_running) unawaited(start());
+        if (!_running) unawaited(_transitions.add(_applyTarget));
       });
     }
   }
 
-  Future<void> stop() async {
+  Future<void> _stop() async {
+    // Cleared first: callbacks still arriving while the subscriptions
+    // cancel must not re-arm anything.
+    final wasRunning = _running;
+    _running = false;
     _startRetryTimer?.cancel();
     _startRetryTimer = null;
     await _btStateSub?.cancel();
@@ -247,14 +319,7 @@ class BeaconDetectionService {
     _engine = null;
     _inBackground = false;
     await _stopForegroundService();
-    if (_running) _log.info('Beacon detection stopped');
-    _running = false;
-  }
-
-  /// Re-reads config and restarts (settings page calls this on save).
-  Future<void> restart() async {
-    await stop();
-    await start();
+    if (wasRunning) _log.info('Beacon detection stopped');
   }
 
   /// Persists the master switch and applies it — the one enable/disable
@@ -329,18 +394,10 @@ class BeaconDetectionService {
   /// otherwise scanning is foreground-only.
   void onLifecycle(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      if (_inBackground) {
-        unawaited(_exitBackgroundMode());
-      } else {
-        start();
-      }
+      unawaited(_request(_Target.foreground));
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      if (_running && (_engine?.config.backgroundEnabled ?? false)) {
-        unawaited(_enterBackgroundMode());
-      } else {
-        stop();
-      }
+      unawaited(_request(_Target.background));
     }
   }
 
@@ -403,7 +460,7 @@ class BeaconDetectionService {
       if (!_serviceRunning &&
           !await _startForegroundService(withLocation: false)) {
         _log.warning('Stopping detection with the app');
-        await stop();
+        await _stop();
         return;
       }
       // Duty cycle: one ~5 s burst per configured interval. A burst
@@ -439,7 +496,7 @@ class BeaconDetectionService {
       );
     } catch (e, st) {
       _log.warning('Failed to enter background detection mode', e, st);
-      await stop();
+      await _stop();
     }
   }
 
@@ -489,7 +546,7 @@ class BeaconDetectionService {
       );
     }
     if (!_running) {
-      await start();
+      await _start();
     } else if (_engine?.config.backgroundEnabled ?? false) {
       await _startServiceWhileVisible();
     }
@@ -504,12 +561,11 @@ class BeaconDetectionService {
       (state) {
         if (state != BluetoothState.stateOn || !_running) return;
         unawaited(
-          _resubscribeRanging(restartNative: true).catchError((
-            Object e,
-            StackTrace st,
-          ) {
-            _log.warning('Ranging restart on Bluetooth-on failed', e, st);
-          }),
+          _transitions
+              .add(() => _resubscribeRanging(restartNative: true))
+              .catchError((Object e, StackTrace st) {
+                _log.warning('Ranging restart on Bluetooth-on failed', e, st);
+              }),
         );
       },
       onError: (Object e, StackTrace st) =>
@@ -576,7 +632,10 @@ class BeaconDetectionService {
             _registeredProximityUuids = proximityUuids;
             if (needsRegionRefresh) {
               unawaited(
-                _resubscribeRanging().catchError((Object e, StackTrace st) {
+                _transitions.add(_resubscribeRanging).catchError((
+                  Object e,
+                  StackTrace st,
+                ) {
                   _log.warning('Ranging region refresh failed', e, st);
                 }),
               );
@@ -751,4 +810,15 @@ class BeaconDetectionService {
     }
     return matches.first;
   }
+}
+
+enum _Target {
+  stopped,
+
+  /// Running with the app on screen.
+  foreground,
+
+  /// Off screen: running in background mode where it is enabled and
+  /// supported, stopped otherwise.
+  background,
 }
