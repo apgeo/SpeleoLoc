@@ -660,13 +660,13 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
     final rasterMaps = await ref
         .read(rasterMapRepositoryProvider)
         .getRasterMaps(widget.caveUuid);
-    final List<Map<String, dynamic>> rows = [];
-    for (final rm in rasterMaps) {
-      final def = await ref
-          .read(definitionRepositoryProvider)
-          .findDefinition(cavePlaceUuid, rm.uuid);
-      rows.add({'rasterMap': rm, 'defined': def != null, 'definition': def});
-    }
+    final pinned = await ref
+        .read(definitionRepositoryProvider)
+        .mapUuidsPinning(cavePlaceUuid);
+    final List<Map<String, dynamic>> rows = [
+      for (final rm in rasterMaps)
+        {'rasterMap': rm, 'defined': pinned.contains(rm.uuid)},
+    ];
 
     if (!mounted) return;
 
