@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/place_code/cave_local_index_writer.dart';
+import 'package:speleoloc/services/place_code/place_code_reads.dart';
 import 'package:speleoloc/services/place_code/place_code_strategy.dart';
 import 'package:speleoloc/utils/qr_label_payload.dart';
 import 'package:speleoloc/utils/uuid.dart';
@@ -202,6 +203,19 @@ class GlobalHierarchicalStrategy extends PlaceCodeStrategy {
     required Uuid caveUuid,
     required Uuid cavePlaceUuid,
     required bool isMainEntrance,
+  }) => generateFrom(
+    DatabasePlaceCodeReads(_db),
+    caveUuid: caveUuid,
+    cavePlaceUuid: cavePlaceUuid,
+    isMainEntrance: isMainEntrance,
+  );
+
+  @override
+  Future<PlaceCodeGenerationResult> generateFrom(
+    PlaceCodeReads reads, {
+    required Uuid caveUuid,
+    required Uuid cavePlaceUuid,
+    required bool isMainEntrance,
   }) async {
     if (_country.isEmpty || _org.isEmpty) {
       return const PlaceCodeGenerationResult.aborted(
@@ -209,11 +223,7 @@ class GlobalHierarchicalStrategy extends PlaceCodeStrategy {
       );
     }
 
-    final cave =
-        await (_db.select(_db.caves)
-              ..where((c) => c.uuid.equalsValue(caveUuid))
-              ..limit(1))
-            .getSingleOrNull();
+    final cave = await reads.cave(caveUuid);
     if (cave == null) {
       return const PlaceCodeGenerationResult.skipped(
         PlaceCodeSkipReason.caveMissing,
@@ -228,12 +238,7 @@ class GlobalHierarchicalStrategy extends PlaceCodeStrategy {
       areaSegment = '0' * _areaIdentifierWidth;
       fallback = FallbackReason.noSurfaceArea;
     } else {
-      final area =
-          await (_db.select(_db.surfaceAreas)
-                ..where((a) => a.uuid.equalsValue(cave.surfaceAreaUuid!))
-                ..limit(1))
-              .getSingleOrNull();
-      final identifier = area?.generalAreaIdentifier;
+      final identifier = await reads.areaIdentifier(cave.surfaceAreaUuid!);
       if (identifier == null || identifier.isEmpty) {
         areaSegment = '9' * _areaIdentifierWidth;
         fallback = FallbackReason.noIdentifier;
@@ -245,7 +250,9 @@ class GlobalHierarchicalStrategy extends PlaceCodeStrategy {
     // Reuse the cave_local_index if already set; otherwise allocate one.
     var caveLocal = cave.caveLocalIndex;
     if (caveLocal == null || caveLocal.isEmpty) {
-      caveLocal = await _allocateCaveLocalIndex(
+      caveLocal = _allocateCaveLocalIndex(
+        caves: await reads.allCaves(),
+        areaIdById: await reads.areaIdentifiers(),
         areaSegment: areaSegment,
         currentCaveUuid: caveUuid,
       );
@@ -260,7 +267,7 @@ class GlobalHierarchicalStrategy extends PlaceCodeStrategy {
     // Main entrance suffix reservation.
     if (isMainEntrance && _mainEntranceSuffix.isNotEmpty) {
       final candidate = baseline + _sep + _mainEntranceSuffix;
-      final taken = await _pciExistsExceptSelf(candidate, cavePlaceUuid);
+      final taken = await reads.pciTaken(candidate, except: cavePlaceUuid);
       if (!taken) {
         return fallback != null
             ? PlaceCodeGenerationResult.fallback(candidate, fallback)
@@ -268,9 +275,12 @@ class GlobalHierarchicalStrategy extends PlaceCodeStrategy {
       }
     }
 
-    final placeLocal = await _allocateCavePlaceLocalIndex(
+    final placeLocal = _allocateCavePlaceLocalIndex(
       baseline: baseline,
-      currentCavePlaceUuid: cavePlaceUuid,
+      pcisUnderBaseline: await reads.pcisStartingWith(
+        baseline,
+        except: cavePlaceUuid,
+      ),
     );
     final pci = baseline + _sep + placeLocal;
     return fallback != null
@@ -344,21 +354,18 @@ class GlobalHierarchicalStrategy extends PlaceCodeStrategy {
     return id;
   }
 
-  Future<String> _allocateCaveLocalIndex({
+  String _allocateCaveLocalIndex({
+    required List<Cave> caves,
+    required Map<Uuid, String?> areaIdById,
     required String areaSegment,
     required Uuid currentCaveUuid,
-  }) async {
+  }) {
     // cave_local_index is the smallest unused value *within* an area
     // (<country><org><area>), not globally — two caves in different areas
     // may both be index 001. Only caves sharing this [areaSegment] compete
     // for the space. We rely on caves.cave_local_index for the canonical
     // record; PCIs in cave_places are not consulted because they may not
     // exist yet.
-    final caves = await _db.select(_db.caves).get();
-    // Batch-load surface-area identifiers to classify each cave's area
-    // without a query apiece.
-    final areas = await _db.select(_db.surfaceAreas).get();
-    final areaIdById = {for (final a in areas) a.uuid: a.generalAreaIdentifier};
     final used = <int>{};
     for (final c in caves) {
       if (c.uuid == currentCaveUuid) continue;
@@ -376,20 +383,17 @@ class GlobalHierarchicalStrategy extends PlaceCodeStrategy {
     return next.toString().padLeft(_caveLocalIndexWidth, '0');
   }
 
-  Future<String> _allocateCavePlaceLocalIndex({
+  /// [pcisUnderBaseline] are the other places' PCIs starting with
+  /// [baseline].
+  String _allocateCavePlaceLocalIndex({
     required String baseline,
-    required Uuid currentCavePlaceUuid,
-  }) async {
-    // Find existing PCIs sharing this baseline; pull out the suffix
-    // and collect the integer values.
+    required List<String> pcisUnderBaseline,
+  }) {
+    // Pull the suffix out of each PCI sharing this baseline and collect
+    // the integer values.
     final width = _cavePlaceLocalIndexWidth;
-    final allPlaces = await _db.select(_db.cavePlaces).get();
     final used = <int>{};
-    for (final cp in allPlaces) {
-      if (cp.uuid == currentCavePlaceUuid) continue;
-      final v = cp.placeCodeIdentifier;
-      if (v == null || v.isEmpty) continue;
-      if (!v.startsWith(baseline)) continue;
+    for (final v in pcisUnderBaseline) {
       var suffix = v.substring(baseline.length);
       if (_sep.isNotEmpty && suffix.startsWith(_sep)) {
         suffix = suffix.substring(_sep.length);
