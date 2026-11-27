@@ -9,9 +9,11 @@ import 'package:speleoloc/screens/cave_trip/cave_trip_history_list.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_origin_service.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/start_trip/start_trip_dialog.dart';
@@ -58,6 +60,7 @@ class _CaveTripListPageState extends ConsumerState<CaveTripListPage>
   /// trip is one of these.
   Set<Uuid> _caveTripUuids = {};
   SilexgisReceivedTrips? _received;
+  bool _loadFailed = false;
 
   // Kept from initState rather than read again in dispose: by the time
   // dispose runs, `ref` can no longer be used, and the read there threw —
@@ -93,25 +96,34 @@ class _CaveTripListPageState extends ConsumerState<CaveTripListPage>
   }
 
   Future<void> _load() async {
-    final cave = await ref
-        .read(caveRepositoryProvider)
-        .findById(widget.caveUuid);
-    final allTrips = await ref
-        .read(caveTripRepositoryProvider)
-        .getCaveTrips(widget.caveUuid);
-    final received = await ref
-        .read(silexgisTripOriginServiceProvider)
-        .received();
-    final listed = CaveTripHistoryList.listed(allTrips, received);
-    Map<Uuid, int> counts = {};
-    for (final trip in listed) {
-      final points = await ref
+    final Cave? cave;
+    final List<CaveTrip> allTrips;
+    final SilexgisReceivedTrips? received;
+    final List<CaveTrip> listed;
+    final Map<Uuid, int> counts = {};
+    try {
+      cave = await ref.read(caveRepositoryProvider).findById(widget.caveUuid);
+      allTrips = await ref
           .read(caveTripRepositoryProvider)
-          .getTripPoints(trip.uuid);
-      counts[trip.uuid] = points.length;
+          .getCaveTrips(widget.caveUuid);
+      received = await ref.read(silexgisTripOriginServiceProvider).received();
+      listed = CaveTripHistoryList.listed(allTrips, received);
+      for (final trip in listed) {
+        final points = await ref
+            .read(caveTripRepositoryProvider)
+            .getTripPoints(trip.uuid);
+        counts[trip.uuid] = points.length;
+      }
+    } catch (e, st) {
+      AppLogger.of(
+        'CaveTripListPage',
+      ).warning('loading the trips failed', e, st);
+      if (mounted) setState(() => _loadFailed = true);
+      return;
     }
     if (mounted) {
       setState(() {
+        _loadFailed = false;
         _cave = cave;
         _listedTrips = listed;
         _caveTripUuids = {for (final trip in allTrips) trip.uuid};
@@ -351,18 +363,20 @@ class _CaveTripListPageState extends ConsumerState<CaveTripListPage>
             ),
           Expanded(
             key: tourKeys['list'],
-            child: CaveTripHistoryList(
-              trips: _listedTrips,
-              pointCounts: _pointCounts,
-              received: _received,
-              emptyText: activeTripId != null
-                  ? ''
-                  : LocServ.inst.t('trip_no_history'),
-              onOpen: (trip) async {
-                await AppRoutes.pushCaveTrip(context, trip.uuid);
-                unawaited(_load());
-              },
-            ),
+            child: _loadFailed
+                ? LoadErrorView(onRetry: () => unawaited(_load()))
+                : CaveTripHistoryList(
+                    trips: _listedTrips,
+                    pointCounts: _pointCounts,
+                    received: _received,
+                    emptyText: activeTripId != null
+                        ? ''
+                        : LocServ.inst.t('trip_no_history'),
+                    onOpen: (trip) async {
+                      await AppRoutes.pushCaveTrip(context, trip.uuid);
+                      unawaited(_load());
+                    },
+                  ),
           ),
         ],
       ),

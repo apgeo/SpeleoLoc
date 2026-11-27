@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,7 +8,9 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/beacon_tag_edit_page.dart';
 import 'package:speleoloc/services/beacon/beacon_photo_store.dart';
 import 'package:speleoloc/services/beacon/beacon_repository.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 
 /// Tag management: every registered tag across all caves with its
 /// user-given title, photo thumbnail and assigned place. Tapping a tag
@@ -23,6 +26,7 @@ class BeaconTagsPage extends ConsumerStatefulWidget {
 class _BeaconTagsPageState extends ConsumerState<BeaconTagsPage> {
   List<BeaconWithPlace> _tags = [];
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -31,7 +35,19 @@ class _BeaconTagsPageState extends ConsumerState<BeaconTagsPage> {
   }
 
   Future<void> _load() async {
-    final tags = await ref.read(beaconRepositoryProvider).getAllBeacons();
+    final List<BeaconWithPlace> tags;
+    try {
+      tags = await ref.read(beaconRepositoryProvider).getAllBeacons();
+    } catch (e, st) {
+      AppLogger.of('BeaconTagsPage').warning('loading the tags failed', e, st);
+      if (mounted) {
+        setState(() {
+          _loadFailed = true;
+          _loading = false;
+        });
+      }
+      return;
+    }
     if (!mounted) return;
     tags.sort((a, b) {
       final byCave = a.caveTitle.compareTo(b.caveTitle);
@@ -40,8 +56,17 @@ class _BeaconTagsPageState extends ConsumerState<BeaconTagsPage> {
     });
     setState(() {
       _tags = tags;
+      _loadFailed = false;
       _loading = false;
     });
+  }
+
+  void _retry() {
+    setState(() {
+      _loadFailed = false;
+      _loading = true;
+    });
+    unawaited(_load());
   }
 
   @override
@@ -50,6 +75,8 @@ class _BeaconTagsPageState extends ConsumerState<BeaconTagsPage> {
       appBar: AppBar(title: Text(LocServ.inst.t('tag_management_title'))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: _retry)
           : _tags.isEmpty
           ? Center(child: Text(LocServ.inst.t('tag_management_empty')))
           : ListView.separated(
