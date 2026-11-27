@@ -201,6 +201,11 @@ class _RasterMapPlaceSelectorPageState
   }
 
   Future<void> _loadRasterMaps() async {
+    // The caver's saved order, shared with the other map lists, rather than
+    // the default one.
+    final savedSort = await RasterMapSortOption.load();
+    if (!mounted) return;
+    _editorController.sortOption = savedSort;
     final maps = await ref
         .read(rasterMapRepositoryProvider)
         .getRasterMaps(widget.rasterMap.caveUuid);
@@ -472,6 +477,7 @@ class _RasterMapPlaceSelectorPageState
       _editorController.sortOption = option;
       _rasterMaps = option.apply(_rasterMaps, _placesWithDefinitions);
     });
+    await option.save();
   }
 
   Future<void> _openRasterMapsPage() async {

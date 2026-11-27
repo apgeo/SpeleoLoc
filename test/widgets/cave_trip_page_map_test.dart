@@ -1,6 +1,5 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
@@ -96,25 +95,6 @@ void main() {
     await settle(tester);
   }
 
-  /// Runs [body] with the nav bar's thumbnail band overflow ignored. The
-  /// compact band is sized for the picture, and the placeholder drawn while
-  /// a thumbnail loads, or in place of a missing one, is a few pixels
-  /// taller; these invented maps have no pictures.
-  Future<void> ignoringThumbnailOverflow(Future<void> Function() body) async {
-    final original = FlutterError.onError;
-    FlutterError.onError = (details) {
-      final thumbnailBand =
-          details.exception.toString().contains('overflowed') &&
-          details.toString().contains('raster_map_nav_bar.dart');
-      if (!thumbnailBand) original?.call(details);
-    };
-    try {
-      await body();
-    } finally {
-      FlutterError.onError = original;
-    }
-  }
-
   RasterMapNavBar navBar(WidgetTester tester) =>
       tester.widget<RasterMapNavBar>(find.byType(RasterMapNavBar));
 
@@ -122,42 +102,38 @@ void main() {
     for (final m in navBar(tester).rasterMaps) m.title,
   ];
 
-  testWidgets(
-    'the saved map sort holds on opening and after a reload',
-    (tester) async => ignoringThumbnailOverflow(() async {
-      await seed(tester);
-      final trip = await run(tester, () => service.startTrip(caveUuid, 'Trip'));
+  testWidgets('the saved map sort holds on opening and after a reload', (
+    tester,
+  ) async {
+    await seed(tester);
+    final trip = await run(tester, () => service.startTrip(caveUuid, 'Trip'));
 
-      await openMapView(tester, trip);
-      expect(shownTitles(tester), ['Alpha', 'Bravo', 'Charlie']);
+    await openMapView(tester, trip);
+    expect(shownTitles(tester), ['Alpha', 'Bravo', 'Charlie']);
 
-      // Pausing reloads the page.
-      await run(tester, () => service.pauseTrip(trip));
-      await settle(tester);
-      expect(shownTitles(tester), ['Alpha', 'Bravo', 'Charlie']);
-    }),
-  );
+    // Pausing reloads the page.
+    await run(tester, () => service.pauseTrip(trip));
+    await settle(tester);
+    expect(shownTitles(tester), ['Alpha', 'Bravo', 'Charlie']);
+  });
 
-  testWidgets(
-    'a deleted map is not kept selected',
-    (tester) async => ignoringThumbnailOverflow(() async {
-      final maps = await seed(tester);
-      final trip = await run(tester, () => service.startTrip(caveUuid, 'Trip'));
+  testWidgets('a deleted map is not kept selected', (tester) async {
+    final maps = await seed(tester);
+    final trip = await run(tester, () => service.startTrip(caveUuid, 'Trip'));
 
-      await openMapView(tester, trip);
-      expect(navBar(tester).selectedRasterMapUuid, maps['Alpha']);
+    await openMapView(tester, trip);
+    expect(navBar(tester).selectedRasterMapUuid, maps['Alpha']);
 
-      await run(
-        tester,
-        () => container
-            .read(rasterMapRepositoryProvider)
-            .deleteRasterMap(maps['Alpha']!),
-      );
-      await run(tester, () => service.pauseTrip(trip));
-      await settle(tester);
+    await run(
+      tester,
+      () => container
+          .read(rasterMapRepositoryProvider)
+          .deleteRasterMap(maps['Alpha']!),
+    );
+    await run(tester, () => service.pauseTrip(trip));
+    await settle(tester);
 
-      expect(shownTitles(tester), ['Bravo', 'Charlie']);
-      expect(navBar(tester).selectedRasterMapUuid, maps['Bravo']);
-    }),
-  );
+    expect(shownTitles(tester), ['Bravo', 'Charlie']);
+    expect(navBar(tester).selectedRasterMapUuid, maps['Bravo']);
+  });
 }

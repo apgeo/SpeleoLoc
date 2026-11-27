@@ -558,10 +558,18 @@ class _CaveDocumentImportPageState
           children: [
             Expanded(
               child: Text(
-                LocServ.inst
-                    .t('import_docs_summary_pending')
-                    .replaceAll('{files}', '$fileTotal')
-                    .replaceAll('{caves}', '${selectable.length}'),
+                LocServ.inst.t('import_docs_summary_pending', {
+                  'files': LocServ.inst.plural(
+                    'import_docs_pending_files',
+                    fileTotal,
+                    {'n': '$fileTotal'},
+                  ),
+                  'caves': LocServ.inst.plural(
+                    'import_docs_pending_caves',
+                    selectable.length,
+                    {'n': '${selectable.length}'},
+                  ),
+                }),
                 style: const TextStyle(fontSize: 13),
               ),
             ),

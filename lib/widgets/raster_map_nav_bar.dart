@@ -16,7 +16,6 @@ class RasterMapNavBarStyle {
   const RasterMapNavBarStyle({
     this.rasterMapItemWidth = 96,
     this.rasterMapImageSize = 56,
-    this.rasterMapPlaceholderSize = 64,
     this.rasterMapIconSize = 32,
     this.rasterMapBrokenIconSize = 28,
     this.rasterMapTitleFontSize = 11.0,
@@ -41,7 +40,6 @@ class RasterMapNavBarStyle {
   const RasterMapNavBarStyle.compact()
     : rasterMapItemWidth = 64,
       rasterMapImageSize = 36,
-      rasterMapPlaceholderSize = 42,
       rasterMapIconSize = 22,
       rasterMapBrokenIconSize = 18,
       rasterMapTitleFontSize = 9.0,
@@ -63,7 +61,6 @@ class RasterMapNavBarStyle {
 
   final double rasterMapItemWidth;
   final double rasterMapImageSize;
-  final double rasterMapPlaceholderSize;
   final double rasterMapIconSize;
   final double rasterMapBrokenIconSize;
   final double rasterMapTitleFontSize;
@@ -94,7 +91,6 @@ class RasterMapNavBarStyle {
     return RasterMapNavBarStyle(
       rasterMapItemWidth: rasterMapItemWidth,
       rasterMapImageSize: rasterMapImageSize,
-      rasterMapPlaceholderSize: rasterMapPlaceholderSize,
       rasterMapIconSize: rasterMapIconSize,
       rasterMapBrokenIconSize: rasterMapBrokenIconSize,
       rasterMapTitleFontSize: rasterMapTitleFontSize,
@@ -371,11 +367,13 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
             screenH * s.rasterMapListHeightFraction,
           );
     } else {
-      // Titles hidden: collapse to the thumbnail height plus a small breathing
-      // room so the row occupies minimal vertical space.
+      // Titles hidden: collapse to the thumbnail height plus the item's
+      // margins and 2 px selection border on each side. Placeholders for
+      // loading or missing pictures use the thumbnail size too, so the band
+      // never changes height as pictures arrive.
       listHeight = math.min(
         s.rasterMapListMaxHeightNoTitle,
-        s.rasterMapPlaceholderSize + (s.rasterMapItemMarginV * 2) + 4,
+        s.rasterMapImageSize + (s.rasterMapItemMarginV * 2) + 4,
       );
     }
     // Tighter vertical padding when titles are off so the band stays compact.
@@ -419,8 +417,8 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
                             builder: (ctx, snap) {
                               if (!snap.hasData) {
                                 return Container(
-                                  width: s.rasterMapPlaceholderSize,
-                                  height: s.rasterMapPlaceholderSize,
+                                  width: s.rasterMapImageSize,
+                                  height: s.rasterMapImageSize,
                                   decoration: BoxDecoration(
                                     color: Colors.grey[200],
                                     borderRadius: BorderRadius.circular(6),
@@ -459,8 +457,8 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
                                   // nothing stats the file while building.
                                   errorBuilder: (context, error, stackTrace) =>
                                       Container(
-                                        width: s.rasterMapPlaceholderSize,
-                                        height: s.rasterMapPlaceholderSize,
+                                        width: s.rasterMapImageSize,
+                                        height: s.rasterMapImageSize,
                                         decoration: BoxDecoration(
                                           color: Colors.grey[200],
                                           borderRadius: BorderRadius.circular(

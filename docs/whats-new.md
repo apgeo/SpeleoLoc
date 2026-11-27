@@ -48,6 +48,19 @@ Already in the app's source, not yet in a published APK:
   map's layer choice. An interrupted import no longer leaves a broken
   file behind, and replacing a file shows the new tiles on the map
   straight away. See [MBTiles layers](workflows/mbtiles-layers.md).
+- **QR codes**: the exported PNG images and PDF sheets paint the QR
+  background colour you chose behind the code, as the preview does, so a
+  light code on a dark colour stays scannable. See
+  [QR codes](features/qr-codes.md).
+- **Trips**: importing pictures as trip points shows progress while the
+  files are stored, not only while the points are added. See
+  [Trips](features/trips.md).
+- **Links**: `sp://` links also work written as `SP://`, and a link that
+  is too long or holds an invisible control character is refused instead
+  of searched for. See [Deep links](features/deep-links.md).
+- **Loading errors**: when a page cannot load its data (trips, beacons,
+  place codes, map and sync settings), it shows an error with a **Retry**
+  button instead of staying empty.
 
 ## 0.4.2-alpha — 9 November 2026
 

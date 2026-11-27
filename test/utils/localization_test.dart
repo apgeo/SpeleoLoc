@@ -114,6 +114,26 @@ void main() {
       expect(points(21), '21 de puncte adăugate');
     });
 
+    String pending(int files, int caveCount) =>
+        LocServ.inst.t('import_docs_summary_pending', {
+          'files': LocServ.inst.plural('import_docs_pending_files', files, {
+            'n': '$files',
+          }),
+          'caves': LocServ.inst.plural('import_docs_pending_caves', caveCount, {
+            'n': '$caveCount',
+          }),
+        });
+
+    test('the document import summary counts files and caves', () async {
+      await LocServ.inst.setLocale('en');
+      expect(pending(1, 1), '1 file → 1 cave');
+      expect(pending(5, 2), '5 files → 2 caves');
+      await LocServ.inst.setLocale('ro');
+      expect(pending(1, 1), '1 fișier → 1 peșteră');
+      expect(pending(3, 2), '3 fișiere → 2 peșteri');
+      expect(pending(20, 20), '20 de fișiere → 20 de peșteri');
+    });
+
     test('the other-entrance warning agrees with how many there are', () async {
       await LocServ.inst.setLocale('en');
       expect(
