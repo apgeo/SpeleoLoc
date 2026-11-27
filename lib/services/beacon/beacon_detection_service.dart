@@ -25,6 +25,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/serial_queue.dart';
 
 /// Foreground automatic beacon detection (plan Phase 2).
 ///
@@ -133,6 +134,12 @@ class BeaconDetectionService {
   /// throttled to one per tag per minute.
   static const _ruuviHealthInterval = Duration(minutes: 1);
   final Map<String, DateTime> _lastRuuviHealth = {};
+
+  /// Triggers from both frame sources, handled one at a time in arrival
+  /// order: two detections close together would otherwise interleave their
+  /// trip-point writes, and record points and open places in whichever
+  /// order their lookups finished.
+  final SerialQueue _triggers = SerialQueue();
 
   /// True between app-pause and app-resume while the foreground service
   /// keeps scanning; triggers then alert via notification + loud sound.
@@ -630,8 +637,8 @@ class BeaconDetectionService {
     final engine = _engine;
     if (engine == null) return;
     if (engine.observe(s.identity, s.rssi, DateTime.now())) {
-      // Sequential, not awaited: scan callbacks must not queue up.
-      unawaited(_handleRuuviTrigger(s));
+      // Queued, not awaited: the scan callback returns at once.
+      unawaited(_triggers.add(() => _handleRuuviTrigger(s)));
     } else if (_registeredIdentities.contains(s.identity)) {
       // No trigger, but the tag broadcasts telemetry anyway — harvest it.
       unawaited(_harvestRuuviHealth(s));
@@ -673,8 +680,8 @@ class BeaconDetectionService {
     for (final b in result.beacons) {
       final identity = '${b.proximityUUID.toUpperCase()}/${b.major}/${b.minor}';
       if (engine.observe(identity, b.rssi, now)) {
-        // Sequential, not awaited: ranging callbacks must not queue up.
-        unawaited(_handleTrigger(b));
+        // Queued, not awaited: the ranging callback returns at once.
+        unawaited(_triggers.add(() => _handleTrigger(b)));
       }
     }
   }

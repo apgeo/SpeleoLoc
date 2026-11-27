@@ -22,6 +22,8 @@ abstract interface class BeaconDetectionHost {
   /// so no trip point was due.
   void placeDetected(CavePlace place, TripRecordOutcome? tripOutcome);
 
-  /// Opens [place] the way a QR scan of it would.
+  /// Opens [place] the way a QR scan of it would. Completes once the page is
+  /// on its way, not when the caver leaves it: detection handles its
+  /// triggers one at a time, and the next one must not wait on the page.
   Future<void> openPlace(CavePlace place);
 }
