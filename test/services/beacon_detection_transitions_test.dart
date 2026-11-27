@@ -1,0 +1,236 @@
+import 'dart:async';
+
+import 'package:dchs_flutter_beacon/dchs_flutter_beacon.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/beacon/beacon_detection_platform.dart';
+import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
+import 'package:speleoloc/services/beacon/beacon_match_engine.dart';
+import 'package:speleoloc/services/beacon/shared_beacon_ranging.dart';
+
+void main() {
+  late AppDatabase db;
+  late _FakePlatform platform;
+  late int nativeStarts;
+  late int nativeListeners;
+  late int configReads;
+  late BeaconDetectionService detection;
+
+  BeaconDetectionService service({bool background = false}) {
+    detection = BeaconDetectionService.forTesting(
+      featureEnabled: true,
+      loadConfig: () async {
+        configReads++;
+        return BeaconDetectionConfig(
+          enabled: true,
+          backgroundEnabled: background,
+        );
+      },
+      platform: platform,
+      ranging: SharedBeaconRanging(
+        startRanging: (_) {
+          final native = StreamController<RangingResult>(
+            onListen: () {
+              nativeStarts++;
+              nativeListeners++;
+            },
+            onCancel: () => nativeListeners--,
+          );
+          return native.stream;
+        },
+        buildRegions: (_) => [Region(identifier: 'invented')],
+      ),
+    );
+    return detection;
+  }
+
+  void expectStoppedWithNothingSubscribed() {
+    expect(detection.isRunning, isFalse);
+    expect(nativeListeners, 0, reason: 'ranging left running');
+    expect(platform.btStates.hasListener, isFalse);
+  }
+
+  setUp(() {
+    db = AppDatabase.forTesting(NativeDatabase.memory());
+    appDatabase = db;
+    platform = _FakePlatform();
+    nativeStarts = 0;
+    nativeListeners = 0;
+    configReads = 0;
+  });
+
+  tearDown(() async {
+    await detection.stop();
+    await pumpEventQueue();
+    await db.close();
+  });
+
+  test('start and stop in rapid fire end stopped with nothing '
+      'subscribed', () async {
+    final d = service();
+
+    unawaited(d.start());
+    unawaited(d.stop());
+    unawaited(d.start());
+    await d.stop();
+    await pumpEventQueue();
+
+    expectStoppedWithNothingSubscribed();
+  });
+
+  test('a stop while start awaits the platform wins', () async {
+    final d = service();
+    final gate = platform.initializeGate = Completer<void>();
+
+    final starting = d.start();
+    await pumpEventQueue();
+    expect(platform.calls, contains('initialize'));
+    final stopping = d.stop();
+    gate.complete();
+    await starting;
+    await stopping;
+    await pumpEventQueue();
+
+    expectStoppedWithNothingSubscribed();
+    expect(nativeStarts, 0, reason: 'ranging opened for a stopped start');
+  });
+
+  test('leaving the app while start awaits the platform enters background '
+      'mode once started', () async {
+    final d = service(background: true);
+    final gate = platform.initializeGate = Completer<void>();
+
+    unawaited(d.start());
+    await pumpEventQueue();
+    platform.lifecycleState = AppLifecycleState.paused;
+    d.onLifecycle(AppLifecycleState.paused);
+    gate.complete();
+    await pumpEventQueue();
+
+    expect(d.isRunning, isTrue);
+    expect(nativeListeners, 1);
+    // Off screen already, so the service can only be started without the
+    // location type.
+    expect(platform.calls, contains('serviceStart location=false'));
+    expect(platform.calls.last, 'scanPeriods 5000/25000');
+  });
+
+  test('without background mode, leaving the app while start awaits the '
+      'platform stops detection', () async {
+    final d = service();
+    final gate = platform.initializeGate = Completer<void>();
+
+    unawaited(d.start());
+    await pumpEventQueue();
+    d.onLifecycle(AppLifecycleState.paused);
+    gate.complete();
+    await pumpEventQueue();
+
+    expectStoppedWithNothingSubscribed();
+  });
+
+  test('coming back while background mode is being entered returns to '
+      'foreground scanning', () async {
+    final d = service(background: true);
+    await d.start();
+    await pumpEventQueue();
+    expect(platform.calls, contains('serviceStart location=true'));
+    final gate = platform.scanPeriodGate = Completer<void>();
+
+    platform.lifecycleState = AppLifecycleState.paused;
+    d.onLifecycle(AppLifecycleState.paused);
+    await pumpEventQueue();
+    platform.lifecycleState = AppLifecycleState.resumed;
+    d.onLifecycle(AppLifecycleState.resumed);
+    platform.scanPeriodGate = null;
+    gate.complete();
+    await pumpEventQueue();
+
+    expect(d.isRunning, isTrue);
+    expect(nativeListeners, 1);
+    expect(platform.calls.where((c) => c.startsWith('scanPeriods')), [
+      'scanPeriods 5000/25000',
+      'scanPeriods 1100/0',
+    ]);
+  });
+
+  test('a repeated start is idempotent', () async {
+    final d = service();
+
+    await Future.wait([d.start(), d.start()]);
+    await d.start();
+    await pumpEventQueue();
+
+    expect(d.isRunning, isTrue);
+    expect(configReads, 1);
+    expect(platform.calls.where((c) => c == 'initialize'), hasLength(1));
+    expect(nativeStarts, 1);
+    expect(nativeListeners, 1);
+  });
+
+  test('a restart re-reads the config and keeps one subscription', () async {
+    final d = service();
+    await d.start();
+
+    await Future.wait([d.restart(), d.restart()]);
+    await pumpEventQueue();
+
+    expect(d.isRunning, isTrue);
+    // Both were asked for before either ran, so they restart once.
+    expect(configReads, 2);
+    expect(nativeListeners, 1);
+  });
+}
+
+class _FakePlatform implements BeaconDetectionPlatform {
+  @override
+  bool get isAndroid => true;
+
+  @override
+  AppLifecycleState? lifecycleState = AppLifecycleState.resumed;
+
+  final calls = <String>[];
+  final btStates = StreamController<BluetoothState>.broadcast();
+  Completer<void>? initializeGate;
+  Completer<void>? scanPeriodGate;
+
+  @override
+  Future<bool> permissionsAlreadyGranted() async => true;
+
+  @override
+  Future<bool> locationServiceEnabled() async => true;
+
+  @override
+  Future<void> initializeScanning() async {
+    calls.add('initialize');
+    await initializeGate?.future;
+  }
+
+  @override
+  Future<List<String>> loadRegionUuids() async => const [
+    '00000000-1111-2222-3333-444444444444',
+  ];
+
+  @override
+  Stream<BluetoothState> bluetoothStateChanged() => btStates.stream;
+
+  @override
+  Future<void> setScanPeriods({
+    required int scanMs,
+    required int betweenMs,
+  }) async {
+    calls.add('scanPeriods $scanMs/$betweenMs');
+    await scanPeriodGate?.future;
+  }
+
+  @override
+  Future<bool> startForegroundService({required bool withLocation}) async {
+    calls.add('serviceStart location=$withLocation');
+    return true;
+  }
+
+  @override
+  Future<void> stopForegroundService() async => calls.add('serviceStop');
+}
