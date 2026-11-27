@@ -30,6 +30,15 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   sunt șterse după 30 de zile; cea mai nouă copie este păstrată
   întotdeauna.
 - Au fost adăugate etichete românești lipsă.
+- **Coduri de loc**: lățimea zonei setată pe pagina regulilor de cod se
+  aplică acum, pagina arată valorile folosite de fapt de generator, iar
+  modificarea unei reguli nu le mai salvează și pe celelalte afișate.
+- **Serverul clubului (SilexGIS)**: trecerea la alt cont cere confirmare și
+  pornește contul nou de la zero; un cod greșit de verificare în doi pași
+  poate fi introdus din nou; locurile și hărțile refuzate de server nu mai
+  sunt retrimise la fiecare rulare; altitudinile pe care serverul nu le
+  acceptă rămân pe telefon în loc să oprească toată trimiterea; resturile
+  descărcărilor întrerupte de hărți și documente sunt curățate.
 
 ## 0.4.2-alpha — 9 noiembrie 2026
 

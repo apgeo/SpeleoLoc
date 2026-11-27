@@ -28,6 +28,15 @@ Already in the app's source, not yet in a published APK:
 - **Restore**: copies of the database that failed replacements set aside
   are deleted after 30 days; the newest copy is always kept.
 - Missing Romanian labels added.
+- **Place codes**: the area width set on the place-code rules page now
+  applies, the page shows the values the generator really uses, and
+  editing one rule no longer saves all the others shown with it.
+- **Club server (SilexGIS)**: switching to another account asks first and
+  starts that account afresh; a wrong two-step code can be typed again;
+  places and maps the server refused are not resent every run; altitudes
+  outside what the server accepts stay on the phone instead of failing the
+  whole upload; leftovers of interrupted map and document downloads are
+  cleaned up.
 
 ## 0.4.2-alpha — 9 November 2026
 
