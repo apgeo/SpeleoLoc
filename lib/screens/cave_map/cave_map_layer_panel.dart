@@ -3,6 +3,7 @@ import 'package:speleoloc/services/map/map_mbtiles_config.dart';
 import 'package:speleoloc/services/map/mbtiles_registry.dart';
 import 'package:speleoloc/services/map/tile_layer_sources.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Inline layer picker: radio list of base layers (built-in online sources
 /// plus MBTiles files configured as base maps) and checkboxes for MBTiles
@@ -79,7 +80,10 @@ class CaveMapLayerPanel extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Text(
               loc.t('map_mbtiles_none_found'),
-              style: TextStyle(color: Colors.grey[600], fontSize: 13),
+              style: TextStyle(
+                color: AppColors.of(context).mutedText,
+                fontSize: 13,
+              ),
             ),
           ),
         for (final file in mbtilesOverlayFiles)

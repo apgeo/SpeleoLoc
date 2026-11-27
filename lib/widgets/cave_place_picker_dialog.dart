@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Single-selection picker over the places of one cave, filtered by a
 /// substring of the title or place code.
@@ -93,7 +94,9 @@ class _CavePlacePickerDialogState extends ConsumerState<CavePlacePickerDialog> {
                   ? Center(
                       child: Text(
                         LocServ.inst.t('trip_point_no_places'),
-                        style: TextStyle(color: Colors.grey[600]),
+                        style: TextStyle(
+                          color: AppColors.of(context).mutedText,
+                        ),
                       ),
                     )
                   : ListView.builder(

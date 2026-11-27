@@ -6,6 +6,7 @@ import 'package:speleoloc/screens/cave_trip/trip_media_tile.dart';
 import 'package:speleoloc/services/trip_media/trip_media_entrance_plan.dart';
 import 'package:speleoloc/services/trip_media/trip_media_item.dart';
 
+import '../support/device_profiles.dart';
 import '../support/layout_harness.dart';
 
 /// Reference images for the trip-media surfaces, at the narrowest phone and
@@ -115,5 +116,14 @@ void main() {
     'the entrance dialog',
     'trip_media_entrance_dialog',
     entranceDialog,
+  );
+  // One shape is enough to review the dark colours; the light references
+  // above already cover the layout at large text.
+  testGoldenAcrossDevices(
+    'the media rows in the dark theme',
+    'trip_media_rows_dark',
+    rows,
+    profiles: [goldenProfiles.first],
+    theme: LayoutHarness.appTheme(Brightness.dark),
   );
 }

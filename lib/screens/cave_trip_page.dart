@@ -40,6 +40,7 @@ import 'package:speleoloc/widgets/raster_map_place_point_editor.dart';
 import 'package:speleoloc/widgets/raster_map/raster_map_screen_mixin.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/text_prompt_dialog.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 class CaveTripPage extends ConsumerStatefulWidget {
   const CaveTripPage({super.key, required this.tripUuid});
@@ -549,7 +550,9 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
                     return ListTile(
                       leading: Icon(
                         t.format == 'odt' ? Icons.description : Icons.article,
-                        color: t.format == 'odt' ? Colors.blue : Colors.indigo,
+                        color: AppColors.of(context).legible(
+                          t.format == 'odt' ? Colors.blue : Colors.indigo,
+                        ),
                       ),
                       title: Text(t.title),
                       subtitle: Text(t.format.toUpperCase()),
@@ -997,9 +1000,10 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   }
 
   Widget _buildTripButton(_TripToolbarButton btn, {bool compact = false}) {
+    final color = AppColors.of(context).legible(btn.color);
     if (compact) {
       return IconButton(
-        icon: Icon(btn.icon, size: 24, color: btn.color),
+        icon: Icon(btn.icon, size: 24, color: color),
         tooltip: btn.label,
         visualDensity: VisualDensity.compact,
         onPressed: btn.onTap,
@@ -1013,9 +1017,9 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(btn.icon, size: 28, color: btn.color),
+            Icon(btn.icon, size: 28, color: color),
             const SizedBox(height: 2),
-            Text(btn.label, style: TextStyle(fontSize: 10, color: btn.color)),
+            Text(btn.label, style: TextStyle(fontSize: 10, color: color)),
           ],
         ),
       ),
@@ -1171,14 +1175,14 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
                       Icon(
                         Icons.radio_button_unchecked,
                         size: 12,
-                        color: Colors.grey[700],
+                        color: AppColors.of(context).secondaryText,
                       ),
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
                           LocServ.inst.t('trip_open_not_here'),
                           style: TextStyle(
-                            color: Colors.grey[700],
+                            color: AppColors.of(context).secondaryText,
                             fontSize: 12,
                           ),
                         ),
@@ -1205,7 +1209,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
               padding: const EdgeInsets.all(24),
               child: Text(
                 LocServ.inst.t('trip_no_points'),
-                style: TextStyle(color: Colors.grey[600]),
+                style: TextStyle(color: AppColors.of(context).mutedText),
               ),
             ),
           )

@@ -83,6 +83,11 @@ class ConfigKey {
   static const String tripLogMethod = 'trip_log_method';
   static const String tripLogRegenerateOnEdit = 'trip_log_regenerate_on_edit';
 
+  /// The app's appearance on this device: a `ThemeMode` name (`system`,
+  /// `light` or `dark`). Device-local, and never in [synced]: one caver's
+  /// phone underground and another's tablet at camp want different ones.
+  static const String themeMode = 'theme_mode';
+
   // ----- Place-code identifier (PCI) configuration -----
   /// Selected PCI assignment strategy id (e.g. `global_hierarchical`,
   /// `per_cave_sequential`, `per_area_sequential`). Synced.

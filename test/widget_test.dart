@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart' show MaterialLocalizations, Scaffold;
+import 'package:flutter/material.dart'
+    show MaterialLocalizations, Scaffold, Theme, ThemeMode;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +10,9 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/screens/user_setup/user_setup_page.dart';
+import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/service_locator.dart';
+import 'package:speleoloc/state/theme_mode_notifier.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -110,6 +113,57 @@ void main() {
     await tester.runAsync(() => LocServ.inst.setLocale('en'));
     await tester.pumpAndSettle();
     expect(backTooltip(), 'Back');
+    await unmount(tester);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('the theme setting switches the whole app between light and '
+      'dark, and follows the system when asked', (WidgetTester tester) async {
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final container = await bootContainer();
+    await container
+        .read(currentUserResolverProvider)
+        .createAndChoose(username: 'tester');
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const SpeleoLocApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Brightness shown() =>
+        Theme.of(tester.element(find.byType(Scaffold).first)).brightness;
+    Future<void> choose(ThemeMode mode) async {
+      await tester.runAsync(
+        () => container.read(themeModeProvider.notifier).set(mode),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // Nothing chosen yet: light, even on a device that is dark.
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(shown(), Brightness.light);
+
+    await choose(ThemeMode.dark);
+    expect(shown(), Brightness.dark);
+    final stored = await tester.runAsync(
+      () => container
+          .read(configurationRepositoryProvider)
+          .readString(ConfigKey.themeMode),
+    );
+    expect(stored, 'dark');
+
+    await choose(ThemeMode.system);
+    expect(shown(), Brightness.dark);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(shown(), Brightness.light);
+
+    await choose(ThemeMode.light);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(shown(), Brightness.light);
     await unmount(tester);
   }, timeout: const Timeout(Duration(minutes: 2)));
 }

@@ -17,6 +17,7 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/map/mbtiles_delete_dialog.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Surface-map settings: MBTiles auto-load toggle, the app-managed folder
 /// the files are read from, and the per-file base/overlay role and delete.
@@ -343,7 +344,10 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                   child: Text(
                     loc.t('map_mbtiles_folder_desc'),
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.of(context).mutedText,
+                    ),
                   ),
                 ),
                 ListTile(
@@ -371,7 +375,7 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
                     padding: const EdgeInsets.all(16),
                     child: Text(
                       loc.t('map_mbtiles_none_found'),
-                      style: TextStyle(color: Colors.grey[600]),
+                      style: TextStyle(color: AppColors.of(context).mutedText),
                     ),
                   ),
                 for (final file in _files) _buildFileTile(file),

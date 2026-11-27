@@ -31,6 +31,7 @@ import 'package:speleoloc/screens/csv_caves_import_page.dart';
 import 'package:speleoloc/screens/cave_document_import_page.dart';
 import 'package:speleoloc/screens/place_transfer/place_transfer_flows.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key, required this.title});
@@ -1119,18 +1120,25 @@ class _HomePageState extends ConsumerState<HomePage>
                       _surfaceAreaTitles[cave.surfaceAreaUuid] != null)
                     Text(
                       _surfaceAreaTitles[cave.surfaceAreaUuid]!,
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.of(context).mutedText,
+                      ),
                     ),
                 ],
               ),
             ),
-            Icon(Icons.location_on, size: 16, color: Colors.grey[600]),
+            Icon(
+              Icons.location_on,
+              size: 16,
+              color: AppColors.of(context).mutedText,
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4.0),
               child: Text('${_cavePlaceCounts[cave.uuid] ?? 0}'),
             ),
             const SizedBox(width: 8),
-            Icon(Icons.map, size: 16, color: Colors.grey[600]),
+            Icon(Icons.map, size: 16, color: AppColors.of(context).mutedText),
             Padding(
               padding: const EdgeInsets.only(left: 4.0, right: 8.0),
               child: Text('${_caveRasterMapCounts[cave.uuid] ?? 0}'),

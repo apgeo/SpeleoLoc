@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Decode width for raster-map thumbnails: ≥3× the largest display size
 /// (56 px), so tiles stay sharp on high-DPR screens without decoding the
@@ -403,7 +404,7 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
                       decoration: BoxDecoration(
                         border: Border.all(
                           color: isSelected
-                              ? Theme.of(context).primaryColor
+                              ? Theme.of(context).colorScheme.primary
                               : Colors.transparent,
                           width: 2,
                         ),
@@ -420,7 +421,7 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
                                   width: s.rasterMapImageSize,
                                   height: s.rasterMapImageSize,
                                   decoration: BoxDecoration(
-                                    color: Colors.grey[200],
+                                    color: AppColors.of(ctx).subtleFill,
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Icon(
@@ -460,7 +461,9 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
                                         width: s.rasterMapImageSize,
                                         height: s.rasterMapImageSize,
                                         decoration: BoxDecoration(
-                                          color: Colors.grey[200],
+                                          color: AppColors.of(
+                                            context,
+                                          ).subtleFill,
                                           borderRadius: BorderRadius.circular(
                                             6,
                                           ),
@@ -548,7 +551,7 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
                       ),
                       decoration: BoxDecoration(
                         border: Border.all(
-                          color: Colors.grey.shade300,
+                          color: AppColors.of(context).hairline,
                           width: 1,
                         ),
                         borderRadius: BorderRadius.circular(6),
@@ -684,10 +687,14 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: isSelected
           ? BoxDecoration(
-              color: Theme.of(context).primaryColor.withValues(alpha: 0.12),
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: Theme.of(context).primaryColor.withValues(alpha: 0.35),
+                color: Theme.of(
+                  context,
+                ).colorScheme.primary.withValues(alpha: 0.35),
                 width: 1,
               ),
             )
@@ -719,7 +726,9 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
               maxLines: 2,
               style: TextStyle(
                 fontSize: s.placesTitleFontSize,
-                color: isSelected ? Theme.of(context).primaryColor : null,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : null,
               ),
               textAlign: TextAlign.center,
             ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_measure.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Bottom bar shown in measure mode: total distance, the last leg's
 /// distance and bearing, undo-last-point and close.
@@ -33,7 +34,10 @@ class CaveMapMeasureBar extends StatelessWidget {
               child: path.points.length < 2
                   ? Text(
                       loc.t('map_measure_hint'),
-                      style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.of(context).secondaryText,
+                      ),
                     )
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,7 +58,7 @@ class CaveMapMeasureBar extends StatelessWidget {
                           '${bearing!.round() % 360}°',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey[700],
+                            color: AppColors.of(context).secondaryText,
                           ),
                         ),
                       ],

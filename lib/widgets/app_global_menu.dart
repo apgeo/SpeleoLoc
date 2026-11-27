@@ -20,6 +20,7 @@ import 'package:speleoloc/widgets/ftp_sync_drawer_card.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/utils/build_config.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Configuration key for the persisted menu mode preference.
 const String _menuModeConfigKey = 'app_menu_mode';
@@ -724,7 +725,10 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
               if (_cave != null)
                 Text(
                   _cave!.title,
-                  style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: AppColors.of(context).mutedText,
+                  ),
                 ),
               Text(
                 '${_formatDuration(trip.tripStartedAt)} · ${LocServ.inst.t('trip_points_short', {'count': '$_totalPoints'})}',
@@ -748,7 +752,10 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       '+${_totalPoints - _points.length} ${LocServ.inst.t('trip_cave_places_short')}',
-                      style: TextStyle(fontSize: 9, color: Colors.grey[700]),
+                      style: TextStyle(
+                        fontSize: 9,
+                        color: AppColors.of(context).secondaryText,
+                      ),
                     ),
                   ),
               ],

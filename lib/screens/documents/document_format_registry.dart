@@ -14,6 +14,7 @@ import 'package:speleoloc/screens/documents/viewers/documentation_file_viewer.da
 import 'package:speleoloc/screens/documents/viewers/sound_file_viewer.dart';
 import 'package:speleoloc/utils/documentation_file_helper.dart';
 import 'package:speleoloc/widgets/document_thumbnail_widgets.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 typedef DocumentThumbnailBuilder =
     Widget Function({
@@ -280,7 +281,7 @@ DocumentThumbnailBuilder _iconThumb(IconData icon, {Color? tint}) {
       context: context,
       icon: icon,
       size: size,
-      tint: tint,
+      tint: tint == null ? null : AppColors.of(context).legible(tint),
       extLabel: ext,
     );
   };

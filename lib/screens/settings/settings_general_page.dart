@@ -3,11 +3,12 @@ import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/screens/settings/auto_tours_switch_tile.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
+import 'package:speleoloc/screens/settings/theme_mode_tile.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
-/// General settings: app language.
+/// General settings: app language and theme, and app-wide behaviour.
 class SettingsGeneralPage extends StatefulWidget {
   const SettingsGeneralPage({super.key});
 
@@ -141,6 +142,7 @@ class _SettingsGeneralPageState extends State<SettingsGeneralPage>
                 },
               ),
             ),
+            const ThemeModeTile(),
             const Divider(),
             SwitchListTile(
               title: Text(LocServ.inst.t('show_home_toolbar')),

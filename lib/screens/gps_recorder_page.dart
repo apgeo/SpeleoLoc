@@ -6,6 +6,7 @@ import 'package:speleoloc/services/location/gps_quality.dart';
 import 'package:speleoloc/services/location/gps_running_average.dart';
 import 'package:speleoloc/services/location/location_service.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Result returned from [GpsRecorderPage] when the user saves a recorded
 /// position. All values are in WGS84; altitude is GPS-reported (ellipsoidal).
@@ -323,9 +324,9 @@ class _GpsRecorderPageState extends State<GpsRecorderPage> {
             width: 110,
             child: Text(
               k,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: Colors.grey[700]),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppColors.of(context).secondaryText,
+              ),
             ),
           ),
           Expanded(

@@ -19,6 +19,7 @@ import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/services/startup/startup_recovery.dart';
 import 'package:speleoloc/services/startup/startup_sequence.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_seed.dart';
+import 'package:speleoloc/state/theme_mode_notifier.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_start_counter.dart';
 import 'package:speleoloc/utils/constants.dart';
@@ -140,10 +141,24 @@ Future<String?> _readSavedLanguage(ProviderContainer container) async {
   }
 }
 
+/// Read before the first frame, so a caver who chose dark is not shown a
+/// light screen first. A failed read leaves the default theme; the
+/// provider reports it and the setting can be chosen again.
+Future<void> _loadThemeMode(ProviderContainer container) async {
+  try {
+    await container.read(themeModeProvider.future);
+  } catch (e, st) {
+    AppLogger.of(
+      'Main',
+    ).warning('Saved theme could not be loaded; using the light one', e, st);
+  }
+}
+
 /// The steps that need the database open and the strings loaded.
 Future<void> _startDatabaseServices(ProviderContainer container) async {
   // Load persisted menu mode preference (popup vs drawer).
   await initAppMenuMode();
+  await _loadThemeMode(container);
 
   // Ensure device + current-user identity is loaded before anything can
   // record a change_log row (attribution + device filtering depend on it).

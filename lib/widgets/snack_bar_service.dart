@@ -240,6 +240,8 @@ class _ToastCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Fixed in both themes: each fill carries its own white foreground, and
+    // a saturated card stands out from a light page and a dark one alike.
     final (color, icon) = switch (data.type) {
       ToastType.info => (const Color(0xFF1565C0), Icons.info_outline),
       ToastType.success => (

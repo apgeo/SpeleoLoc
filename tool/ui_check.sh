@@ -53,7 +53,8 @@ step "layout across device profiles"
 flutter test --no-pub test/widgets/trip_media_layout_test.dart || status=1
 
 step "golden images"
-flutter test --no-pub "${GOLDEN_ARGS[@]}" test/widgets/trip_media_golden_test.dart || status=1
+flutter test --no-pub "${GOLDEN_ARGS[@]}" test/widgets/trip_media_golden_test.dart \
+  test/widgets/dark_theme_golden_test.dart || status=1
 
 step "3D viewer host page in headless Chromium"
 # Needs Node and Playwright's Chromium, which this script never installs: on

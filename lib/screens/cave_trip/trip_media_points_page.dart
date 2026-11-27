@@ -23,6 +23,7 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/cave_place_picker_dialog.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/trip_point_time_dialog.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Builds a trip's track points out of the capture times of the caver's own
 /// photos and videos.
@@ -945,7 +946,7 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
           child: Text(
             LocServ.inst.t('trip_media_empty'),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey[600]),
+            style: TextStyle(color: AppColors.of(context).mutedText),
           ),
         ),
       );

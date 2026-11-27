@@ -6,6 +6,7 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// QR code generation settings subpage: sizes, colors, error correction, label template, etc.
 class SettingsQrGenerationPage extends StatefulWidget {
@@ -308,7 +309,10 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
           Expanded(
             child: Text(
               description,
-              style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.of(context).secondaryText,
+              ),
             ),
           ),
         ],
@@ -680,7 +684,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
             LocServ.inst.t('template_example'),
             style: TextStyle(
               fontSize: 12,
-              color: Colors.grey[600],
+              color: AppColors.of(context).mutedText,
               fontStyle: FontStyle.italic,
             ),
           ),

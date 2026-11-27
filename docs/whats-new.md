@@ -15,6 +15,9 @@ always has the newest APK — see [Installing the Android APK](getting-started.m
 
 Already in the app's source, not yet in a published APK:
 
+- **Dark theme**: Settings → General → **App theme** offers light, dark,
+  or following the phone's own setting. Light stays the default. See
+  [Settings](features/settings.md#general).
 - **Documents**: photos and other documents can be renamed, from the
   long-press menu or the photo gallery's header. Only the title changes,
   and the rename syncs like any other edit. See

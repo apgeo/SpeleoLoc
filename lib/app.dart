@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/screens/home_page.dart';
 import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
@@ -15,7 +16,9 @@ import 'package:speleoloc/screens/map_viewer_page.dart';
 import 'package:speleoloc/screens/general_data/raster_maps_page.dart';
 import 'package:speleoloc/screens/settings/settings_main_page.dart';
 import 'package:speleoloc/screens/settings/settings_trip_log_page.dart';
+import 'package:speleoloc/state/theme_mode_notifier.dart';
 import 'package:speleoloc/utils/app_routes.dart';
+import 'package:speleoloc/utils/app_theme.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/deep_link_handler.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -32,16 +35,18 @@ import 'package:flutter_quill/flutter_quill.dart'
     show FlutterQuillLocalizations;
 import 'package:speleoloc/utils/build_config.dart';
 
-class SpeleoLocApp extends StatefulWidget {
+class SpeleoLocApp extends ConsumerStatefulWidget {
   const SpeleoLocApp({super.key});
 
   @override
-  State<SpeleoLocApp> createState() => _SpeleoLocAppState();
+  ConsumerState<SpeleoLocApp> createState() => _SpeleoLocAppState();
 }
 
-class _SpeleoLocAppState extends State<SpeleoLocApp>
+class _SpeleoLocAppState extends ConsumerState<SpeleoLocApp>
     with WidgetsBindingObserver {
   final _fieldStatus = FieldStatusNavigator(navigatorKey);
+  final _lightTheme = buildAppTheme(Brightness.light);
+  final _darkTheme = buildAppTheme(Brightness.dark);
 
   @override
   void initState() {
@@ -82,13 +87,14 @@ class _SpeleoLocAppState extends State<SpeleoLocApp>
     // (back-button label, pickers, Quill toolbar), and a change in settings
     // reaches them without a restart. Every shipped bundle is listed so a
     // language chosen later still resolves.
+    final themeMode = watchThemeMode(ref);
     return ListenableBuilder(
       listenable: LocServ.inst,
-      builder: (context, _) => _buildApp(),
+      builder: (context, _) => _buildApp(themeMode),
     );
   }
 
-  Widget _buildApp() {
+  Widget _buildApp(ThemeMode themeMode) {
     return MaterialApp(
       locale: materialLocaleFor(LocServ.inst.locale),
       localizationsDelegates: const [
@@ -102,10 +108,9 @@ class _SpeleoLocAppState extends State<SpeleoLocApp>
       ),
       title: appName,
       navigatorKey: navigatorKey,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: primaryColor),
-        useMaterial3: true,
-      ),
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
+      themeMode: themeMode,
       initialRoute: homeRoute,
       navigatorObservers: [_fieldStatus],
       // `onGenerateRoute` instead of `routes:` so each
