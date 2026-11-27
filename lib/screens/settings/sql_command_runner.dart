@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
-class SQLCommandRunner extends StatefulWidget {
+class SQLCommandRunner extends ConsumerStatefulWidget {
   const SQLCommandRunner({super.key});
 
   @override
-  State<SQLCommandRunner> createState() => _SQLCommandRunnerState();
+  ConsumerState<SQLCommandRunner> createState() => _SQLCommandRunnerState();
 }
 
-class _SQLCommandRunnerState extends State<SQLCommandRunner>
+class _SQLCommandRunnerState extends ConsumerState<SQLCommandRunner>
     with AppBarMenuMixin<SQLCommandRunner>, ProductTourMixin<SQLCommandRunner> {
   @override
   String get tourId => 'sql_runner';
@@ -69,7 +70,7 @@ class _SQLCommandRunnerState extends State<SQLCommandRunner>
           normalized.startsWith('explain');
 
       if (isQuery) {
-        final rows = await appDatabase.customSelect(sql).get();
+        final rows = await ref.read(rawSqlRunnerProvider).select(sql);
         if (!mounted) return;
 
         if (rows.isEmpty) {
@@ -81,14 +82,14 @@ class _SQLCommandRunnerState extends State<SQLCommandRunner>
 
         final buffer = StringBuffer();
         for (final row in rows) {
-          buffer.writeln(row.data.toString());
+          buffer.writeln(row.toString());
         }
 
         setState(() {
           _output = buffer.toString().trimRight();
         });
       } else {
-        await appDatabase.customStatement(sql);
+        await ref.read(rawSqlRunnerProvider).execute(sql);
         if (!mounted) return;
         setState(() {
           _output = LocServ.inst.t('sql_success');

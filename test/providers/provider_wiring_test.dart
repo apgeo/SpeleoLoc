@@ -119,6 +119,7 @@ void main() {
     'mbTilesRegistryProvider': mbTilesRegistryProvider,
     'mbTilesDeletionServiceProvider': mbTilesDeletionServiceProvider,
     'databaseSnapshotExporterProvider': databaseSnapshotExporterProvider,
+    'rawSqlRunnerProvider': rawSqlRunnerProvider,
     'caveGeoServiceProvider': caveGeoServiceProvider,
     'placeTransferServiceProvider': placeTransferServiceProvider,
     'sessionPrefsProvider': sessionPrefsProvider,

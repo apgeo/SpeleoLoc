@@ -34,6 +34,7 @@ import 'package:speleoloc/services/place_code/place_code_service.dart';
 import 'package:speleoloc/services/qr_code_lookup_service.dart';
 import 'package:speleoloc/services/range_code_generator.dart';
 import 'package:speleoloc/services/raster_map_repository.dart';
+import 'package:speleoloc/services/raw_sql_runner.dart';
 import 'package:speleoloc/services/scanner_torch_memory.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/services/ruuvi/ruuvi_history_repository.dart';
@@ -836,6 +837,11 @@ final mbTilesDeletionServiceProvider = Provider<MbTilesDeletionService>(
 /// Saves a snapshot of the open database wherever the caver picks.
 final databaseSnapshotExporterProvider = Provider<DatabaseSnapshotExporter>(
   (ref) => DatabaseSnapshotExporter(ref.watch(appDatabaseProvider)),
+);
+
+/// The debug SQL console's access to the open database.
+final rawSqlRunnerProvider = Provider<RawSqlRunner>(
+  (ref) => RawSqlRunner(ref.watch(appDatabaseProvider)),
 );
 
 /// Disk cache for online base-map tiles, under the app-support directory
