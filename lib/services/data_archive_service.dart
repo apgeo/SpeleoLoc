@@ -27,7 +27,8 @@ import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sign_in_carry_over.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_auth_registry.dart';
 // Re-export so existing callers (e.g. UI code, tests) that import models
-// via data_archive_service.dart keep working after the Phase 2.4 split.
+// via data_archive_service.dart keep working now that they live in their own
+// file.
 export 'package:speleoloc/services/archive/archive_models.dart';
 
 // =============================================================================

@@ -410,7 +410,7 @@ class CavePlaceQRCodePDFGenerator {
                       }
                       final place = pagePlaces[idx];
                       // Single source of truth for the encoded payload,
-                      // shared with the image path (finding 4.5).
+                      // shared with the image path.
                       final data = QrImageRenderer._qrDataForPlace(
                         place,
                         prefs,

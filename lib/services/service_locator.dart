@@ -1,4 +1,4 @@
-/// Legacy global accessors, kept during the Phase 1 → Phase 3 migration.
+/// Legacy global accessors, kept while code migrates to Riverpod providers.
 ///
 /// New code should depend on the matching Riverpod provider from
 /// [lib/providers/providers.dart](providers.dart) via `ref.read`/`ref.watch`.
@@ -110,8 +110,8 @@ CurrentUserService get currentUserService =>
 ///
 /// Most callers go through the provider; widget tests that pump
 /// [SpeleoLocApp] directly (without an [UncontrolledProviderScope]) cannot
-/// resolve through [rootContainer]. To preserve the pre-PR-1 behaviour for
-/// those tests — and any imperative bootstrap code that runs before
+/// resolve through [rootContainer]. To preserve the behaviour from before
+/// the provider migration for those tests — and any imperative bootstrap code that runs before
 /// [initRootContainer] — fall back to a fresh repository backed by the
 /// global [appDatabase]. Both code paths target the same database, so
 /// behaviour is observationally identical.

@@ -331,7 +331,7 @@ abstract class ITripReportTemplateRepository {
 /// currently need; the bulk of the writes (insert/update/delete of
 /// `DocumentationFile` rows, link insertion) still flow through
 /// [AppDatabase] helpers and [DocumentationFileHelper] until those
-/// call-sites are migrated in a follow-up PR-2 slice.
+/// call-sites are migrated.
 abstract class IDocumentationRepository {
   /// Builds a [DocumentationGeofeatureLink] from the (mutually exclusive)
   /// uuids supplied. Returns `null` when none of the uuids are provided.

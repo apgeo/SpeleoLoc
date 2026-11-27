@@ -1,8 +1,7 @@
 /// Typed constants for the raster map place point editor.
 ///
-/// Extracted from `raster_map_place_point_editor.dart` and
-/// `raster_map_place_selector.dart` per Phase 4.2 of the refactoring roadmap.
-/// Centralising these values makes the editor's tunable behaviour discoverable
+/// Shared by `raster_map_place_point_editor.dart` and
+/// `raster_map_place_selector.dart`. Centralising these values makes the editor's tunable behaviour discoverable
 /// in one place and avoids magic-number duplication across widgets.
 class RasterMapEditorConstants {
   const RasterMapEditorConstants._();

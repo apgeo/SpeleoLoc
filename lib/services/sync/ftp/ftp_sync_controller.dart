@@ -455,8 +455,7 @@ class FtpSyncController extends ChangeNotifier {
       // marked seen only AFTER the device's latest archive imports (or is
       // permanently unimportable). Marking them upfront meant a corrupt
       // latest archive stranded valid older snapshots as permanently seen —
-      // so once the corrupt one was removed the valid one was never re-tried
-      // (finding 5.3).
+      // so once the corrupt one was removed the valid one was never re-tried.
       final supersededByDevice = <String, List<String>>{};
       var supersededCount = 0;
       // A device's newest archive may already be seen — our own upload, or
@@ -1004,7 +1003,7 @@ class FtpSyncController extends ChangeNotifier {
           );
           // Leave this archive AND its device's superseded siblings unseen so
           // a later run can retry once the source device re-uploads or the
-          // corrupt copy is removed (finding 5.3).
+          // corrupt copy is removed.
           _emit((s) => s.copyWith(archivesProcessed: i + 1, stepProgress: 1.0));
           try {
             await File(localPath).delete();
@@ -1735,7 +1734,7 @@ class FtpSyncController extends ChangeNotifier {
   /// A `.sha256` sidecar inherits its base archive's timestamp so the
   /// seen-set trim in [_saveSeenArchives] evicts the pair together —
   /// sidecars used to sort as 0 and were always evicted first, causing
-  /// pointless re-downloads on every later sync (finding 5.4).
+  /// pointless re-downloads on every later sync.
   int _timestampOf(String archiveName) {
     final base = archiveName.endsWith('.sha256')
         ? archiveName.substring(0, archiveName.length - '.sha256'.length)

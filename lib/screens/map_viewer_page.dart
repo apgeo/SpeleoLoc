@@ -6,9 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/screens/cave_model/view_in_model_button.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
-import 'package:speleoloc/screens/cave_place_page.dart';
-import 'package:speleoloc/screens/geofeature_documents_page.dart';
-import 'package:speleoloc/services/documents_controller.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/widgets/raster_map/drawn_places_reporter.dart';
@@ -99,8 +96,6 @@ class _MapViewerPageState extends ConsumerState<MapViewerPage>
   /// here.
   List<CavePlaceWithDefinition> _drawnPlaces = [];
   Uuid? _selectedPlaceId;
-
-  static const bool SHOW_CAVE_PLACE_ACTIONS_IN_APP_BAR = false;
 
   final RasterMapPlacePointEditorController _editorController =
       RasterMapPlacePointEditorController(
@@ -552,45 +547,6 @@ class _MapViewerPageState extends ConsumerState<MapViewerPage>
                     );
                   },
                 ),
-                if (SHOW_CAVE_PLACE_ACTIONS_IN_APP_BAR) ...[
-                  // open cave place documents
-                  IconButton(
-                    tooltip: LocServ.inst.t('open_documents'),
-                    icon: const Icon(Icons.folder_open),
-                    onPressed: () {
-                      if (_cavePlace == null) return;
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => GeofeatureDocumentsPage(
-                            source: DocumentsSource.cavePlace(
-                              cavePlaceUuid:
-                                  _selectedPlaceId ?? _cavePlace!.uuid,
-                              cavePlaceTitle: _cavePlace!.title,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  // open cave place button
-                  IconButton(
-                    tooltip: LocServ.inst.t('open_cave_place'),
-                    icon: const Icon(Icons.open_in_new),
-                    onPressed: () {
-                      if (_cavePlace == null) return;
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => CavePlacePage(
-                            caveUuid: _cavePlace!.caveUuid,
-                            cavePlaceUuid: _selectedPlaceId ?? _cavePlace!.uuid,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
                 KeyedSubtree(
                   key: tourKeys['menu'],
                   child: buildAppBarMenuButton(),

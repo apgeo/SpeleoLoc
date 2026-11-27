@@ -400,7 +400,7 @@ class RasterMapMarkerBuilder {
 
     // Prefer the title the caller resolved from the cave-place UUID. Only fall
     // back to a pixel-coordinate lookup (ambiguous when two places share a
-    // coordinate — finding 4.6) when no title was supplied.
+    // coordinate) when no title was supplied.
     String label = cavePlaceTitle ?? '';
     if (label.isEmpty) {
       try {

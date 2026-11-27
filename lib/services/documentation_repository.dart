@@ -10,11 +10,10 @@ import 'package:speleoloc/utils/clock.dart';
 /// Thin wrapper around the documentation-file helpers that currently live
 /// on [AppDatabase].
 ///
-/// Created as part of PR 2 so screens (document editors, documentation
-/// list pages) can stop importing the global `appDatabase` symbol just to
-/// build a [DocumentationGeofeatureLink]. The body simply delegates to
-/// the existing helper to keep behaviour byte-identical; bigger
-/// migrations of the write paths will land in later PR-2 slices.
+/// Lets screens (document editors, documentation list pages) build a
+/// [DocumentationGeofeatureLink] without importing the global `appDatabase`
+/// symbol. The body simply delegates to the existing helper; the write
+/// paths still go through the [AppDatabase] helpers.
 class DocumentationRepository implements IDocumentationRepository {
   DocumentationRepository(
     this._database,

@@ -108,7 +108,7 @@ class _SpeleoLocAppState extends State<SpeleoLocApp>
       ),
       initialRoute: homeRoute,
       navigatorObservers: [_fieldStatus],
-      // PR 9 follow-up: use `onGenerateRoute` instead of `routes:` so each
+      // `onGenerateRoute` instead of `routes:` so each
       // route is built as a `MaterialPageRoute<T>` whose `T` matches what
       // the page actually pops. The `routes:` map always produces
       // `MaterialPageRoute<dynamic>`, which makes `Navigator.pushNamed<T>`

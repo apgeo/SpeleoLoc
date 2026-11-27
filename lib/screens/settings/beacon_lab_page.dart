@@ -31,8 +31,7 @@ import 'package:speleoloc/widgets/location_services_prompt.dart';
 ///    visible there.
 ///
 /// Everything observed can be exported as a JSON-lines file for offline
-/// analysis of field tests (see `.claude/plans/ble-beacon-support-plan.md`,
-/// Phase 0 checklist).
+/// analysis of field tests.
 class BeaconLabPage extends StatefulWidget {
   const BeaconLabPage({super.key});
 

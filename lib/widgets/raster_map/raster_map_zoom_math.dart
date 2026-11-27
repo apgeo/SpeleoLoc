@@ -1,8 +1,7 @@
 import 'dart:ui';
 
-/// Pure geometry helpers for the raster-map point editor, extracted during
-/// Phase 2.3 of the refactoring so they can be unit-tested independently of
-/// `PhotoView` and `BuildContext`.
+/// Pure geometry helpers for the raster-map point editor, kept apart so they
+/// can be unit-tested independently of `PhotoView` and `BuildContext`.
 ///
 /// The editor scales and pans the raster image inside a viewport. All math
 /// uses the same convention: `viewport.center - imagePoint * scale`.

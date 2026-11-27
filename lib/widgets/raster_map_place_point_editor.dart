@@ -259,7 +259,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
   late PhotoViewController _photoViewController;
   late PhotoViewScaleStateController _scaleStateController;
 
-  // Stream subscription for PhotoView state changes (#9 fix)
+  // Stream subscription for PhotoView state changes.
   StreamSubscription? _pvSubscription;
 
   // Where the picture sits in the viewport, fed from the PhotoView controller.

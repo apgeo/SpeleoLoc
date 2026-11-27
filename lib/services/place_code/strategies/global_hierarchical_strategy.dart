@@ -18,7 +18,7 @@ import 'package:speleoloc/utils/uuid.dart';
 /// is taken from [kAreaIdentifierWidth] when a fallback is needed
 /// (cave missing surface area or surface area missing identifier).
 ///
-/// Allocation rules (see docs/features/place-code-identifiers.md §4.2):
+/// Allocation rules (see docs/features/place-code-identifiers.md):
 ///
 /// * `cave_local_index` is the smallest unused
 ///   `cave_local_index_width`-digit string within
@@ -42,7 +42,7 @@ import 'package:speleoloc/utils/uuid.dart';
 class GlobalHierarchicalStrategy extends PlaceCodeStrategy {
   static const String strategyId = 'global_hierarchical';
 
-  // Config keys (mirror docs §4.2).
+  // Config keys, named as in docs/features/place-code-identifiers.md.
   static const String kCountryCode = 'country_code';
   static const String kCountryCodeWidth = 'country_code_width';
   static const String kOrganizationCode = 'organization_code';
@@ -309,7 +309,7 @@ class GlobalHierarchicalStrategy extends PlaceCodeStrategy {
       }
     }
 
-    // Baseline match check (warning-level in §4.2; we return a soft
+    // Baseline match check (warning-level: we return a soft
     // i18n key the caller can render as a non-blocking warning).
     final cave =
         await (_db.select(_db.caves)
@@ -328,7 +328,7 @@ class GlobalHierarchicalStrategy extends PlaceCodeStrategy {
       final actualBaseline =
           parsed.country + parsed.organization + parsed.area + parsed.caveLocal;
       if (expectedBaseline.isNotEmpty && expectedBaseline != actualBaseline) {
-        // Caller may treat as warning-with-override (§4.2 Q-S1a).
+        // Caller may treat as warning-with-override.
         return 'place_code_warning_baseline_mismatch';
       }
     }
