@@ -15,6 +15,10 @@ always has the newest APK — see [Installing the Android APK](getting-started.m
 
 Already in the app's source, not yet in a published APK:
 
+- **Documents**: photos and other documents can be renamed, from the
+  long-press menu or the photo gallery's header. Only the title changes,
+  and the rename syncs like any other edit. See
+  [Documents](features/documents.md#renaming-a-document).
 - **CSV import** reads files separated by semicolons, as spreadsheets set
   to Romanian write them, taking the separator from the header line. Place
   names now match whether they were typed with the cedilla (ş, ţ) or the
