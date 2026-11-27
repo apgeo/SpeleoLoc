@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/coordinate_formats.dart';
 import 'package:speleoloc/utils/format_bytes.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/map/mbtiles_delete_dialog.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -30,6 +32,7 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
   List<MbTilesDescriptor> _files = [];
   String _folderPath = '';
   bool _loading = true;
+  bool _loadFailed = false;
   bool _importing = false;
   bool _deleting = false;
   bool _tileCacheEnabled = true;
@@ -45,21 +48,52 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
 
   Future<void> _load() async {
     final registry = ref.read(mbTilesRegistryProvider);
-    final (configJson, dir, files, cacheEnabledRaw) = await (
-      ref
-          .read(configurationRepositoryProvider)
-          .readJson(mapMbtilesConfigKey, defaults: () => <String, dynamic>{}),
-      registry.ensureDirectory(),
-      registry.scan(),
-      ref.read(configurationRepositoryProvider).readString(tileCacheEnabledKey),
-    ).wait;
+    final Map<String, dynamic> configJson;
+    final Directory dir;
+    final List<MbTilesDescriptor> files;
+    final String? cacheEnabledRaw;
+    try {
+      (configJson, dir, files, cacheEnabledRaw) = await (
+        ref
+            .read(configurationRepositoryProvider)
+            .readJson(mapMbtilesConfigKey, defaults: () => <String, dynamic>{}),
+        registry.ensureDirectory(),
+        registry.scan(),
+        ref
+            .read(configurationRepositoryProvider)
+            .readString(tileCacheEnabledKey),
+      ).wait;
+    } catch (e, st) {
+      _showLoadFailed('loading the map settings failed', e, st);
+      return;
+    }
     _config = MapMbTilesConfig.fromJson(configJson);
     _folderPath = dir.path;
     _files = files;
     _tileCacheEnabled = cacheEnabledRaw != 'false';
     if (!mounted) return;
-    setState(() => _loading = false);
+    setState(() {
+      _loadFailed = false;
+      _loading = false;
+    });
     unawaited(_refreshTileCacheSize());
+  }
+
+  void _showLoadFailed(String what, Object e, StackTrace st) {
+    log.warning(what, e, st);
+    if (!mounted) return;
+    setState(() {
+      _loadFailed = true;
+      _loading = false;
+    });
+  }
+
+  void _retry() {
+    setState(() {
+      _loadFailed = false;
+      _loading = true;
+    });
+    unawaited(_load());
   }
 
   Future<void> _refreshTileCacheSize() async {
@@ -100,9 +134,20 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
 
   Future<void> _refresh() async {
     setState(() => _loading = true);
-    _files = await ref.read(mbTilesRegistryProvider).scan();
+    final List<MbTilesDescriptor> files;
+    try {
+      files = await ref.read(mbTilesRegistryProvider).scan();
+    } catch (e, st) {
+      // A half-read folder would show files that are not there, or hide
+      // ones that are; the error view's retry reloads everything.
+      _showLoadFailed('rescanning the MBTiles folder failed', e, st);
+      return;
+    }
     if (!mounted) return;
-    setState(() => _loading = false);
+    setState(() {
+      _files = files;
+      _loading = false;
+    });
   }
 
   /// Browses for a `.mbtiles` file via the system document picker and copies
@@ -238,17 +283,19 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
           IconButton(
             icon: const Icon(Icons.file_upload),
             tooltip: loc.t('map_mbtiles_import'),
-            onPressed: _busy ? null : _importMbTiles,
+            onPressed: _busy || _loadFailed ? null : _importMbTiles,
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: loc.t('map_mbtiles_refresh'),
-            onPressed: _busy ? null : _refresh,
+            onPressed: _busy || _loadFailed ? null : _refresh,
           ),
         ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: _retry)
           : ListView(
               children: [
                 _buildCoordinateFormatTile(loc),

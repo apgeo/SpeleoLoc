@@ -13,6 +13,7 @@ import 'package:speleoloc/services/map/mbtiles_deletion_service.dart';
 import 'package:speleoloc/services/map/mbtiles_registry.dart';
 import 'package:speleoloc/services/map/tile_disk_cache.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// Deleting an imported map file cannot be undone from the phone, so the
@@ -27,6 +28,7 @@ void main() {
   late Directory dir;
   late AppDatabase db;
   late _RecordingDeletion deletion;
+  late _DirectoryRegistry registry;
   late ProviderContainer container;
 
   setUp(() {
@@ -41,13 +43,14 @@ void main() {
 
     db = AppDatabase.forTesting(NativeDatabase.memory());
     deletion = _RecordingDeletion();
+    registry = _DirectoryRegistry(dir);
     container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         configurationRepositoryProvider.overrideWithValue(
           ConfigurationRepository(db),
         ),
-        mbTilesRegistryProvider.overrideWithValue(_DirectoryRegistry(dir)),
+        mbTilesRegistryProvider.overrideWithValue(registry),
         mbTilesDeletionServiceProvider.overrideWithValue(deletion),
         tileDiskCacheProvider.overrideWith(
           (ref) => Future<TileDiskCache>.error(StateError('no cache here')),
@@ -109,6 +112,44 @@ void main() {
 
     expect(deletion.deleted, ['area.mbtiles']);
   });
+
+  testWidgets('a failed first load shows the error with a retry', (
+    tester,
+  ) async {
+    registry.failScan = true;
+    await openPage(tester);
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(LoadErrorView), findsOneWidget);
+    expect(find.text('area.mbtiles'), findsNothing);
+
+    registry.failScan = false;
+    await tester.tap(find.text(LocServ.inst.t('retry')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoadErrorView), findsNothing);
+    await tester.scrollUntilVisible(find.byTooltip('Delete file'), 100);
+    expect(find.byTooltip('Delete file'), findsOneWidget);
+  });
+
+  testWidgets('a failed rescan shows the error instead of a stale list', (
+    tester,
+  ) async {
+    await openPage(tester);
+
+    registry.failScan = true;
+    await tester.tap(find.byTooltip(LocServ.inst.t('map_mbtiles_refresh')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(LoadErrorView), findsOneWidget);
+
+    registry.failScan = false;
+    await tester.tap(find.text(LocServ.inst.t('retry')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoadErrorView), findsNothing);
+  });
 }
 
 class _RecordingDeletion implements MbTilesDeletionService {
@@ -124,7 +165,14 @@ class _DirectoryRegistry extends MbTilesRegistry {
   _DirectoryRegistry(this.dir);
 
   final Directory dir;
+  bool failScan = false;
 
   @override
   Future<Directory> ensureDirectory() async => dir;
+
+  @override
+  Future<List<MbTilesDescriptor>> scan() async {
+    if (failScan) throw const FileSystemException('invented failure');
+    return super.scan();
+  }
 }
