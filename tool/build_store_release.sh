@@ -20,13 +20,16 @@
 #   --dry-run                 run every check and print the flutter commands;
 #                             build nothing and do not need the upload key
 #   --define-file FILE        check and build with another define file (the
-#                             checks apply unchanged)
+#                             checks apply unchanged); a relative FILE is
+#                             relative to the current directory
 #
 # The checks only ever name a define key. Values — the sample-archive URL, the
 # DSN — are never printed: the URL points at real data.
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+# Resolved before the cd to the repo root below, so --help and a relative
+# --define-file work from any directory.
+script="$(realpath "$0")"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 warn() { echo "WARNING: $*" >&2; }
@@ -40,12 +43,21 @@ while [ "$#" -gt 0 ]; do
     --allow-empty-sentry-dsn) ALLOW_NO_DSN=1 ;;
     --dry-run) DRY=1 ;;
     --define-file) [ "$#" -ge 2 ] || die "--define-file needs a path"; DEFINE_FILE="$2"; shift ;;
-    -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,/^set -euo/p' "$script" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
   shift
 done
 [ "$SPLIT" = 0 ] || [ "$APK" = 1 ] || die "--split-per-abi only applies with --apk"
+
+# A define file named on the command line is relative to the caller's
+# directory; the default ones are relative to the repo root.
+case "$DEFINE_FILE" in
+  ''|/*) ;;
+  *) DEFINE_FILE="$PWD/$DEFINE_FILE" ;;
+esac
+
+cd "$(dirname "$script")/.."
 
 if [ -z "$DEFINE_FILE" ]; then
   if [ "$PRODUCTION" = 1 ]; then
