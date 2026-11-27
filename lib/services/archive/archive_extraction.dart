@@ -80,7 +80,8 @@ class ZipEntriesExtraction {
 /// Writes each entry of the zip at [zipPath] that [destinations] names to
 /// the path it maps to, on a background isolate, copied or inflated in
 /// chunks as [extractArchiveInto] does, so memory stays flat however large
-/// an entry is. An existing file at a destination is replaced.
+/// an entry is. An existing file at a destination is replaced, but only
+/// once its entry has been written whole.
 ///
 /// The destinations are written as given: the caller confines them, and
 /// creates their folders. One entry that cannot be written does not stop
@@ -160,9 +161,16 @@ T _withZip<T>(String zipPath, T Function(Archive archive) read) {
 
 const int _chunkBytes = 1 << 20;
 
-/// Writes [entry] to [dest]. Once [dest] is opened its earlier content is
-/// gone, so a write that fails after that removes the file: a half-written
-/// one would later pass for the whole entry, and be copied on as one.
+/// Appended to a destination's path while its entry is being written.
+const String _partSuffix = '.part';
+
+/// Writes [entry] to [dest] through a sibling `<dest>.part` that is renamed
+/// onto [dest] only once the entry is whole. Asset imports skip a
+/// destination that already exists, so a file cut short at its final name —
+/// the app killed mid-entry — would pass for the whole entry for good. A
+/// write that fails removes its `.part` and leaves whatever [dest] held
+/// before untouched; a `.part` left by a killed run is overwritten by the
+/// next attempt.
 void _writeEntry(ArchiveFile entry, InputStreamBase raw, File dest) {
   final method = entry.compressionType;
   final whole = method != ArchiveFile.STORE && method != ArchiveFile.DEFLATE
@@ -170,26 +178,32 @@ void _writeEntry(ArchiveFile entry, InputStreamBase raw, File dest) {
       // the package, whole.
       ? entry.content as List<int>
       : null;
-  final out = dest.openSync(mode: FileMode.write);
+  final part = File('${dest.path}$_partSuffix');
   var complete = false;
   try {
-    if (whole != null) {
-      out.writeFromSync(whole);
-    } else {
-      final sink = _FileSink(out);
-      final Sink<List<int>> target = method == ArchiveFile.DEFLATE
-          ? ZLibDecoder(raw: true).startChunkedConversion(sink)
-          : sink;
-      raw.reset();
-      while (!raw.isEOS) {
-        target.add(raw.readBytes(_chunkBytes).toUint8List());
+    final out = part.openSync(mode: FileMode.write);
+    try {
+      if (whole != null) {
+        out.writeFromSync(whole);
+      } else {
+        final sink = _FileSink(out);
+        final Sink<List<int>> target = method == ArchiveFile.DEFLATE
+            ? ZLibDecoder(raw: true).startChunkedConversion(sink)
+            : sink;
+        raw.reset();
+        while (!raw.isEOS) {
+          target.add(raw.readBytes(_chunkBytes).toUint8List());
+        }
+        target.close();
       }
-      target.close();
+      out.flushSync();
+    } finally {
+      out.closeSync();
     }
+    part.renameSync(dest.path);
     complete = true;
   } finally {
-    out.closeSync();
-    if (!complete) _deleteQuietly(dest);
+    if (!complete) _deleteQuietly(part);
   }
 }
 
