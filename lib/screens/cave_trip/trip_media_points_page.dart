@@ -11,7 +11,6 @@ import 'package:speleoloc/screens/cave_trip/trip_media_assignment.dart';
 import 'package:speleoloc/screens/cave_trip/trip_media_entrance_dialog.dart';
 import 'package:speleoloc/screens/cave_trip/trip_log_update_prompt.dart';
 import 'package:speleoloc/screens/cave_trip/trip_media_tile.dart';
-import 'package:speleoloc/services/qr_code_lookup_service.dart';
 import 'package:speleoloc/services/qr_scan_service.dart';
 import 'package:speleoloc/services/trip_media/media_place_finder.dart';
 import 'package:speleoloc/services/trip_media/media_qr_detector.dart';
@@ -349,7 +348,7 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     // outlive the page's dispose.
     if (!_isCurrent(generation)) return;
     final detector = _detector ??= MediaQrDetector(
-      QrCodeLookupService(ref.read(appDatabaseProvider)),
+      ref.read(qrCodeLookupServiceProvider),
       config: config,
     );
 

@@ -287,11 +287,12 @@ class _SettingsDatabasePageState extends ConsumerState<SettingsDatabasePage>
 
   Future<void> _exportDatabase(BuildContext context) async {
     try {
-      final saved = await const DatabaseFileExportService().exportSnapshot(
-        ref.read(appDatabaseProvider),
-        folderDialogTitle: LocServ.inst.t('select_folder_save_database'),
-        saveDialogTitle: LocServ.inst.t('save_database_file'),
-      );
+      final saved = await ref
+          .read(databaseSnapshotExporterProvider)
+          .export(
+            folderDialogTitle: LocServ.inst.t('select_folder_save_database'),
+            saveDialogTitle: LocServ.inst.t('save_database_file'),
+          );
       if (saved != null && context.mounted) {
         SnackBarService.showSuccess(
           '${LocServ.inst.t('database_export_success')}: $saved',

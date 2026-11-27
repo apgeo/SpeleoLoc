@@ -12,9 +12,7 @@ import 'package:speleoloc/screens/dialogs/confirm_with_export_dialog.dart';
 import 'package:speleoloc/screens/settings/archive_progress_dialog.dart';
 import 'package:speleoloc/screens/settings/database_file_error_text.dart';
 import 'package:speleoloc/services/data_archive_service.dart';
-import 'package:speleoloc/services/data_export_import_repository.dart';
 import 'package:speleoloc/services/storage/saf_storage_service.dart';
-import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/services/test_archive_import_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -210,7 +208,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     final String outputPath;
     try {
       final service = DataArchiveService(
-        DataExportImportRepository(ref.read(appDatabaseProvider)),
+        ref.read(dataExportImportRepositoryProvider),
       );
       // Belt-and-suspenders: even if [_includeFtpPasswords] were somehow
       // set to true (e.g. via tooling outside the UI gate), the
@@ -228,7 +226,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
         outputDir: outputDir,
         onProgress: (msg) => progressKey.currentState?.updateMessage(msg),
         profileRepository: includePasswords
-            ? FtpProfileRepository(ref.read(appDatabaseProvider))
+            ? ref.read(ftpProfileRepositoryProvider)
             : null,
       );
     } catch (e, st) {
@@ -290,7 +288,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     if (!context.mounted) return;
 
     // Determine import mode.
-    final repo = DataExportImportRepository(ref.read(appDatabaseProvider));
+    final repo = ref.read(dataExportImportRepositoryProvider);
     final hasData = await repo.hasData();
     if (!context.mounted) return;
 
@@ -369,7 +367,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
 
     try {
       final service = DataArchiveService(
-        DataExportImportRepository(ref.read(appDatabaseProvider)),
+        ref.read(dataExportImportRepositoryProvider),
         databaseSwap: ref.read(liveDatabaseSwapProvider),
       );
       await service.importArchiveReplace(
@@ -411,7 +409,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
 
     try {
       final service = DataArchiveService(
-        DataExportImportRepository(ref.read(appDatabaseProvider)),
+        ref.read(dataExportImportRepositoryProvider),
       );
       // Read before the merge: the trip still needs reconciling when the
       // page has closed by the time the merge ends, and ref is gone then.
@@ -512,9 +510,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
   /// `true` when there are any caves, raster maps, or documentation files.
   Future<bool> _hasAnyData() async {
     try {
-      return await DataExportImportRepository(
-        ref.read(appDatabaseProvider),
-      ).hasAnyData();
+      return await ref.read(dataExportImportRepositoryProvider).hasAnyData();
     } catch (e, st) {
       AppLogger.of(
         'DataExportImportPage',
