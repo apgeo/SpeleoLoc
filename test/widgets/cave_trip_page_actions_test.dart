@@ -304,4 +304,29 @@ void main() {
 
     expect(find.text(LocServ.inst.t('log_points')), findsNothing);
   });
+
+  testWidgets('Rename stores the new name and closes its dialog cleanly', (
+    tester,
+  ) async {
+    await seedCave(tester);
+    final mine = await run(tester, () => service.startTrip(caveUuid, 'Mine'));
+    await open(tester, mine);
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await settle(tester);
+    await tester.tap(find.text(LocServ.inst.t('trip_rename')));
+    await settle(tester);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      ' Renamed ',
+    );
+    await tester.tap(find.text(LocServ.inst.t('ok')));
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    expect((await row(tester, mine)).title, 'Renamed');
+  });
 }
