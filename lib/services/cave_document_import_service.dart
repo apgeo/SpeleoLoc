@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' as drift;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
+import 'package:speleoloc/services/documentation_file_service.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/documentation_file_helper.dart';
@@ -49,10 +50,11 @@ class CaveDirImportOutcome {
 /// directory import, and the documents page for multi-file selection) resolve
 /// the target link and this service performs the copy + insert.
 class CaveDocumentImportService {
-  CaveDocumentImportService(this._docRepo, this._changeLogger);
+  CaveDocumentImportService(this._docRepo, this._changeLogger, this._files);
 
   final IDocumentationRepository _docRepo;
   final ChangeLogger _changeLogger;
+  final DocumentationFileService _files;
   final _log = AppLogger.of('CaveDocumentImportService');
 
   /// Imports [files] into the geofeature identified by [link], attaching each
@@ -98,7 +100,7 @@ class CaveDocumentImportService {
       try {
         // Always copy into app storage first; the user's original files are
         // never modified (compression happens on the stored copy only).
-        var info = await DocumentationFileHelper.saveExternalFile(file);
+        var info = await _files.saveExternalFile(file);
         unrecorded = info.absolutePath;
         final fileType = DocumentationFileHelper.detectFileType(
           info.relativePath,
@@ -107,10 +109,7 @@ class CaveDocumentImportService {
         if (fileType == 'photo' &&
             compressionSettings != null &&
             compressionSettings.enabled) {
-          info = await DocumentationFileHelper.compressStoredPhoto(
-            info,
-            compressionSettings,
-          );
+          info = await _files.compressStoredPhoto(info, compressionSettings);
           unrecorded = info.absolutePath;
         }
 

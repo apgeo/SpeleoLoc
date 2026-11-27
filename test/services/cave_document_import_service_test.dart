@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:drift/native.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
@@ -12,7 +11,9 @@ import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/documentation_repository.dart';
 import 'package:speleoloc/services/user_repository.dart';
-import 'package:speleoloc/utils/documentation_file_helper.dart';
+import 'package:speleoloc/services/documentation_file_service.dart';
+
+import '../support/documentation_file_service_fixture.dart';
 
 /// A bulk import copies each picked file into app storage before recording
 /// it; a file the database then refuses must not leave its copy behind.
@@ -21,16 +22,12 @@ void main() {
 
   late Directory dir;
   late AppDatabase db;
+  late DocumentationFileService files;
   late CaveDocumentImportService service;
   late DocumentationGeofeatureLink link;
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('cave_doc_import_');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('plugins.flutter.io/path_provider'),
-          (call) async => p.join(dir.path, 'docs'),
-        );
     db = AppDatabase.forTesting(NativeDatabase.memory());
     late ChangeLogger loggerRef;
     final users = UserRepository(db, () => loggerRef);
@@ -41,9 +38,14 @@ void main() {
     );
     await currentUser.initialize();
     loggerRef = ChangeLogger(db, currentUser);
+    files = await documentationFileServiceFor(
+      db,
+      Directory(p.join(dir.path, 'docs')),
+    );
     service = CaveDocumentImportService(
       DocumentationRepository(db, loggerRef, currentUser),
       loggerRef,
+      files,
     );
     final cave = await CaveRepository(
       db,
@@ -62,7 +64,7 @@ void main() {
   });
 
   Future<List<String>> stored() async {
-    final folder = await DocumentationFileHelper.getStorageFolder();
+    final folder = await files.getStorageFolder();
     return [for (final f in folder.listSync()) p.basename(f.path)];
   }
 

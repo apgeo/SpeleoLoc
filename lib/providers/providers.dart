@@ -708,13 +708,12 @@ final caveTripServiceProvider = Provider<CaveTripService>(
   ),
 );
 
-/// Bulk file-to-geofeature importer. New call sites take it from here;
-/// the two document screens that predate this provider still build their
-/// own instance.
+/// Bulk file-to-geofeature importer.
 final caveDocumentImportServiceProvider = Provider<CaveDocumentImportService>(
   (ref) => CaveDocumentImportService(
     ref.watch(documentationRepositoryProvider),
     ref.watch(changeLoggerProvider),
+    ref.watch(documentationFileServiceProvider),
   ),
 );
 

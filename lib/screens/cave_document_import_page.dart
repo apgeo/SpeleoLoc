@@ -67,10 +67,7 @@ class _CaveDocumentImportPageState
   @override
   void initState() {
     super.initState();
-    _service = CaveDocumentImportService(
-      ref.read(documentationRepositoryProvider),
-      ref.read(changeLoggerProvider),
-    );
+    _service = ref.read(caveDocumentImportServiceProvider);
     _sortedCaves = [...widget.caves]
       ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     WidgetsBinding.instance.addPostFrameCallback((_) => _pickAndScan());
@@ -172,8 +169,9 @@ class _CaveDocumentImportPageState
   //  Import
   // -----------------------------------------------------------------------
 
-  List<_DirRow> get _selectableRows =>
-      _rows.where((r) => r.selectedCaveUuid != null && r.fileCount > 0).toList();
+  List<_DirRow> get _selectableRows => _rows
+      .where((r) => r.selectedCaveUuid != null && r.fileCount > 0)
+      .toList();
 
   /// Subdirectories were found but none of them shows any file — on Android
   /// this is the storage-permission symptom, so the page offers remedies
@@ -450,11 +448,11 @@ class _CaveDocumentImportPageState
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                LinearProgressIndicator(
-                  value: total > 0 ? done / total : null,
-                ),
+                LinearProgressIndicator(value: total > 0 ? done / total : null),
                 const SizedBox(height: 16),
-                Text('${LocServ.inst.t('import_docs_importing')} $done / $total'),
+                Text(
+                  '${LocServ.inst.t('import_docs_importing')} $done / $total',
+                ),
               ],
             );
           },
@@ -584,7 +582,6 @@ class _CaveDocumentImportPageState
       ),
     );
   }
-
 }
 
 /// Small badge showing how a directory was matched to its cave.
@@ -621,7 +618,11 @@ class _MethodChip extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w500),
+        style: TextStyle(
+          fontSize: 11,
+          color: color,
+          fontWeight: FontWeight.w500,
+        ),
       ),
     );
   }
