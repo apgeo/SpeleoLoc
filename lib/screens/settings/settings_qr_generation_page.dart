@@ -258,7 +258,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
             onTap: () async {
               final picked = await _showColorPickerDialog(color);
               if (picked != null && mounted) {
-                onChanged(picked.value);
+                onChanged(picked.toARGB32());
                 setState(() {});
               }
             },

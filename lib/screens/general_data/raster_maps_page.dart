@@ -315,8 +315,7 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
       padding: const EdgeInsets.symmetric(vertical: 8),
       itemCount: _rasterMaps.length,
       buildDefaultDragHandles: false,
-      onReorder: (oldIndex, newIndex) async {
-        if (newIndex > oldIndex) newIndex--;
+      onReorderItem: (oldIndex, newIndex) async {
         setState(() {
           final item = _rasterMaps.removeAt(oldIndex);
           _rasterMaps.insert(newIndex, item);

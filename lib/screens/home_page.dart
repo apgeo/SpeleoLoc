@@ -450,7 +450,7 @@ class _HomePageState extends ConsumerState<HomePage>
     try {
       if (await ref.read(rasterMapRepositoryProvider).hasAnyRasterMaps())
         return true;
-      return ref
+      return await ref
           .read(documentationRepositoryProvider)
           .hasAnyDocumentationFiles();
     } catch (e, st) {
