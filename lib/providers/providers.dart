@@ -762,11 +762,16 @@ final tripReportTemplateRepositoryProvider =
       ),
     );
 
+/// Finds the cave places a scanned code names.
+final qrCodeLookupServiceProvider = Provider<QrCodeLookupService>(
+  (ref) => QrCodeLookupService(ref.watch(appDatabaseProvider)),
+);
+
 /// Canonical QR-code lookup handler (camera scans, manual input, deep links).
 /// Fully injected so it is unit-testable without the service_locator globals.
 final qrCodeLookupHandlerProvider = Provider<QrCodeLookupHandler>(
   (ref) => QrCodeLookupHandler(
-    QrCodeLookupService(ref.watch(appDatabaseProvider)),
+    ref.watch(qrCodeLookupServiceProvider),
     ref.watch(caveTripServiceProvider),
     ref.watch(rasterMapRepositoryProvider),
     ref.watch(definitionRepositoryProvider),
@@ -779,7 +784,7 @@ final qrCodeLookupHandlerProvider = Provider<QrCodeLookupHandler>(
 /// The scanner's "Log points" mode for the trip recording on this device.
 final logPointsScannerProvider = Provider<LogPointsScanner>(
   (ref) => LogPointsScanner(
-    QrCodeLookupService(ref.watch(appDatabaseProvider)),
+    ref.watch(qrCodeLookupServiceProvider),
     ref.watch(caveTripServiceProvider),
     ref.watch(caveTripRepositoryProvider),
     ref.watch(caveRepositoryProvider),
