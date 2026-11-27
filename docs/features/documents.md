@@ -122,8 +122,9 @@ gallery**, which attaches a picture you took earlier with another app.
 
 A photo saved directly gets an automatic title such as
 `Photo 2026-09-01T14:32:05`; one saved through the image editor is named
-`image_` plus a timestamp. There is no chance to type your own title,
-and photos cannot be renamed afterwards.
+`image_` plus a timestamp. There is no chance to type your own title
+while saving, but you can rename the photo afterwards — see
+[Renaming a document](#renaming-a-document).
 
 ### Recording audio
 
@@ -148,8 +149,9 @@ many as you like; a progress box counts them off as they are copied in,
 and it cannot be cancelled or dismissed while it runs.
 
 Each file keeps its own name, minus the extension, as the document
-title — there is no opportunity to name them individually, so use the
-editors when a proper title matters.
+title — there is no opportunity to name them individually as they come
+in. Rename the ones that matter afterwards (see
+[Renaming a document](#renaming-a-document)).
 
 Files whose contents exactly match a document already attached to this
 cave or place are silently skipped, so re-adding the same folder does
@@ -172,10 +174,10 @@ the device's temporary folder and tells you the path. It is the only way
 to get a single document back out of the app; for anything more, use the
 archive export.
 
-**Long-press** a document for up to two choices: **Open** (the read-only
+**Long-press** a document for its menu: **Open** (the read-only
 viewer) and, for text, rich-text, photo and audio documents, **Edit**
-(the matching editor). Videos and unrecognised file types have neither,
-so long-pressing them simply opens them.
+(the matching editor), followed by **Rename** for every document. Videos
+and unrecognised file types offer only **Rename**.
 
 That distinction matters most for audio: tapping an audio note in a cave
 or place list opens the **recorder**, not a player. To just listen,
@@ -193,8 +195,11 @@ and its position, such as "3 / 17".
 
 The gallery follows whatever filter and sort order the list is currently
 using, so searching first is a quick way to page through only the photos
-you care about. It is view-only — to change a photo, go back, long-press
-it and choose **Edit**.
+you care about. The pictures themselves are view-only — to change one, go
+back, long-press it and choose **Edit**. The **Rename** button in the
+header changes the title of the photo on screen. The gallery opened from
+a trip point's pictures has no **Rename**; rename those pictures from
+their cave place.
 
 > 📷 [Grid view](../screenshots/05-documents.md#documents-grid) — The same documents browser in flat grid view, showing photo thumbnails.
 
@@ -205,8 +210,8 @@ it and choose **Edit**.
 | **Text** | Title and content, in the text editor. |
 | **Rich text** | Title and formatted content, in the rich-text editor. |
 | **Audio** | Title, and the recording itself (see below). |
-| **Photo** | The picture, in the image editor. The title stays as it was. |
-| **PDF, video, office documents, anything else** | Nothing — these cannot be changed in the app at all, not even their title. |
+| **Photo** | The picture, in the image editor, which keeps the title as it was. Change the title with **Rename**. |
+| **PDF, video, office documents, anything else** | Only the title, with **Rename** — the files themselves cannot be changed in the app. |
 
 A document's **description** cannot be edited anywhere in the app; it
 only ever arrives with imported or synchronised data, where it still
@@ -232,6 +237,20 @@ record can arrive by sync before the file does) or cannot be read, the
 editor says **This document could not be opened** and has no Save
 button, so the stored document is never replaced by an empty one.
 
+### Renaming a document
+
+Long-press any document and choose **Rename**, or press **Rename** in the
+photo gallery's header. A small dialog shows the current title, ready to
+change; **Save** keeps the new one and **Cancel** leaves the document as it
+was. Spaces at either end are dropped, the title cannot be empty, and it
+holds at most 50 characters. A title that arrived longer than that, such as
+the name of an imported file, has to be shortened before it can be saved.
+
+Renaming changes the title only. The stored file keeps its name and its
+content, so nothing is copied again. The rename is recorded in the change
+history, and the next sync carries it to the other phones and to the club
+server like any other edit of the document.
+
 ### Re-recording audio
 
 Opening an audio document in the recorder does not start from scratch.
@@ -249,11 +268,9 @@ its own.
 
 ## What you cannot do
 
-There is no rename, delete, unlink, share or open-in-another-app action
-for documents anywhere in SpeleoLoc. Once a file is attached it stays
-attached, and the only way to change its title is to re-save it in the
-text, rich-text or audio editor. Plan titles accordingly — especially
-for photos and imported files, which cannot be renamed at all.
+There is no delete, unlink, share or open-in-another-app action for
+documents anywhere in SpeleoLoc. Once a file is attached it stays
+attached; only its title can be changed, with **Rename**.
 
 ## Documents and trips
 
@@ -283,8 +300,8 @@ entry in the ⋮ menu on other screens. The page is titled
 whichever cave or place it belongs to.
 
 It is a browse-only view. You can search, sort, switch layouts, open
-documents, and edit the content of text, rich-text, photo and audio
-documents — but you cannot add new documents there, and you cannot
+and rename documents, and edit the content of text, rich-text, photo and
+audio documents — but you cannot add new documents there, and you cannot
 change which cave or place a document belongs to.
 
 Because there is no cave or place in context, tapping a text, rich-text

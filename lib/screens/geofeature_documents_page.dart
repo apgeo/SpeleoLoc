@@ -13,6 +13,7 @@ import 'package:speleoloc/screens/documents/editors/sound_recorder_page.dart';
 import 'package:speleoloc/screens/documents/viewers/documentation_file_viewer.dart';
 import 'package:speleoloc/screens/documents/editors/text_document_editor_page.dart';
 import 'package:speleoloc/screens/documents/document_format_registry.dart';
+import 'package:speleoloc/screens/documents/document_renamer.dart';
 import 'package:speleoloc/screens/documents/viewers/image_gallery_viewer_page.dart';
 import 'package:speleoloc/services/documents_controller.dart';
 import 'package:speleoloc/services/cave_document_import_service.dart';
@@ -319,6 +320,7 @@ class _GeofeatureDocumentsPageState
           images: images,
           initialIndex: start,
           docsDir: dir,
+          onRename: _renameDocument,
         ),
       ),
     );
@@ -671,7 +673,24 @@ class _GeofeatureDocumentsPageState
     unawaited(_navigateAndRefresh(editor, editedDoc: doc));
   }
 
-  /// Shows a context menu for the given document with View / Edit options.
+  /// Asks for [doc]'s new title and saves it, refreshing the list once it
+  /// changed. [context] is the one the dialog opens over — the gallery's,
+  /// when the rename comes from there.
+  Future<String?> _renameDocument(
+    BuildContext context,
+    DocumentationFile doc,
+  ) async {
+    final title = await renameDocumentInteractively(
+      context,
+      ref.read(documentationRepositoryProvider),
+      doc,
+    );
+    if (title != null && mounted) await _loadDocuments();
+    return title;
+  }
+
+  /// Shows a context menu for the given document with View / Edit / Rename
+  /// options.
   void _showDocumentContextMenu(
     BuildContext context,
     Offset position,
@@ -680,12 +699,6 @@ class _GeofeatureDocumentsPageState
     final handler = DocumentFormatRegistry.instance.handlerForDoc(doc);
     final hasViewer = handler?.hasViewer ?? false;
     final hasEditor = handler?.canEdit(doc) ?? false;
-
-    if (!hasViewer && !hasEditor) {
-      // No actions available — just open as usual.
-      _openDocument(doc);
-      return;
-    }
 
     final items = <PopupMenuEntry<String>>[
       if (hasViewer)
@@ -710,6 +723,16 @@ class _GeofeatureDocumentsPageState
             ],
           ),
         ),
+      PopupMenuItem(
+        value: 'rename',
+        child: Row(
+          children: [
+            const Icon(Icons.drive_file_rename_outline, size: 20),
+            const SizedBox(width: 10),
+            Text(LocServ.inst.t('rename_document')),
+          ],
+        ),
+      ),
     ];
 
     showMenu<String>(
@@ -726,6 +749,8 @@ class _GeofeatureDocumentsPageState
         _openDocumentForViewing(doc);
       } else if (value == 'edit') {
         _openDocumentForEditing(doc);
+      } else if (value == 'rename' && mounted) {
+        unawaited(_renameDocument(this.context, doc));
       }
     });
   }

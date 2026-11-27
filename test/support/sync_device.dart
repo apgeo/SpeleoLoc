@@ -89,7 +89,7 @@ class SyncTestDevice {
       CaveRepository(db, currentUser, logger, clock: clock),
       CavePlaceRepository(db, currentUser, logger, clock: clock),
       CaveTripRepository(db, logger),
-      DocumentationRepository(db, logger, currentUser),
+      DocumentationRepository(db, logger, currentUser, clock: clock),
       BeaconRepository(db, currentUser, logger, clock: clock),
       SyncArchiveService(
         db,

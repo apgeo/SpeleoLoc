@@ -15,6 +15,10 @@ are întotdeauna cel mai nou APK — vedeți [Instalarea APK-ului de Android](ge
 
 Deja în sursele aplicației, dar încă nu într-un APK publicat:
 
+- **Documente**: fotografiile și celelalte documente pot fi redenumite, din
+  meniul de apăsare lungă sau din antetul galeriei foto. Se schimbă doar
+  titlul, iar redenumirea se sincronizează ca orice altă modificare. Vedeți
+  [Documente](features/documents.md#redenumirea-unui-document).
 - **Importul CSV** citește fișiere separate prin punct și virgulă, așa cum
   le scriu foile de calcul setate pe română, luând separatorul din rândul
   de antet. Numele locurilor se potrivesc acum fie că au fost scrise cu

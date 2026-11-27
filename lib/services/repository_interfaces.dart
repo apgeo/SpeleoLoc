@@ -360,6 +360,20 @@ abstract class IDocumentationRepository {
     required DocumentationFilesCompanion companion,
   });
 
+  /// The longest title a documentation file holds, in characters: the width
+  /// of its `title` column, which SilexGIS sync also cuts server titles to.
+  static const int maxTitleLength = 50;
+
+  /// Gives the file [uuid] the title [title], trimmed, as a logged edit that
+  /// archive and SilexGIS sync carry like any other. The stored file is left
+  /// as it is. Returns false, writing nothing, when the file is gone or
+  /// already has that title. Throws [ArgumentError] for a title that is empty
+  /// or longer than [maxTitleLength].
+  Future<bool> renameDocumentationFile({
+    required Uuid uuid,
+    required String title,
+  });
+
   /// Replaces a full documentation-file row (whole-row update). Used by
   /// the edit page where the caller has already constructed the updated
   /// [DocumentationFile] via `copyWith`.

@@ -127,7 +127,8 @@ mai devreme cu altă aplicație.
 O fotografie salvată direct primește un titlu automat, de forma
 `Photo 2026-09-01T14:32:05`; una salvată prin editorul de imagini se
 numește `image_` plus o marcă de timp. Nu aveți ocazia să vă scrieți propriul
-titlu, iar fotografiile nu pot fi redenumite ulterior.
+titlu la salvare, dar puteți redenumi fotografia ulterior — vedeți
+[Redenumirea unui document](#redenumirea-unui-document).
 
 ### Înregistrarea audio
 
@@ -152,8 +153,9 @@ Alegeți câte doriți; o casetă de progres le numără pe măsură ce sunt cop
 și nu poate fi anulată sau închisă cât timp rulează.
 
 Fiecare fișier își păstrează numele, fără extensie, drept titlu al
-documentului — nu există ocazia de a le denumi unul câte unul, așa că
-folosiți editoarele atunci când contează un titlu ca lumea.
+documentului — nu există ocazia de a le denumi unul câte unul pe măsură ce
+sosesc. Redenumiți ulterior fișierele pentru care titlul contează (vedeți
+[Redenumirea unui document](#redenumirea-unui-document)).
 
 Fișierele al căror conținut se potrivește exact cu al unui document deja
 atașat acestei peșteri sau acestui loc sunt omise în tăcere, așa că
@@ -176,11 +178,11 @@ Butonul **Salvează** de pe acea pagină substitut scrie o copie a fișierului
 de a scoate un singur document din aplicație; pentru orice altceva, folosiți
 exportul de arhivă.
 
-**Apăsarea lungă** pe un document oferă până la două opțiuni: **Deschide**
+**Apăsarea lungă** pe un document deschide meniul lui: **Deschide**
 (vizualizatorul, doar pentru citire) și, pentru documentele text, text
-formatat, fotografie și audio, **Editează** (editorul potrivit).
-Videoclipurile și tipurile de fișiere nerecunoscute nu au niciuna, așa că
-apăsarea lungă pe ele doar le deschide.
+formatat, fotografie și audio, **Editează** (editorul potrivit), urmate de
+**Redenumire** pentru orice document. Videoclipurile și tipurile de fișiere
+nerecunoscute oferă doar **Redenumire**.
 
 Distincția contează cel mai mult la audio: apăsarea unei note audio într-o
 listă de peșteră sau de loc deschide **reportofonul**, nu un player. Ca doar
@@ -199,9 +201,11 @@ poziția ei, de exemplu „3 / 17".
 
 Galeria respectă filtrul și ordinea de sortare pe care lista le folosește în
 acel moment, așa că o căutare făcută întâi este o cale rapidă de a răsfoi
-doar fotografiile care vă interesează. Este doar pentru vizualizare — ca să
-schimbați o fotografie, întoarceți-vă, apăsați lung pe ea și alegeți
-**Editează**.
+doar fotografiile care vă interesează. Imaginile înseși sunt doar pentru
+vizualizare — ca să schimbați una, întoarceți-vă, apăsați lung pe ea și
+alegeți **Editează**. Butonul **Redenumire** din antet schimbă titlul
+fotografiei afișate. Galeria deschisă din imaginile unui punct de tură nu
+are **Redenumire**; redenumiți acele imagini din locul lor din peșteră.
 
 > 📷 [Vedere grilă](../screenshots/05-documents.md#documents-grid) — Același browser de documente în vedere grilă simplă, cu miniaturi de fotografii.
 
@@ -212,8 +216,8 @@ schimbați o fotografie, întoarceți-vă, apăsați lung pe ea și alegeți
 | **Text** | Titlul și conținutul, în editorul de text. |
 | **Text formatat** | Titlul și conținutul formatat, în editorul de text formatat. |
 | **Audio** | Titlul și înregistrarea în sine (vedeți mai jos). |
-| **Fotografie** | Imaginea, în editorul de imagini. Titlul rămâne cum a fost. |
-| **PDF, video, documente de birou, orice altceva** | Nimic — acestea nu pot fi schimbate deloc în aplicație, nici măcar titlul lor. |
+| **Fotografie** | Imaginea, în editorul de imagini, care păstrează titlul neschimbat. Titlul îl schimbați cu **Redenumire**. |
+| **PDF, video, documente de birou, orice altceva** | Doar titlul, cu **Redenumire** — fișierele înseși nu pot fi schimbate în aplicație. |
 
 **Descrierea** unui document nu poate fi editată nicăieri în aplicație; ea
 sosește doar odată cu datele importate sau sincronizate, unde contează
@@ -241,6 +245,21 @@ sau nu poate fi citit, editorul spune **Documentul nu a putut fi deschis**
 și nu are buton de salvare, așa că documentul stocat nu este niciodată
 înlocuit cu unul gol.
 
+### Redenumirea unui document
+
+Apăsați lung pe orice document și alegeți **Redenumire**, sau apăsați
+**Redenumire** în antetul galeriei foto. Un dialog mic arată titlul actual,
+gata de modificat; **Salvează** păstrează titlul nou, iar **Anulează** lasă
+documentul cum era. Spațiile de la capete sunt eliminate, titlul nu poate fi
+gol și are cel mult 50 de caractere. Un titlu sosit mai lung, cum este
+numele unui fișier importat, trebuie scurtat înainte de a putea fi salvat.
+
+Redenumirea schimbă doar titlul. Fișierul stocat își păstrează numele și
+conținutul, așa că nimic nu este copiat din nou. Redenumirea este trecută în
+istoricul modificărilor, iar următoarea sincronizare o duce pe celelalte
+telefoane și pe serverul clubului, ca pe orice altă modificare a
+documentului.
+
 ### Reînregistrarea audio
 
 Deschiderea unui document audio în reportofon nu pornește de la zero. Redați
@@ -258,12 +277,9 @@ preluare separat.
 
 ## Ce nu puteți face
 
-Nu există nicăieri în SpeleoLoc vreo acțiune de redenumire, ștergere,
-desprindere, partajare sau deschidere în altă aplicație pentru documente.
-Odată atașat, un fișier rămâne atașat, iar singurul mod de a-i schimba
-titlul este să îl salvați din nou în editorul de text, de text formatat sau
-audio. Gândiți-vă din vreme la titluri — mai ales pentru fotografii și
-pentru fișierele importate, care nu pot fi redenumite deloc.
+Nu există nicăieri în SpeleoLoc vreo acțiune de ștergere, desprindere,
+partajare sau deschidere în altă aplicație pentru documente. Odată atașat,
+un fișier rămâne atașat; doar titlul i se poate schimba, cu **Redenumire**.
 
 ## Documentele și turele
 
@@ -294,10 +310,10 @@ ecrane. Pagina se numește **Documente** și listează fiecare document stocat
 în aplicație, indiferent cărei peșteri sau cărui loc îi aparține.
 
 Este o vedere doar pentru răsfoire. Puteți căuta, sorta, comuta
-aranjamentele, deschide documente și edita conținutul documentelor text,
-text formatat, fotografie și audio — dar nu puteți adăuga documente noi
-acolo și nu puteți schimba cărei peșteri sau cărui loc îi aparține un
-document.
+aranjamentele, deschide și redenumi documente și edita conținutul
+documentelor text, text formatat, fotografie și audio — dar nu puteți
+adăuga documente noi acolo și nu puteți schimba cărei peșteri sau cărui loc
+îi aparține un document.
 
 Fiindcă nu există o peșteră sau un loc în context, apăsarea aici pe un
 document text, text formatat sau audio deschide întâi **vizualizatorul**, cu
