@@ -413,6 +413,9 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       final service = DataArchiveService(
         DataExportImportRepository(ref.read(appDatabaseProvider)),
       );
+      // Read before the merge: the trip still needs reconciling when the
+      // page has closed by the time the merge ends, and ref is gone then.
+      final trips = ref.read(caveTripServiceProvider);
       final importResult = await service.importArchiveMerge(
         zipPath: zipPath,
         merger: ref.read(syncArchiveServiceProvider),
@@ -420,7 +423,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
         onProgress: (msg) => progressKey.currentState?.updateMessage(msg),
       );
       // The archive can delete or end the trip running here.
-      await ref.read(caveTripServiceProvider).reconcileActiveTrip();
+      await trips.reconcileActiveTrip();
 
       if (context.mounted) {
         Navigator.pop(context); // close progress
