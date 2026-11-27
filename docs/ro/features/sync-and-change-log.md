@@ -248,11 +248,11 @@ imediat ce deschideți **Necesită o decizie**.
 
 - **Fișierele media nu sunt suprascrise.** O fotografie sau
   imaginea unei hărți este copiată din arhivă doar dacă pe dispozitivul
-  dumneavoastră nu există deja un fișier cu acel nume. Dacă cineva a
+  vostru nu există deja un fișier cu acel nume. Dacă cineva a
   refăcut o fotografie și a păstrat numele fișierului, rămâneți cu
   imaginea veche, iar numărul de fișiere din rezumat va fi mai mic decât
   vă așteptați. Singura excepție este un fișier de pe dispozitivul
-  dumneavoastră mai scurt decât copia din arhivă, atunci când
+  vostru mai scurt decât copia din arhivă, atunci când
   înregistrarea fotografiei sau a hărții, după îmbinare, indică exact
   mărimea copiei din arhivă: așa rămâne un fișier scris pe jumătate de o
   sincronizare întreruptă într-o versiune mai veche a aplicației, iar
