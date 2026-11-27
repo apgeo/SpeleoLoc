@@ -1595,6 +1595,9 @@ class FtpSyncController extends ChangeNotifier {
   /// originated on this device, preventing change_log entries imported from
   /// peer archives from causing false-positive "something changed" results.
   ///
+  /// Configuration writes leave no change_log row, so the synced settings
+  /// are compared by their own timestamps (see [_latestSyncedConfigChange]).
+  ///
   /// Changes dated after [until] are left to [_futureDatedLocalChanges]:
   /// they would pass any reference, and trigger an upload on every run.
   Future<bool> _hasLocalChangesSince(
@@ -1603,6 +1606,8 @@ class FtpSyncController extends ChangeNotifier {
     required int until,
   }) async {
     if (lastUploadAt == null) return true;
+    final config = await _latestSyncedConfigChange(until);
+    if (config != null && config > lastUploadAt) return true;
     final List<Variable<Object>> vars;
     final String sql;
     if (deviceUuid != null) {
@@ -1619,6 +1624,34 @@ class FtpSyncController extends ChangeNotifier {
     final m = rows.first.data['m'] as int?;
     if (m == null) return false;
     return m > lastUploadAt;
+  }
+
+  /// Newest write, dated no later than [until], to a configuration row that
+  /// travels in the archive: the same rows the archive export takes, so a
+  /// device-only setting never causes an upload. The rows carry no device,
+  /// and an imported setting keeps the writing peer's time, so a setting
+  /// changed elsewhere makes this device upload once, on the run after it
+  /// arrived: one archive too many, never a change left behind.
+  ///
+  /// `created_at` stands in for a missing `updated_at`, as in the merge. A
+  /// legacy value in seconds is far below any millisecond reference and
+  /// never counts.
+  Future<int?> _latestSyncedConfigChange(int until) async {
+    final keys = ConfigKey.synced.toList();
+    final row = await _db
+        .customSelect(
+          'SELECT MAX(COALESCE(updated_at, created_at)) AS m '
+          'FROM configurations '
+          'WHERE is_synced = 1 '
+          'AND title IN (${List.filled(keys.length, '?').join(', ')}) '
+          'AND COALESCE(updated_at, created_at) <= ?',
+          variables: [
+            for (final k in keys) Variable<String>(k),
+            Variable<int>(until),
+          ],
+        )
+        .getSingle();
+    return row.data['m'] as int?;
   }
 
   /// This device's changes dated after [after]: made under a clock that ran

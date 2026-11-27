@@ -909,6 +909,77 @@ void main() {
     );
   });
 
+  group('configuration-only changes', () {
+    // Settings writes leave no change_log row; the synced ones must still
+    // reach the other devices.
+    Future<(FtpSyncController, _FakeTransport, ConfigurationRepository)>
+    syncedOnce(_Harness h) async {
+      final configs = ConfigurationRepository(h.db);
+      await configs.writeString(
+        ConfigKey.placeCodeStrategy,
+        'global_hierarchical',
+        isSynced: true,
+      );
+      final (controller, fake) = await makeController(h);
+      await controller.startDefault();
+      await _waitForTerminal(controller);
+      expect(_zipsOnly(fake.uploadedNames), hasLength(1));
+      fake.uploadedNames.clear();
+      // Millisecond timestamps: the next write must land strictly after the
+      // archive just uploaded.
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      return (controller, fake, configs);
+    }
+
+    test('a place-code strategy change alone triggers an upload', () async {
+      final h = await _buildHarness();
+      final (controller, fake, configs) = await syncedOnce(h);
+
+      await configs.writeString(
+        ConfigKey.placeCodeStrategy,
+        'per_cave_sequential',
+        isSynced: true,
+      );
+      await controller.startDefault();
+      await _waitForTerminal(controller);
+
+      expect(controller.progress.phase, FtpSyncPhase.completed);
+      expect(_zipsOnly(fake.uploadedNames), hasLength(1));
+    });
+
+    test('a device-only setting change does not trigger an upload', () async {
+      final h = await _buildHarness();
+      final (controller, fake, configs) = await syncedOnce(h);
+
+      await configs.writeString(ConfigKey.tripLogMethod, 'other');
+      // A device-only key flagged as synced by an older import still does
+      // not travel, so it must not cause an upload either.
+      await configs.writeString(ConfigKey.ftpDefaultProfileUuid, 'test-uuid');
+      await h.db.customStatement(
+        'UPDATE configurations SET is_synced = 1 WHERE title = ?',
+        [ConfigKey.ftpDefaultProfileUuid],
+      );
+      await controller.startDefault();
+      await _waitForTerminal(controller);
+
+      expect(controller.progress.phase, FtpSyncPhase.completed);
+      expect(fake.uploadedNames, isEmpty);
+      expect(controller.progress.statusMessage, 'ftp_phase_completed_nothing');
+    });
+
+    test('an unchanged synced setting does not trigger an upload', () async {
+      final h = await _buildHarness();
+      final (controller, fake, _) = await syncedOnce(h);
+
+      await controller.startDefault();
+      await _waitForTerminal(controller);
+
+      expect(controller.progress.phase, FtpSyncPhase.completed);
+      expect(fake.uploadedNames, isEmpty);
+      expect(controller.progress.statusMessage, 'ftp_phase_completed_nothing');
+    });
+  });
+
   test('downloads only — no re-upload when local is unchanged but remote has '
       'a newer archive', () async {
     // Peer-side harness produces an archive.

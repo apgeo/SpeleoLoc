@@ -41,7 +41,8 @@ class ConfigKey {
   /// JSON map `{ profileUuid: timestampMs }` — the wall-clock time of the
   /// most recent successful upload to that profile. Used to decide whether
   /// a fresh upload is needed (local has unsynced changes when the latest
-  /// `change_log.changed_at` is newer than this timestamp).
+  /// `change_log.changed_at`, or the `updated_at` of a [synced] setting, is
+  /// newer than this timestamp).
   static const String ftpLastUploadAt = 'ftp_last_upload_at';
 
   /// `profileUuid=count` per line — how many of this device's changes were

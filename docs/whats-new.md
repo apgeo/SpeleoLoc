@@ -24,7 +24,9 @@ Already in the app's source, not yet in a published APK:
 - **Sync and archives**: an archive entry that cannot be extracted is
   reported instead of failing the whole import; an FTP run that fails
   remembers the archives it had already imported, and cleans up after
-  itself however it ends. Large archives are handled with less memory.
+  itself however it ends. Large archives are handled with less memory. A
+  change to the place-code or QR code settings alone is now uploaded by
+  the next FTP sync.
 - **Restore**: copies of the database that failed replacements set aside
   are deleted after 30 days; the newest copy is always kept.
 - Missing Romanian labels added.

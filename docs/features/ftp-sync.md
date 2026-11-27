@@ -21,7 +21,10 @@ e-mail), see [Manual sync and the change log](sync-and-change-log.md).
    checksum, and merges it into your database.
 3. If — and only if — you have made changes on this device since your
    last upload, builds a fresh snapshot of your whole database and
-   uploads it, along with a small checksum file beside it.
+   uploads it, along with a small checksum file beside it. Changing a
+   [place-code or QR code setting](place-code-identifiers.md) counts as a
+   change, since those travel with your data; settings that stay on this
+   phone, such as the server profiles, do not.
 
 Every archive is a **complete snapshot** of the device that made it, not
 a list of recent changes. The receiving device works out what is new
