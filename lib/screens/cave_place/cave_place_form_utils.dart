@@ -1,5 +1,4 @@
-/// Pure, stateless helpers extracted from [CavePlacePage] during Phase 2.1
-/// of the refactoring plan.
+/// Pure, stateless helpers of [CavePlacePage].
 ///
 /// Keep these free of `BuildContext`, `State`, or side effects so they can
 /// be unit-tested in isolation.
