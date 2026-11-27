@@ -11,6 +11,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/text_prompt_dialog.dart';
 
 /// The records an archive sync held because a different record here already
 /// has their name, waiting for the caver to merge each into theirs, keep
@@ -156,35 +157,16 @@ class _ArchiveSyncDecisionsPageState
   }
 
   Future<void> _keepBoth(ArchiveSyncDecision decision) async {
-    final controller = TextEditingController(text: '${decision.title} (2)');
-    final name = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(LocServ.inst.t('archive_decision_keep_both_title')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: LocServ.inst.t('archive_decision_new_name'),
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: Text(LocServ.inst.t('archive_decision_keep_both')),
-          ),
-        ],
-      ),
+    final name = await showTextPromptDialog(
+      context,
+      title: LocServ.inst.t('archive_decision_keep_both_title'),
+      label: LocServ.inst.t('archive_decision_new_name'),
+      confirmLabel: LocServ.inst.t('archive_decision_keep_both'),
+      initialText: '${decision.title} (2)',
     );
-    controller.dispose();
-    final trimmed = name?.trim();
-    if (trimmed == null || trimmed.isEmpty) return;
+    if (name == null || name.isEmpty) return;
     await _act(
-      () => _service.keepBoth(decision, trimmed),
+      () => _service.keepBoth(decision, name),
       'archive_decision_kept_both',
     );
   }
