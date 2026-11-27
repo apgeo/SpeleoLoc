@@ -13,7 +13,7 @@ a phone underground. The endpoint is baked in at build time through
 `--dart-define-from-file` and installed on first start by
 `ensureSeededFtpProfile` (`lib/services/sync/ftp/ftp_profile_seed.dart`).
 
-Store builds never use this: `tool/build_store_release.ps1` refuses a define
+Store builds never use this: `tool/build_store_release.sh` refuses a define
 file that contains any `ftp_seed_*` key.
 
 ## Build-settings keys
