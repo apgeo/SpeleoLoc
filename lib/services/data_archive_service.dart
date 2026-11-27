@@ -20,6 +20,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/contained_path.dart';
+import 'package:speleoloc/utils/part_file_write.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sign_in_carry_over.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_auth_registry.dart';
@@ -308,7 +309,8 @@ class DataArchiveService {
   /// same last-writer-wins merge FTP and file sync use, so rows are matched by
   /// uuid and deletes recorded in the archive's change log are applied.
   /// [conflictResolver] is asked whenever an incoming row would change a
-  /// local one; files are copied only where none exists locally.
+  /// local one; files are copied only where none exists locally, or where
+  /// the local one is shorter than the archive's and so was cut short.
   Future<SyncImportReport> importArchiveMerge({
     required String zipPath,
     required SyncArchiveService merger,
@@ -408,6 +410,8 @@ class DataArchiveService {
   /// Copy all extracted files (except DB & manifest) into [docsDir],
   /// overwriting existing files. An entry named in [failed] is never copied:
   /// whatever its failed write left behind would replace a whole local file.
+  /// Each copy goes through [copyThroughPart], so one cut short leaves the
+  /// local file as it was rather than a truncated one under its name.
   Future<void> _copyAllExtractedFiles(
     Directory extractDir,
     Directory docsDir,
@@ -431,12 +435,13 @@ class DataArchiveService {
         }
         final dest = File(destPath);
         await dest.parent.create(recursive: true);
-        await entity.copy(dest.path);
+        await copyThroughPart(entity, dest);
       }
     }
   }
 
-  /// Copy only files that don't yet exist locally (for merge-import). An
+  /// Copy only files that don't yet exist locally (for merge-import), or
+  /// whose local copy is shorter than the archive's; see [_isCutShort]. An
   /// entry named in [failed] is never copied, as in [_copyAllExtractedFiles].
   Future<int> _copyNewFiles(
     String extractDir,
@@ -464,10 +469,10 @@ class DataArchiveService {
           continue;
         }
         final dest = File(destPath);
-        if (!await dest.exists()) {
+        if (!await dest.exists() || await _isCutShort(dest, entity, relPath)) {
           try {
             await dest.parent.create(recursive: true);
-            await entity.copy(dest.path);
+            await copyThroughPart(entity, dest);
             copied++;
           } catch (e) {
             warnings.add('Failed to copy $relPath: $e');
@@ -476,6 +481,29 @@ class DataArchiveService {
       }
     }
     return copied;
+  }
+
+  /// Whether [local], stored as [relPath], is a copy an earlier build cut
+  /// short — the app killed mid-copy — that the archive's [incoming] should
+  /// replace. New content is stored under a fresh name, so a stored file
+  /// shorter than the archive's copy of it is taken for a cut-short one,
+  /// unless a record names its size: then it is a file of its own that
+  /// merely shares the name, and is kept. A longer local file is always
+  /// kept, as the archive's copy may be the cut-short one, exported from a
+  /// phone that held it so.
+  Future<bool> _isCutShort(File local, File incoming, String relPath) async {
+    final int localSize;
+    try {
+      localSize = await local.length();
+      if (localSize >= await incoming.length()) return false;
+    } on FileSystemException {
+      return false;
+    }
+    if (await _repo.recordsFileOfSize(relPath, localSize)) return false;
+    _log.warning(
+      'replacing a local file shorter than the archive\'s copy: $relPath',
+    );
+    return true;
   }
 
   // ---------------------------------------------------------------------------

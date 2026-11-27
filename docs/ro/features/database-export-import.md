@@ -285,8 +285,12 @@ arhivă doar când pe dispozitivul dumneavoastră nu există deja un fișier cu
 acel nume. Un fișier primit care are același nume cu unul de-al
 dumneavoastră este omis — așa că, dacă cineva a refotografiat o poză sau a
 reexportat o imagine de hartă sub același nume, păstrați poza veche, iar
-numărul de la **Fișiere copiate** iese mai mic decât vă așteptați. Doar
-**Înlocuire totală** suprascrie fișierele media. Un document modificat în
+numărul de la **Fișiere copiate** iese mai mic decât vă așteptați.
+Singura excepție este un fișier de pe dispozitivul dumneavoastră mai scurt
+decât copia din arhivă: așa rămâne un fișier copiat pe jumătate de un
+import întrerupt într-o versiune mai veche a aplicației, iar îmbinarea îl
+înlocuiește cu cel întreg. În rest, doar **Înlocuire totală** suprascrie
+fișierele media. Un document modificat în
 editorul de text, de text formatat, audio sau de imagini al aplicației
 este salvat sub un nume de fișier nou, așa că noul conținut ajunge.
 

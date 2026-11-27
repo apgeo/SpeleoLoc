@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart' hide ZLibDecoder;
 import 'package:speleoloc/utils/contained_path.dart';
+import 'package:speleoloc/utils/part_file_write.dart';
 
 /// The entries [extractArchiveInto] left out: those named to land outside
 /// the folder, and why each one that could not be written failed, by entry
@@ -140,14 +141,6 @@ readZipEntries(String zipPath, Set<String> wanted) => Isolate.run(
   }),
 );
 
-void _deleteQuietly(File file) {
-  try {
-    if (file.existsSync()) file.deleteSync();
-  } on FileSystemException {
-    // Left for the next import to report again.
-  }
-}
-
 /// Runs [read] on the zip at [zipPath], opened through a file stream so
 /// entries are read from disk as they are needed.
 T _withZip<T>(String zipPath, T Function(Archive archive) read) {
@@ -161,16 +154,8 @@ T _withZip<T>(String zipPath, T Function(Archive archive) read) {
 
 const int _chunkBytes = 1 << 20;
 
-/// Appended to a destination's path while its entry is being written.
-const String _partSuffix = '.part';
-
-/// Writes [entry] to [dest] through a sibling `<dest>.part` that is renamed
-/// onto [dest] only once the entry is whole. Asset imports skip a
-/// destination that already exists, so a file cut short at its final name —
-/// the app killed mid-entry — would pass for the whole entry for good. A
-/// write that fails removes its `.part` and leaves whatever [dest] held
-/// before untouched; a `.part` left by a killed run is overwritten by the
-/// next attempt.
+/// Writes [entry] to [dest] through [writeThroughPartSync], so [dest] holds
+/// either what it held before or the whole entry.
 void _writeEntry(ArchiveFile entry, InputStreamBase raw, File dest) {
   final method = entry.compressionType;
   final whole = method != ArchiveFile.STORE && method != ArchiveFile.DEFLATE
@@ -178,33 +163,21 @@ void _writeEntry(ArchiveFile entry, InputStreamBase raw, File dest) {
       // the package, whole.
       ? entry.content as List<int>
       : null;
-  final part = File('${dest.path}$_partSuffix');
-  var complete = false;
-  try {
-    final out = part.openSync(mode: FileMode.write);
-    try {
-      if (whole != null) {
-        out.writeFromSync(whole);
-      } else {
-        final sink = _FileSink(out);
-        final Sink<List<int>> target = method == ArchiveFile.DEFLATE
-            ? ZLibDecoder(raw: true).startChunkedConversion(sink)
-            : sink;
-        raw.reset();
-        while (!raw.isEOS) {
-          target.add(raw.readBytes(_chunkBytes).toUint8List());
-        }
-        target.close();
-      }
-      out.flushSync();
-    } finally {
-      out.closeSync();
+  writeThroughPartSync(dest, (out) {
+    if (whole != null) {
+      out.writeFromSync(whole);
+      return;
     }
-    part.renameSync(dest.path);
-    complete = true;
-  } finally {
-    if (!complete) _deleteQuietly(part);
-  }
+    final sink = _FileSink(out);
+    final Sink<List<int>> target = method == ArchiveFile.DEFLATE
+        ? ZLibDecoder(raw: true).startChunkedConversion(sink)
+        : sink;
+    raw.reset();
+    while (!raw.isEOS) {
+      target.add(raw.readBytes(_chunkBytes).toUint8List());
+    }
+    target.close();
+  });
 }
 
 class _FileSink implements Sink<List<int>> {
