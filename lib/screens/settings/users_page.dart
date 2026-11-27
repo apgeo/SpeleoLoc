@@ -5,9 +5,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
-import 'package:speleoloc/widgets/silexgis_caver_picker.dart';
-import 'package:speleoloc/widgets/user_details_fields.dart';
-import 'package:speleoloc/utils/build_config.dart';
+import 'package:speleoloc/screens/settings/user_edit_dialog.dart';
 
 /// Settings page for managing the list of known users and selecting the
 /// "current user" — the identity stamped on every new/edited row's audit
@@ -98,73 +96,10 @@ class _UsersPageState extends ConsumerState<UsersPage>
   }
 
   Future<void> _showAddEditDialog({User? existing}) async {
-    final fields = UserDetailsControllers(initial: existing);
-
     final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          existing == null
-              ? LocServ.inst.t('add_user')
-              : LocServ.inst.t('edit_user'),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              UserDetailsFields(controllers: fields),
-              if (BuildConfig.silexgisEnabled && existing != null)
-                SilexgisCaverPicker(userUuid: existing.uuid),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () async {
-              final username = fields.usernameValue;
-              if (username.isEmpty) return;
-              final repo = ref.read(userRepositoryProvider);
-              final currentUser = ref.read(currentUserServiceProvider);
-              final author = await currentUser.currentOrSystem();
-              try {
-                if (existing == null) {
-                  await repo.addUser(
-                    username: username,
-                    firstName: fields.firstNameValue,
-                    lastName: fields.lastNameValue,
-                    details: fields.detailsValue,
-                    authorUserUuid: author,
-                  );
-                } else {
-                  await repo.updateUser(
-                    existing.uuid,
-                    username: username,
-                    firstName: fields.firstNameValue,
-                    lastName: fields.lastNameValue,
-                    details: fields.detailsValue,
-                    authorUserUuid: author,
-                  );
-                }
-                if (ctx.mounted) Navigator.pop(ctx, true);
-              } catch (e, st) {
-                log.warning('saving the user failed', e, st);
-                if (ctx.mounted) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(content: Text(LocServ.inst.t('user_save_failed'))),
-                  );
-                }
-              }
-            },
-            child: Text(LocServ.inst.t('save')),
-          ),
-        ],
-      ),
+      builder: (_) => UserEditDialog(existing: existing),
     );
-    fields.dispose();
     if (saved == true && mounted) setState(() {});
   }
 }
