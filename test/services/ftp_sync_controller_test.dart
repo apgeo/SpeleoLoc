@@ -1008,6 +1008,33 @@ void main() {
       expect(fake.uploadedNames, isEmpty);
       expect(controller.progress.statusMessage, 'ftp_phase_completed_nothing');
     });
+
+    test('a setting dated ahead of this clock triggers one upload, not one '
+        'per run', () async {
+      final h = await _buildHarness();
+      final (controller, fake, _) = await syncedOnce(h);
+      // As imported from a peer whose clock runs half an hour fast: inside
+      // the tolerance, so it counts, but this clock will not pass it soon.
+      final ahead = DateTime.now()
+          .add(const Duration(minutes: 30))
+          .millisecondsSinceEpoch;
+      await h.db.customStatement(
+        'UPDATE configurations SET updated_at = ? WHERE title = ?',
+        [ahead, ConfigKey.placeCodeStrategy],
+      );
+
+      await controller.startDefault();
+      await _waitForTerminal(controller);
+      expect(controller.progress.phase, FtpSyncPhase.completed);
+      expect(_zipsOnly(fake.uploadedNames), hasLength(1));
+      fake.uploadedNames.clear();
+
+      await controller.startDefault();
+      await _waitForTerminal(controller);
+      expect(controller.progress.phase, FtpSyncPhase.completed);
+      expect(fake.uploadedNames, isEmpty);
+      expect(controller.progress.statusMessage, 'ftp_phase_completed_nothing');
+    });
   });
 
   test('downloads only — no re-upload when local is unchanged but remote has '

@@ -52,6 +52,14 @@ class ConfigKey {
   /// trigger one on every run.
   static const String ftpUploadedFutureChanges = 'ftp_uploaded_future_changes';
 
+  /// JSON map `{ profileUuid: timestampMs }` — the newest stamp of a synced
+  /// setting in the last archive uploaded to that profile. A setting is due
+  /// for upload when the newest stamp differs from it, not when it is newer
+  /// than the upload: a stamp from a peer whose clock ran ahead would pass
+  /// every upload until this clock caught up. Device-local.
+  static const String ftpUploadedSyncedConfigAt =
+      'ftp_uploaded_synced_config_at';
+
   /// Milliseconds of the last FTP sync that finished without an error,
   /// whether or not it moved anything: what a caver checks before going
   /// down is whether the data on the phone is current, and a run that found

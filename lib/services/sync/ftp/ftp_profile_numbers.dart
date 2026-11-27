@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 /// One whole number per FTP profile, kept on this device: the time of the
-/// last upload to each profile, or how many wrongly dated changes went up
-/// with it.
+/// last upload to each profile, how many wrongly dated changes went up with
+/// it, or the newest synced-setting stamp it carried.
 ///
 /// Stored as a JSON object `{ profileUuid: number }`. Values written by
 /// older builds, one `profileUuid=number` per line, are still read, and

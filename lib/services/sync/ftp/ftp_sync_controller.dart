@@ -614,6 +614,9 @@ class FtpSyncController extends ChangeNotifier {
             referenceTs,
             deviceUuid: myDeviceUuid,
             until: futureLimit,
+            uploadedConfigAt: await _loadUploadedSyncedConfigAt(
+              profile.profileUuid,
+            ),
           ) ||
           futureChanges.count > uploadedFutureChanges;
       if (ownFutureDated.isNotEmpty) {
@@ -1115,6 +1118,8 @@ class FtpSyncController extends ChangeNotifier {
       // Filename embeds the device uuid so peers can identify the source
       // device and perform per-device dedup on listing.
       final archiveName = '$_archivePrefix${nowMs}_$myDeviceId$_archiveSuffix';
+      // Read before the export, so the archive holds at least this setting.
+      final uploadedConfigAt = await _latestSyncedConfigChange(futureLimit);
       final archiveFile = await _archiveService.exportToZip(
         tempDir.path,
         filenameHint: archiveName,
@@ -1219,6 +1224,7 @@ class FtpSyncController extends ChangeNotifier {
         profile.profileUuid,
         futureChanges.count,
       );
+      await _saveUploadedSyncedConfigAt(profile.profileUuid, uploadedConfigAt);
       try {
         await archiveFile.delete();
       } catch (e, st) {
@@ -1578,7 +1584,12 @@ class FtpSyncController extends ChangeNotifier {
   /// peer archives from causing false-positive "something changed" results.
   ///
   /// Configuration writes leave no change_log row, so the synced settings
-  /// are compared by their own timestamps (see [_latestSyncedConfigChange]).
+  /// are compared by their own timestamps (see [_latestSyncedConfigChange]):
+  /// with [uploadedConfigAt], the newest one the last upload carried, when
+  /// it is known. An imported stamp keeps the peer's clock, and one from a
+  /// clock running ahead would stay newer than every upload until this
+  /// clock passed it. Without it, as after an update from a build that did
+  /// not record it, the newest stamp is compared with [lastUploadAt].
   ///
   /// Changes dated after [until] are left to [_futureDatedLocalChanges]:
   /// they would pass any reference, and trigger an upload on every run.
@@ -1586,10 +1597,15 @@ class FtpSyncController extends ChangeNotifier {
     int? lastUploadAt, {
     Uuid? deviceUuid,
     required int until,
+    int? uploadedConfigAt,
   }) async {
     if (lastUploadAt == null) return true;
     final config = await _latestSyncedConfigChange(until);
-    if (config != null && config > lastUploadAt) return true;
+    if (uploadedConfigAt != null
+        ? config != uploadedConfigAt
+        : config != null && config > lastUploadAt) {
+      return true;
+    }
     final List<Variable<Object>> vars;
     final String sql;
     if (deviceUuid != null) {
@@ -1668,6 +1684,31 @@ class FtpSyncController extends ChangeNotifier {
     map[profileUuid] = n;
     await _writeConfig(
       ConfigKey.ftpUploadedFutureChanges,
+      FtpProfileNumbers.encode(map),
+    );
+  }
+
+  Future<int?> _loadUploadedSyncedConfigAt(String profileUuid) async {
+    final raw = await _readConfig(ConfigKey.ftpUploadedSyncedConfigAt);
+    return FtpProfileNumbers.decode(raw)[profileUuid];
+  }
+
+  /// A [stamp] of null, an archive without synced settings, removes the
+  /// entry, and the gate compares a setting that appears later with the
+  /// upload time instead.
+  Future<void> _saveUploadedSyncedConfigAt(
+    String profileUuid,
+    int? stamp,
+  ) async {
+    final raw = await _readConfig(ConfigKey.ftpUploadedSyncedConfigAt);
+    final map = FtpProfileNumbers.decode(raw);
+    if (stamp == null) {
+      map.remove(profileUuid);
+    } else {
+      map[profileUuid] = stamp;
+    }
+    await _writeConfig(
+      ConfigKey.ftpUploadedSyncedConfigAt,
       FtpProfileNumbers.encode(map),
     );
   }
