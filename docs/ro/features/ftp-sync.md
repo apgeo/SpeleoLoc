@@ -24,7 +24,11 @@ modificărilor](sync-and-change-log.md).
 3. Dacă — și numai dacă — ați făcut modificări pe acest dispozitiv de la
    ultima încărcare, construiește un instantaneu proaspăt al întregii
    baze de date și îl încarcă, împreună cu un mic fișier de sumă de
-   control alături.
+   control alături. Schimbarea unei [setări a codurilor de loc sau a
+   codurilor QR](place-code-identifiers.md) contează ca modificare,
+   deoarece acestea călătoresc împreună cu datele dumneavoastră; setările
+   care rămân pe acest telefon, cum sunt profilurile de server, nu
+   contează.
 
 Fiecare arhivă este un **instantaneu complet** al dispozitivului care a
 produs-o, nu o listă de modificări recente. Dispozitivul care o primește

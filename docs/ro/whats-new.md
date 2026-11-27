@@ -25,7 +25,9 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
 - **Sincronizare și arhive**: o intrare de arhivă care nu poate fi
   extrasă este raportată, în loc să oprească tot importul; o rulare FTP
   eșuată ține minte arhivele deja importate și face curat după ea oricum
-  s-ar încheia. Arhivele mari folosesc mai puțină memorie.
+  s-ar încheia. Arhivele mari folosesc mai puțină memorie. O schimbare
+  doar a setărilor codurilor de loc sau ale codurilor QR este acum
+  încărcată la următoarea sincronizare FTP.
 - **Restaurare**: copiile bazei de date puse deoparte de înlocuiri eșuate
   sunt șterse după 30 de zile; cea mai nouă copie este păstrată
   întotdeauna.
