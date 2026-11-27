@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show TableUpdateQuery;
+import 'package:drift/drift.dart';
 import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
@@ -75,6 +75,34 @@ class CaveTripRepository implements ICaveTripRepository {
     } catch (e, st) {
       _log.severe('Failed to load trip points', e, st);
       throw DbException('Failed to load trip points', cause: e, stackTrace: st);
+    }
+  }
+
+  @override
+  Future<Map<Uuid, int>> getTripPointCountsForCave(Uuid caveUuid) async {
+    final points = _database.caveTripPoints;
+    final trips = _database.caveTrips;
+    final count = points.uuid.count();
+    final query =
+        _database.selectOnly(points).join([
+            innerJoin(trips, trips.uuid.equalsExp(points.caveTripUuid)),
+          ])
+          ..addColumns([points.caveTripUuid, count])
+          ..where(trips.caveUuid.equalsValue(caveUuid))
+          ..groupBy([points.caveTripUuid]);
+    try {
+      return {
+        for (final row in await query.get())
+          row.readWithConverter<Uuid, Uint8List>(points.caveTripUuid)!: row
+              .read(count)!,
+      };
+    } catch (e, st) {
+      _log.severe('Failed to count trip points', e, st);
+      throw DbException(
+        'Failed to count trip points',
+        cause: e,
+        stackTrace: st,
+      );
     }
   }
 

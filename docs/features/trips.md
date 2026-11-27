@@ -358,9 +358,9 @@ the last"; a single one moves whichever end of the trip it is nearer to.
 **Everything in this dialog starts switched off** — press **OK**
 untouched and the points are simply added.
 
-The points are then added, with a progress line, and the screen closes
-with a summary such as *"7 point(s) added · 2 already recorded · 7
-picture(s) stored"*. A picture whose place is already recorded at that
+The points are then added, with a progress line that goes on to count
+the files as they are stored, and the screen closes with a summary such
+as *"7 point(s) added · 2 already recorded · 7 picture(s) stored"*. A picture whose place is already recorded at that
 exact moment adds no second point, but is still bound to the existing
 one. While points are being added the screen cannot be left. If adding
 stops part way, the screen closes all the same with a message saying so:

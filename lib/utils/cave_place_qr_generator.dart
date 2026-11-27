@@ -222,7 +222,10 @@ class QrImageRenderer {
         text: TextSpan(
           text: labelText,
           style: TextStyle(
-            color: const Color(0xFF000000),
+            // The label sits on the image background, not on the QR's own.
+            color: ui.Color(prefs.backgroundColor).computeLuminance() > 0.5
+                ? const Color(0xFF000000)
+                : const Color(0xFFFFFFFF),
             fontSize: prefs.labelFontSize,
             fontWeight: FontWeight.w600,
           ),
@@ -245,6 +248,16 @@ class QrImageRenderer {
     // Background
     final bgPaint = Paint()..color = ui.Color(prefs.backgroundColor);
     canvas.drawRect(ui.Rect.fromLTWH(0, 0, imgWidth, imgHeight), bgPaint);
+
+    // The QR's light modules and its quiet zone are left unpainted by the
+    // painter, so they need their own colour, as the preview shows them; a
+    // dark background behind them makes the printed square unscannable.
+    final qrTileHeight =
+        padding + qrSize + (titlePainter != null ? titleGap : padding);
+    canvas.drawRect(
+      ui.Rect.fromLTWH(0, 0, imgWidth, qrTileHeight),
+      Paint()..color = ui.Color(prefs.qrBgColor),
+    );
 
     // QR code (drawn inside padded area)
     canvas.save();
@@ -430,6 +443,9 @@ class CavePlaceQRCodePDFGenerator {
                                   ),
                                   data: data,
                                   color: PdfColor.fromInt(prefs.qrFgColor),
+                                  backgroundColor: PdfColor.fromInt(
+                                    prefs.qrBgColor,
+                                  ),
                                   textStyle: pw.TextStyle(
                                     font: font,
                                     fontBold: fontBold,

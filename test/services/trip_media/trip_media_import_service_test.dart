@@ -202,6 +202,51 @@ void main() {
   });
 
   group('with the store-pictures switch on', () {
+    test('reports progress once per stored file after the points', () async {
+      final tripUuid = await endedTrip();
+      final phases = <String>[];
+      await service.apply(
+        tripUuid: tripUuid,
+        commits: [
+          commit(
+            id: 'a',
+            place: chamberUuid,
+            at: DateTime(2026, 10, 13, 10),
+            file: await jpeg('a.jpg', 1),
+          ),
+          commit(
+            id: 'b',
+            place: chamberUuid,
+            at: DateTime(2026, 10, 13, 11),
+            file: await jpeg('b.jpg', 2),
+          ),
+          commit(
+            id: 'c',
+            place: sumpUuid,
+            at: DateTime(2026, 10, 13, 12),
+            file: await jpeg('c.jpg', 3),
+          ),
+          // A point with no picture adds nothing to the file phase.
+          commit(id: 'd', place: sumpUuid, at: DateTime(2026, 10, 13, 13)),
+        ],
+        importFiles: true,
+        compressImages: false,
+        onProgress: (done, total) => phases.add('point $done/$total'),
+        onFileProgress: (done, total) => phases.add('file $done/$total'),
+      );
+
+      expect(phases, [
+        'point 1/4',
+        'point 2/4',
+        'point 3/4',
+        'point 4/4',
+        'file 0/3',
+        'file 1/3',
+        'file 2/3',
+        'file 3/3',
+      ]);
+    });
+
     test('binds each picture to its place and its track point', () async {
       final tripUuid = await endedTrip();
       final a = await jpeg('chamber.jpg', 1);

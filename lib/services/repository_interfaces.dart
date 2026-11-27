@@ -281,6 +281,10 @@ abstract class ICaveTripRepository {
   Future<List<String>> getCaveTripTitles(Uuid caveUuid);
   Future<List<CaveTripPoint>> getTripPoints(Uuid tripUuid);
 
+  /// How many points each of [caveUuid]'s trips holds, in one query. A trip
+  /// with none is absent from the map.
+  Future<Map<Uuid, int>> getTripPointCountsForCave(Uuid caveUuid);
+
   /// The documents bound to each of [tripUuid]'s track points, keyed by
   /// point. A point with none is absent from the map.
   Future<Map<Uuid, List<DocumentationFile>>> getTripPointDocuments(

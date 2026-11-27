@@ -5,6 +5,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
+import 'package:speleoloc/state/raster_map_reselection.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/file_utils.dart';
@@ -302,18 +303,29 @@ class _RasterMapPlaceSelectorPageState
     return false;
   }
 
-  Future<void> _saveDefinition(
+  /// False when the point could not be stored; the caver has been told.
+  /// The pending point stays on the map so they can retry or move on.
+  Future<bool> _saveDefinition(
     Uuid cavePlaceUuid,
     Uuid rasterMapUuid,
     double imageX,
     double imageY,
   ) async {
-    final saved = await _definitions.saveDefinition(
-      cavePlaceUuid,
-      rasterMapUuid,
-      imageX,
-      imageY,
-    );
+    final CavePlaceToRasterMapDefinition saved;
+    try {
+      saved = await _definitions.saveDefinition(
+        cavePlaceUuid,
+        rasterMapUuid,
+        imageX,
+        imageY,
+      );
+    } catch (e, st) {
+      AppLogger.of(
+        'RasterMapPlaceSelector',
+      ).warning('saving the point on the map failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('map_point_save_failed'));
+      return false;
+    }
     // keep local list in sync so subsequent navigation reflects the persisted state
     final idx = _placesWithDefinitions.indexWhere(
       (c) => c.cavePlace.uuid == cavePlaceUuid,
@@ -324,6 +336,7 @@ class _RasterMapPlaceSelectorPageState
         saved,
       );
     }
+    return true;
   }
 
   Future<bool> _handleAutoSaveRequested(
@@ -334,8 +347,7 @@ class _RasterMapPlaceSelectorPageState
   ) async {
     final shouldSave = await _confirmAutoSaveIfNeeded();
     if (!shouldSave) return false;
-    await _saveDefinition(cavePlaceUuid, rasterMapUuid, imageX, imageY);
-    return true;
+    return _saveDefinition(cavePlaceUuid, rasterMapUuid, imageX, imageY);
   }
 
   Future<bool> _handleRemoveDefinition(
@@ -467,6 +479,17 @@ class _RasterMapPlaceSelectorPageState
       caveUuid: widget.rasterMap.caveUuid,
       onChanged: () async {
         await _loadRasterMaps();
+        if (!mounted) return;
+        // The map on screen may have been deleted there; a point saved
+        // against it would reference a map row that no longer exists.
+        final map = reselectRasterMap(_rasterMaps, _selectedRasterMap.uuid);
+        if (map == null) {
+          if (ModalRoute.of(context)?.isCurrent ?? false) {
+            Navigator.pop(context);
+          }
+          return;
+        }
+        setState(() => _selectedRasterMap = map);
         await _loadDefinitionsForSelected();
       },
     );
@@ -496,14 +519,14 @@ class _RasterMapPlaceSelectorPageState
     final saveX = _imageSelectedX!;
     final saveY = _imageSelectedY!;
 
-    await _saveDefinition(
+    final saved = await _saveDefinition(
       _selectedCavePlaceId,
       _selectedRasterMap.uuid,
       saveX,
       saveY,
     );
 
-    if (mounted) {
+    if (saved && mounted) {
       SnackBarService.showSuccess(
         LocServ.inst.t('define_place_on_map'),
         duration: RasterMapEditorConstants.shortSnackbarDuration,

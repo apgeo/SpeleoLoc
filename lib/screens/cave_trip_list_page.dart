@@ -100,7 +100,7 @@ class _CaveTripListPageState extends ConsumerState<CaveTripListPage>
     final List<CaveTrip> allTrips;
     final SilexgisReceivedTrips? received;
     final List<CaveTrip> listed;
-    final Map<Uuid, int> counts = {};
+    final Map<Uuid, int> counts;
     try {
       cave = await ref.read(caveRepositoryProvider).findById(widget.caveUuid);
       allTrips = await ref
@@ -108,12 +108,9 @@ class _CaveTripListPageState extends ConsumerState<CaveTripListPage>
           .getCaveTrips(widget.caveUuid);
       received = await ref.read(silexgisTripOriginServiceProvider).received();
       listed = CaveTripHistoryList.listed(allTrips, received);
-      for (final trip in listed) {
-        final points = await ref
-            .read(caveTripRepositoryProvider)
-            .getTripPoints(trip.uuid);
-        counts[trip.uuid] = points.length;
-      }
+      counts = await ref
+          .read(caveTripRepositoryProvider)
+          .getTripPointCountsForCave(widget.caveUuid);
     } catch (e, st) {
       AppLogger.of(
         'CaveTripListPage',
