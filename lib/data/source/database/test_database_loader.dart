@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/constants.dart';
+import 'package:speleoloc/utils/part_file_write.dart';
 
 /// Configurable paths — override via `--dart-define-from-file=build_settings.json`
 const String _defaultTestDbPath =
@@ -278,7 +279,10 @@ class TestDatabaseLoader {
     if (bytes != null) {
       sw.reset();
       sw.start();
-      await targetFile.writeAsBytes(bytes, flush: true);
+      // Through a part file: a file cut short at its final name would be
+      // skipped above on every later load.
+      final whole = bytes;
+      await writeThroughPart(targetFile, (out) => out.writeFrom(whole));
       bench?.writeMs += sw.elapsedMilliseconds;
       _log.info('Copied resource → $storedFileName');
       return true;
