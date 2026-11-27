@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dchs_flutter_beacon/dchs_flutter_beacon.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
@@ -8,7 +9,9 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_platform.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/beacon/beacon_match_engine.dart';
+import 'package:speleoloc/services/beacon/beacon_repository.dart';
 import 'package:speleoloc/services/beacon/shared_beacon_ranging.dart';
+import 'package:speleoloc/services/ruuvi/ruuvi_scan_service.dart';
 
 void main() {
   late AppDatabase db;
@@ -16,6 +19,8 @@ void main() {
   late int nativeStarts;
   late int nativeListeners;
   late int configReads;
+  late int ruuviListeners;
+  late int mostRuuviListeners;
   late BeaconDetectionService detection;
 
   BeaconDetectionService service({bool background = false}) {
@@ -42,14 +47,52 @@ void main() {
         },
         buildRegions: (_) => [Region(identifier: 'invented')],
       ),
+      ruuviSightings: () => StreamController<RuuviSighting>(
+        onListen: () {
+          ruuviListeners++;
+          if (ruuviListeners > mostRuuviListeners) {
+            mostRuuviListeners = ruuviListeners;
+          }
+        },
+        onCancel: () => ruuviListeners--,
+      ).stream,
     );
     return detection;
+  }
+
+  Future<void> registerRuuviTag() async {
+    // The registration is all detection reads; the cave and place it would
+    // hang on are left out.
+    await db.customStatement('PRAGMA foreign_keys = OFF');
+    await db
+        .into(db.cavePlaceBeacons)
+        .insert(
+          CavePlaceBeaconsCompanion.insert(
+            uuid: Uuid.v7(),
+            cavePlaceUuid: Uuid.v7(),
+            caveUuid: Uuid.v7(),
+            beaconType: const Value(BeaconTypes.ruuvi),
+            macAddress: const Value('00:11:22:33:44:55'),
+          ),
+        );
+    await pumpEventQueue();
+  }
+
+  void leaveApp(BeaconDetectionService d) {
+    platform.lifecycleState = AppLifecycleState.paused;
+    d.onLifecycle(AppLifecycleState.paused);
+  }
+
+  void returnToApp(BeaconDetectionService d) {
+    platform.lifecycleState = AppLifecycleState.resumed;
+    d.onLifecycle(AppLifecycleState.resumed);
   }
 
   void expectStoppedWithNothingSubscribed() {
     expect(detection.isRunning, isFalse);
     expect(nativeListeners, 0, reason: 'ranging left running');
     expect(platform.btStates.hasListener, isFalse);
+    expect(ruuviListeners, 0, reason: 'Ruuvi scan left running');
   }
 
   setUp(() {
@@ -59,6 +102,8 @@ void main() {
     nativeStarts = 0;
     nativeListeners = 0;
     configReads = 0;
+    ruuviListeners = 0;
+    mostRuuviListeners = 0;
   });
 
   tearDown(() async {
@@ -181,6 +226,57 @@ void main() {
     // Both were asked for before either ran, so they restart once.
     expect(configReads, 2);
     expect(nativeListeners, 1);
+  });
+
+  group('Ruuvi scan', () {
+    test('runs on screen and off screen with one subscription, and stops '
+        'with detection', () async {
+      final d = service(background: true);
+      await d.start();
+      await registerRuuviTag();
+      expect(ruuviListeners, 1);
+
+      leaveApp(d);
+      await pumpEventQueue();
+      expect(ruuviListeners, 1, reason: 'no burst open off screen');
+
+      await d.stop();
+      await pumpEventQueue();
+      expectStoppedWithNothingSubscribed();
+      expect(mostRuuviListeners, 1);
+    });
+
+    test('leaving and returning in rapid fire ends on screen with one '
+        'subscription', () async {
+      final d = service(background: true);
+      await d.start();
+      await registerRuuviTag();
+
+      leaveApp(d);
+      returnToApp(d);
+      leaveApp(d);
+      returnToApp(d);
+      await pumpEventQueue();
+
+      expect(d.isRunning, isTrue);
+      expect(ruuviListeners, 1);
+      expect(mostRuuviListeners, 1);
+    });
+
+    test(
+      'a tag registered while the app is off screen gets its scan',
+      () async {
+        final d = service(background: true);
+        await d.start();
+        leaveApp(d);
+        await pumpEventQueue();
+        expect(ruuviListeners, 0);
+
+        await registerRuuviTag();
+
+        expect(ruuviListeners, 1);
+      },
+    );
   });
 }
 

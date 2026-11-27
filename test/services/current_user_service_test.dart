@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/cave_repository.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/user_repository.dart';
@@ -212,6 +213,96 @@ void main() {
     final rows = await db.select(db.users).get();
     expect(rows.map((u) => u.uuid), [outsideId]);
     expect(svc.currentUserUuid.value, outsideId);
+  });
+
+  test('a system user selected inside a transaction that rolls back is not '
+      'handed out afterwards', () async {
+    final svc = build(ConfigurationRepository(db));
+    await svc.initialize();
+    Uuid? insideId;
+
+    await expectLater(
+      db.transaction(() async {
+        insideId = await svc.currentOrSystem();
+        throw StateError('invented: roll back');
+      }),
+      throwsA(isA<StateError>()),
+    );
+    final afterId = await svc.currentOrSystem();
+
+    expect(insideId, isNotNull);
+    expect(afterId, isNot(insideId));
+    final rows = await db.select(db.users).get();
+    expect(rows.map((u) => u.uuid), [afterId]);
+  });
+
+  test('with nobody selected, writes after a rolled-back first write are '
+      'stamped with a user that exists', () async {
+    final svc = build(ConfigurationRepository(db));
+    await svc.initialize();
+    final caves = CaveRepository(db, svc, ChangeLogger(db, svc));
+
+    await expectLater(
+      db.transaction(() async {
+        await caves.addCave('Invented cave');
+        throw StateError('invented: roll back');
+      }),
+      throwsA(isA<StateError>()),
+    );
+    final cave = await caves.addCave('Invented cave');
+
+    final row = (await db.select(db.caves).get()).single;
+    expect(row.uuid, cave);
+    final users = await db.select(db.users).get();
+    expect(users.map((u) => u.uuid), [row.createdByUserUuid]);
+  });
+
+  test('a selection made inside a transaction that rolls back leaves the '
+      'committed one in place', () async {
+    final svc = build(ConfigurationRepository(db));
+    final users = UserRepository(db, () => ChangeLogger(db, svc));
+    await svc.initialize();
+    final kept = await users.addUser(username: 'invented-ana');
+    final dropped = await users.addUser(username: 'invented-ion');
+    await svc.setCurrentUser(kept);
+
+    await expectLater(
+      db.transaction(() async {
+        await svc.setCurrentUser(dropped);
+        expect(await svc.currentOrSystem(), dropped);
+        throw StateError('invented: roll back');
+      }),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(await svc.currentOrSystem(), kept);
+    expect(svc.currentUserUuid.value, kept);
+  });
+
+  test('a selection made inside a transaction is published once it commits, '
+      'and the writes inside it are attributed to it', () async {
+    final svc = build(ConfigurationRepository(db));
+    await svc.initialize();
+    final logger = ChangeLogger(db, svc);
+    final published = <Uuid?>[];
+    svc.currentUserUuid.addListener(
+      () => published.add(svc.currentUserUuid.value),
+    );
+
+    final insideId = await db.transaction(() async {
+      final id = await svc.currentOrSystem();
+      expect(await svc.currentOrSystem(), id);
+      expect(published, isEmpty);
+      await logger.logInsert('caves', Uuid.v7());
+      return id;
+    });
+
+    expect(await svc.currentOrSystem(), insideId);
+    await pumpEventQueue();
+    expect(svc.currentUserUuid.value, insideId);
+    expect(published, [insideId]);
+    final log = await db.select(db.changeLog).get();
+    expect(log.single.changedByUserUuid, insideId);
   });
 
   test('"system" is reserved whatever its case or surrounding blanks', () {
