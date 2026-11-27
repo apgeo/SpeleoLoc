@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show DatabaseConnectionUser;
 import 'package:flutter/foundation.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
@@ -151,20 +154,41 @@ class CurrentUserService {
   /// it is never offered as a choice and never kept as an identity.
   static const String systemUsername = 'system';
 
-  // Reserved: a later change will route the remaining direct DB access here
-  // through `_db`. Until then it
-  // is referenced only by the constructor so tests and the production
-  // provider can pass a real DB without further plumbing churn.
-  // ignore: unused_field
   final AppDatabase _db;
   final IUserRepository _users;
   final IConfigurationRepository _configs;
   final _log = AppLogger.of('CurrentUserService');
 
+  /// The committed selection. A change made inside a transaction reaches it
+  /// only after that transaction commits, so a rollback never leaves it
+  /// naming a user or a selection that no longer exists. Code that stamps
+  /// writes reads [selectedUserUuid], which also sees its own transaction's
+  /// change.
   final ValueNotifier<Uuid?> currentUserUuid = ValueNotifier<Uuid?>(null);
   final ValueNotifier<Uuid?> deviceUuid = ValueNotifier<Uuid?>(null);
 
   Future<void>? _initFuture;
+
+  /// Selections made inside a transaction, keyed by its engine, so they die
+  /// with it.
+  final Expando<_Selection> _uncommitted = Expando<_Selection>();
+
+  /// Counts selection changes, so a committed read that a later change
+  /// overtook does not overwrite it.
+  int _selectionChanges = 0;
+
+  // Drift has no commit hook and no public way to tell a caller inside a
+  // transaction from one outside it: inside one, the engine resolved for the
+  // zone is the transaction's own.
+  // ignore: invalid_use_of_internal_member
+  DatabaseConnectionUser get _engine => _db.resolvedEngine;
+
+  /// The selected user as the caller sees it: inside a transaction that
+  /// changed the selection, that change; otherwise [currentUserUuid].
+  Uuid? get selectedUserUuid {
+    final uncommitted = _uncommitted[_engine];
+    return uncommitted == null ? currentUserUuid.value : uncommitted.uuid;
+  }
 
   /// Loads `device_uuid` and `current_user_uuid` from `configurations` and
   /// publishes them on the notifiers. Idempotent, and safe to call
@@ -213,7 +237,7 @@ class CurrentUserService {
   /// configured and no default can be created. Most call sites should use
   /// [currentOrSystem] instead.
   Future<Uuid> requireCurrent() async {
-    final id = currentUserUuid.value;
+    final id = selectedUserUuid;
     if (id == null) {
       throw StateError(
         'No current user is configured. Select one in Settings > Users.',
@@ -238,7 +262,7 @@ class CurrentUserService {
   /// a caller inside a transaction whenever that lookup was queued outside
   /// it, and would hand out a row that a rolled-back transaction removed.
   Future<Uuid> currentOrSystem() async {
-    final cur = currentUserUuid.value;
+    final cur = selectedUserUuid;
     if (cur != null) return cur;
     final id = await _users.findOrAddSelfAuthored(
       username: systemUsername,
@@ -251,13 +275,36 @@ class CurrentUserService {
 
   Future<void> setCurrentUser(Uuid uuid) async {
     await _writeConfig(ConfigKey.currentUserUuid, uuid.toString());
-    currentUserUuid.value = uuid;
+    _publishSelection(uuid);
     _log.info('Current user changed to $uuid');
   }
 
   Future<void> clearCurrentUser() async {
     await _deleteConfig(ConfigKey.currentUserUuid);
-    currentUserUuid.value = null;
+    _publishSelection(null);
+  }
+
+  void _publishSelection(Uuid? uuid) {
+    final change = ++_selectionChanges;
+    final engine = _engine;
+    if (identical(engine, _db)) {
+      currentUserUuid.value = uuid;
+      return;
+    }
+    _uncommitted[engine] = _Selection(uuid);
+    // Read outside the transaction: the read queues behind it and sees what
+    // its commit or rollback kept. Not awaited, since awaiting from inside
+    // would wait on the transaction's own end.
+    unawaited(Zone.root.run(() => _publishCommittedSelection(change)));
+  }
+
+  Future<void> _publishCommittedSelection(int change) async {
+    try {
+      final committed = await _readCurrentUserUuid();
+      if (change == _selectionChanges) currentUserUuid.value = committed;
+    } catch (e, st) {
+      _log.warning('Could not read the committed user selection', e, st);
+    }
   }
 
   /// Reads the active trip log generation method from `configurations`.
@@ -287,4 +334,9 @@ class CurrentUserService {
       _configs.writeString(title, value);
 
   Future<void> _deleteConfig(String title) => _configs.delete(title);
+}
+
+class _Selection {
+  const _Selection(this.uuid);
+  final Uuid? uuid;
 }
