@@ -15,6 +15,7 @@ import 'package:speleoloc/services/beacon/beacon_enabled_notice.dart';
 import 'package:speleoloc/services/beacon/beacon_match_engine.dart';
 import 'package:speleoloc/services/beacon/beacon_repository.dart';
 import 'package:speleoloc/services/beacon/beacon_scan_helper.dart';
+import 'package:speleoloc/services/beacon/ruuvi_detection_scan.dart';
 import 'package:speleoloc/services/beacon/shared_beacon_ranging.dart';
 import 'package:speleoloc/services/location/last_located_place.dart';
 import 'package:speleoloc/services/ruuvi/ruuvi_advertisement_parser.dart';
@@ -58,11 +59,14 @@ class BeaconDetectionService {
     BeaconDetectionHost? host,
     BeaconDetectionPlatform? platform,
     SharedBeaconRanging? ranging,
+    Stream<RuuviSighting> Function()? ruuviSightings,
   }) : _featureEnabled = featureEnabled,
        _loadConfig = loadConfig ?? BeaconDetectionConfig.load,
        _host = host,
        _platform = platform ?? PluginBeaconDetectionPlatform(),
-       _ranging = ranging ?? SharedBeaconRanging.instance {
+       _ranging = ranging ?? SharedBeaconRanging.instance,
+       _ruuviSightings =
+           ruuviSightings ?? (() => RuuviScanService.instance.sightings) {
     // The registration watch subscribes against the appDatabase instance
     // current at start; re-subscribe whenever a restore/import swaps it.
     onAppDatabaseReplaced(() => unawaited(restart()));
@@ -75,6 +79,7 @@ class BeaconDetectionService {
     BeaconDetectionHost? host,
     BeaconDetectionPlatform? platform,
     SharedBeaconRanging? ranging,
+    Stream<RuuviSighting> Function()? ruuviSightings,
   }) = BeaconDetectionService._;
 
   static final BeaconDetectionService instance = BeaconDetectionService._();
@@ -87,6 +92,7 @@ class BeaconDetectionService {
   final Future<BeaconDetectionConfig> Function() _loadConfig;
   final BeaconDetectionPlatform _platform;
   final SharedBeaconRanging _ranging;
+  final Stream<RuuviSighting> Function() _ruuviSightings;
 
   /// The screens' side of detection. Until the app attaches one, detection
   /// still records trip points and alerts in the background, but says
@@ -110,10 +116,8 @@ class BeaconDetectionService {
   final LastLocatedPlace lastLocated = LastLocatedPlace();
 
   StreamSubscription<RangingResult>? _rangingSub;
-  StreamSubscription<RuuviSighting>? _ruuviSub;
   StreamSubscription<List<CavePlaceBeacon>>? _registrationsSub;
   StreamSubscription<BluetoothState>? _btStateSub;
-  Timer? _ruuviDutyTimer;
   Timer? _startRetryTimer;
   BeaconMatchEngine? _engine;
   bool _running = false;
@@ -160,15 +164,12 @@ class BeaconDetectionService {
   /// Scan burst length in background duty-cycle mode.
   static const int _backgroundScanBurstMs = 5000;
 
-  /// Whether the background Ruuvi scan stops between bursts. An interval no
-  /// longer than a burst leaves nothing to pause: the next tick finds the
-  /// burst still running and skips, and cutting it at its end leaves the
-  /// scan off until the tick after, half the time.
-  static bool ruuviScanPausesBetweenBursts(int intervalSec) =>
-      intervalSec * 1000 > _backgroundScanBurstMs;
-
-  /// Set on entering background mode from [ruuviScanPausesBetweenBursts].
-  bool _ruuviBurstsPause = true;
+  late final RuuviDetectionScan _ruuviScan = RuuviDetectionScan(
+    sightings: _ruuviSightings,
+    onSighting: _onRuuviSighting,
+    onError: (Object e, StackTrace st) =>
+        _log.warning('Detection ruuvi scan error', e, st),
+  );
 
   /// AltBeacon foreground defaults, restored when returning to the app.
   static const int _foregroundScanPeriodMs = 1100;
@@ -308,10 +309,7 @@ class BeaconDetectionService {
     _btStateSub = null;
     await _rangingSub?.cancel();
     _rangingSub = null;
-    _ruuviDutyTimer?.cancel();
-    _ruuviDutyTimer = null;
-    await _ruuviSub?.cancel();
-    _ruuviSub = null;
+    await _ruuviScan.off();
     await _registrationsSub?.cancel();
     _registrationsSub = null;
     _registeredIdentities = const {};
@@ -476,21 +474,7 @@ class BeaconDetectionService {
       );
       _engine?.config = config.copyWith(debounceCount: 1);
       _inBackground = true;
-      // The Ruuvi scan has no AltBeacon-style duty cycle, so burst it with
-      // a timer: subscribe (starts the shared scan) for one burst length,
-      // then release (stops it) until the next interval.
-      if (_ruuviNeeded) {
-        await _ruuviSub?.cancel();
-        _ruuviSub = null;
-        _ruuviBurstsPause = ruuviScanPausesBetweenBursts(
-          config.backgroundScanIntervalSec,
-        );
-        _ruuviDutyTimer = Timer.periodic(
-          Duration(seconds: config.backgroundScanIntervalSec),
-          (_) => _ruuviBurst(),
-        );
-        _ruuviBurst();
-      }
+      await _syncRuuviScan();
       _log.info(
         'Background detection: burst ${_backgroundScanBurstMs}ms '
         'every ${config.backgroundScanIntervalSec}s',
@@ -501,26 +485,9 @@ class BeaconDetectionService {
     }
   }
 
-  void _ruuviBurst() {
-    if (!_inBackground || !_ruuviNeeded || _ruuviSub != null) return;
-    _ruuviSub = RuuviScanService.instance.sightings.listen(
-      _onRuuviSighting,
-      onError: (Object e, StackTrace st) =>
-          _log.warning('Background ruuvi scan error', e, st),
-    );
-    if (!_ruuviBurstsPause) return;
-    Timer(const Duration(milliseconds: _backgroundScanBurstMs), () {
-      if (!_inBackground) return;
-      unawaited(_ruuviSub?.cancel());
-      _ruuviSub = null;
-    });
-  }
-
   Future<void> _exitBackgroundMode() async {
     _inBackground = false;
-    _ruuviDutyTimer?.cancel();
-    _ruuviDutyTimer = null;
-    _syncRuuviSubscription();
+    await _syncRuuviScan();
     if (!_platform.isAndroid) return;
     // The service keeps running, ready for the next time the app leaves
     // the screen: started then, it could not be typed location.
@@ -620,7 +587,7 @@ class BeaconDetectionService {
             };
             _engine?.updateRegistrations(_registeredIdentities);
             _ruuviNeeded = rows.any((r) => r.beaconType == BeaconTypes.ruuvi);
-            _syncRuuviSubscription();
+            unawaited(_syncRuuviScan());
             final proximityUuids = {
               for (final r in rows)
                 if (r.beaconType == BeaconTypes.iBeacon &&
@@ -648,21 +615,17 @@ class BeaconDetectionService {
         );
   }
 
-  /// Attaches/detaches the Ruuvi frame source to match the registration
-  /// set — the shared scan only runs while a registered Ruuvi tag exists.
-  /// In background mode the duty-cycle timer owns the subscription instead.
-  void _syncRuuviSubscription() {
-    if (_inBackground) return;
-    if (_ruuviNeeded && _engine != null) {
-      _ruuviSub ??= RuuviScanService.instance.sightings.listen(
-        _onRuuviSighting,
-        onError: (Object e, StackTrace st) =>
-            _log.warning('Detection ruuvi scan error', e, st),
-      );
-    } else {
-      unawaited(_ruuviSub?.cancel());
-      _ruuviSub = null;
-    }
+  /// Matches the Ruuvi scan to the registrations and the app's state: the
+  /// shared scan only runs while a registered Ruuvi tag exists, throughout
+  /// on screen and in bursts off screen, beside AltBeacon's duty cycle.
+  Future<void> _syncRuuviScan() {
+    final config = _engine?.config;
+    if (!_running || !_ruuviNeeded || config == null) return _ruuviScan.off();
+    if (!_inBackground) return _ruuviScan.continuous();
+    return _ruuviScan.bursts(
+      every: Duration(seconds: config.backgroundScanIntervalSec),
+      burst: const Duration(milliseconds: _backgroundScanBurstMs),
+    );
   }
 
   void _onRuuviSighting(RuuviSighting s) {
