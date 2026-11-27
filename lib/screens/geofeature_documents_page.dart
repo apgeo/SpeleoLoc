@@ -538,15 +538,6 @@ class _GeofeatureDocumentsPageState
           ),
         );
         break;
-      // case 'image_edit':
-      //   _navigateAndRefresh(
-      //     ImageEditorPage(
-      //       cavePlaceUuid: cavePlaceUuid,
-      //       caveUuid: caveUuid,
-      //       caveAreaUuid: caveAreaUuid,
-      //     ),
-      //   );
-      //   break;
       case 'camera':
         _navigateAndRefresh(
           CameraCapturePage(
@@ -1050,10 +1041,6 @@ class _GeofeatureDocumentsPageState
                     LocServ.inst.t('new_rich_text'),
                   ),
                 ),
-                // PopupMenuItem(
-                //   value: 'image_edit',
-                //   child: _menuItem(Icons.image, LocServ.inst.t('new_image_edit')),
-                // ),
                 PopupMenuItem(
                   value: 'camera',
                   child: _menuItem(
