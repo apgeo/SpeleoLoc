@@ -1,19 +1,11 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/cave_model/survey_model_format.dart';
-import 'package:speleoloc/services/documentation_file_service.dart';
-import 'package:speleoloc/services/saved_file_info.dart';
-import 'package:speleoloc/services/service_locator.dart';
-import 'package:speleoloc/utils/image_compression_settings.dart';
 
-/// Shared helper for documentation file storage, hashing, and DB insertion.
-///
-/// Used by [TextDocumentEditorPage] and any future editor screens that need
-/// to persist documentation files.
+/// Pure rules shared by everything that stores or reads documentation
+/// files: where they live, what type a name stands for, and how content is
+/// hashed. Storing and recording them is `DocumentationFileService`'s job.
 class DocumentationFileHelper {
   DocumentationFileHelper._();
 
@@ -66,54 +58,4 @@ class DocumentationFileHelper {
   static String computeSha256(Uint8List bytes) {
     return sha256.convert(bytes).toString();
   }
-
-  // Until every caller takes [DocumentationFileService] from its provider,
-  // these forward to one built from the root container.
-  static DocumentationFileService get _service => DocumentationFileService(
-    repository: documentationRepository,
-    changeLogger: changeLogger,
-    caveTripService: caveTripService,
-    baseDir: getApplicationDocumentsDirectory,
-  );
-
-  static Future<Directory> getStorageFolder() => _service.getStorageFolder();
-
-  static Future<SavedFileInfo> saveExternalFile(File sourceFile) =>
-      _service.saveExternalFile(sourceFile);
-
-  static Future<SavedFileInfo> compressStoredPhoto(
-    SavedFileInfo info,
-    ImageCompressionSettings settings,
-  ) => _service.compressStoredPhoto(info, settings);
-
-  static Future<SavedFileInfo> saveBytes({
-    required String baseName,
-    required Uint8List bytes,
-  }) => _service.saveBytes(baseName: baseName, bytes: bytes);
-
-  static Future<SavedFileInfo> saveText({
-    required String baseName,
-    required String content,
-  }) => _service.saveText(baseName: baseName, content: content);
-
-  static Future<Uuid> insertRecord({
-    required String title,
-    String? description,
-    required SavedFileInfo savedFile,
-    String? fileType,
-    DocumentationGeofeatureLink? parentLink,
-    String? textContent,
-  }) => _service.insertRecord(
-    title: title,
-    description: description,
-    savedFile: savedFile,
-    fileType: fileType,
-    parentLink: parentLink,
-    textContent: textContent,
-  );
-
-  static Future<List<DocumentationFile>> findDuplicates({
-    required int fileSize,
-    required String fileHash,
-  }) => _service.findDuplicates(fileSize: fileSize, fileHash: fileHash);
 }
