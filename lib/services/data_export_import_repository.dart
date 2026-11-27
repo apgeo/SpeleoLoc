@@ -69,6 +69,23 @@ class DataExportImportRepository {
     return rows.map((r) => r.read<String>('file_name')).toList();
   }
 
+  /// Whether a documentation file or raster map record names [fileName]
+  /// with [size] as its file's size. Deleted records count too: any record
+  /// vouching for the size is reason enough to keep a file as it is.
+  Future<bool> recordsFileOfSize(String fileName, int size) async {
+    final rows = await _db
+        .customSelect(
+          'SELECT 1 FROM documentation_files '
+          'WHERE file_name = ?1 AND file_size = ?2 '
+          'UNION ALL SELECT 1 FROM raster_maps '
+          'WHERE file_name = ?1 AND file_size = ?2 '
+          'LIMIT 1',
+          variables: [Variable.withString(fileName), Variable.withInt(size)],
+        )
+        .get();
+    return rows.isNotEmpty;
+  }
+
   // ---------------------------------------------------------------------------
   //  Export timestamp tracking
   // ---------------------------------------------------------------------------

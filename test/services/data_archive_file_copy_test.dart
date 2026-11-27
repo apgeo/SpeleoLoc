@@ -62,8 +62,16 @@ void main() {
     return zipPath;
   }
 
-  Future<SyncImportReport> merge(String zipPath) async {
+  Future<SyncImportReport> merge(
+    String zipPath, {
+    DocumentationFilesCompanion? localRecord,
+  }) async {
     appDatabase = AppDatabase.forTesting(NativeDatabase.memory());
+    if (localRecord != null) {
+      await appDatabase
+          .into(appDatabase.documentationFiles)
+          .insert(localRecord);
+    }
     late ChangeLogger logger;
     final currentUser = CurrentUserService(
       appDatabase,
@@ -137,5 +145,59 @@ void main() {
 
     expect(await local.readAsString(), 'invented local map');
     expect(namesIn('cave_1'), ['raster_1.png', 'raster_1.png.part']);
+  });
+
+  group('a merge import and a file that already exists locally', () {
+    const rel = 'documentation_files/doc_1_photo.jpg';
+    final whole = utf8.encode('invented photo, all of it');
+
+    Future<SyncImportReport> mergeOver(
+      List<int> local, {
+      DocumentationFilesCompanion? localRecord,
+    }) async {
+      final file = docFile(rel);
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(local);
+      return merge(await writeZip({rel: whole}), localRecord: localRecord);
+    }
+
+    test('replaces a shorter one, cut short by an earlier build', () async {
+      final report = await mergeOver(whole.sublist(0, 7));
+      expect(report.filesCopied, 1);
+      expect(await docFile(rel).readAsBytes(), whole);
+    });
+
+    test('keeps a shorter one whose size a record names', () async {
+      final own = whole.sublist(0, 7);
+      final report = await mergeOver(
+        own,
+        localRecord: DocumentationFilesCompanion.insert(
+          uuid: Uuid.v7(),
+          title: 'Invented photo',
+          fileName: rel,
+          fileSize: own.length,
+          fileType: 'image',
+        ),
+      );
+      expect(report.filesCopied, 0);
+      expect(await docFile(rel).readAsBytes(), own);
+    });
+
+    test(
+      "keeps a longer one, as the archive's may be the cut-short copy",
+      () async {
+        final longer = [...whole, ...utf8.encode(' and more')];
+        final report = await mergeOver(longer);
+        expect(report.filesCopied, 0);
+        expect(await docFile(rel).readAsBytes(), longer);
+      },
+    );
+
+    test('keeps one of the same length', () async {
+      final same = List<int>.filled(whole.length, 0x41);
+      final report = await mergeOver(same);
+      expect(report.filesCopied, 0);
+      expect(await docFile(rel).readAsBytes(), same);
+    });
   });
 }
