@@ -166,10 +166,13 @@ class _ToastHostState extends State<_ToastHost> with TickerProviderStateMixin {
     Future.delayed(data.duration, () => _dismiss(toast));
   }
 
+  // A tap, the close icon, the action button and the timer can all ask for
+  // the same toast while it slides out; only the first one closes it.
   Future<void> _dismiss(_LiveToast toast) async {
-    if (!mounted || !_toasts.contains(toast)) return;
+    if (!mounted || toast.dismissing || !_toasts.contains(toast)) return;
+    toast.dismissing = true;
     await toast.controller.reverse();
-    if (!mounted) return;
+    if (!mounted || !_toasts.contains(toast)) return;
     setState(() => _toasts.remove(toast));
     toast.controller.dispose();
   }
@@ -221,6 +224,7 @@ class _ToastHostState extends State<_ToastHost> with TickerProviderStateMixin {
 class _LiveToast {
   final _ToastData data;
   final AnimationController controller;
+  bool dismissing = false;
   _LiveToast({required this.data, required this.controller});
 }
 

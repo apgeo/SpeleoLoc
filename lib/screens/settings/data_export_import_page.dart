@@ -9,6 +9,7 @@ import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/dialogs/confirm_dialog.dart';
 import 'package:speleoloc/screens/dialogs/confirm_with_export_dialog.dart';
+import 'package:speleoloc/screens/settings/archive_progress_dialog.dart';
 import 'package:speleoloc/screens/settings/database_file_error_text.dart';
 import 'package:speleoloc/services/data_archive_service.dart';
 import 'package:speleoloc/services/data_export_import_repository.dart';
@@ -197,12 +198,12 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
 
     if (!context.mounted) return;
 
-    final progressKey = GlobalKey<_ProgressDialogState>();
+    final progressKey = GlobalKey<ArchiveProgressDialogState>();
     unawaited(
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (_) => _ProgressDialog(key: progressKey),
+        builder: (_) => ArchiveProgressDialog(key: progressKey),
       ),
     );
 
@@ -357,12 +358,12 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     );
     if (confirmed != true || !context.mounted) return;
 
-    final progressKey = GlobalKey<_ProgressDialogState>();
+    final progressKey = GlobalKey<ArchiveProgressDialogState>();
     unawaited(
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (_) => _ProgressDialog(key: progressKey),
+        builder: (_) => ArchiveProgressDialog(key: progressKey),
       ),
     );
 
@@ -399,12 +400,12 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
   // ---------------------------------------------------------------------------
 
   Future<void> _importMerge(BuildContext context, String zipPath) async {
-    final progressKey = GlobalKey<_ProgressDialogState>();
+    final progressKey = GlobalKey<ArchiveProgressDialogState>();
     unawaited(
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (_) => _ProgressDialog(key: progressKey),
+        builder: (_) => ArchiveProgressDialog(key: progressKey),
       ),
     );
 
@@ -412,6 +413,9 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       final service = DataArchiveService(
         DataExportImportRepository(ref.read(appDatabaseProvider)),
       );
+      // Read before the merge: the trip still needs reconciling when the
+      // page has closed by the time the merge ends, and ref is gone then.
+      final trips = ref.read(caveTripServiceProvider);
       final importResult = await service.importArchiveMerge(
         zipPath: zipPath,
         merger: ref.read(syncArchiveServiceProvider),
@@ -419,7 +423,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
         onProgress: (msg) => progressKey.currentState?.updateMessage(msg),
       );
       // The archive can delete or end the trip running here.
-      await ref.read(caveTripServiceProvider).reconcileActiveTrip();
+      await trips.reconcileActiveTrip();
 
       if (context.mounted) {
         Navigator.pop(context); // close progress
@@ -600,38 +604,6 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [Text(label), Text(count.toString())],
-      ),
-    );
-  }
-}
-
-// =============================================================================
-//  Progress dialog (stateful – message updated externally via GlobalKey)
-// =============================================================================
-
-class _ProgressDialog extends StatefulWidget {
-  const _ProgressDialog({super.key});
-  @override
-  _ProgressDialogState createState() => _ProgressDialogState();
-}
-
-class _ProgressDialogState extends State<_ProgressDialog> {
-  String _message = '';
-
-  void updateMessage(String message) {
-    if (mounted) setState(() => _message = message);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const CircularProgressIndicator(),
-          const SizedBox(height: 16),
-          Text(_message),
-        ],
       ),
     );
   }

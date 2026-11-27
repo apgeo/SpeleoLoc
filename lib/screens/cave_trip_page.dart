@@ -38,6 +38,7 @@ import 'package:speleoloc/widgets/raster_map_nav_bar.dart';
 import 'package:speleoloc/widgets/raster_map_place_point_editor.dart';
 import 'package:speleoloc/widgets/raster_map/raster_map_screen_mixin.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/text_prompt_dialog.dart';
 
 class CaveTripPage extends ConsumerStatefulWidget {
   const CaveTripPage({super.key, required this.tripUuid});
@@ -571,42 +572,25 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   Future<void> _renameTrip() async {
     final trip = _trip;
     if (trip == null) return;
-    final controller = TextEditingController(text: trip.title);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('trip_name_rename_dialog_title')),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: LocServ.inst.t('trip_title_hint'),
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(LocServ.inst.t('ok')),
-          ),
-        ],
-      ),
+    final newTitle = await showTextPromptDialog(
+      context,
+      title: LocServ.inst.t('trip_name_rename_dialog_title'),
+      label: LocServ.inst.t('trip_title_hint'),
+      confirmLabel: LocServ.inst.t('ok'),
+      initialText: trip.title,
     );
-    final newTitle = controller.text.trim();
-    controller.dispose();
-    if (confirmed == true && mounted) {
-      if (newTitle.isNotEmpty && newTitle != trip.title) {
-        await ref
-            .read(caveTripRepositoryProvider)
-            .renameCaveTrip(trip.uuid, newTitle);
-        if (mounted) {
-          SnackBarService.showSuccess(LocServ.inst.t('trip_renamed'));
-          unawaited(_load());
-        }
-      }
+    if (newTitle == null ||
+        newTitle.isEmpty ||
+        newTitle == trip.title ||
+        !mounted) {
+      return;
+    }
+    await ref
+        .read(caveTripRepositoryProvider)
+        .renameCaveTrip(trip.uuid, newTitle);
+    if (mounted) {
+      SnackBarService.showSuccess(LocServ.inst.t('trip_renamed'));
+      unawaited(_load());
     }
   }
 
