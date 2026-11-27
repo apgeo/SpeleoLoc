@@ -12,6 +12,7 @@ import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// What an installation did not write and only the caver can settle, for
@@ -34,6 +35,7 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
   SilexgisProfile? _profile;
   List<SilexgisDecision> _decisions = const <SilexgisDecision>[];
   bool _loading = true;
+  bool _loadFailed = false;
   bool _busy = false;
 
   @override
@@ -46,18 +48,39 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
       ref.read(silexgisDecisionsServiceProvider);
 
   Future<void> _reload() async {
-    final profile = await ref
-        .read(silexgisProfileRepositoryProvider)
-        .getDefaultProfile();
-    final decisions = profile == null
-        ? const <SilexgisDecision>[]
-        : await _service.decisions(profile.profileUuid);
+    final SilexgisProfile? profile;
+    final List<SilexgisDecision> decisions;
+    try {
+      profile = await ref
+          .read(silexgisProfileRepositoryProvider)
+          .getDefaultProfile();
+      decisions = profile == null
+          ? const <SilexgisDecision>[]
+          : await _service.decisions(profile.profileUuid);
+    } catch (e, st) {
+      log.warning('listing the SilexGIS decisions failed', e, st);
+      if (!mounted) return;
+      setState(() {
+        _loadFailed = true;
+        _loading = false;
+      });
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _profile = profile;
       _decisions = decisions;
+      _loadFailed = false;
       _loading = false;
     });
+  }
+
+  void _retry() {
+    setState(() {
+      _loadFailed = false;
+      _loading = true;
+    });
+    unawaited(_reload());
   }
 
   /// A run builds what it sends from the held entries and settles them with
@@ -261,6 +284,8 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: _retry)
           : _decisions.isEmpty
           ? Center(child: Text(LocServ.inst.t('silexgis_review_none')))
           : ListView(

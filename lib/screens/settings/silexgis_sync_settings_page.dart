@@ -18,9 +18,11 @@ import 'package:speleoloc/services/silexgis/silexgis_server_address.dart';
 import 'package:speleoloc/services/silexgis/silexgis_session.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sync_progress.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/uuid.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/silexgis_sync_report_card.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -43,6 +45,10 @@ class _SilexgisSyncSettingsPageState
   SilexgisProfile? _profile;
   bool _loading = true;
 
+  /// Set when the profile could not be read. The page must not then offer to
+  /// add a server, which a missing profile would otherwise look like.
+  bool _loadFailed = false;
+
   /// Forget is removing the profile. A run started meanwhile would sign in
   /// with what is being removed, so none is offered until it is done.
   bool _forgetting = false;
@@ -54,14 +60,34 @@ class _SilexgisSyncSettingsPageState
   }
 
   Future<void> _reload() async {
-    final profile = await ref
-        .read(silexgisProfileRepositoryProvider)
-        .getDefaultProfile();
+    final SilexgisProfile? profile;
+    try {
+      profile = await ref
+          .read(silexgisProfileRepositoryProvider)
+          .getDefaultProfile();
+    } catch (e, st) {
+      log.warning('reading the SilexGIS profile failed', e, st);
+      if (!mounted) return;
+      setState(() {
+        _loadFailed = true;
+        _loading = false;
+      });
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _profile = profile;
+      _loadFailed = false;
       _loading = false;
     });
+  }
+
+  void _retry() {
+    setState(() {
+      _loadFailed = false;
+      _loading = true;
+    });
+    unawaited(_reload());
   }
 
   @override
@@ -90,6 +116,8 @@ class _SilexgisSyncSettingsPageState
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: _retry)
           : ListView(
               padding: const EdgeInsets.all(16),
               children: <Widget>[

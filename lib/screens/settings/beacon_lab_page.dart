@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart' as fbp;
+import 'package:speleoloc/screens/settings/beacon_region_uuid_dialog.dart';
 import 'package:speleoloc/services/beacon/beacon_scan_helper.dart';
 import 'package:speleoloc/services/beacon/shared_beacon_ranging.dart';
 import 'package:speleoloc/services/beacon/bp1003_advertisement_parser.dart';
@@ -228,32 +229,7 @@ class _BeaconLabPageState extends State<BeaconLabPage>
   }
 
   Future<void> _addRegionUuid() async {
-    final controller = TextEditingController();
-    final value = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('beacon_lab_add_uuid')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'FDA50693-A4E2-4FB1-AFCF-C6EB07647825',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: Text(LocServ.inst.t('ok')),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
+    final value = await showBeaconRegionUuidDialog(context);
     if (value == null || value.isEmpty || !mounted) return;
     final normalized = value.toUpperCase();
     final uuidPattern = RegExp(

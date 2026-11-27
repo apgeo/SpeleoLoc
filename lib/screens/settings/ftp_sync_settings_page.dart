@@ -16,6 +16,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/uuid.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// Lists configured FTP/SFTP endpoints, lets the user add/edit/delete them,
@@ -36,6 +37,7 @@ class _FtpSyncSettingsPageState extends ConsumerState<FtpSyncSettingsPage>
   List<FtpProfile> _profiles = const [];
   String? _defaultUuid;
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -45,14 +47,35 @@ class _FtpSyncSettingsPageState extends ConsumerState<FtpSyncSettingsPage>
 
   Future<void> _reload() async {
     final repo = ref.read(ftpProfileRepositoryProvider);
-    final profiles = await repo.list();
-    final defaultUuid = await repo.getDefaultUuid();
+    final List<FtpProfile> profiles;
+    final String? defaultUuid;
+    try {
+      profiles = await repo.list();
+      defaultUuid = await repo.getDefaultUuid();
+    } catch (e, st) {
+      AppLogger.of('FtpSyncSettings').warning('profiles not listed', e, st);
+      if (!mounted) return;
+      setState(() {
+        _loadFailed = true;
+        _loading = false;
+      });
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _profiles = profiles;
       _defaultUuid = defaultUuid;
+      _loadFailed = false;
       _loading = false;
     });
+  }
+
+  void _retry() {
+    setState(() {
+      _loadFailed = false;
+      _loading = true;
+    });
+    unawaited(_reload());
   }
 
   Future<void> _edit({FtpProfile? existing}) async {
@@ -130,6 +153,8 @@ class _FtpSyncSettingsPageState extends ConsumerState<FtpSyncSettingsPage>
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: _retry)
           : _profiles.isEmpty
           ? _EmptyState(onAdd: () => _edit())
           : ListView.builder(
