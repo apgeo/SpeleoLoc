@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/screens/settings/debug_config_dialog.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -61,41 +62,19 @@ class _DebugInfoPageState extends ConsumerState<DebugInfoPage> {
   }
 
   Future<void> _editConfig(Configuration config) async {
-    final controller = TextEditingController(text: config.value ?? '');
-    final saved = await showDialog<String?>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(config.title),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: LocServ.inst.t('debug_info_config_value'),
-            border: const OutlineInputBorder(),
-          ),
-          maxLines: null,
-          keyboardType: TextInputType.multiline,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text),
-            child: Text(LocServ.inst.t('save')),
-          ),
-        ],
-      ),
+    final entry = await showDebugConfigDialog(
+      context,
+      fixedKey: config.title,
+      initialValue: config.value ?? '',
     );
-    controller.dispose();
-    if (saved == null || !mounted) return;
+    if (entry == null || !mounted) return;
     await ref
         .read(configurationRepositoryProvider)
         .replaceRow(
           Configuration(
             id: config.id,
             title: config.title,
-            value: saved.isEmpty ? null : saved,
+            value: entry.value.isEmpty ? null : entry.value,
             isSynced: config.isSynced,
             createdAt: config.createdAt,
             updatedAt: DateTime.now().millisecondsSinceEpoch,
@@ -105,58 +84,15 @@ class _DebugInfoPageState extends ConsumerState<DebugInfoPage> {
   }
 
   Future<void> _addConfig() async {
-    final titleCtrl = TextEditingController();
-    final valueCtrl = TextEditingController();
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('debug_info_add_config')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleCtrl,
-              decoration: InputDecoration(
-                labelText: LocServ.inst.t('debug_info_config_key'),
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: valueCtrl,
-              decoration: InputDecoration(
-                labelText: LocServ.inst.t('debug_info_config_value'),
-                border: const OutlineInputBorder(),
-              ),
-              maxLines: null,
-              keyboardType: TextInputType.multiline,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(LocServ.inst.t('save')),
-          ),
-        ],
-      ),
-    );
-    titleCtrl.dispose();
-    valueCtrl.dispose();
-    if (saved != true || titleCtrl.text.trim().isEmpty || !mounted) return;
+    final entry = await showDebugConfigDialog(context);
+    if (entry == null || entry.key.isEmpty || !mounted) return;
     try {
       await ref
           .read(configurationRepositoryProvider)
           .insertRow(
             ConfigurationsCompanion.insert(
-              title: titleCtrl.text.trim(),
-              value: drift.Value(
-                valueCtrl.text.isEmpty ? null : valueCtrl.text,
-              ),
+              title: entry.key,
+              value: drift.Value(entry.value.isEmpty ? null : entry.value),
             ),
           );
     } catch (e, st) {
