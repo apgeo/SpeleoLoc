@@ -46,7 +46,9 @@ class _DebugInfoPageState extends ConsumerState<DebugInfoPage> {
     });
   }
 
+  // Runs after a save, by which time the page may have closed.
   Future<void> _reload() async {
+    if (!mounted) return;
     setState(() => _loading = true);
     await _load();
   }
