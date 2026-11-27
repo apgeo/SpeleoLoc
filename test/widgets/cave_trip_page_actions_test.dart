@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_trip_page.dart';
@@ -57,7 +58,7 @@ void main() {
   /// Received rows are stored with no device of their own, as the SilexGIS
   /// download stores them.
   Future<Uuid> openElsewhere(WidgetTester tester) => run(tester, () async {
-    final uuid = await db.insertCaveTrip(
+    final uuid = await CaveTripStore(db).insertCaveTrip(
       caveUuid: caveUuid,
       title: 'Other phone',
       startedAt: DateTime(2026, 10, 1, 9).millisecondsSinceEpoch,
@@ -115,7 +116,7 @@ void main() {
     await run(tester, () => service.startTrip(caveUuid, 'Mine'));
     final other = await run(
       tester,
-      () async => db.insertCaveTrip(
+      () async => CaveTripStore(db).insertCaveTrip(
         caveUuid: caveUuid,
         title: 'Other device',
         startedAt: DateTime(2026, 10, 1, 9).millisecondsSinceEpoch,
@@ -138,7 +139,7 @@ void main() {
     final mine = await run(tester, () => service.startTrip(caveUuid, 'Mine'));
     final unknown = await run(
       tester,
-      () async => db.insertCaveTrip(
+      () async => CaveTripStore(db).insertCaveTrip(
         caveUuid: caveUuid,
         title: 'No device',
         startedAt: DateTime(2026, 10, 1, 9).millisecondsSinceEpoch,

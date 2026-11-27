@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
@@ -175,7 +176,8 @@ void main() {
     db.caveTrips,
   )..where((t) => t.uuid.equalsValue(id))).getSingleOrNull();
 
-  Future<List<CaveTripPoint>> scansOf(Uuid id) => db.getTripPoints(id);
+  Future<List<CaveTripPoint>> scansOf(Uuid id) =>
+      CaveTripStore(db).getTripPoints(id);
 
   group('24-trips-first-page', () {
     test('another phone\'s recording lands under the server\'s ids', () async {
@@ -555,7 +557,7 @@ void main() {
 
     test('is kept when this device made it and has not sent it yet', () async {
       final (recording, kept, _) = await twoScans();
-      final mine = await db.insertTripPoint(
+      final mine = await CaveTripStore(db).insertTripPoint(
         tripUuid: recording,
         cavePlaceUuid: placeId,
         authorUuid: localUser,
@@ -747,7 +749,7 @@ void main() {
       await applier.applyPage(
         page(<Map<String, Object?>>[recordingJson(recording)]),
       );
-      final mine = await db.insertTripPoint(
+      final mine = await CaveTripStore(db).insertTripPoint(
         tripUuid: recording,
         cavePlaceUuid: placeId,
         authorUuid: localUser,

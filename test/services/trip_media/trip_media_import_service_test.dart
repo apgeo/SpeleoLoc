@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
@@ -150,7 +151,7 @@ void main() {
     );
 
     expect(outcome.pointsAdded, 2);
-    final points = await db.getTripPoints(tripUuid);
+    final points = await CaveTripStore(db).getTripPoints(tripUuid);
     expect(points, hasLength(2));
     expect(points.map((p) => p.scannedAt), [
       first.millisecondsSinceEpoch,
@@ -197,7 +198,7 @@ void main() {
     expect(outcome.pointsAdded, 0);
     expect(outcome.pointsDuplicate, 1);
     expect(outcome.pointsFailed, 0);
-    expect(await db.getTripPoints(tripUuid), hasLength(1));
+    expect(await CaveTripStore(db).getTripPoints(tripUuid), hasLength(1));
   });
 
   group('with the store-pictures switch on', () {
@@ -239,10 +240,10 @@ void main() {
         sumpUuid,
       });
       // ...and from the individual track point.
-      final points = await db.getTripPoints(tripUuid);
+      final points = await CaveTripStore(db).getTripPoints(tripUuid);
       for (final point in points) {
         expect(
-          await db.getTripPointDocumentLinks(point.uuid),
+          await CaveTripStore(db).getTripPointDocumentLinks(point.uuid),
           hasLength(1),
           reason: 'each point carries the picture that produced it',
         );
@@ -326,7 +327,7 @@ void main() {
 
       expect(outcome.pointsDeleted, 1);
       expect(outcome.pointsAdded, 1);
-      final points = await db.getTripPoints(tripUuid);
+      final points = await CaveTripStore(db).getTripPoints(tripUuid);
       expect(points, hasLength(1));
       expect(points.single.uuid, isNot(old));
       expect(await count('cave_trip_points', ChangeType.delete), 1);

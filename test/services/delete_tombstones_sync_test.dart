@@ -37,13 +37,13 @@ void main() {
         caveUuid,
         'P1',
       ))!.uuid;
-      final tripUuid = await d.db.insertCaveTrip(
+      final tripUuid = await d.tripRows.insertCaveTrip(
         caveUuid: caveUuid,
         title: 'Trip',
         startedAt: DateTime.now().millisecondsSinceEpoch,
         authorUuid: d.author,
       );
-      final pointUuid = await d.db.insertTripPoint(
+      final pointUuid = await d.tripRows.insertTripPoint(
         tripUuid: tripUuid,
         cavePlaceUuid: placeUuid,
         authorUuid: d.author,
@@ -57,7 +57,11 @@ void main() {
           fileType: 'text_document',
         ),
       );
-      await d.db.linkDocumentToTrip(docUuid, tripUuid, authorUuid: d.author);
+      await d.tripRows.linkDocumentToTrip(
+        docUuid,
+        tripUuid,
+        authorUuid: d.author,
+      );
       final link =
           (await d.db.select(d.db.documentationFilesToCaveTrips).get()).single;
 
@@ -139,13 +143,13 @@ void main() {
         caveUuid,
         'P1',
       ))!.uuid;
-      final tripUuid = await a.db.insertCaveTrip(
+      final tripUuid = await a.tripRows.insertCaveTrip(
         caveUuid: caveUuid,
         title: 'Trip',
         startedAt: DateTime.now().millisecondsSinceEpoch,
         authorUuid: a.author,
       );
-      await a.db.insertTripPoint(
+      await a.tripRows.insertTripPoint(
         tripUuid: tripUuid,
         cavePlaceUuid: placeUuid,
         authorUuid: a.author,
@@ -242,7 +246,7 @@ void main() {
     addTearDown(b.dispose);
 
     final caveUuid = await a.caves.addCave('Watched Cave');
-    final tripUuid = await a.db.insertCaveTrip(
+    final tripUuid = await a.tripRows.insertCaveTrip(
       caveUuid: caveUuid,
       title: 'Trip',
       startedAt: DateTime.now().millisecondsSinceEpoch,

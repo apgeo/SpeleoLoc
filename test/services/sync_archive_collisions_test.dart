@@ -99,13 +99,13 @@ void main() {
       await a.places.addCavePlace(cave, 'Siphon');
       await b.places.addCavePlace(cave, 'Siphon');
       final pB = await b.placeUuid(cave, 'Siphon');
-      final trip = await b.db.insertCaveTrip(
+      final trip = await b.tripRows.insertCaveTrip(
         caveUuid: cave,
         title: 'Invented trip B',
         startedAt: DateTime.now().millisecondsSinceEpoch,
         authorUuid: b.author,
       );
-      final point = await b.db.insertTripPoint(
+      final point = await b.tripRows.insertTripPoint(
         tripUuid: trip,
         cavePlaceUuid: pB,
         authorUuid: b.author,

@@ -75,7 +75,7 @@ void main() {
     )..where((m) => m.title.equals(title))).getSingle()).uuid;
   }
 
-  Future<Uuid> trip(SyncTestDevice d) => d.db.insertCaveTrip(
+  Future<Uuid> trip(SyncTestDevice d) => d.tripRows.insertCaveTrip(
     caveUuid: cave,
     title: 'Invented trip',
     startedAt: DateTime.now().millisecondsSinceEpoch,
@@ -117,7 +117,7 @@ void main() {
           (d) => placeInArea(d, 'Twin Pool'),
           (d, record) async => (
             'cave_trip_points',
-            await d.db.insertTripPoint(
+            await d.tripRows.insertTripPoint(
               tripUuid: await trip(d),
               cavePlaceUuid: record,
               authorUuid: d.author,

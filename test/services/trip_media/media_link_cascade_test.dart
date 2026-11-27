@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
@@ -75,24 +76,28 @@ void main() {
       at: DateTime(2026, 10, 13, 11, 0),
     );
     final docUuid = await documentFile('photo');
-    final linkUuid = await db.linkDocumentToTripPoint(
-      docUuid,
-      pointUuid,
-      authorUuid: authorUuid,
+    final linkUuid = await CaveTripStore(
+      db,
+    ).linkDocumentToTripPoint(docUuid, pointUuid, authorUuid: authorUuid);
+    expect(
+      await CaveTripStore(db).getTripPointDocumentLinks(pointUuid),
+      hasLength(1),
     );
-    expect(await db.getTripPointDocumentLinks(pointUuid), hasLength(1));
     return (trip: tripUuid, point: pointUuid, doc: docUuid, link: linkUuid);
   }
 
   test('linking twice reuses the existing row', () async {
     final fixture = await linkedPoint();
-    final again = await db.linkDocumentToTripPoint(
+    final again = await CaveTripStore(db).linkDocumentToTripPoint(
       fixture.doc,
       fixture.point,
       authorUuid: authorUuid,
     );
     expect(again, fixture.link);
-    expect(await db.getTripPointDocumentLinks(fixture.point), hasLength(1));
+    expect(
+      await CaveTripStore(db).getTripPointDocumentLinks(fixture.point),
+      hasLength(1),
+    );
   });
 
   test('deleting the point removes the link and tombstones it', () async {
@@ -126,7 +131,7 @@ void main() {
       await db.select(db.documentationFilesToCaveTripPoints).get(),
       isEmpty,
     );
-    expect(await db.getTripPoints(fixture.trip), isEmpty);
+    expect(await CaveTripStore(db).getTripPoints(fixture.trip), isEmpty);
     expect(
       (await tombstonesFor(
         'documentation_files_to_cave_trip_points',
@@ -156,7 +161,7 @@ void main() {
       [fixture.link],
     );
     expect(
-      await db.getTripPoints(fixture.trip),
+      await CaveTripStore(db).getTripPoints(fixture.trip),
       hasLength(1),
       reason: 'the point outlives the picture that was bound to it',
     );
@@ -166,11 +171,9 @@ void main() {
     test('groups the documents by the point they are bound to', () async {
       final fixture = await linkedPoint();
       final second = await documentFile('second');
-      await db.linkDocumentToTripPoint(
-        second,
-        fixture.point,
-        authorUuid: authorUuid,
-      );
+      await CaveTripStore(
+        db,
+      ).linkDocumentToTripPoint(second, fixture.point, authorUuid: authorUuid);
       final otherPoint = await tripService.addPointAt(
         tripUuid: fixture.trip,
         cavePlaceUuid: placeUuid,
