@@ -118,6 +118,7 @@ void main() {
     'documentationRepositoryProvider': documentationRepositoryProvider,
     'mbTilesRegistryProvider': mbTilesRegistryProvider,
     'mbTilesDeletionServiceProvider': mbTilesDeletionServiceProvider,
+    'databaseSnapshotExporterProvider': databaseSnapshotExporterProvider,
     'caveGeoServiceProvider': caveGeoServiceProvider,
     'placeTransferServiceProvider': placeTransferServiceProvider,
     'sessionPrefsProvider': sessionPrefsProvider,

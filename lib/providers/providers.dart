@@ -79,6 +79,7 @@ import 'package:speleoloc/services/silexgis/silexgis_sync_controller.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_decisions.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_origin_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_state_repository.dart';
+import 'package:speleoloc/services/storage/database_snapshot_exporter.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_host_key_store.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_controller.dart';
@@ -830,6 +831,11 @@ final mbTilesDeletionServiceProvider = Provider<MbTilesDeletionService>(
     registry: ref.watch(mbTilesRegistryProvider),
     configRepository: ref.watch(configurationRepositoryProvider),
   ),
+);
+
+/// Saves a snapshot of the open database wherever the caver picks.
+final databaseSnapshotExporterProvider = Provider<DatabaseSnapshotExporter>(
+  (ref) => DatabaseSnapshotExporter(ref.watch(appDatabaseProvider)),
 );
 
 /// Disk cache for online base-map tiles, under the app-support directory
