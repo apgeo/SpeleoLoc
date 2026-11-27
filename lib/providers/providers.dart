@@ -17,6 +17,7 @@ import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/csv_cave_importer.dart';
 import 'package:speleoloc/services/csv_cave_place_importer.dart';
 import 'package:speleoloc/services/current_user_service.dart';
+import 'package:speleoloc/services/data_export_import_repository.dart';
 import 'package:speleoloc/services/definition_repository.dart';
 import 'package:speleoloc/services/documentation_byte_edit_service.dart';
 import 'package:speleoloc/services/documentation_repository.dart';
@@ -171,6 +172,14 @@ final syncArchiveServiceProvider = Provider<SyncArchiveService>(
   (ref) => SyncArchiveService(
     ref.watch(appDatabaseProvider),
     ref.watch(changeLoggerProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// The raw queries behind the full-archive export and import.
+final dataExportImportRepositoryProvider = Provider<DataExportImportRepository>(
+  (ref) => DataExportImportRepository(
+    ref.watch(appDatabaseProvider),
     clock: ref.watch(clockProvider),
   ),
 );

@@ -65,6 +65,7 @@ void main() {
     'currentUserResolverProvider': currentUserResolverProvider,
     'changeLoggerProvider': changeLoggerProvider,
     'syncArchiveServiceProvider': syncArchiveServiceProvider,
+    'dataExportImportRepositoryProvider': dataExportImportRepositoryProvider,
     'archiveHeldRowRepositoryProvider': archiveHeldRowRepositoryProvider,
     'syncMergeEngineProvider': syncMergeEngineProvider,
     'archiveSyncDecisionsServiceProvider': archiveSyncDecisionsServiceProvider,
