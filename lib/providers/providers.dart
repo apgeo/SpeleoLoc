@@ -92,6 +92,7 @@ import 'package:speleoloc/services/sync/sync_merge_engine.dart';
 import 'package:speleoloc/services/trip_media/media_scan_cache.dart';
 import 'package:speleoloc/services/trip_media/trip_media_access.dart';
 import 'package:speleoloc/services/trip_media/trip_media_import_service.dart';
+import 'package:speleoloc/services/trip_report_export_service.dart';
 import 'package:speleoloc/services/trip_report_template_repository.dart';
 import 'package:speleoloc/services/user_identity/current_user_resolver.dart';
 import 'package:speleoloc/services/user_identity/user_handover.dart';
@@ -763,6 +764,11 @@ final tripReportTemplateRepositoryProvider =
         ref.watch(changeLoggerProvider),
       ),
     );
+
+/// Builds trip reports from the stored templates and keeps their files.
+final tripReportExportServiceProvider = Provider<TripReportExportService>(
+  (ref) => const TripReportExportService(),
+);
 
 /// Finds the cave places a scanned code names.
 final qrCodeLookupServiceProvider = Provider<QrCodeLookupService>(

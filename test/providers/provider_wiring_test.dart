@@ -110,6 +110,7 @@ void main() {
     'caveTripRepositoryProvider': caveTripRepositoryProvider,
     'tripReportTemplateRepositoryProvider':
         tripReportTemplateRepositoryProvider,
+    'tripReportExportServiceProvider': tripReportExportServiceProvider,
     'qrCodeLookupServiceProvider': qrCodeLookupServiceProvider,
     'qrCodeLookupHandlerProvider': qrCodeLookupHandlerProvider,
     'logPointsScannerProvider': logPointsScannerProvider,

@@ -20,8 +20,7 @@ import 'package:url_launcher/url_launcher.dart' show launchUrl;
 ///   - Image insertion
 ///   - Audio/sound recording embedding
 class TripReportExportService {
-  TripReportExportService._();
-  static final TripReportExportService instance = TripReportExportService._();
+  const TripReportExportService();
 
   /// Returns the templates directory path, creating it if needed.
   Future<String> getTemplatesDir() async {

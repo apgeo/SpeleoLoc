@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
-import 'package:speleoloc/services/trip_report_export_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -50,6 +49,7 @@ class _TripReportTemplatesPageState
   }
 
   Future<void> _addTemplate() async {
+    final service = ref.read(tripReportExportServiceProvider);
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['odt', 'docx'],
@@ -58,7 +58,6 @@ class _TripReportTemplatesPageState
     if (result == null || result.files.isEmpty) return;
 
     final pickedFile = File(result.files.single.path!);
-    final service = TripReportExportService.instance;
     final format = service.detectFormat(pickedFile.path);
     if (format == null) {
       if (mounted) {
@@ -131,15 +130,14 @@ class _TripReportTemplatesPageState
     );
     if (confirmed != true || !mounted) return;
 
+    final reports = ref.read(tripReportExportServiceProvider);
     try {
       // The row goes first: a file that outlives it is a stray, while a row
       // whose file is gone would fail every export that picks it.
       await ref
           .read(tripReportTemplateRepositoryProvider)
           .deleteTripReportTemplate(template.uuid);
-      await TripReportExportService.instance.deleteTemplateFile(
-        template.fileName,
-      );
+      await reports.deleteTemplateFile(template.fileName);
       await _load();
       if (mounted) {
         SnackBarService.showSuccess(LocServ.inst.t('template_deleted'));
