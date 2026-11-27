@@ -95,6 +95,11 @@ abstract class ICavePlaceRepository {
   Future<void> updateCavePlace(Uuid uuid, CavePlacesCompanion patch);
 
   Future<void> deleteCavePlace(Uuid uuid);
+
+  /// Deletes [uuids] in one transaction, with the same cascades and change
+  /// log entries as deleting each on its own, so watchers see one change
+  /// rather than one per place.
+  Future<void> deleteCavePlaces(List<Uuid> uuids);
   Future<CavePlace?> findById(Uuid uuid);
   Future<CavePlace?> findCavePlaceByCode(String code, Uuid caveUuid);
 
