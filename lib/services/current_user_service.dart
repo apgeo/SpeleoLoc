@@ -206,12 +206,30 @@ class CurrentUserService {
     return id;
   }
 
+  /// Whether [username] may not be given to a person: it would pass for the
+  /// automatic user. Compared without case or surrounding blanks, so
+  /// "System" cannot sit beside it looking the same in every list.
+  static bool isReservedUsername(String username) =>
+      username.trim().toLowerCase() == systemUsername;
+
+  Future<Uuid>? _systemUserSelection;
+
   /// Returns the currently selected user's UUID, or creates and selects a
   /// built-in "system" user if none exists. Used on first-run writes before
   /// the user has opened the Users settings page.
-  Future<Uuid> currentOrSystem() async {
+  ///
+  /// Concurrent callers share one lookup-or-create: several writes start
+  /// together on a first run, and each creating its own "system" row would
+  /// collide on the unique username. A failed attempt is not cached.
+  Future<Uuid> currentOrSystem() {
     final cur = currentUserUuid.value;
-    if (cur != null) return cur;
+    if (cur != null) return Future.value(cur);
+    return _systemUserSelection ??= _selectSystemUser().whenComplete(
+      () => _systemUserSelection = null,
+    );
+  }
+
+  Future<Uuid> _selectSystemUser() async {
     final existing = await _users.findByUsername(systemUsername);
     final id =
         existing?.uuid ??

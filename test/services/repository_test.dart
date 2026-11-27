@@ -80,40 +80,43 @@ void main() {
       expect(await cavePlaceRepo.getCavePlaces(caveUuid), isEmpty);
     });
 
-    test('deleteCave clears beacon registrations and tombstones them', () async {
-      final caveUuid = await caveRepo.addCave('C');
-      await cavePlaceRepo.addCavePlace(caveUuid, 'P1');
-      final placeUuid = (await cavePlaceRepo.findCavePlaceByTitle(
-        caveUuid,
-        'P1',
-      ))!.uuid;
-      final activeBeacon = await beaconRepo.registerBeacon(
-        cavePlaceUuid: placeUuid,
-        caveUuid: caveUuid,
-        proximityUuid: '11111111-2222-3333-4444-555555555555',
-        major: 1,
-        minor: 1,
-      );
-      // A previously unregistered (soft-deleted) row still holds the FK and
-      // must not block the cave delete either — the bug this guards against.
-      final staleBeacon = await beaconRepo.registerBeacon(
-        cavePlaceUuid: placeUuid,
-        caveUuid: caveUuid,
-        proximityUuid: '11111111-2222-3333-4444-555555555555',
-        major: 1,
-        minor: 2,
-      );
-      await beaconRepo.unregisterBeacon(staleBeacon);
+    test(
+      'deleteCave clears beacon registrations and tombstones them',
+      () async {
+        final caveUuid = await caveRepo.addCave('C');
+        await cavePlaceRepo.addCavePlace(caveUuid, 'P1');
+        final placeUuid = (await cavePlaceRepo.findCavePlaceByTitle(
+          caveUuid,
+          'P1',
+        ))!.uuid;
+        final activeBeacon = await beaconRepo.registerBeacon(
+          cavePlaceUuid: placeUuid,
+          caveUuid: caveUuid,
+          proximityUuid: '11111111-2222-3333-4444-555555555555',
+          major: 1,
+          minor: 1,
+        );
+        // A previously unregistered (soft-deleted) row still holds the FK and
+        // must not block the cave delete either — the bug this guards against.
+        final staleBeacon = await beaconRepo.registerBeacon(
+          cavePlaceUuid: placeUuid,
+          caveUuid: caveUuid,
+          proximityUuid: '11111111-2222-3333-4444-555555555555',
+          major: 1,
+          minor: 2,
+        );
+        await beaconRepo.unregisterBeacon(staleBeacon);
 
-      await caveRepo.deleteCave(caveUuid);
+        await caveRepo.deleteCave(caveUuid);
 
-      expect(await caveRepo.getCaves(), isEmpty);
-      expect(await db.select(db.cavePlaceBeacons).get(), isEmpty);
-      expect(
-        await _deletedUuids(db, 'cave_place_beacons'),
-        containsAll(<Uuid>[activeBeacon, staleBeacon]),
-      );
-    });
+        expect(await caveRepo.getCaves(), isEmpty);
+        expect(await db.select(db.cavePlaceBeacons).get(), isEmpty);
+        expect(
+          await _deletedUuids(db, 'cave_place_beacons'),
+          containsAll(<Uuid>[activeBeacon, staleBeacon]),
+        );
+      },
+    );
   });
 
   group('CavePlaceRepository', () {
@@ -228,6 +231,40 @@ void main() {
 
     test('hasAnyRasterMaps returns false when database has no maps', () async {
       expect(await rasterMapRepo.hasAnyRasterMaps(), isFalse);
+    });
+
+    test('updateRasterMap keeps the creation stamps of a map rebuilt without '
+        'them, as the edit form does', () async {
+      final caveUuid = await caveRepo.addCave('Invented cave');
+      final id = Uuid.v7();
+      await rasterMapRepo.addRasterMap(
+        RasterMapsCompanion.insert(
+          uuid: id,
+          title: 'Before',
+          mapType: 'plane view',
+          fileName: 'raster_maps/before.png',
+          caveUuid: caveUuid,
+        ),
+      );
+      final stored = (await rasterMapRepo.getRasterMaps(caveUuid)).single;
+
+      await rasterMapRepo.updateRasterMap(
+        RasterMap(
+          uuid: id,
+          title: 'After',
+          mapType: 'plane view',
+          fileName: 'raster_maps/after.png',
+          orderIndex: stored.orderIndex,
+          caveUuid: caveUuid,
+        ),
+      );
+
+      final edited = (await rasterMapRepo.getRasterMaps(caveUuid)).single;
+      expect(edited.title, 'After');
+      expect(edited.createdAt, isNotNull);
+      expect(edited.createdAt, stored.createdAt);
+      expect(edited.createdByUserUuid, stored.createdByUserUuid);
+      expect(edited.updatedAt, isNotNull);
     });
   });
 

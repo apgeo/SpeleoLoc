@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
@@ -127,6 +128,15 @@ class _UsersPageState extends ConsumerState<UsersPage>
             onPressed: () async {
               final username = fields.usernameValue;
               if (username.isEmpty) return;
+              // The automatic user keeps its own name when edited; nobody
+              // else may take it.
+              if (CurrentUserService.isReservedUsername(username) &&
+                  username != existing?.username) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  SnackBar(content: Text(LocServ.inst.t('username_reserved'))),
+                );
+                return;
+              }
               final repo = ref.read(userRepositoryProvider);
               final currentUser = ref.read(currentUserServiceProvider);
               final author = await currentUser.currentOrSystem();

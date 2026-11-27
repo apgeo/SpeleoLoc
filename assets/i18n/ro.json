@@ -1901,6 +1901,7 @@
   "user_setup_create_and_continue": "Creează și continuă",
   "user_setup_username_required": "Introduceți un nume de utilizator",
   "user_setup_username_taken": "Acest nume de utilizator este deja folosit",
+  "username_reserved": "„system” este rezervat pentru utilizatorul automat. Alegeți alt nume de utilizator",
   "user_setup_failed": "Utilizatorul nu a putut fi setat",
   "model_viewer_loading": "Se încarcă modelul 3D…",
   "model_viewer_failed": "Modelul 3D nu a putut fi afișat",

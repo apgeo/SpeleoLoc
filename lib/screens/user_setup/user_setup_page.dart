@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/user_identity/current_user_resolver.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -72,6 +73,8 @@ class _UserSetupPageState extends ConsumerState<UserSetupPage> {
     final username = _fields.usernameValue;
     final error = username.isEmpty
         ? LocServ.inst.t('user_setup_username_required')
+        : CurrentUserService.isReservedUsername(username)
+        ? LocServ.inst.t('username_reserved')
         : await resolver.isUsernameTaken(username)
         ? LocServ.inst.t('user_setup_username_taken')
         : null;

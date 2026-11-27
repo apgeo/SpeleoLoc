@@ -82,7 +82,14 @@ class RasterMapRepository implements IRasterMapRepository {
                 ..where((rm) => rm.uuid.equalsValue(rasterMap.uuid))
                 ..limit(1))
               .getSingleOrNull();
+      // The row is replaced whole, and callers build the edited map afresh,
+      // so the creation stamps are carried from the stored row rather than
+      // trusted from [rasterMap].
       final updated = rasterMap.copyWith(
+        createdAt: Value(old?.createdAt ?? rasterMap.createdAt),
+        createdByUserUuid: Value(
+          old?.createdByUserUuid ?? rasterMap.createdByUserUuid,
+        ),
         updatedAt: Value(now),
         lastModifiedByUserUuid: Value(author),
       );

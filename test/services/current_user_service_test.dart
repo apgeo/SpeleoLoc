@@ -118,4 +118,49 @@ void main() {
 
     expect(svc.deviceUuid.value, isNotNull);
   });
+
+  test('concurrent currentOrSystem() calls create and select one system '
+      'user', () async {
+    final svc = build(ConfigurationRepository(db));
+    await svc.initialize();
+
+    final ids = await Future.wait([
+      for (var i = 0; i < 5; i++) svc.currentOrSystem(),
+    ]);
+
+    expect(ids.toSet(), hasLength(1));
+    expect(svc.currentUserUuid.value, ids.first);
+    final rows =
+        await (db.select(db.users)..where(
+              (u) => u.username.equals(CurrentUserService.systemUsername),
+            ))
+            .get();
+    expect(rows.map((u) => u.uuid), [ids.first]);
+  });
+
+  test('currentOrSystem() selects the system user again after the selection '
+      'was cleared, without creating another', () async {
+    final svc = build(ConfigurationRepository(db));
+    await svc.initialize();
+    final first = await svc.currentOrSystem();
+
+    await svc.clearCurrentUser();
+    final second = await svc.currentOrSystem();
+
+    expect(second, first);
+    expect(await db.select(db.users).get(), hasLength(1));
+  });
+
+  test('"system" is reserved whatever its case or surrounding blanks', () {
+    for (final name in ['system', 'System', ' SYSTEM ', 'sYsTeM']) {
+      expect(CurrentUserService.isReservedUsername(name), isTrue, reason: name);
+    }
+    for (final name in ['systems', 'sys tem', 'ana', '']) {
+      expect(
+        CurrentUserService.isReservedUsername(name),
+        isFalse,
+        reason: name,
+      );
+    }
+  });
 }

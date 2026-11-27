@@ -190,10 +190,9 @@ void main() {
       () => extractArchiveInto(ZipDecoder().decodeBytes(bytes), dest),
       throwsA(anything),
     );
-    expect(
-      File(p.join(dest.path, 'documentation_files', 'video.mp4')).existsSync(),
-      isFalse,
-    );
+    final video = p.join(dest.path, 'documentation_files', 'video.mp4');
+    expect(File(video).existsSync(), isFalse);
+    expect(File('$video.part').existsSync(), isFalse);
   });
 
   test('never materialises a symbolic-link entry', () async {

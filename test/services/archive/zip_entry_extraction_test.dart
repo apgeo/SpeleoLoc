@@ -98,10 +98,11 @@ void main() {
     expect(result.written, 0);
     expect(result.failures.keys, ['assets/a.bin']);
     expect(File(out).existsSync(), isFalse);
+    expect(File('$out.part').existsSync(), isFalse);
   });
 
-  test('a damaged entry over an existing file leaves no half-written file '
-      'either', () async {
+  test('a damaged entry over an existing file keeps the existing file and '
+      'leaves no partial one', () async {
     final archive = Archive()
       ..addFile(ArchiveFile('assets/a.bin', 1 << 20, pattern(1 << 20)));
     final bytes = Uint8List.fromList(ZipEncoder().encode(archive)!);
@@ -114,6 +115,22 @@ void main() {
     final result = await extractZipEntriesTo(zip, {'assets/a.bin': out});
 
     expect(result.failures.keys, ['assets/a.bin']);
-    expect(File(out).existsSync(), isFalse);
+    expect(await File(out).readAsString(), 'an older invented copy');
+    expect(File('$out.part').existsSync(), isFalse);
+  });
+
+  test('an entry is written under a .part name and renamed once whole, so '
+      'a partial file left by a killed run is replaced', () async {
+    final body = pattern(2 << 20);
+    final zip = await zipOf({'assets/a.bin': body});
+    final out = p.join(dir.path, 'a.bin');
+    // What an app killed mid-entry leaves behind.
+    await File('$out.part').writeAsBytes(body.sublist(0, 1000));
+
+    final result = await extractZipEntriesTo(zip, {'assets/a.bin': out});
+
+    expect(result.written, 1);
+    expect(await File(out).readAsBytes(), body);
+    expect(File('$out.part').existsSync(), isFalse);
   });
 }
