@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/current_user_service.dart';
+import 'package:speleoloc/services/place_code/batch/place_code_batch_session.dart';
+import 'package:speleoloc/services/place_code/batch/place_code_snapshot.dart';
 import 'package:speleoloc/services/place_code/cave_local_index_writer.dart';
 import 'package:speleoloc/services/place_code/place_code_strategy.dart';
 import 'package:speleoloc/services/place_code/qcri_hasher.dart';
@@ -83,16 +85,25 @@ class PlaceCodeService {
   /// Resolves the active [PlaceCodeStrategy] instance from saved
   /// configuration. Strategies are constructed fresh on every call —
   /// they are stateless w.r.t. the database connection.
-  Future<PlaceCodeStrategy> activeStrategy() async {
+  Future<PlaceCodeStrategy> activeStrategy() =>
+      _activeStrategy(_caveIndexWriter);
+
+  Future<PlaceCodeStrategy> _activeStrategy(
+    CaveLocalIndexWriter caveIndexWriter,
+  ) async {
     final id = await _readActiveStrategyId();
     final blob = await _readStrategyConfigBlob();
     final strategyConfig = (blob[id] is Map)
         ? Map<String, dynamic>.from(blob[id] as Map)
         : const <String, dynamic>{};
-    return _build(id, strategyConfig);
+    return _build(id, strategyConfig, caveIndexWriter);
   }
 
-  PlaceCodeStrategy _build(String id, Map<String, dynamic> config) {
+  PlaceCodeStrategy _build(
+    String id,
+    Map<String, dynamic> config,
+    CaveLocalIndexWriter caveIndexWriter,
+  ) {
     switch (id) {
       case PerCaveSequentialStrategy.strategyId:
         return PerCaveSequentialStrategy(_db, config);
@@ -100,8 +111,23 @@ class PlaceCodeService {
         return PerAreaSequentialStrategy(_db, config);
       case GlobalHierarchicalStrategy.strategyId:
       default:
-        return GlobalHierarchicalStrategy(_db, config, _caveIndexWriter);
+        return GlobalHierarchicalStrategy(_db, config, caveIndexWriter);
     }
+  }
+
+  /// Resolves the strategy and QCRI rules once and loads the rows codes are
+  /// allocated from, for generating codes over many places without reading
+  /// them again per place. Call it inside a transaction together with the
+  /// query for the places, so both see the same rows.
+  Future<PlaceCodeBatchSession> openBatch() async {
+    final snapshot = await PlaceCodeSnapshot.load(_db);
+    return PlaceCodeBatchSession(
+      strategy: await _activeStrategy(snapshot),
+      qcriRules: await _readQcriRules(),
+      hasher: _hasher,
+      snapshot: snapshot,
+      caveIndexWriter: _caveIndexWriter,
+    );
   }
 
   // ----- PCI/QCRI generation -----
