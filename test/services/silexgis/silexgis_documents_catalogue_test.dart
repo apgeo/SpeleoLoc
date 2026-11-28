@@ -218,6 +218,30 @@ void main() {
       );
     });
 
+    test(
+      'entries with the same sort order follow the Romanian alphabet',
+      () async {
+        await read(<Map<String, Object?>>[
+          page(
+            links: <Map<String, Object?>>[
+              link('link-1', document: Uuid.v7(), title: 'Țevi.jpg'),
+              link('link-2', document: Uuid.v7(), title: 'Zid.jpg'),
+              link('link-3', document: Uuid.v7(), title: 'Şiră.jpg'),
+              link('link-4', document: Uuid.v7(), title: 'Sala.jpg'),
+            ],
+          ),
+        ]);
+
+        final entries = await catalogue.entriesFor(profileUuid, caveId);
+        expect(entries.map((e) => e.document.title), <String>[
+          'Sala.jpg',
+          'Şiră.jpg',
+          'Țevi.jpg',
+          'Zid.jpg',
+        ]);
+      },
+    );
+
     test('a link sent again replaces the copy held', () async {
       await read(<Map<String, Object?>>[
         page(links: <Map<String, Object?>>[link('link-1')]),
