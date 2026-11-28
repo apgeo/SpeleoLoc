@@ -13,6 +13,10 @@ import 'package:speleoloc/utils/constants.dart';
 /// The trip this device records into stops being active here once its row
 /// is gone or ended, whoever removed or ended it. Every value is invented.
 void main() {
+  // Deleting a cave now also tidies its picture folder, which asks the
+  // platform for the documents folder; the binding lets that ask fail
+  // softly instead of throwing.
+  TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late ProviderContainer container;
   late CaveTripService service;
