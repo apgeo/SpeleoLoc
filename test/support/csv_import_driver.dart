@@ -97,6 +97,8 @@ class CsvImportDriver {
   Future<void> tapButton(String key) async {
     await tester.tap(find.text(LocServ.inst.t(key)));
     await settleWithRealTime(tester, rounds: 3);
+    // A dialog still sliding away would answer a finder for its twin.
+    await tester.pump(const Duration(milliseconds: 400));
   }
 
   /// Lets a route slide away and the toasts that came with it appear.
