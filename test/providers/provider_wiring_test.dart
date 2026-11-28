@@ -117,6 +117,7 @@ void main() {
     'qrCodeLookupHandlerProvider': qrCodeLookupHandlerProvider,
     'logPointsScannerProvider': logPointsScannerProvider,
     'scannerTorchMemoryProvider': scannerTorchMemoryProvider,
+    'deepLinkHandlerProvider': deepLinkHandlerProvider,
     'beaconDetectionServiceProvider': beaconDetectionServiceProvider,
     'beaconAlertNotifierProvider': beaconAlertNotifierProvider,
     'lastLocatedPlaceProvider': lastLocatedPlaceProvider,
@@ -194,6 +195,7 @@ void main() {
       'documentFormatRegistryProvider': documentFormatRegistryProvider,
       'beaconDetectionServiceProvider': beaconDetectionServiceProvider,
       'beaconAlertNotifierProvider': beaconAlertNotifierProvider,
+      'deepLinkHandlerProvider': deepLinkHandlerProvider,
     };
     for (final entry in appLifetime.entries) {
       final first = container.read(entry.value);

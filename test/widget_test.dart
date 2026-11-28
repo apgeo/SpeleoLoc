@@ -15,6 +15,7 @@ import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/state/theme_mode_notifier.dart';
+import 'package:speleoloc/utils/deep_link_handler.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -171,14 +172,18 @@ void main() {
     await unmount(tester);
   }, timeout: const Timeout(Duration(minutes: 2)));
 
-  testWidgets('the app drives the one detection service and detection alert '
-      'notifier their providers hold', (WidgetTester tester) async {
+  testWidgets('the app drives the one detection service, detection alert '
+      'notifier and deep link handler their providers hold', (
+    WidgetTester tester,
+  ) async {
     final alerts = _RecordingAlerts();
     final detection = _RecordingDetection(alerts);
+    final links = _RecordingLinks();
     final container = await bootContainer(
       overrides: [
         beaconAlertNotifierProvider.overrideWithValue(alerts),
         beaconDetectionServiceProvider.overrideWithValue(detection),
+        deepLinkHandlerProvider.overrideWithValue(links),
       ],
     );
     await container
@@ -192,6 +197,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(alerts.launchChecked, isTrue);
+    expect(links.calls, ['init', 'initial link']);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -210,6 +216,7 @@ void main() {
 
     await unmount(tester);
     expect(detection.stopped, isTrue);
+    expect(links.calls.last, 'dispose');
   }, timeout: const Timeout(Duration(minutes: 2)));
 }
 
@@ -236,4 +243,20 @@ class _RecordingAlerts extends BeaconAlertNotifier {
 
   @override
   Future<void> handleLaunchFromNotification() async => launchChecked = true;
+}
+
+/// Records the app's calls instead of listening on the platform channel.
+class _RecordingLinks extends DeepLinkHandler {
+  _RecordingLinks() : super.withResolver((_, _) async {});
+
+  final calls = <String>[];
+
+  @override
+  void init(GlobalKey<NavigatorState> navigatorKey) => calls.add('init');
+
+  @override
+  Future<void> handleInitialLink() async => calls.add('initial link');
+
+  @override
+  void dispose() => calls.add('dispose');
 }

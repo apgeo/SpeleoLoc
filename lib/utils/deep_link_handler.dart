@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
-import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/constants.dart';
@@ -16,16 +15,21 @@ import 'package:speleoloc/widgets/qr_code_lookup_handler.dart';
 ///
 /// Matches dl_input against place_qr_code_identifier in all caves.
 /// If multiple matches, uses the last open cave (stored in settings).
+///
+/// One instance per app, built by its provider: the platform channel has a
+/// single handler, so a second instance would take the links from the first.
 class DeepLinkHandler {
-  DeepLinkHandler._() : _resolve = null;
+  /// [lookupHandler] is asked for on every link rather than once, because
+  /// the handler it returns is rebuilt when the database is swapped.
+  DeepLinkHandler(QrCodeLookupHandler Function() lookupHandler)
+    : _resolve = ((context, code) =>
+          _resolveAndNavigate(lookupHandler(), context, code));
 
   @visibleForTesting
   DeepLinkHandler.withResolver(Future<void> Function(BuildContext, String) r)
     : _resolve = r;
 
-  static final DeepLinkHandler instance = DeepLinkHandler._();
-
-  final Future<void> Function(BuildContext, String)? _resolve;
+  final Future<void> Function(BuildContext, String) _resolve;
 
   GlobalKey<NavigatorState>? _navigatorKey;
   static const _channel = MethodChannel('speleoloc/deep_link');
@@ -81,7 +85,7 @@ class DeepLinkHandler {
     if (context == null) return;
 
     try {
-      await (_resolve ?? _resolveAndNavigate)(context, code);
+      await _resolve(context, code);
     } catch (e, st) {
       _log.warning('Deep link lookup failed', e, st);
     }
@@ -112,20 +116,22 @@ class DeepLinkHandler {
   /// and navigate via the unified [QrCodeLookupHandler].
   ///
   /// Ambiguity policy is read from [deepLinkAmbiguityPolicyKey] settings.
-  Future<void> _resolveAndNavigate(BuildContext context, String code) async {
+  static Future<void> _resolveAndNavigate(
+    QrCodeLookupHandler lookups,
+    BuildContext context,
+    String code,
+  ) async {
     final policy = await loadQrAmbiguityPolicy(QrLookupSource.deepLink);
     if (!context.mounted) return;
 
-    await rootContainer
-        .read(qrCodeLookupHandlerProvider)
-        .handleScannedCode(
-          context,
-          code,
-          ambiguityPolicy: policy,
-          // Deep-link prefix has already been stripped in handleUri; skipping
-          // the handler's own preprocessing avoids re-parsing the URL.
-          preprocessPayload: false,
-        );
+    await lookups.handleScannedCode(
+      context,
+      code,
+      ambiguityPolicy: policy,
+      // Deep-link prefix has already been stripped in handleUri; skipping
+      // the handler's own preprocessing avoids re-parsing the URL.
+      preprocessPayload: false,
+    );
   }
 
   /// Save the last opened cave ID to configurations.

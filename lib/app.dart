@@ -49,18 +49,21 @@ class _SpeleoLocAppState extends ConsumerState<SpeleoLocApp>
   final _lightTheme = buildAppTheme(Brightness.light);
   final _darkTheme = buildAppTheme(Brightness.dark);
 
-  /// Read once: dispose and the lifecycle callbacks drive the same instance
-  /// that start-up attached its screens to.
+  // Read once, in initState: dispose and the lifecycle callbacks must reach
+  // the same app-lifetime instances start-up wired, and a ref is no longer
+  // usable in dispose.
   late final BeaconDetectionService _detection;
   late final BeaconAlertNotifier _alerts;
+  late final DeepLinkHandler _deepLinks;
 
   @override
   void initState() {
     super.initState();
     _detection = ref.read(beaconDetectionServiceProvider);
     _alerts = ref.read(beaconAlertNotifierProvider);
+    _deepLinks = ref.read(deepLinkHandlerProvider);
     WidgetsBinding.instance.addObserver(this);
-    DeepLinkHandler.instance.init(navigatorKey);
+    _deepLinks.init(navigatorKey);
     // Fire-and-forget: stays off unless enabled in settings AND
     // permissions are already granted; all failures are logged only.
     // A hidden feature must not scan either: a restored archive or an
@@ -70,7 +73,7 @@ class _SpeleoLocAppState extends ConsumerState<SpeleoLocApp>
     // notification or an sp:// link cold-started the app, finish its
     // navigation.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(DeepLinkHandler.instance.handleInitialLink());
+      unawaited(_deepLinks.handleInitialLink());
       unawaited(_alerts.handleLaunchFromNotification());
     });
   }
@@ -79,7 +82,7 @@ class _SpeleoLocAppState extends ConsumerState<SpeleoLocApp>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _detection.stop();
-    DeepLinkHandler.instance.dispose();
+    _deepLinks.dispose();
     super.dispose();
   }
 

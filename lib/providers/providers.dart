@@ -100,6 +100,7 @@ import 'package:speleoloc/services/user_identity/user_handover.dart';
 import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/state/model_viewer_settings_notifier.dart';
 import 'package:speleoloc/utils/clock.dart';
+import 'package:speleoloc/utils/deep_link_handler.dart';
 import 'package:speleoloc/widgets/log_points_scanner.dart';
 import 'package:speleoloc/widgets/qr_code_lookup_handler.dart';
 
@@ -799,6 +800,13 @@ final logPointsScannerProvider = Provider<LogPointsScanner>(
     ref.watch(caveRepositoryProvider),
     ref.watch(lastLocatedPlaceProvider),
   ),
+);
+
+/// Opens the places `sp://` links name. It holds the platform channel's one
+/// handler for the app's whole life, so it watches nothing a database swap
+/// rebuilds and reads the lookup handler afresh for every link.
+final deepLinkHandlerProvider = Provider<DeepLinkHandler>(
+  (ref) => DeepLinkHandler(() => ref.read(qrCodeLookupHandlerProvider)),
 );
 
 /// Whether the scanner opens with the torch on, as it was last left.
