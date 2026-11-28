@@ -133,7 +133,8 @@ class BeaconDetectionService {
   /// stopping and starting again: without background mode every lock of
   /// the screen or trip to the camera app stops it, and the caver is still
   /// at the tag when it starts again. A start replaces only the config;
-  /// the registration watch drops the state of tags that went.
+  /// the registration watch drops the state of tags that went, and a
+  /// restart forgets it all.
   final BeaconMatchEngine _engine = BeaconMatchEngine(
     const BeaconDetectionConfig(),
   );
@@ -231,6 +232,14 @@ class BeaconDetectionService {
   Future<void> _applyTarget() async {
     final restarting = _restartPending;
     _restartPending = false;
+    // Cooldowns are kept as end times, so one started under a longer
+    // setting would outlast a shorter one just saved, and those of a
+    // database just replaced would hold back the tags of the new one. The
+    // registrations go too, until the new watch reports its own. A plain
+    // stop and start (the app leaving the screen) keeps them all.
+    if (restarting && _target != _Target.stopped) {
+      _engine.updateRegistrations(const {});
+    }
     switch (_target) {
       case _Target.stopped:
         await _stop();
