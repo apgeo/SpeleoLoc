@@ -213,10 +213,14 @@ class BeaconDetectionService {
 
   Future<void> stop() => _request(_Target.stopped);
 
-  /// Re-reads config and restarts (settings page calls this on save).
+  /// Re-reads config and restarts (settings page calls this on save, and
+  /// every database swap). Detection nobody started stays stopped: a swap
+  /// can come before the app has started it — a retry from the start-up
+  /// failure screen opens the database again — and must not start it then.
   Future<void> restart() {
+    if (_target == _Target.stopped) return Future.value();
     _restartPending = true;
-    return _request(_target == _Target.stopped ? _Target.foreground : _target);
+    return _request(_target);
   }
 
   Future<void> _request(_Target target) {
@@ -608,7 +612,7 @@ class BeaconDetectionService {
   ///
   /// Bound to the [appDatabase] instance current at subscribe time — the
   /// watch does not survive `replaceAppDatabase()`. The constructor's
-  /// [onAppDatabaseReplaced] listener restarts detection after every swap,
+  /// [onAppDatabaseReplaced] listener restarts running detection on a swap,
   /// so the watch re-subscribes even if a flow ever skips the app restart.
   void _watchRegistrations() {
     final db = appDatabase;

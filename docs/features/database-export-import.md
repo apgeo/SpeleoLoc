@@ -360,8 +360,8 @@ test data**, which wipes everything and loads the bundled sample dataset.
 Each asks twice: a first confirmation, then a bluntly worded second one
 warning that all data will be erased. Both have an **Export a copy first**
 button that saves a database snapshot and returns to the question. After
-that the app restarts. Nothing is backed up unless you use that button. The app language and your FTP server profiles
-are kept. In a developer build that was not given the sample dataset, the
+that the app restarts. Nothing is backed up unless you use that button. The app language, the app theme and your FTP
+server profiles are kept. In a developer build that was not given the sample dataset, the
 test-data button says so and leaves your data alone; a reinitialize that
 fails part-way puts your previous database back.
 

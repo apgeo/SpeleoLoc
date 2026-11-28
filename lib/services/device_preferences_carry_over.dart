@@ -27,8 +27,10 @@ typedef ForgetFtpProfileSecrets = Future<void> Function(String profileUuid);
 /// goes with it, or the exporter's pause would stop this device recording.
 /// So is beacon detection: an archive must not switch scanning on, with its
 /// battery cost and automatic trip points, on a device whose caver never
-/// chose it. Nor does a caver's deletion of the build's seeded sync profile
-/// come and go with the data put in.
+/// chose it. The appearance is this device's as well: the theme is re-read
+/// the moment the database changes, and a caver who chose dark underground
+/// would be switched to the exporter's light. Nor does a caver's deletion of
+/// the build's seeded sync profile come and go with the data put in.
 ///
 /// The one exception is a restore of the caver's own data onto a device with
 /// no FTP profiles yet, such as a new phone: the archive's profiles are taken
@@ -42,6 +44,7 @@ class DevicePreferencesCarryOver {
     activeTripConfigKey,
     pausedTripConfigKey,
     beaconDetectionConfigKey,
+    ConfigKey.themeMode,
     ConfigKey.ftpProfiles,
     ConfigKey.ftpDefaultProfileUuid,
     ConfigKey.ftpSeededProfileDismissed,

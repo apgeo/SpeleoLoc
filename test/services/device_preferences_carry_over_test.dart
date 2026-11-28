@@ -99,6 +99,21 @@ void main() {
     expect(await incoming.readString(pausedTripConfigKey), mine);
   });
 
+  test('keeps the theme this device chose, not the exporter\'s', () async {
+    final incoming = ConfigurationRepository(after);
+    await incoming.writeString(ConfigKey.themeMode, 'light');
+
+    await (await DevicePreferencesCarryOver.capture(before)).applyTo(after);
+    expect(await incoming.readString(ConfigKey.themeMode), isNull);
+
+    await incoming.writeString(ConfigKey.themeMode, 'light');
+    await ConfigurationRepository(
+      before,
+    ).writeString(ConfigKey.themeMode, 'dark');
+    await (await DevicePreferencesCarryOver.capture(before)).applyTo(after);
+    expect(await incoming.readString(ConfigKey.themeMode), 'dark');
+  });
+
   test('keeps this device\'s beacon detection setting, not the '
       'exporter\'s', () async {
     // An imported archive must not switch detection on, or tune it, on a

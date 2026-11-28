@@ -399,7 +399,7 @@ menajamente, care avertizează că toate datele vor fi șterse. Ambele au un but
 mai întâi o copie**, care salvează un instantaneu al bazei de date și vă
 readuce la întrebare. După aceea aplicația repornește. Nimic nu este
 salvat în locul dumneavoastră, în afara acestui buton. Limba
-aplicației și profilurile de server FTP se păstrează. Într-o versiune de
+aplicației, tema ei și profilurile de server FTP se păstrează. Într-o versiune de
 dezvoltare care nu a primit setul de date exemplu, butonul pentru date de
 test spune asta și nu vă atinge datele; o reinițializare care eșuează pe
 parcurs pune la loc baza de date anterioară.

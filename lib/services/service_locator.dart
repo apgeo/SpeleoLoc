@@ -50,8 +50,7 @@ void initRootContainer(ProviderContainer container) {
 /// assigns the global and invalidates the provider so all dependents are
 /// rebuilt against the new instance on their next use.
 void replaceAppDatabase(AppDatabase newDb) {
-  appDatabase = newDb;
-  _rootContainer?.invalidate(appDatabaseProvider);
+  installAppDatabaseBeforeStart(newDb);
   for (final callback in List.of(_onAppDatabaseReplaced)) {
     try {
       callback();
@@ -62,6 +61,17 @@ void replaceAppDatabase(AppDatabase newDb) {
       ).warning('onAppDatabaseReplaced listener failed', e, st);
     }
   }
+}
+
+/// Installs [newDb] like [replaceAppDatabase], without telling the
+/// [onAppDatabaseReplaced] listeners: for a database opened again after the
+/// app failed to start. The listeners restart what runs on the started app's
+/// data, and the app has not started; what they would start then runs under
+/// the failure screen, against a database that may not open, and alongside
+/// the start-up being retried.
+void installAppDatabaseBeforeStart(AppDatabase newDb) {
+  appDatabase = newDb;
+  _rootContainer?.invalidate(appDatabaseProvider);
 }
 
 final List<void Function()> _onAppDatabaseReplaced = [];
