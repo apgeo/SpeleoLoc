@@ -36,10 +36,10 @@ void main() {
     () {
       final decoded = decodeCsvBytes(cp1250);
       expect(decoded.encoding, CsvTextEncoding.windows1250);
-      // Windows-1250 carries ş/ţ with a cedilla, not the comma-below forms.
+      // Windows-1250 only has the cedilla ş/ţ; they come back as ș/ț.
       expect(
         decoded.text,
-        'Peştera Ursului;Intrarea mică;Ţicleni;Pârâul;'
+        'Peștera Ursului;Intrarea mică;Țicleni;Pârâul;'
         'închis\r\n',
       );
     },
@@ -48,9 +48,9 @@ void main() {
   test('decoded Windows-1250 text parses into the right cells', () {
     final rows = parseCsvText(decodeCsvBytes(cp1250).text);
     expect(rows.single, [
-      'Peştera Ursului',
+      'Peștera Ursului',
       'Intrarea mică',
-      'Ţicleni',
+      'Țicleni',
       'Pârâul',
       'închis',
     ]);

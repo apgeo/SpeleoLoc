@@ -27,10 +27,22 @@ DecodedCsvText decodeCsvBytes(List<int> bytes) {
   }
   final windows = _decodeWindows1250(bytes);
   if (windows != null) {
-    return DecodedCsvText(windows, CsvTextEncoding.windows1250);
+    return DecodedCsvText(
+      _withCommaBelow(windows),
+      CsvTextEncoding.windows1250,
+    );
   }
   return DecodedCsvText(latin1.decode(bytes), CsvTextEncoding.latin1);
 }
+
+/// Windows-1250 has no comma-below ș/ț, so a Romanian file saved in it
+/// carries the cedilla forms in their place; the names it holds mean the
+/// comma-below letters the rest of the app writes.
+String _withCommaBelow(String text) => text
+    .replaceAll('\u015E', '\u0218')
+    .replaceAll('\u015F', '\u0219')
+    .replaceAll('\u0162', '\u021A')
+    .replaceAll('\u0163', '\u021B');
 
 String _withoutBom(String text) =>
     text.isNotEmpty && text.codeUnitAt(0) == 0xFEFF ? text.substring(1) : text;
