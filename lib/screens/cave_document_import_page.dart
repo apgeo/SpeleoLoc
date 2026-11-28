@@ -486,9 +486,9 @@ class _CaveDocumentImportPageState
             ),
             const SizedBox(height: 2),
             Text(
-              LocServ.inst
-                  .t('import_docs_files_count')
-                  .replaceAll('{count}', '${row.fileCount}'),
+              LocServ.inst.plural('import_docs_files_count', row.fileCount, {
+                'count': '${row.fileCount}',
+              }),
               style: TextStyle(
                 fontSize: 12,
                 // 0 files disables the row — make the reason visible.

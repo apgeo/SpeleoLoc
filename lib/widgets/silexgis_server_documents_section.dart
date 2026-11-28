@@ -187,13 +187,13 @@ class _SilexgisServerDocumentsSectionState
       'size': formatByteSize(estimate.knownBytes),
       'unknown': '${estimate.unknown}',
     };
-    if (estimate.unknown == 0) {
-      return LocServ.inst.t('silexgis_docs_estimate', params);
-    }
-    if (estimate.unknown == estimate.files) {
-      return LocServ.inst.t('silexgis_docs_estimate_none_known', params);
-    }
-    return LocServ.inst.t('silexgis_docs_estimate_some_unknown', params);
+    final key = switch (estimate.unknown) {
+      0 => 'silexgis_docs_estimate',
+      final unknown when unknown == estimate.files =>
+        'silexgis_docs_estimate_none_known',
+      _ => 'silexgis_docs_estimate_some_unknown',
+    };
+    return LocServ.inst.plural(key, estimate.files, params);
   }
 
   Future<void> _download(

@@ -93,7 +93,7 @@ class _MappedPlacesSheetState extends State<MappedPlacesSheet> {
                   },
                   icon: const Icon(Icons.add_location_alt_outlined),
                   label: Text(
-                    LocServ.inst.t('model_map_unmapped', {
+                    LocServ.inst.plural('model_map_unmapped', unmappedCount, {
                       'count': '$unmappedCount',
                     }),
                   ),

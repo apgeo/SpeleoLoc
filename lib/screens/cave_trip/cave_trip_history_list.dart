@@ -75,10 +75,14 @@ class _CaveTripHistoryListState extends State<CaveTripHistoryList> {
             subtitle: _showReceived
                 ? null
                 : Text(
-                    LocServ.inst.t('trip_installation_hidden', <String, String>{
-                      'count': '$receivedCount',
-                      'installation': received.installation,
-                    }),
+                    LocServ.inst.plural(
+                      'trip_installation_hidden',
+                      receivedCount,
+                      <String, String>{
+                        'count': '$receivedCount',
+                        'installation': received.installation,
+                      },
+                    ),
                   ),
             value: _showReceived,
             onChanged: (value) => setState(() => _showReceived = value),
