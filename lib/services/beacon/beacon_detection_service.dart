@@ -411,12 +411,22 @@ class BeaconDetectionService {
   /// App lifecycle hook. With background detection enabled the scan
   /// survives app pause inside a foreground service (duty-cycled);
   /// otherwise scanning is foreground-only.
+  ///
+  /// Detached stops detection and its service: the app holds no engine
+  /// beyond its activity and gives the service no Dart of its own, so once
+  /// the engine goes nothing would scan behind the service's notification
+  /// and wake lock. On Android the engine is usually destroyed before this
+  /// reaches the plugin, so the activity also stops the service itself.
   void onLifecycle(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      unawaited(_request(_Target.foreground));
-    } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      unawaited(_request(_Target.background));
+    switch (state) {
+      case AppLifecycleState.resumed:
+        unawaited(_request(_Target.foreground));
+      case AppLifecycleState.paused:
+        unawaited(_request(_Target.background));
+      case AppLifecycleState.detached:
+        unawaited(_request(_Target.stopped));
+      case AppLifecycleState.inactive || AppLifecycleState.hidden:
+        break;
     }
   }
 

@@ -2,6 +2,7 @@ package ro.speosilex.speleoloc
 
 import android.content.Intent
 import android.os.Bundle
+import com.pravera.flutter_foreground_task.service.ForegroundServiceManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -45,6 +46,19 @@ class MainActivity : FlutterActivity() {
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SafBridge.CHANNEL)
                 .setMethodCallHandler(it)
         }
+    }
+
+    override fun onDestroy() {
+        // The background-scanning service has no Dart of its own: it scans
+        // through this activity's engine, which is destroyed with it. A stop
+        // sent from Dart on detach arrives after the engine has let go of its
+        // plugins, so it is stopped here, unless the activity is only being
+        // recreated.
+        if (!isChangingConfigurations) {
+            val services = ForegroundServiceManager()
+            if (services.isRunningService()) services.stop(applicationContext)
+        }
+        super.onDestroy()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

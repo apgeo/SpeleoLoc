@@ -277,6 +277,52 @@ void main() {
     ]);
   });
 
+  group('the engine detaching', () {
+    test('after background mode stops detection and its service', () async {
+      final d = service(background: true);
+      await d.start();
+      leaveApp(d);
+      await pumpEventQueue();
+      expect(platform.serviceRunning, isTrue);
+
+      platform.lifecycleState = AppLifecycleState.detached;
+      d.onLifecycle(AppLifecycleState.detached);
+      await pumpEventQueue();
+
+      expectStoppedWithNothingSubscribed();
+      expect(platform.calls.last, 'serviceStop');
+      expect(platform.serviceRunning, isFalse);
+    });
+
+    test('while on screen stops detection and its service', () async {
+      final d = service(background: true);
+      await d.start();
+      await pumpEventQueue();
+
+      d.onLifecycle(AppLifecycleState.detached);
+      await pumpEventQueue();
+
+      expectStoppedWithNothingSubscribed();
+      expect(platform.serviceRunning, isFalse);
+    });
+  });
+
+  test('inactive and hidden leave background detection as it is', () async {
+    final d = service(background: true);
+    await d.start();
+    leaveApp(d);
+    await pumpEventQueue();
+    final callsBefore = List.of(platform.calls);
+
+    d.onLifecycle(AppLifecycleState.inactive);
+    d.onLifecycle(AppLifecycleState.hidden);
+    await pumpEventQueue();
+
+    expect(d.isRunning, isTrue);
+    expect(platform.serviceRunning, isTrue);
+    expect(platform.calls, callsBefore);
+  });
+
   test('a repeated start is idempotent', () async {
     final d = service();
 
