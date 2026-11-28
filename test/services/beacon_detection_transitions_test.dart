@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dchs_flutter_beacon/dchs_flutter_beacon.dart';
 import 'package:drift/drift.dart' show Value;
@@ -15,6 +16,7 @@ import 'package:speleoloc/services/beacon/beacon_match_engine.dart';
 import 'package:speleoloc/services/beacon/beacon_repository.dart';
 import 'package:speleoloc/services/beacon/beacon_enabled_notice.dart';
 import 'package:speleoloc/services/beacon/shared_beacon_ranging.dart';
+import 'package:speleoloc/services/database_swap/live_database_swap.dart';
 import 'package:speleoloc/services/ruuvi/ruuvi_scan_service.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/services/trip_record_outcome.dart';
@@ -300,6 +302,67 @@ void main() {
     // Both were asked for before either ran, so they restart once.
     expect(configReads, 2);
     expect(nativeListeners, 1);
+  });
+
+  group('a database swap', () {
+    test('restarts a running detection on the new database', () async {
+      final d = service();
+      await d.start();
+      final restored = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(restored.close);
+
+      replaceAppDatabase(restored);
+      await pumpEventQueue();
+
+      expect(d.isRunning, isTrue);
+      expect(configReads, 2);
+      expect(nativeListeners, 1);
+      await d.stop();
+    });
+
+    test('from the start-up failure screen does not start detection the app '
+        'has not started yet', () async {
+      service();
+      final docs = await Directory.systemTemp.createTemp('beacon_retry_');
+      addTearDown(() => docs.delete(recursive: true));
+      final opened = <AppDatabase>[];
+      addTearDown(() async {
+        for (final db in opened) {
+          await db.close();
+        }
+      });
+      final swap = LiveDatabaseSwap(
+        documentsDirectory: () async => docs,
+        currentDatabase: () => db,
+        openLiveDatabase: () {
+          final db = AppDatabase.forTesting(NativeDatabase.memory());
+          opened.add(db);
+          return db;
+        },
+      );
+
+      await swap.reopenLiveDatabase();
+      await swap.discardLiveDatabase();
+      await pumpEventQueue();
+
+      expect(configReads, 0);
+      expect(platform.calls, isEmpty);
+      expect(detection.isRunning, isFalse);
+    });
+
+    test('leaves a stopped detection stopped', () async {
+      final d = service();
+      await d.start();
+      await d.stop();
+      final restored = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(restored.close);
+
+      replaceAppDatabase(restored);
+      await pumpEventQueue();
+
+      expect(configReads, 1);
+      expectStoppedWithNothingSubscribed();
+    });
   });
 
   group('a service left running by an earlier run of the app', () {

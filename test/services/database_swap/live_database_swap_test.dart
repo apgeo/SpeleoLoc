@@ -8,6 +8,7 @@ import 'package:speleoloc/data/source/database/database_file_version.dart';
 import 'package:speleoloc/data/source/database/legacy_timestamps.dart';
 import 'package:speleoloc/services/database_swap/database_file_validator.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
+import 'package:speleoloc/services/service_locator.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import '../../support/database_file_fixtures.dart';
@@ -22,6 +23,7 @@ void main() {
   late bool syncRunning;
   late int settled;
   late int installs;
+  late int installsBeforeStart;
   late LiveDatabaseSwap swap;
 
   Future<String?> marker(AppDatabase db) =>
@@ -39,12 +41,17 @@ void main() {
     syncRunning = false;
     settled = 0;
     installs = 0;
+    installsBeforeStart = 0;
     swap = LiveDatabaseSwap(
       documentsDirectory: () async => docs,
       openLiveDatabase: () => AppDatabase.file(liveFile),
       currentDatabase: () => current,
       install: (db) {
         installs++;
+        current = db;
+      },
+      installBeforeStart: (db) {
+        installsBeforeStart++;
         current = db;
       },
       isSyncRunning: () => syncRunning,
@@ -336,6 +343,45 @@ void main() {
 
     expect(await marker(current), isNull);
     expect(docsEntries(), ['speleo_loc.sqlite']);
+  });
+
+  group('the failure screen\'s ways out install the database as for an app '
+      'that has not started', () {
+    test('a retry opens the live file again', () async {
+      final before = current;
+
+      await swap.reopenLiveDatabase();
+
+      expect(current, isNot(same(before)));
+      expect(await marker(current), 'live');
+      expect(installsBeforeStart, 1);
+      expect(installs, 0);
+    });
+
+    test('starting over', () async {
+      await swap.discardLiveDatabase();
+
+      expect(installsBeforeStart, 1);
+      expect(installs, 0);
+    });
+
+    test('so nothing listening for a swap restarts under the failure '
+        'screen', () async {
+      var swapsHeard = 0;
+      onAppDatabaseReplaced(() => swapsHeard++);
+      appDatabase = current;
+      addTearDown(() => current = appDatabase);
+      final appSwap = LiveDatabaseSwap(
+        documentsDirectory: () async => docs,
+        openLiveDatabase: () => AppDatabase.file(liveFile),
+      );
+
+      await appSwap.reopenLiveDatabase();
+      await appSwap.discardLiveDatabase();
+
+      expect(swapsHeard, 0);
+      expect(await marker(appDatabase), isNull);
+    });
   });
 
   group('after a swap was cut short', () {
