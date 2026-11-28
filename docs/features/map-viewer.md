@@ -154,6 +154,10 @@ trip map:
 **Manage maps** leaves the map and opens the cave's
 [Raster maps](raster-maps.md) screen, where maps are added, edited,
 reordered and deleted.
+On *Place positions on map* a point you have just tapped is stored first,
+on the map you tapped it on, asking the same question as switching to
+another place; **Cancel** keeps you on the map with the point still
+pending.
 
 ## The action bar under the map
 

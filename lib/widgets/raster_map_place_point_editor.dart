@@ -592,6 +592,16 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
   void didUpdateWidget(RasterMapPlacePointEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
 
+    // A tapped point is in the old map's picture pixels. The host can swap
+    // the map under this State without a key, as when the shown map is
+    // deleted from the maps page; settling the point later would store it
+    // on the new map, at a spot the caver never touched there.
+    if (widget.selectedRasterMapUuid != oldWidget.selectedRasterMapUuid) {
+      _userHasSelectedNewPoint = false;
+      _imageSelectedX = null;
+      _imageSelectedY = null;
+    }
+
     // If the image file changed (raster map switch), reset decoded sampling
     // data so stale pixels from the old image are not used for text color.
     if (widget.imageFile.path != oldWidget.imageFile.path) {
@@ -1082,10 +1092,24 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
     _photoViewController.position = newPos;
   }
 
+  /// The scale PhotoView contains the picture at, once both the picture's
+  /// size and the viewport's are known.
+  double? get _containedScale {
+    final width = _naturalImgW;
+    final height = _naturalImgH;
+    final viewport = _photoViewportSize;
+    if (width == null || height == null || width <= 0 || height <= 0) {
+      return null;
+    }
+    if (viewport == null || viewport.isEmpty) return null;
+    return containedScale(Size(width.toDouble(), height.toDouble()), viewport);
+  }
+
   /// Programmatically pan/zoom to center an image-space point in the viewport.
   @override
   void zoomToPoint(double imageX, double imageY, {double zoomLevel = 2.5}) {
-    _photoViewController.scale = zoomLevel;
+    final scale = clampPointZoom(zoomLevel, _containedScale);
+    _photoViewController.scale = scale;
 
     // Prefer the actual PhotoView viewport size; fall back to full screen if
     // not available (defensive).
@@ -1093,7 +1117,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
     _photoViewController.position = offsetForPoint(
       imageX,
       imageY,
-      zoomLevel,
+      scale,
       viewport,
     );
   }
@@ -1106,6 +1130,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
       imagePoints,
       viewport,
       padding: padding,
+      contained: _containedScale,
     );
     if (transform == null) return;
     _photoViewController.scale = transform.scale;
@@ -1129,7 +1154,9 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
     bool animate = false,
   }) {
     final currentScale = _photoViewController.scale ?? 1.0;
-    final endScale = targetScale ?? currentScale;
+    final endScale = targetScale == null
+        ? currentScale
+        : clampPointZoom(targetScale, _containedScale);
     final endPos = _offsetForPoint(imageX, imageY, endScale);
 
     if (!animate) {
@@ -1392,6 +1419,9 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
   /// the map. False when the caver declined the save: the page must then
   /// not open, so the point is neither saved behind their back nor lost.
   Future<bool> _settlePendingPointBeforeLeaving() => _autoSaveIfNeeded();
+
+  @override
+  Future<bool> settlePendingPoint() => _settlePendingPointBeforeLeaving();
 
   /// Open CavePlacePage for the currently selected cave place.
   Future<void> _openCavePlacePage() async {

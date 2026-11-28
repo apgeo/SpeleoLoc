@@ -526,6 +526,10 @@ class _RasterMapPlaceSelectorPageState
   }
 
   Future<void> _openRasterMapsPage() async {
+    // The maps page can delete or replace the map a pending point was
+    // tapped on, so the point is settled first, from either menu.
+    if (!await _editorController.settlePendingPoint()) return;
+    if (!mounted) return;
     await openRasterMapsPage(
       caveUuid: widget.rasterMap.caveUuid,
       onChanged: () async {
