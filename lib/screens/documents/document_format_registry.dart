@@ -11,6 +11,7 @@ import 'package:speleoloc/screens/documents/editors/rich_text_editor_page.dart';
 import 'package:speleoloc/screens/documents/editors/sound_recorder_page.dart';
 import 'package:speleoloc/screens/documents/editors/text_document_editor_page.dart';
 import 'package:speleoloc/screens/documents/viewers/documentation_file_viewer.dart';
+import 'package:speleoloc/screens/documents/viewers/rich_text_file_viewer.dart';
 import 'package:speleoloc/screens/documents/viewers/sound_file_viewer.dart';
 import 'package:speleoloc/utils/documentation_file_helper.dart';
 import 'package:speleoloc/widgets/document_thumbnail_widgets.dart';
@@ -361,7 +362,7 @@ void registerBuiltInDocumentFormats(DocumentFormatRegistry reg) {
             existingDoc: existingDoc,
           ),
       buildViewer: ({required file, required doc}) =>
-          DocumentationFileViewer(file: file, doc: doc),
+          RichTextFileViewer(file: file, doc: doc),
       buildThumbnail: _textThumb,
     ),
   );

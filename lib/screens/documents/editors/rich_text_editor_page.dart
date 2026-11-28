@@ -7,6 +7,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/documents/editors/document_load_error_view.dart';
+import 'package:speleoloc/screens/documents/quill_document_file.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -118,9 +119,7 @@ class _RichTextEditorPageState extends ConsumerState<RichTextEditorPage>
       if (file == null) {
         failed = true;
       } else {
-        final jsonStr = await file.readAsString();
-        final deltaJson = jsonDecode(jsonStr) as List;
-        _quillController.document = Document.fromJson(deltaJson);
+        _quillController.document = await readQuillDocument(file);
       }
     } catch (e) {
       log.warning('Error loading file', e);
@@ -150,6 +149,9 @@ class _RichTextEditorPageState extends ConsumerState<RichTextEditorPage>
   /// modifications, prompts the user to save, discard, or cancel.
   /// Returns `true` if navigation should proceed.
   Future<bool> _onWillPop() async {
+    // The save in flight closes the page itself; a dialog opened now would
+    // be the route its pop removes.
+    if (_isSaving) return false;
     if (!_isModified) return true;
     final result = await showDialog<String>(
       context: context,
@@ -180,7 +182,7 @@ class _RichTextEditorPageState extends ConsumerState<RichTextEditorPage>
   }
 
   Future<void> _save() async {
-    if (_isLoading || _loadFailed) return;
+    if (_isSaving || _isLoading || _loadFailed) return;
     final title = _titleCtrl.text.trim();
     if (title.isEmpty) {
       SnackBarService.showWarning(LocServ.inst.t('title_required'));

@@ -169,10 +169,12 @@ What a tap does depends on the type.
 | **PDF** | The built-in PDF reader — scroll through the pages, pinch to zoom. |
 | **Video, spreadsheets, archives, anything unrecognised** | A placeholder page showing the file extension and a **Save** button. There is no player or preview. |
 
-The **Save** button on that placeholder writes a copy of the file into
-the device's temporary folder and tells you the path. It is the only way
-to get a single document back out of the app; for anything more, use the
-archive export.
+The **Save** button on that placeholder asks where to put a copy of the
+file and writes it there. It is the only way to get a single document
+back out of the app; for anything more, use the archive export. On a
+phone a file larger than 100 MB, such as a long cave video, cannot be
+saved this way: a message says so instead, and the archive export can
+still take it off the phone.
 
 **Long-press** a document for its menu: **Open** (the read-only
 viewer) and, for text, rich-text, photo and audio documents, **Edit**
@@ -245,6 +247,13 @@ record can arrive by sync before the file does) or cannot be read, the
 editor says **This document could not be opened** and has no Save
 button, so the stored document is never replaced by an empty one.
 
+A plain-text or CSV document larger than 256 KB, or one that is not
+stored as UTF-8 text (an export from an older program that uses another
+code page), opens read-only instead of in the editor: a line at the top
+says why, there is no Save button, and the text shows as it does in the
+viewer. Editing would freeze the screen on a large file, and saving a
+file in another code page would change some of its letters.
+
 ### Renaming a document
 
 Long-press any document and choose **Rename**, or press **Rename** in the
@@ -316,10 +325,9 @@ change which cave or place a document belongs to.
 
 Because there is no cave or place in context, tapping a text, rich-text
 or audio document here opens the **viewer** first, with a small pencil
-button in the corner for switching to the editor. One oddity: a
-rich-text document has no viewer of its own, so it shows the same
-placeholder page as an unrecognised file — use the pencil button to
-read it properly.
+button in the corner for switching to the editor. A rich-text document
+shows its formatted text read-only, and a Markdown file shows as plain
+text.
 
 A plain-text or CSV file larger than 256 KB shows only its first 256 KB in
 the viewer, with a line above saying how much of the file that is. Bytes

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -6,9 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/documents/editors/document_load_error_view.dart';
+import 'package:speleoloc/screens/documents/viewers/text_file_view.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/text_file_preview.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -35,6 +38,11 @@ class TextDocumentEditorPage extends ConsumerStatefulWidget {
   /// When non-null the editor opens in *edit* mode: it loads the existing file
   /// content and on save overwrites the record instead of inserting a new one.
   final DocumentationFile? existingDoc;
+
+  /// Stored documents larger than this open read-only. A text field lays out
+  /// its whole content on every keystroke, so a multi-megabyte CSV would
+  /// freeze the screen; the viewer shows the same amount and no more.
+  static const int maxEditableBytes = TextFilePreview.defaultMaxBytes;
 
   @override
   ConsumerState<TextDocumentEditorPage> createState() =>
@@ -78,15 +86,21 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
   /// real file.
   bool _loadFailed = false;
 
+  /// The stored document is shown read-only, for the reason this
+  /// localization key gives; null while it can be edited.
+  String? _readOnlyReason;
+  File? _readOnlyFile;
+
   /// Snapshots captured after initial load for dirty-state detection.
   String _initialTitle = '';
   String _initialContent = '';
 
   bool get _isEditing => widget.existingDoc != null;
 
+  bool get _canSave => !_isLoading && !_loadFailed && _readOnlyReason == null;
+
   bool get _isModified =>
-      !_isLoading &&
-      !_loadFailed &&
+      _canSave &&
       (_titleCtrl.text.trim() != _initialTitle ||
           _contentCtrl.text != _initialContent);
 
@@ -105,12 +119,24 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
   Future<void> _loadExistingContent() async {
     setState(() => _isLoading = true);
     var failed = false;
+    String? readOnlyReason;
+    File? file;
     try {
-      final file = await getDocumentsFile(widget.existingDoc!.fileName);
+      file = await getDocumentsFile(widget.existingDoc!.fileName);
       if (file == null) {
         failed = true;
+      } else if (await file.length() >
+          TextDocumentEditorPage.maxEditableBytes) {
+        readOnlyReason = 'text_document_read_only_too_large';
       } else {
-        _contentCtrl.text = await file.readAsString();
+        final bytes = await file.readAsBytes();
+        try {
+          _contentCtrl.text = utf8.decode(bytes);
+        } on FormatException {
+          // Exports from older tools use a legacy code page; saving from
+          // here would write it back as UTF-8 with its letters replaced.
+          readOnlyReason = 'text_document_read_only_not_utf8';
+        }
       }
     } catch (e) {
       log.warning('Error loading file', e);
@@ -118,6 +144,8 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
     }
     if (mounted) {
       _loadFailed = failed;
+      _readOnlyReason = readOnlyReason;
+      _readOnlyFile = readOnlyReason == null ? null : file;
       _initialTitle = widget.existingDoc!.title;
       _initialContent = _contentCtrl.text;
       setState(() => _isLoading = false);
@@ -133,6 +161,9 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
 
   /// Returns `true` if navigation should proceed.
   Future<bool> _onWillPop() async {
+    // The save in flight closes the page itself; a dialog opened now would
+    // be the route its pop removes.
+    if (_isSaving) return false;
     if (!_isModified) return true;
     final result = await showDialog<String>(
       context: context,
@@ -163,7 +194,7 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
   }
 
   Future<void> _save() async {
-    if (_isLoading || _loadFailed) return;
+    if (_isSaving || !_canSave) return;
     final title = _titleCtrl.text.trim();
     if (title.isEmpty) {
       SnackBarService.showWarning(LocServ.inst.t('title_required'));
@@ -254,7 +285,9 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
         endDrawer: buildAppMenuEndDrawer(),
         appBar: AppBar(
           title: Text(
-            _isEditing
+            _readOnlyReason != null
+                ? widget.existingDoc!.title
+                : _isEditing
                 ? LocServ.inst.t('edit_text_document')
                 : LocServ.inst.t('new_text_document'),
           ),
@@ -270,7 +303,7 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
                   ),
                 ),
               )
-            else if (!_isLoading && !_loadFailed)
+            else if (_canSave)
               IconButton(
                 icon: const Icon(Icons.save),
                 tooltip: LocServ.inst.t('save'),
@@ -283,6 +316,8 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
             ? const Center(child: CircularProgressIndicator())
             : _loadFailed
             ? const DocumentLoadErrorView()
+            : _readOnlyReason != null
+            ? _buildReadOnly(_readOnlyReason!, _readOnlyFile!)
             : Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -316,6 +351,33 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
                 ),
               ),
       ),
+    );
+  }
+
+  Widget _buildReadOnly(String reason, File file) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: Row(
+            children: [
+              Icon(Icons.info_outline, color: theme.colorScheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  LocServ.inst.t(reason, {
+                    'limit':
+                        '${TextDocumentEditorPage.maxEditableBytes ~/ 1024}',
+                  }),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: TextFileView(path: file.path)),
+      ],
     );
   }
 }

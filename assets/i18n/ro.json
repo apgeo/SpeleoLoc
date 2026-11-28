@@ -1190,6 +1190,9 @@
   "tour_doc_file_viewer_content_body": "Vizualizează conținutul fișierului — imagini, text sau PDF.",
   "text_file_preview_truncated": "Se afișează doar primii {shown} KB din cei {total} KB ai fișierului.",
   "text_file_preview_failed": "Acest fișier nu a putut fi citit.",
+  "document_copy_too_large": "Fișierul are peste {limit} MB și e prea mare ca să-i salvezi o copie pe acest telefon. Îl poți scoate de pe telefon cu exportul de arhivă.",
+  "text_document_read_only_too_large": "Fișierul are peste {limit} KB și e prea mare ca să-l poți edita aici, așa că îl poți doar citi.",
+  "text_document_read_only_not_utf8": "Fișierul nu e salvat ca text UTF-8, așa că îl poți doar citi: salvat din editor, i s-ar schimba unele litere.",
 
 
   "tour_settings_main_list_title": "Categorii setări",

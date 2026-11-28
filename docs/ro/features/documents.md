@@ -173,10 +173,12 @@ Ce face o apăsare depinde de tip.
 | **PDF** | Cititorul PDF încorporat — derulați paginile, apropiați degetele pentru zoom. |
 | **Video, foi de calcul, arhive, orice nu este recunoscut** | O pagină substitut care arată extensia fișierului și un buton **Salvează**. Nu există player și nici previzualizare. |
 
-Butonul **Salvează** de pe acea pagină substitut scrie o copie a fișierului
-în folderul temporar al dispozitivului și vă spune calea. Este singurul mod
-de a scoate un singur document din aplicație; pentru orice altceva, folosiți
-exportul de arhivă.
+Butonul **Salvează** de pe acea pagină substitut vă întreabă unde să pună
+o copie a fișierului și o scrie acolo. Este singurul mod de a scoate un
+singur document din aplicație; pentru orice altceva, folosiți exportul de
+arhivă. Pe telefon, un fișier mai mare de 100 MB, cum ar fi un film lung
+din peșteră, nu poate fi salvat așa: un mesaj spune asta, iar exportul de
+arhivă îl poate scoate totuși de pe telefon.
 
 **Apăsarea lungă** pe un document deschide meniul lui: **Deschide**
 (vizualizatorul, doar pentru citire) și, pentru documentele text, text
@@ -255,6 +257,13 @@ sau nu poate fi citit, editorul spune **Documentul nu a putut fi deschis**
 și nu are buton de salvare, așa că documentul stocat nu este niciodată
 înlocuit cu unul gol.
 
+Un document text simplu sau CSV mai mare de 256 KB, sau unul care nu este
+salvat ca text UTF-8 (un export dintr-un program mai vechi care folosește
+altă pagină de cod), se deschide doar pentru citire în loc de editor: un
+rând sus spune de ce, nu există buton de salvare, iar textul apare ca în
+vizualizator. Editarea ar bloca ecranul la un fișier mare, iar salvarea
+unui fișier cu altă pagină de cod i-ar schimba unele litere.
+
 ### Redenumirea unui document
 
 Apăsați lung pe orice document și alegeți **Redenumire**, sau apăsați
@@ -329,10 +338,9 @@ adăuga documente noi acolo și nu puteți schimba cărei peșteri sau cărui lo
 
 Fiindcă nu există o peșteră sau un loc în context, apăsarea aici pe un
 document text, text formatat sau audio deschide întâi **vizualizatorul**, cu
-un buton mic cu creion în colț pentru trecerea în editor. O ciudățenie: un
-document cu text formatat nu are vizualizator propriu, așa că arată aceeași
-pagină substitut ca un fișier nerecunoscut — folosiți butonul cu creion ca
-să-l citiți ca lumea.
+un buton mic cu creion în colț pentru trecerea în editor. Un document cu
+text formatat își arată textul formatat, doar pentru citire, iar un fișier
+Markdown apare ca text simplu.
 
 Un fișier text simplu sau CSV mai mare de 256 KB arată în vizualizator doar
 primii 256 KB, cu un rând deasupra care spune cât din fișier reprezintă
