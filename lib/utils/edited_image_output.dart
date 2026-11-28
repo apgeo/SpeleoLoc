@@ -73,13 +73,27 @@ Uint8List withSourceExif({
     segment = _exifSegment(exif);
   }
   if (segment == null) return edited;
-  // Right after the start-of-image marker, where the EXIF standard puts it.
   // `img.injectJpgExif` is not used: the pinned version leaves out the APP1
   // marker when the file has no EXIF block yet.
+  final at = _exifOffset(edited);
   return Uint8List(edited.length + segment.length)
-    ..setRange(0, 2, edited)
-    ..setRange(2, 2 + segment.length, segment)
-    ..setRange(2 + segment.length, edited.length + segment.length, edited, 2);
+    ..setRange(0, at, edited)
+    ..setRange(at, at + segment.length, segment)
+    ..setRange(at + segment.length, edited.length + segment.length, edited, at);
+}
+
+/// Where the EXIF segment goes in [jpeg]: right after a JFIF APP0 segment,
+/// which JFIF requires to come first, otherwise right after the
+/// start-of-image marker.
+int _exifOffset(Uint8List jpeg) {
+  const afterSoi = 2;
+  if (jpeg.length < afterSoi + 4 ||
+      jpeg[afterSoi] != 0xFF ||
+      jpeg[afterSoi + 1] != 0xE0) {
+    return afterSoi;
+  }
+  final end = afterSoi + 2 + (jpeg[afterSoi + 2] << 8 | jpeg[afterSoi + 3]);
+  return end <= jpeg.length ? end : afterSoi;
 }
 
 const _pixelXDimension = 0xA002;
