@@ -34,6 +34,9 @@ class _ServerModelsSheetState extends ConsumerState<ServerModelsSheet> {
   Uuid? _fetching;
 
   Future<void> _fetch(ServerSurveyModel model) async {
+    // Taken before the wait: a sheet dismissed meanwhile has no `ref` left,
+    // yet a model that arrived still changes what the screen behind offers.
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _fetching = model.modelId);
     ServerModelFetchOutcome outcome;
     try {
@@ -43,12 +46,14 @@ class _ServerModelsSheetState extends ConsumerState<ServerModelsSheet> {
       _log.warning('fetching a server model failed: $e');
       outcome = ServerModelFetchOutcome.failed;
     }
+    if (outcome == ServerModelFetchOutcome.fetched) {
+      container.invalidate(caveModelsProvider(widget.caveUuid));
+      container.invalidate(caveServerModelsProvider(widget.caveUuid));
+    }
     if (!mounted) return;
     setState(() => _fetching = null);
     switch (outcome) {
       case ServerModelFetchOutcome.fetched:
-        ref.invalidate(caveModelsProvider(widget.caveUuid));
-        ref.invalidate(caveServerModelsProvider(widget.caveUuid));
         Navigator.of(context).pop(model.documentId);
       case ServerModelFetchOutcome.signIn:
         SnackBarService.showWarning(LocServ.inst.t('model_server_sign_in'));
