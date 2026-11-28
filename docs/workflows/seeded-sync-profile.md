@@ -36,12 +36,16 @@ given hand-out build live with whoever owns that account.
 ## Behaviour on the device
 
 - The profile is created once, under a fixed UUID, and made the active
-  (default) endpoint. Anything the user edits afterwards — password included —
-  is never overwritten.
+  (default) endpoint — unless the device already has a default profile of its
+  own, which stays the default. Anything the user edits afterwards — password
+  included — is never overwritten.
 - Seeding is re-checked on every start, so the profile comes back after a
   replace-import (test-data load, restore from backup) has swapped in a
   database without it.
-- Deleting the profile keeps it gone until the next replace-import.
+- Deleting the profile keeps it gone on that device. The device remembers the
+  deletion outside the synced settings, and a replace-import keeps the
+  device's own answer rather than the one in the imported data, so a restore
+  does not bring the shared account back either.
 - A later build with *different* seed values does not update an install that
   is already seeded; the user has to edit or delete the profile first.
 - A build seeded with `ftp_seed_protocol` = `ftps` creates no profile and logs

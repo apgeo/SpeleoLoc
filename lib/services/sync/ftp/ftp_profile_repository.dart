@@ -88,7 +88,14 @@ class FtpProfileRepository {
     }
   }
 
+  /// Deleting the build's seeded profile also records that the caver
+  /// dismissed it, so the seeder does not put it back. Recorded first: a
+  /// failure after it leaves at worst a profile that stays listed, never one
+  /// that comes back as the default.
   Future<void> delete(String profileUuid) async {
+    if (profileUuid == seededFtpProfileUuid) {
+      await _writeConfig(ConfigKey.ftpSeededProfileDismissed, 'true');
+    }
     final current = await list();
     final updated = current.where((p) => p.profileUuid != profileUuid).toList();
     await _writeConfig(
@@ -132,6 +139,10 @@ class FtpProfileRepository {
       return null;
     }
   }
+
+  /// Whether the caver deleted the build's seeded profile on this device.
+  Future<bool> isSeededProfileDismissed() async =>
+      await _readConfig(ConfigKey.ftpSeededProfileDismissed) != null;
 
   // ---- default profile ----
 

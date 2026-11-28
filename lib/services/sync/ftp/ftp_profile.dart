@@ -15,6 +15,12 @@ enum FtpProtocol {
   sftp,
 }
 
+/// Fixed identity of the profile a hand-out build seeds. Stable across builds
+/// so a second start does not stack up duplicates; the flip side is that a
+/// build shipping *different* seed values leaves an already-seeded install on
+/// the old ones until the user edits or deletes that profile.
+const String seededFtpProfileUuid = '00000000-0000-7000-8000-000000000001';
+
 /// User-configured remote sync endpoint.
 ///
 /// Does **not** carry the password — that lives in a platform keystore via

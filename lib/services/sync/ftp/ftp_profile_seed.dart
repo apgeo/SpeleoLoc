@@ -61,18 +61,15 @@ class FtpSeedConfig {
       .firstWhere((p) => p.name == name, orElse: () => FtpProtocol.ftp);
 }
 
-/// Fixed identity of the seeded profile. Stable across builds so a second
-/// start does not stack up duplicates; the flip side is that a build shipping
-/// *different* seed values leaves an already-seeded install on the old ones
-/// until the user edits or deletes that profile.
-const String seededFtpProfileUuid = '00000000-0000-7000-8000-000000000001';
-
 /// Creates the build's seeded profile when the database has none yet, and
-/// makes it the active (default) endpoint.
+/// makes it the active (default) endpoint when no other profile is.
 ///
 /// Runs on every start because a replace-import (test-archive load, restore
-/// from backup) swaps in a database without it. Never overwrites an existing
-/// profile: whatever the user edited afterwards — password included — wins.
+/// from backup) can swap in a database without it. Never overwrites an
+/// existing profile: whatever the user edited afterwards — password
+/// included — wins. Never puts back a profile the caver deleted, and never
+/// takes the default from a profile the caver chose: a sync uploads the
+/// whole database to the default endpoint, and this one is a shared account.
 Future<void> ensureSeededFtpProfile(
   FtpProfileRepository repository, {
   FtpSeedConfig? config,
@@ -92,7 +89,9 @@ Future<void> ensureSeededFtpProfile(
 
   final existing = await repository.list();
   if (existing.any((p) => p.profileUuid == seededFtpProfileUuid)) return;
+  if (await repository.isSeededProfileDismissed()) return;
 
+  final hadDefault = await repository.getDefaultProfile() != null;
   await repository.save(
     FtpProfile(
       profileUuid: seededFtpProfileUuid,
@@ -105,9 +104,7 @@ Future<void> ensureSeededFtpProfile(
     ),
     password: seed.password,
   );
-  // Unconditional: another profile may already be the default, and the
-  // shipped endpoint has to be the active one on a hand-out build.
-  await repository.setDefaultUuid(seededFtpProfileUuid);
+  if (!hadDefault) await repository.setDefaultUuid(seededFtpProfileUuid);
   AppLogger.of(
     'FtpProfileSeed',
   ).info('Seeded built-in FTP profile "${seed.displayName}" (${seed.host})');

@@ -114,22 +114,73 @@ void main() {
     expect(await repo.readPassword(seededFtpProfileUuid), isNull);
   });
 
-  test('becomes the active profile even when another default exists', () async {
-    const other = FtpProfile(
-      profileUuid: 'other',
-      displayName: 'My NAS',
-      protocol: FtpProtocol.sftp,
-      host: 'nas.local',
-      port: null,
-      username: 'me',
-      remoteFolder: '/',
-    );
+  const other = FtpProfile(
+    profileUuid: 'other',
+    displayName: 'My NAS',
+    protocol: FtpProtocol.sftp,
+    host: 'nas.local',
+    port: null,
+    username: 'me',
+    remoteFolder: '/',
+  );
+
+  test('leaves another default profile the default', () async {
+    // Sync uploads the whole database to the default profile, so the shared
+    // account must never take over from one the caver chose.
     await repo.save(other, password: 'pw');
     await repo.setDefaultUuid('other');
 
     await ensureSeededFtpProfile(repo, config: _seed);
 
     expect(await repo.list(), hasLength(2));
+    expect(await repo.getDefaultUuid(), 'other');
+  });
+
+  test(
+    'becomes the default when the stored default names no profile',
+    () async {
+      await repo.save(other, password: 'pw');
+      await repo.setDefaultUuid('deleted-long-ago');
+
+      await ensureSeededFtpProfile(repo, config: _seed);
+
+      expect(await repo.getDefaultUuid(), seededFtpProfileUuid);
+    },
+  );
+
+  test('stays gone once the caver deleted it', () async {
+    await ensureSeededFtpProfile(repo, config: _seed);
+    await repo.save(other, password: 'pw');
+    await repo.delete(seededFtpProfileUuid);
+    expect(await repo.getDefaultUuid(), 'other');
+
+    await ensureSeededFtpProfile(repo, config: _seed);
+
+    final profiles = await repo.list();
+    expect(profiles.map((p) => p.profileUuid), ['other']);
+    expect(await repo.getDefaultUuid(), 'other');
+    expect(await repo.readPassword(seededFtpProfileUuid), isNull);
+  });
+
+  test('stays gone when it was the only profile', () async {
+    await ensureSeededFtpProfile(repo, config: _seed);
+    await repo.delete(seededFtpProfileUuid);
+
+    await ensureSeededFtpProfile(repo, config: _seed);
+
+    expect(await repo.list(), isEmpty);
+    expect(await repo.getDefaultUuid(), isNull);
+  });
+
+  test('deleting another profile does not dismiss the seed', () async {
+    await repo.save(other, password: 'pw');
+    await repo.delete('other');
+
+    await ensureSeededFtpProfile(repo, config: _seed);
+
+    expect((await repo.list()).map((p) => p.profileUuid), [
+      seededFtpProfileUuid,
+    ]);
     expect(await repo.getDefaultUuid(), seededFtpProfileUuid);
   });
 }
