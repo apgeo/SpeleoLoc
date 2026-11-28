@@ -30,6 +30,7 @@ import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/end_trip_dialog.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/log_points_scanner.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/raster_map/drawn_places_reporter.dart';
@@ -79,6 +80,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
     ),
   ];
   CaveTrip? _trip;
+  bool _loadFailed = false;
   Cave? _cave;
   List<CaveTripPoint> _points = [];
   Map<Uuid, CavePlace> _placesById = {};
@@ -262,6 +264,17 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   }
 
   Future<void> _load() async {
+    try {
+      await _readAndShow();
+    } catch (e, st) {
+      log.warning('loading the trip failed', e, st);
+      // A reload that fails leaves the trip on screen as it was; only a
+      // first load has nothing to show instead.
+      if (mounted && _trip == null) setState(() => _loadFailed = true);
+    }
+  }
+
+  Future<void> _readAndShow() async {
     final trip = await ref
         .read(caveTripRepositoryProvider)
         .findById(widget.tripUuid);
@@ -312,6 +325,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
       final selected = reselectRasterMap(sorted, _selectedRasterMap?.uuid);
       final selectionMoved = selected?.uuid != _selectedRasterMap?.uuid;
       setState(() {
+        _loadFailed = false;
         _trip = trip;
         _received = received;
         _cave = cave;
@@ -1033,7 +1047,14 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
       return Scaffold(
         key: appMenuScaffoldKey,
         appBar: AppBar(title: Text(LocServ.inst.t('trip_active'))),
-        body: const Center(child: CircularProgressIndicator()),
+        body: _loadFailed
+            ? LoadErrorView(
+                onRetry: () {
+                  setState(() => _loadFailed = false);
+                  unawaited(_load());
+                },
+              )
+            : const Center(child: CircularProgressIndicator()),
       );
     }
 
@@ -1388,11 +1409,17 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   late final Future<void> _sortsLoaded;
 
   Future<void> _loadSortOptions() async {
-    final places = await CavePlaceSortOption.load();
-    final maps = await RasterMapSortOption.load();
-    if (!mounted) return;
-    _cavePlaceSortOption = places;
-    _editorController.sortOption = maps;
+    try {
+      final places = await CavePlaceSortOption.load();
+      final maps = await RasterMapSortOption.load();
+      if (!mounted) return;
+      _cavePlaceSortOption = places;
+      _editorController.sortOption = maps;
+    } catch (e, st) {
+      // The sorts are a preference: the default order serves, and a trip
+      // that cannot be read says so on its own.
+      log.warning('reading the saved sorts failed', e, st);
+    }
   }
 
   Future<void> _showCavePlacesSortDialog() async {
