@@ -98,6 +98,22 @@ void main() {
     expect(find.text('invented_cora'), findsOneWidget);
   });
 
+  testWidgets('people are listed by name, or by username when they have '
+      'none, in Romanian alphabet order', (tester) async {
+    await seed(tester, 'u_zeta', firstName: 'Zeta', lastName: 'Invented');
+    await seed(tester, 'u_t', firstName: 'Țara', lastName: 'Invented');
+    await seed(tester, 'u_s', firstName: 'Şerban', lastName: 'Invented');
+    await seed(tester, 'u_sava', firstName: 'Sava');
+    await seed(tester, 'zz_nameless');
+    await open(tester);
+
+    double top(String username) => tester.getTopLeft(tileOf(username)).dy;
+    final order = ['u_sava', 'u_s', 'u_t', 'u_zeta', 'zz_nameless'];
+    for (var i = 1; i < order.length; i++) {
+      expect(top(order[i - 1]), lessThan(top(order[i])), reason: order[i]);
+    }
+  });
+
   testWidgets('the automatic user is listed like anyone else, because the '
       'data it wrote is attributed to it', (tester) async {
     await seed(tester, 'invented_ana');
