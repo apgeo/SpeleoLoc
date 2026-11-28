@@ -1516,8 +1516,15 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
 
   // ── Action-bar button list (shared by bottom-bar and landscape right-bar) ──
 
+  /// Gloved fingers need at least 48 dp per button; the icons stay compact
+  /// and sit centred in the cell.
+  static const _actionBarButtonConstraints = BoxConstraints(
+    minWidth: RasterMapToolbarStyle.hitSize,
+    minHeight: RasterMapToolbarStyle.hitSize,
+  );
+
   /// Returns the list of icon buttons that belong to the action bar.
-  /// Used both by the bottom Row (portrait) and the right-side Column (landscape phone).
+  /// Used both by the bottom Wrap (portrait) and the right-side Column (landscape phone).
   List<Widget> _buildActionBarButtons(BuildContext context) {
     return [
       // Legend toggle (always available)
@@ -1533,7 +1540,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
         ),
         tooltip: LocServ.inst.t('toggle_legend'),
         padding: const EdgeInsets.all(2),
-        constraints: const BoxConstraints(minWidth: 35, minHeight: 35),
+        constraints: _actionBarButtonConstraints,
         style: IconButton.styleFrom(
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
@@ -1559,7 +1566,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
                 ? LocServ.inst.t('tap_mode_define_point')
                 : LocServ.inst.t('tap_mode_select_place'),
             padding: const EdgeInsets.all(2),
-            constraints: const BoxConstraints(minWidth: 35, minHeight: 35),
+            constraints: _actionBarButtonConstraints,
             style: IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
@@ -1570,7 +1577,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
           icon: const Icon(Icons.undo, size: 25),
           tooltip: LocServ.inst.t('reset_point'),
           padding: const EdgeInsets.all(2),
-          constraints: const BoxConstraints(minWidth: 35, minHeight: 35),
+          constraints: _actionBarButtonConstraints,
           style: IconButton.styleFrom(
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
@@ -1582,7 +1589,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
             icon: Icon(Icons.delete_outline, size: 25, color: Colors.red[400]),
             tooltip: LocServ.inst.t('remove_definition'),
             padding: const EdgeInsets.all(2),
-            constraints: const BoxConstraints(minWidth: 35, minHeight: 35),
+            constraints: _actionBarButtonConstraints,
             style: IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
@@ -1600,7 +1607,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
             ),
             tooltip: LocServ.inst.t('add_cave_place_quick'),
             padding: const EdgeInsets.all(2),
-            constraints: const BoxConstraints(minWidth: 35, minHeight: 35),
+            constraints: _actionBarButtonConstraints,
             style: IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               backgroundColor: _waitingForNewCavePlaceTap
@@ -1620,7 +1627,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
             ),
             tooltip: LocServ.inst.t('define_place_on_map'),
             padding: const EdgeInsets.all(2),
-            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+            constraints: _actionBarButtonConstraints,
             style: IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
@@ -1633,7 +1640,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
           icon: const Icon(Icons.open_in_new, size: 25),
           tooltip: LocServ.inst.t('open_cave_place'),
           padding: const EdgeInsets.all(2),
-          constraints: const BoxConstraints(minWidth: 35, minHeight: 35),
+          constraints: _actionBarButtonConstraints,
           style: IconButton.styleFrom(
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
@@ -1644,7 +1651,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
           icon: const Icon(Icons.description, size: 25),
           tooltip: LocServ.inst.t('documentation'),
           padding: const EdgeInsets.all(2),
-          constraints: const BoxConstraints(minWidth: 35, minHeight: 35),
+          constraints: _actionBarButtonConstraints,
           style: IconButton.styleFrom(
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
@@ -1685,18 +1692,25 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
               ),
             ],
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children:
-                _buildActionBarButtons(context)
-                    .expand(
-                      (b) => [
-                        b,
-                        const SizedBox(height: RasterMapToolbarStyle.btnGap),
-                      ],
-                    )
-                    .toList()
-                  ..removeLast(),
+          // Shrink-wrapped list: as tall as the buttons, and scrolls when they
+          // are taller than a short landscape phone. A plain scroll view would
+          // always claim the full height.
+          child: SizedBox(
+            width: RasterMapToolbarStyle.hitSize,
+            child: ListView(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              children:
+                  _buildActionBarButtons(context)
+                      .expand(
+                        (b) => [
+                          b,
+                          const SizedBox(height: RasterMapToolbarStyle.btnGap),
+                        ],
+                      )
+                      .toList()
+                    ..removeLast(),
+            ),
           ),
         ),
       ),
@@ -2258,14 +2272,17 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
                                   IconButton(
                                     onPressed: zoomOut,
                                     icon: const Icon(Icons.remove),
+                                    tooltip: LocServ.inst.t('zoom_out'),
                                   ),
                                   IconButton(
                                     onPressed: resetZoom,
                                     icon: const Icon(Icons.refresh),
+                                    tooltip: LocServ.inst.t('reset_zoom'),
                                   ),
                                   IconButton(
                                     onPressed: zoomIn,
                                     icon: const Icon(Icons.add),
+                                    tooltip: LocServ.inst.t('zoom_in'),
                                   ),
                                 ],
                               ),
@@ -2294,8 +2311,10 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
           // moved to a right-side vertical overlay in landscape-phone mode
           // (rendered inside the Stack above; see _buildLandscapePhoneActionBar).
           if (!_computeIsLandscapePhone(context)) ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            // Wraps onto a second line when the 48 dp buttons do not fit one.
+            Wrap(
+              alignment: WrapAlignment.spaceEvenly,
+              runAlignment: WrapAlignment.center,
               children: _buildActionBarButtons(context),
             ),
             const SizedBox(height: 4),

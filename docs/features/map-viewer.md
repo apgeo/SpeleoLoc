@@ -179,6 +179,10 @@ just tapped before they navigate, so you cannot lose a placement by using
 them. Together they make the map viewer a practical way to browse a cave:
 find the pin, read the place, look at its photos, come back.
 
+Every button is a full 48 dp touch target, sized for gloved fingers. When
+they do not fit on one line of a narrow screen, the bar continues on a
+second line; in the vertical landscape strip it scrolls.
+
 ## The legend
 
 | Marker | Meaning |
