@@ -12,26 +12,33 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/screens/settings/settings_pdf_output_page.dart';
 import 'package:speleoloc/screens/settings/settings_qr_generation_page.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:speleoloc/services/storage/generated_files_export_service.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/generated_qr_image_grid.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:pdfx/pdfx.dart';
 
-/// Viewer screen for generated QR code PDFs.
+/// Viewer screen for generated QR code PDFs and images.
 ///
-/// Loads configuration, generates the PDF internally, and displays it inline.
+/// Loads configuration, generates the PDF or the images internally, and
+/// displays them inline.
 /// Provides toolbar buttons to regenerate, open QR settings, and open PDF
 /// output settings.
 class GeneratedQRCodeViewer extends ConsumerStatefulWidget {
   final Uuid? caveUuid;
   final List<CavePlace>? cavePlaces;
+  final GeneratedFilesExportService exporter;
 
-  const GeneratedQRCodeViewer({super.key, this.caveUuid, this.cavePlaces})
-    : assert(
-        (caveUuid == null) != (cavePlaces == null),
-        'Provide exactly one of caveUuid or cavePlaces, not both or neither.',
-      );
+  const GeneratedQRCodeViewer({
+    super.key,
+    this.caveUuid,
+    this.cavePlaces,
+    this.exporter = const GeneratedFilesExportService(),
+  }) : assert(
+         (caveUuid == null) != (cavePlaces == null),
+         'Provide exactly one of caveUuid or cavePlaces, not both or neither.',
+       );
 
   @override
   ConsumerState<GeneratedQRCodeViewer> createState() =>
@@ -176,11 +183,7 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
       );
 
       final generator = CavePlaceQRCodePDFGenerator();
-      final result = await generator.generate(
-        cavePlaces,
-        genPrefs,
-        returnZip: true,
-      );
+      final result = await generator.generate(cavePlaces, genPrefs);
 
       if (isStale()) return;
 
@@ -317,6 +320,11 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
       );
     }
 
+    final images = _result!.files
+        .where((f) => f.mimeType.startsWith('image/'))
+        .toList();
+    if (images.isNotEmpty) return GeneratedQrImageGrid(images: images);
+
     return Center(child: Text(LocServ.inst.t('no_generated_files')));
   }
 
@@ -342,72 +350,39 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
   Future<void> _exportResult(BuildContext context) async {
     final result = _result;
     if (result == null) return;
+    final loc = LocServ.inst;
+    final exporter = widget.exporter;
 
     try {
-      // Prefer ZIP if available (images mode)
+      final FilesSaveOutcome? outcome;
       if (result.zipBytes != null) {
-        await _saveFileWithBytes(context, 'qr_codes.zip', result.zipBytes!);
-        return;
-      }
-
-      // Single PDF or individual files
-      if (result.files.length == 1) {
-        final single = result.files.first;
-        await _saveFileWithBytes(context, single.name, single.bytes);
-        return;
-      }
-
-      // Multiple files without zip: save to directory (desktop only)
-      if (Platform.isAndroid || Platform.isIOS) {
-        final dir = await getApplicationDocumentsDirectory();
-        final subDir = Directory('${dir.path}/qr_export');
-        if (!subDir.existsSync()) subDir.createSync(recursive: true);
-        for (final f in result.files) {
-          await File('${subDir.path}/${f.name}').writeAsBytes(f.bytes);
-        }
-        if (context.mounted) {
-          SnackBarService.showSuccess(
-            '${LocServ.inst.t('files_saved')}: ${subDir.path}',
-          );
-        }
-      } else {
-        final dir = await FilePicker.platform.getDirectoryPath(
-          dialogTitle: LocServ.inst.t('choose_folder_save_files'),
+        outcome = await exporter.saveOne(
+          'qr_codes.zip',
+          result.zipBytes!,
+          dialogTitle: loc.t('save'),
         );
-        if (dir == null) return;
-        for (final f in result.files) {
-          await File('$dir/${f.name}').writeAsBytes(f.bytes);
-        }
-        if (context.mounted) {
-          SnackBarService.showSuccess(LocServ.inst.t('files_saved'));
-        }
+      } else if (result.files.length == 1) {
+        final single = result.files.first;
+        outcome = await exporter.saveOne(
+          single.name,
+          single.bytes,
+          dialogTitle: loc.t('save'),
+        );
+      } else {
+        outcome = await exporter.saveMany(
+          {for (final f in result.files) f.name: f.bytes},
+          saveDialogTitle: loc.t('save'),
+          folderDialogTitle: loc.t('choose_folder_save_files'),
+        );
       }
+      if (outcome == null || !context.mounted) return;
+      SnackBarService.showSuccess(
+        '${loc.t('files_saved')}: ${outcome.location ?? outcome.count}',
+      );
     } catch (e, st) {
       AppLogger.of('GeneratedQrCodeViewer').warning('files not saved', e, st);
       if (context.mounted) {
-        SnackBarService.showError(LocServ.inst.t('files_save_failed'));
-      }
-    }
-  }
-
-  Future<void> _saveFileWithBytes(
-    BuildContext context,
-    String fileName,
-    Uint8List bytes,
-  ) async {
-    final output = await FilePicker.platform.saveFile(
-      dialogTitle: LocServ.inst.t('save'),
-      fileName: fileName,
-      bytes: bytes,
-    );
-    if (output != null && context.mounted) {
-      if (!Platform.isAndroid && !Platform.isIOS) {
-        await File(output).writeAsBytes(bytes);
-      }
-      if (context.mounted) {
-        SnackBarService.showSuccess(
-          '${LocServ.inst.t('files_saved')}: $output',
-        );
+        SnackBarService.showError(loc.t('files_save_failed'));
       }
     }
   }

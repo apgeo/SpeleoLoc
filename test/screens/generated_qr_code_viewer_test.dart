@@ -13,6 +13,8 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/generated_qr_code_viewer.dart';
 import 'package:speleoloc/services/cave_place_repository.dart';
 import 'package:speleoloc/services/service_locator.dart';
+import 'package:speleoloc/services/storage/generated_files_export_service.dart';
+import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 import '../support/invented_beacons.dart';
@@ -73,11 +75,14 @@ void main() {
     });
   }
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(
+    WidgetTester tester, {
+    GeneratedFilesExportService exporter = const GeneratedFilesExportService(),
+  }) async {
     await pumpScreenWithToasts(
       tester,
       container,
-      GeneratedQRCodeViewer(caveUuid: cave),
+      GeneratedQRCodeViewer(caveUuid: cave, exporter: exporter),
     );
     // Laying the sheet out runs on another isolate.
     await settleWithRealTime(tester, rounds: 30);
@@ -208,6 +213,94 @@ void main() {
     expect(find.text(t('files_save_failed')), findsNothing);
   });
 
+  Future<void> chooseImages(WidgetTester tester, {required bool zip}) =>
+      tester.runAsync(() async {
+        final config = container.read(configurationRepositoryProvider);
+        await config.writeString('qr_output_kind', 'images');
+        await config.writeJson(qrGenerationConfigKey, {
+          'exportImagesAsZip': zip,
+        });
+      });
+
+  viewerTest('image output shows the images it built', (tester) async {
+    await seed(tester);
+    await chooseImages(tester, zip: false);
+    await open(tester);
+
+    expect(find.text(t('no_generated_files')), findsNothing);
+    expect(
+      find.text(t('qr_images_generated_other').replaceAll('{count}', '2')),
+      findsOneWidget,
+    );
+    expect(find.byType(Image), findsNWidgets(2));
+    expect(find.text('Hall.png'), findsOneWidget);
+    expect(export(), findsOneWidget);
+  });
+
+  viewerTest('with zip on, images are exported as one zip', (tester) async {
+    await seed(tester);
+    await chooseImages(tester, zip: true);
+    await open(tester);
+
+    picker.target = '${scratch.path}/qr_codes.zip';
+    await tester.tap(export());
+    await settleWithRealTime(tester);
+
+    expect(picker.saveCalls, 1);
+    expect(picker.savedName, 'qr_codes.zip');
+    final bytes = File(picker.target!).readAsBytesSync();
+    expect(String.fromCharCodes(bytes.sublist(0, 2)), 'PK');
+    await drainToasts(tester);
+  });
+
+  viewerTest('with zip off, a desktop export writes each image into the '
+      'chosen folder', (tester) async {
+    await seed(tester);
+    await chooseImages(tester, zip: false);
+    await open(
+      tester,
+      exporter: const GeneratedFilesExportService(savesThroughDialog: false),
+    );
+
+    final folder = Directory('${scratch.path}/out')..createSync();
+    picker.folder = folder.path;
+    await tester.tap(export());
+    await settleWithRealTime(tester);
+
+    expect(picker.saveCalls, 0);
+    final names = folder.listSync().map((e) => e.uri.pathSegments.last);
+    expect(names, unorderedEquals(['Hall.png', 'Rift.png']));
+    await drainToasts(tester);
+  });
+
+  viewerTest('with zip off, a phone export hands each image to the save '
+      'dialog and stops when one is cancelled', (tester) async {
+    await seed(tester);
+    await chooseImages(tester, zip: false);
+    await open(
+      tester,
+      exporter: const GeneratedFilesExportService(savesThroughDialog: true),
+    );
+
+    picker.target = 'content://invented/document';
+    await tester.tap(export());
+    await settleWithRealTime(tester);
+
+    expect(picker.savedNames, ['Hall.png', 'Rift.png']);
+    expect(picker.savedBytes.every((b) => b != null && b.isNotEmpty), isTrue);
+    expect(picker.folderCalls, 0);
+    expect(find.text('${t('files_saved')}: 2'), findsOneWidget);
+    await drainToasts(tester);
+
+    picker
+      ..savedNames.clear()
+      ..target = null;
+    await tester.tap(export());
+    await settleWithRealTime(tester);
+    expect(picker.savedNames, ['Hall.png']);
+    expect(find.textContaining(t('files_saved')), findsNothing);
+  });
+
   viewerTest('a save that fails says so', (tester) async {
     await seed(tester);
     await open(tester);
@@ -240,6 +333,20 @@ class _SavingPicker extends FilePicker {
   String? target;
   String? savedName;
   int saveCalls = 0;
+  final savedNames = <String?>[];
+  final savedBytes = <Uint8List?>[];
+  String? folder;
+  int folderCalls = 0;
+
+  @override
+  Future<String?> getDirectoryPath({
+    String? dialogTitle,
+    bool lockParentWindow = false,
+    String? initialDirectory,
+  }) async {
+    folderCalls++;
+    return folder;
+  }
 
   @override
   Future<String?> saveFile({
@@ -253,6 +360,8 @@ class _SavingPicker extends FilePicker {
   }) async {
     saveCalls++;
     savedName = fileName;
+    savedNames.add(fileName);
+    savedBytes.add(bytes);
     return target;
   }
 }
