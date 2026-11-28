@@ -6,8 +6,8 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/documents/editors/image_editor_page.dart';
+import 'package:speleoloc/services/saved_file_info.dart';
 import 'package:speleoloc/utils/image_compression_settings.dart';
-import 'package:speleoloc/utils/image_compressor.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
@@ -113,13 +113,19 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     if (_capturedFile == null || _isSaving) return;
     setState(() => _isSaving = true);
 
+    // A failed save removes the stored copy, or nothing would ever point at
+    // it again.
+    SavedFileInfo? stored;
+    final files = ref.read(documentationFileServiceProvider);
     try {
-      final files = ref.read(documentationFileServiceProvider);
-      // Apply image compression if enabled in settings.
+      // Compression works on the stored copy only. The picked file is the
+      // gallery original on some platforms, and a retry after a failed save
+      // would compress an already compressed picture again.
+      stored = await files.saveExternalFile(_capturedFile!);
       final compressionSettings = await ImageCompressionSettings.load();
-      await ImageCompressor.compressFile(_capturedFile!, compressionSettings);
-
-      final saved = await files.saveExternalFile(_capturedFile!);
+      if (compressionSettings.enabled) {
+        stored = await files.compressStoredPhoto(stored, compressionSettings);
+      }
       final parentLink = await ref
           .read(documentationRepositoryProvider)
           .getDocumentationParentLink(
@@ -131,13 +137,14 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         title: LocServ.inst.t('photo_default_title', {
           'at': DateTime.now().toIso8601String().substring(0, 19),
         }),
-        savedFile: saved,
+        savedFile: stored,
         fileType: 'photo',
         parentLink: parentLink,
       );
       if (mounted) Navigator.pop(context, true);
     } catch (e, st) {
       log.warning('saving the photo failed', e, st);
+      if (stored != null) await files.discardUnrecorded(stored);
       if (mounted) {
         SnackBarService.showError(LocServ.inst.t('document_save_failed'));
       }

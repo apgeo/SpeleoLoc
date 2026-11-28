@@ -68,4 +68,16 @@ void main() {
     );
     expect(dupes.map((d) => d.uuid), [id]);
   });
+
+  test('a failed save removes only a copy no row records', () async {
+    final loose = await files.saveText(baseName: 'a.txt', content: 'loose');
+    final kept = await files.saveText(baseName: 'b.txt', content: 'kept');
+    await files.insertRecord(title: 'Invented', savedFile: kept);
+
+    await files.discardUnrecorded(loose);
+    await files.discardUnrecorded(kept);
+
+    expect(await File(loose.absolutePath).exists(), isFalse);
+    expect(await File(kept.absolutePath).exists(), isTrue);
+  });
 }

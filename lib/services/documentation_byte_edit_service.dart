@@ -58,15 +58,30 @@ class DocumentationByteEditService {
   /// Saves [bytes] as the new content of [document], and [title] as its
   /// title when given. Returns the identifier of the documentation file that
   /// now holds them.
+  ///
+  /// [fileExtension] replaces the extension of the stored name, for content
+  /// in another format than the old one had; a name must not promise a
+  /// format its bytes are not in.
   Future<Uuid> save(
     DocumentationFile document,
     Uint8List bytes, {
     String? title,
+    String? fileExtension,
   }) async {
     if (await _copies.isServerOnlyCopy(document.uuid)) {
-      return _saveAsNew(document, bytes, title: title);
+      return _saveAsNew(
+        document,
+        bytes,
+        title: title,
+        fileExtension: fileExtension,
+      );
     }
-    await _saveRevision(document, bytes, title: title);
+    await _saveRevision(
+      document,
+      bytes,
+      title: title,
+      fileExtension: fileExtension,
+    );
     return document.uuid;
   }
 
@@ -74,6 +89,7 @@ class DocumentationByteEditService {
     DocumentationFile document,
     Uint8List bytes, {
     String? title,
+    String? fileExtension,
   }) async {
     final base = await _baseDir();
     final oldPath = containedDocumentsPath(base.path, document.fileName);
@@ -83,7 +99,12 @@ class DocumentationByteEditService {
         document.fileName,
       );
     }
-    final fileName = await _writeUnderFreshName(base, document, bytes);
+    final fileName = await _writeUnderFreshName(
+      base,
+      document,
+      bytes,
+      fileExtension,
+    );
     final hash = sha256.convert(bytes).toString();
     final author = await _currentUser.currentOrSystem();
     final retitled = title != null && title != document.title;
@@ -127,19 +148,25 @@ class DocumentationByteEditService {
   }
 
   /// Writes [bytes] into the storage folder under a name no file has yet,
-  /// keeping the name the caver gave [document]. Returns the relative path.
+  /// keeping the name the caver gave [document], with [fileExtension] in
+  /// place of its extension when given. Returns the relative path.
   Future<String> _writeUnderFreshName(
     Directory base,
     DocumentationFile document,
     Uint8List bytes,
+    String? fileExtension,
   ) async {
     final folder = Directory('${base.path}/$storageSubDir');
     await folder.create(recursive: true);
     final now = _clock.nowMs();
-    final stem = document.fileName
+    var stem = document.fileName
         .split('/')
         .last
         .replaceFirst(RegExp(r'^(doc|srv)_\d+_(\d+_)?'), '');
+    if (fileExtension != null) {
+      final dot = stem.lastIndexOf('.');
+      stem = '${dot > 0 ? stem.substring(0, dot) : stem}.$fileExtension';
+    }
     var name = 'doc_${now}_$stem';
     for (var n = 1; await File('${folder.path}/$name').exists(); n++) {
       name = 'doc_${now}_${n}_$stem';
@@ -172,9 +199,15 @@ class DocumentationByteEditService {
     DocumentationFile copy,
     Uint8List bytes, {
     String? title,
+    String? fileExtension,
   }) async {
     final base = await _baseDir();
-    final fileName = await _writeUnderFreshName(base, copy, bytes);
+    final fileName = await _writeUnderFreshName(
+      base,
+      copy,
+      bytes,
+      fileExtension,
+    );
     final now = _clock.nowMs();
 
     final id = Uuid.v7();
