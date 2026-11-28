@@ -217,6 +217,25 @@ void main() {
       );
     });
 
+    test('Ruuvi and beacon counts agree with the number', () async {
+      String samples(int n) =>
+          LocServ.inst.plural('ruuvi_download_downloading', n, {'n': '$n'});
+      await LocServ.inst.setLocale('en');
+      expect(samples(1), 'Downloading… 1 sample');
+      expect(samples(2), 'Downloading… 2 samples');
+
+      await LocServ.inst.setLocale('ro');
+      expect(samples(1), 'Se descarcă… 1 mostră');
+      expect(samples(2), 'Se descarcă… 2 mostre');
+      expect(samples(19), 'Se descarcă… 19 mostre');
+      expect(samples(20), 'Se descarcă… 20 de mostre');
+      expect(samples(21), 'Se descarcă… 21 de mostre');
+      expect(
+        LocServ.inst.plural('beacon_lab_log_exported', 20, {'n': '20'}),
+        'Jurnal de captură exportat (20 de linii)',
+      );
+    });
+
     test('a message that names a column keeps its word order', () async {
       await LocServ.inst.setLocale('ro');
       expect(

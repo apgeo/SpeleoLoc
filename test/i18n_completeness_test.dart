@@ -27,11 +27,6 @@ const _countedWithoutPlural = {
   'trip_points_short',
   'trip_media_result_duplicates',
   'next_undefined_place_count',
-  'beacon_lab_log_exported',
-  'ruuvi_history_range_empty',
-  'ruuvi_download_downloading',
-  'ruuvi_download_done',
-  'ruuvi_history_exported',
   'model_search_station_hint',
 };
 
