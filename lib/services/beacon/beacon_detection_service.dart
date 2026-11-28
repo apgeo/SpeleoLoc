@@ -55,16 +55,19 @@ import 'package:speleoloc/utils/serial_queue.dart';
 class BeaconDetectionService {
   /// The app's one instance is built by its provider, which the app's start,
   /// lifecycle and screens all read.
-  BeaconDetectionService() : this._();
+  BeaconDetectionService({required BeaconAlertNotifier alerts})
+    : this._(alerts: alerts);
 
   BeaconDetectionService._({
+    BeaconAlertNotifier? alerts,
     bool featureEnabled = BuildConfig.beaconsEnabled,
     Future<BeaconDetectionConfig> Function()? loadConfig,
     BeaconDetectionHost? host,
     BeaconDetectionPlatform? platform,
     SharedBeaconRanging? ranging,
     Stream<RuuviSighting> Function()? ruuviSightings,
-  }) : _featureEnabled = featureEnabled,
+  }) : _alerts = alerts ?? BeaconAlertNotifier(),
+       _featureEnabled = featureEnabled,
        _loadConfig = loadConfig ?? BeaconDetectionConfig.load,
        _host = host,
        _platform = platform ?? PluginBeaconDetectionPlatform(),
@@ -84,6 +87,7 @@ class BeaconDetectionService {
     BeaconDetectionPlatform? platform,
     SharedBeaconRanging? ranging,
     Stream<RuuviSighting> Function()? ruuviSightings,
+    BeaconAlertNotifier? alerts,
   }) = BeaconDetectionService._;
 
   /// False in builds that hide beacons. Such a build must never scan or
@@ -91,6 +95,9 @@ class BeaconDetectionService {
   /// archive or an earlier install left detection switched on, because it
   /// has no screen to switch it off.
   final bool _featureEnabled;
+
+  /// Alerts a detection made while the app is off screen.
+  final BeaconAlertNotifier _alerts;
   final Future<BeaconDetectionConfig> Function() _loadConfig;
   final BeaconDetectionPlatform _platform;
   final SharedBeaconRanging _ranging;
@@ -349,8 +356,8 @@ class BeaconDetectionService {
       // so re-ensure them: loud alerts need notification permission and
       // multi-hour scanning needs the battery-optimisation exemption
       // ("unrestricted" background usage).
-      await BeaconAlertNotifier.instance.ensureInitialized();
-      await BeaconAlertNotifier.instance.requestPermission();
+      await _alerts.ensureInitialized();
+      await _alerts.requestPermission();
       if (Platform.isAndroid &&
           !await Permission.ignoreBatteryOptimizations.isGranted) {
         await Permission.ignoreBatteryOptimizations.request();
@@ -736,7 +743,7 @@ class BeaconDetectionService {
     final soundEnabled = _engine?.config.soundEnabled ?? true;
     if (_inBackground) {
       // App not on screen: loud notification instead of a toast.
-      await BeaconAlertNotifier.instance.showDetection(
+      await _alerts.showDetection(
         placeTitle: place.title,
         tripOutcome: tripOutcome,
         caveUuid: place.caveUuid,

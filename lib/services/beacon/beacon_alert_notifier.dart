@@ -16,10 +16,11 @@ import 'package:speleoloc/utils/localization.dart';
 ///
 /// On iOS the standard notification sound is used (a "louder than the
 /// ringer" alert would require Apple's Critical Alerts entitlement).
+///
+/// One instance per app, built by its provider: it initialises the plugin
+/// with its own tap handler, and the place opener the app attaches lives on
+/// it.
 class BeaconAlertNotifier {
-  BeaconAlertNotifier._();
-  static final BeaconAlertNotifier instance = BeaconAlertNotifier._();
-
   static const _channelId = 'beacon_detection_alerts';
   static const _notificationId = 7003;
 

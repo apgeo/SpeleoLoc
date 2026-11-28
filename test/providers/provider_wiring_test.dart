@@ -118,6 +118,7 @@ void main() {
     'logPointsScannerProvider': logPointsScannerProvider,
     'scannerTorchMemoryProvider': scannerTorchMemoryProvider,
     'beaconDetectionServiceProvider': beaconDetectionServiceProvider,
+    'beaconAlertNotifierProvider': beaconAlertNotifierProvider,
     'lastLocatedPlaceProvider': lastLocatedPlaceProvider,
     'documentationRepositoryProvider': documentationRepositoryProvider,
     'documentationFileServiceProvider': documentationFileServiceProvider,
@@ -192,6 +193,7 @@ void main() {
       'sessionPrefsProvider': sessionPrefsProvider,
       'documentFormatRegistryProvider': documentFormatRegistryProvider,
       'beaconDetectionServiceProvider': beaconDetectionServiceProvider,
+      'beaconAlertNotifierProvider': beaconAlertNotifierProvider,
     };
     for (final entry in appLifetime.entries) {
       final first = container.read(entry.value);

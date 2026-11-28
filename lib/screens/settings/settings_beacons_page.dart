@@ -6,7 +6,6 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/beacon_tags_page.dart';
 import 'package:speleoloc/screens/settings/beacon_lab_page.dart';
-import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/beacon/beacon_match_engine.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -64,8 +63,9 @@ class _SettingsBeaconsPageState extends ConsumerState<SettingsBeaconsPage> {
     if (cfg == null) return;
     if (enable) {
       // Loud alerts need notification permission (Android 13+/iOS)…
-      await BeaconAlertNotifier.instance.ensureInitialized();
-      final notifOk = await BeaconAlertNotifier.instance.requestPermission();
+      final alerts = ref.read(beaconAlertNotifierProvider);
+      await alerts.ensureInitialized();
+      final notifOk = await alerts.requestPermission();
       if (!notifOk) {
         SnackBarService.showWarning(
           LocServ.inst.t('beacon_background_notif_denied'),

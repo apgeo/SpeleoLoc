@@ -10,6 +10,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/screens/user_setup/user_setup_page.dart';
+import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/service_locator.dart';
@@ -170,12 +171,15 @@ void main() {
     await unmount(tester);
   }, timeout: const Timeout(Duration(minutes: 2)));
 
-  testWidgets('the app drives the one detection service its provider holds', (
-    WidgetTester tester,
-  ) async {
-    final detection = _RecordingDetection();
+  testWidgets('the app drives the one detection service and detection alert '
+      'notifier their providers hold', (WidgetTester tester) async {
+    final alerts = _RecordingAlerts();
+    final detection = _RecordingDetection(alerts);
     final container = await bootContainer(
-      overrides: [beaconDetectionServiceProvider.overrideWithValue(detection)],
+      overrides: [
+        beaconAlertNotifierProvider.overrideWithValue(alerts),
+        beaconDetectionServiceProvider.overrideWithValue(detection),
+      ],
     );
     await container
         .read(currentUserResolverProvider)
@@ -187,6 +191,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(alerts.launchChecked, isTrue);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -210,6 +215,8 @@ void main() {
 
 /// Records what the app asks of detection instead of scanning.
 class _RecordingDetection extends BeaconDetectionService {
+  _RecordingDetection(BeaconAlertNotifier alerts) : super(alerts: alerts);
+
   final lifecycle = <AppLifecycleState>[];
   bool stopped = false;
 
@@ -221,4 +228,12 @@ class _RecordingDetection extends BeaconDetectionService {
 
   @override
   void onLifecycle(AppLifecycleState state) => lifecycle.add(state);
+}
+
+/// Records the app's cold-start check instead of asking the plugin.
+class _RecordingAlerts extends BeaconAlertNotifier {
+  bool launchChecked = false;
+
+  @override
+  Future<void> handleLaunchFromNotification() async => launchChecked = true;
 }

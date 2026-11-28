@@ -52,11 +52,13 @@ class _SpeleoLocAppState extends ConsumerState<SpeleoLocApp>
   /// Read once: dispose and the lifecycle callbacks drive the same instance
   /// that start-up attached its screens to.
   late final BeaconDetectionService _detection;
+  late final BeaconAlertNotifier _alerts;
 
   @override
   void initState() {
     super.initState();
     _detection = ref.read(beaconDetectionServiceProvider);
+    _alerts = ref.read(beaconAlertNotifierProvider);
     WidgetsBinding.instance.addObserver(this);
     DeepLinkHandler.instance.init(navigatorKey);
     // Fire-and-forget: stays off unless enabled in settings AND
@@ -69,7 +71,7 @@ class _SpeleoLocAppState extends ConsumerState<SpeleoLocApp>
     // navigation.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(DeepLinkHandler.instance.handleInitialLink());
-      unawaited(BeaconAlertNotifier.instance.handleLaunchFromNotification());
+      unawaited(_alerts.handleLaunchFromNotification());
     });
   }
 

@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
+import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/beacon/beacon_repository.dart';
 import 'package:speleoloc/services/cave_document_import_service.dart';
@@ -809,7 +810,14 @@ final scannerTorchMemoryProvider = Provider<ScannerTorchMemory>(
 /// its own subscriptions, so it watches nothing that a database swap
 /// rebuilds: one instance per container, which the app's lifecycle drives.
 final beaconDetectionServiceProvider = Provider<BeaconDetectionService>(
-  (ref) => BeaconDetectionService(),
+  (ref) =>
+      BeaconDetectionService(alerts: ref.watch(beaconAlertNotifierProvider)),
+);
+
+/// The system notification for detections made off screen. Watches nothing,
+/// for the same reason as the detection service that raises it.
+final beaconAlertNotifierProvider = Provider<BeaconAlertNotifier>(
+  (ref) => BeaconAlertNotifier(),
 );
 
 /// Where the device was last found, by a QR label or a beacon. The one
