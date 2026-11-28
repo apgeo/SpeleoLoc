@@ -134,6 +134,26 @@ class DocumentationFileService {
     );
   }
 
+  /// Removes the stored copy described by [info] after a save that failed
+  /// part way, unless a row already records it.
+  Future<void> discardUnrecorded(SavedFileInfo info) async {
+    final rows = await findDuplicates(
+      fileSize: info.fileSize,
+      fileHash: info.fileHash,
+    );
+    if (rows.any((r) => r.fileName == info.relativePath)) return;
+    try {
+      final file = File(info.absolutePath);
+      if (await file.exists()) await file.delete();
+    } on FileSystemException catch (e, st) {
+      _log.warning(
+        'Could not remove the stored copy ${info.absolutePath}',
+        e,
+        st,
+      );
+    }
+  }
+
   /// Writes [bytes] to a new file inside the documentation storage folder and
   /// returns a [SavedFileInfo].
   ///
