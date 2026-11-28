@@ -173,10 +173,12 @@ Ce face o apăsare depinde de tip.
 | **PDF** | Cititorul PDF încorporat — derulați paginile, apropiați degetele pentru zoom. |
 | **Video, foi de calcul, arhive, orice nu este recunoscut** | O pagină substitut care arată extensia fișierului și un buton **Salvează**. Nu există player și nici previzualizare. |
 
-Butonul **Salvează** de pe acea pagină substitut scrie o copie a fișierului
-în folderul temporar al dispozitivului și vă spune calea. Este singurul mod
-de a scoate un singur document din aplicație; pentru orice altceva, folosiți
-exportul de arhivă.
+Butonul **Salvează** de pe acea pagină substitut vă întreabă unde să pună
+o copie a fișierului și o scrie acolo. Este singurul mod de a scoate un
+singur document din aplicație; pentru orice altceva, folosiți exportul de
+arhivă. Pe telefon, un fișier mai mare de 100 MB, cum ar fi un film lung
+din peșteră, nu poate fi salvat așa: un mesaj spune asta, iar exportul de
+arhivă îl poate scoate totuși de pe telefon.
 
 **Apăsarea lungă** pe un document deschide meniul lui: **Deschide**
 (vizualizatorul, doar pentru citire) și, pentru documentele text, text

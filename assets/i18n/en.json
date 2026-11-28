@@ -1168,6 +1168,7 @@
   "tour_doc_file_viewer_content_body": "View the contents of this documentation file — images, text, or PDF.",
   "text_file_preview_truncated": "Only the first {shown} KB of this {total} KB file are shown.",
   "text_file_preview_failed": "This file could not be read.",
+  "document_copy_too_large": "This file is over {limit} MB, too large to save a copy of on this phone. The archive export can take it off the phone.",
   "text_document_read_only_too_large": "This file is over {limit} KB, too large to edit here, so it is shown read-only.",
   "text_document_read_only_not_utf8": "This file is not stored as UTF-8 text, so it is shown read-only: saving it from the editor would change some of its letters.",
 

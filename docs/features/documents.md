@@ -169,10 +169,12 @@ What a tap does depends on the type.
 | **PDF** | The built-in PDF reader — scroll through the pages, pinch to zoom. |
 | **Video, spreadsheets, archives, anything unrecognised** | A placeholder page showing the file extension and a **Save** button. There is no player or preview. |
 
-The **Save** button on that placeholder writes a copy of the file into
-the device's temporary folder and tells you the path. It is the only way
-to get a single document back out of the app; for anything more, use the
-archive export.
+The **Save** button on that placeholder asks where to put a copy of the
+file and writes it there. It is the only way to get a single document
+back out of the app; for anything more, use the archive export. On a
+phone a file larger than 100 MB, such as a long cave video, cannot be
+saved this way: a message says so instead, and the archive export can
+still take it off the phone.
 
 **Long-press** a document for its menu: **Open** (the read-only
 viewer) and, for text, rich-text, photo and audio documents, **Edit**

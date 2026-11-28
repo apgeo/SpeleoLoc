@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:pdfx/pdfx.dart';
+import 'package:speleoloc/screens/documents/viewers/file_copy_saver.dart';
 import 'package:speleoloc/screens/documents/viewers/text_file_view.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
@@ -18,10 +18,12 @@ class DocumentationFileViewer extends StatefulWidget {
     super.key,
     required this.file,
     required this.doc,
+    this.copySaver = const FileCopySaver(),
   });
 
   final File file;
   final DocumentationFile doc;
+  final FileCopySaver copySaver;
 
   @override
   State<DocumentationFileViewer> createState() =>
@@ -132,21 +134,25 @@ class _DocumentationFileViewerState extends State<DocumentationFileViewer>
   /// chooses: the app's own temporary folder is not somewhere to look for it.
   Future<void> _saveCopy(String name) async {
     try {
-      final bytes = await widget.file.readAsBytes();
-      // The system dialog on a phone writes the bytes itself; on a desktop
-      // it only returns the chosen path.
-      final writesItself = Platform.isAndroid || Platform.isIOS;
-      final output = await FilePicker.platform.saveFile(
-        dialogTitle: LocServ.inst.t('save'),
+      final (outcome, output) = await widget.copySaver.save(
+        widget.file,
         fileName: name,
-        bytes: writesItself ? bytes : null,
+        dialogTitle: LocServ.inst.t('save'),
       );
-      if (output == null) return;
-      if (!writesItself) await File(output).writeAsBytes(bytes, flush: true);
-      if (mounted) {
-        SnackBarService.showSuccess(
-          '${LocServ.inst.t('files_saved')}: $output',
-        );
+      if (!mounted) return;
+      switch (outcome) {
+        case FileCopyOutcome.saved:
+          SnackBarService.showSuccess(
+            '${LocServ.inst.t('files_saved')}: $output',
+          );
+        case FileCopyOutcome.tooLarge:
+          SnackBarService.showWarning(
+            LocServ.inst.t('document_copy_too_large', {
+              'limit': '${widget.copySaver.maxInMemoryBytes ~/ (1024 * 1024)}',
+            }),
+          );
+        case FileCopyOutcome.cancelled:
+          break;
       }
     } on Exception catch (e) {
       if (mounted) SnackBarService.showError(e);
