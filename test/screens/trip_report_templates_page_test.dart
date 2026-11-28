@@ -116,6 +116,21 @@ void main() {
     expect(find.byType(ListTile), findsNothing);
   });
 
+  testWidgets('the add button is named for screen readers', (tester) async {
+    final handle = tester.ensureSemantics();
+    await open(tester);
+
+    expect(
+      find.byTooltip(LocServ.inst.t('template_add_title')),
+      findsOneWidget,
+    );
+    expect(
+      tester.getSemantics(find.byType(FloatingActionButton)).tooltip,
+      LocServ.inst.t('template_add_title'),
+    );
+    handle.dispose();
+  });
+
   testWidgets('lists the templates by title with their format and size', (
     tester,
   ) async {

@@ -180,6 +180,7 @@ class _TripReportTemplatesPageState
       appBar: AppBar(title: Text(LocServ.inst.t('template_manage_title'))),
       floatingActionButton: FloatingActionButton(
         onPressed: _addTemplate,
+        tooltip: LocServ.inst.t('template_add_title'),
         child: const Icon(Icons.add),
       ),
       body: _loading

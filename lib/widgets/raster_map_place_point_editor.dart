@@ -1895,39 +1895,49 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
       ),
     ];
 
+    // Bottom-bounded so a short (landscape phone) screen scrolls the panel
+    // instead of running the last buttons off the map.
     return Positioned(
       left: onLeft ? RasterMapToolbarStyle.sideMargin : null,
       right: onLeft ? null : RasterMapToolbarStyle.sideMargin,
       top: RasterMapToolbarStyle.toolbarTopOffset,
-      child: Container(
-        padding: const EdgeInsets.all(RasterMapToolbarStyle.panelPad),
-        decoration: BoxDecoration(
-          color: surfaceColor.withValues(alpha: RasterMapToolbarStyle.bgAlpha),
-          border: Border.all(
-            color: RasterMapToolbarStyle.borderColor,
-            width: RasterMapToolbarStyle.borderWidth,
-          ),
-          borderRadius: BorderRadius.circular(RasterMapToolbarStyle.radius),
-          boxShadow: const [
-            BoxShadow(
-              color: RasterMapToolbarStyle.shadowColor,
-              blurRadius: RasterMapToolbarStyle.shadowBlur,
-              spreadRadius: 0,
+      bottom: RasterMapToolbarStyle.sideMargin,
+      child: Align(
+        alignment: onLeft ? Alignment.topLeft : Alignment.topRight,
+        child: Container(
+          padding: const EdgeInsets.all(RasterMapToolbarStyle.panelPad),
+          decoration: BoxDecoration(
+            color: surfaceColor.withValues(
+              alpha: RasterMapToolbarStyle.bgAlpha,
             ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children:
-              buttons
-                  .expand(
-                    (b) => [
-                      b,
-                      const SizedBox(height: RasterMapToolbarStyle.btnGap),
-                    ],
-                  )
-                  .toList()
-                ..removeLast(),
+            border: Border.all(
+              color: RasterMapToolbarStyle.borderColor,
+              width: RasterMapToolbarStyle.borderWidth,
+            ),
+            borderRadius: BorderRadius.circular(RasterMapToolbarStyle.radius),
+            boxShadow: const [
+              BoxShadow(
+                color: RasterMapToolbarStyle.shadowColor,
+                blurRadius: RasterMapToolbarStyle.shadowBlur,
+                spreadRadius: 0,
+              ),
+            ],
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children:
+                  buttons
+                      .expand(
+                        (b) => [
+                          b,
+                          const SizedBox(height: RasterMapToolbarStyle.btnGap),
+                        ],
+                      )
+                      .toList()
+                    ..removeLast(),
+            ),
+          ),
         ),
       ),
     );
