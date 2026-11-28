@@ -11,6 +11,7 @@ import 'package:speleoloc/services/beacon/beacon_repository.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// Tag management: every registered tag across all caves with its
 /// user-given title, photo thumbnail and assigned place. Tapping a tag
@@ -50,9 +51,9 @@ class _BeaconTagsPageState extends ConsumerState<BeaconTagsPage> {
     }
     if (!mounted) return;
     tags.sort((a, b) {
-      final byCave = a.caveTitle.compareTo(b.caveTitle);
+      final byCave = compareNames(a.caveTitle, b.caveTitle);
       if (byCave != 0) return byCave;
-      return a.cavePlace.title.compareTo(b.cavePlace.title);
+      return compareNames(a.cavePlace.title, b.cavePlace.title);
     });
     setState(() {
       _tags = tags;

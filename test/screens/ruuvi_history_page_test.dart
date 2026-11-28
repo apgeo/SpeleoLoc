@@ -368,6 +368,42 @@ void main() {
       await drainToasts(tester);
     });
 
+    testWidgets('leaving while the permission and location checks are still '
+        'answering throws nothing', (tester) async {
+      // The page is taken down after a different number of microtask turns on
+      // each round, so one of them lands between the location check and the
+      // state change that follows it, whatever the checks' own depth.
+      for (var turns = 0; turns < 25; turns++) {
+        final show = ValueNotifier<bool>(true);
+        await pumpScreenWithToasts(
+          tester,
+          container,
+          ValueListenableBuilder<bool>(
+            valueListenable: show,
+            builder: (_, visible, __) => visible
+                ? const RuuviHistoryPage(macAddress: inventedRuuviMac)
+                : const SizedBox(),
+          ),
+        );
+        tester
+            .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.download))
+            .onPressed!();
+        void leaveAfter(int remaining) {
+          if (remaining > 0) {
+            scheduleMicrotask(() => leaveAfter(remaining - 1));
+            return;
+          }
+          show.value = false;
+          tester.binding.drawFrame();
+        }
+
+        leaveAfter(turns);
+        await settleWithRealTime(tester, rounds: 2);
+        expect(tester.takeException(), isNull, reason: 'after $turns turns');
+        show.dispose();
+      }
+    });
+
     testWidgets('leaving mid-download and finishing later throws nothing', (
       tester,
     ) async {

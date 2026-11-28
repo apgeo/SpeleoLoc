@@ -14,6 +14,7 @@ import 'package:speleoloc/services/geo_transfer/kml_writer.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// Exports located cave places as a GPX or KML file: format prompt →
 /// system save dialog. [caveUuids] restricts the export (null/empty =
@@ -123,7 +124,7 @@ Future<bool> importPlacesFlow(BuildContext context, WidgetRef ref) async {
   }
 
   final caves = await ref.read(caveRepositoryProvider).getCaves()
-    ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    ..sort((a, b) => compareNames(a.title, b.title));
   if (!context.mounted) return false;
   if (caves.isEmpty) {
     SnackBarService.showWarning(loc.t('map_no_caves_for_entrance'));

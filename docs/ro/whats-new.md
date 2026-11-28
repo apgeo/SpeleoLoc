@@ -28,6 +28,9 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   de antet. Numele locurilor se potrivesc acum fie că au fost scrise cu
   sedilă (ş, ţ), fie cu virgulă dedesubt (ș, ț). Vedeți
   [Import CSV](features/csv-import.md).
+- **Sortarea după nume**: numele peșterilor, locurilor, zonelor și
+  hărților se sortează acum în ordinea alfabetului românesc, deci Ă, Â, Î,
+  Ș și Ț stau lângă A, I, S și T, nu după Z.
 - **Ture**: o tură nu mai poate fi pornită cât timp alta înregistrează pe
   acest telefon.
 - **Sincronizare și arhive**: o intrare de arhivă care nu poate fi
