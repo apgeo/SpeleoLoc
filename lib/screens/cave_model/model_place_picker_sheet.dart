@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// Picks the cave place to map to a station. Places already mapped in this
 /// model say where; picking one moves it. Pops with the place, or null.
@@ -34,7 +35,7 @@ class _ModelPlacePickerSheetState extends State<ModelPlacePickerSheet> {
     shown.sort((a, b) {
       final am = widget.stationOf(a) != null ? 1 : 0;
       final bm = widget.stationOf(b) != null ? 1 : 0;
-      return am != bm ? am - bm : a.title.compareTo(b.title);
+      return am != bm ? am - bm : compareNames(a.title, b.title);
     });
     return DraggableScrollableSheet(
       expand: false,

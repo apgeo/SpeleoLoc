@@ -38,6 +38,7 @@ import 'package:speleoloc/widgets/start_trip/start_trip_dialog.dart';
 import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/utils/coalescing_runner.dart';
 import 'package:speleoloc/utils/app_colors.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 class CavePlacesListPage extends ConsumerStatefulWidget {
   const CavePlacesListPage({super.key, required this.caveUuid});
@@ -1270,8 +1271,7 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
         FilterableListSortField<CavePlace>(
           id: 'title',
           label: LocServ.inst.t('title'),
-          compare: (a, b) =>
-              a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+          compare: (a, b) => compareNames(a.title, b.title),
           groupKeyOf: (cp) {
             final t = cp.title.trim();
             return t.isEmpty ? '' : t[0].toUpperCase();
@@ -1287,7 +1287,7 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
             final bt = b.caveAreaUuid != null
                 ? (_areaTitles[b.caveAreaUuid] ?? '')
                 : '';
-            return at.toLowerCase().compareTo(bt.toLowerCase());
+            return compareNames(at, bt);
           },
           groupKeyOf: (cp) => cp.caveAreaUuid != null
               ? (_areaTitles[cp.caveAreaUuid] ?? '')

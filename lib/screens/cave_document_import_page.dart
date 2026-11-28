@@ -12,6 +12,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/utils/app_colors.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// One reviewable row: a subdirectory of the chosen import folder and the cave
 /// it will be attached to (auto-matched, user-overridable).
@@ -70,7 +71,7 @@ class _CaveDocumentImportPageState
     super.initState();
     _service = ref.read(caveDocumentImportServiceProvider);
     _sortedCaves = [...widget.caves]
-      ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+      ..sort((a, b) => compareNames(a.title, b.title));
     WidgetsBinding.instance.addPostFrameCallback((_) => _pickAndScan());
   }
 

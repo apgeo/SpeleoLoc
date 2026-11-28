@@ -30,6 +30,7 @@ import 'package:speleoloc/widgets/silexgis_server_documents_section.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/utils/build_config.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 // ---------------------------------------------------------------------------
 //  Enums
@@ -245,9 +246,7 @@ class _GeofeatureDocumentsPageState
     // Sort
     docs.sort((a, b) {
       final int cmp = switch (_sortField) {
-        DocSortField.title => a.title.toLowerCase().compareTo(
-          b.title.toLowerCase(),
-        ),
+        DocSortField.title => compareNames(a.title, b.title),
         DocSortField.type => a.fileType.compareTo(b.fileType),
         DocSortField.size => a.fileSize.compareTo(b.fileSize),
         DocSortField.date => (a.createdAt ?? 0).compareTo(b.createdAt ?? 0),

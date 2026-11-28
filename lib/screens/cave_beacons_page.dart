@@ -13,6 +13,7 @@ import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// Maintenance view: every tag registered in one cave (iBeacon or Ruuvi)
 /// with its place, identity, last-seen time, battery and last readings.
@@ -54,7 +55,7 @@ class _CaveBeaconsPageState extends ConsumerState<CaveBeaconsPage> {
       return;
     }
     if (!mounted) return;
-    beacons.sort((a, b) => a.cavePlace.title.compareTo(b.cavePlace.title));
+    beacons.sort((a, b) => compareNames(a.cavePlace.title, b.cavePlace.title));
     setState(() {
       _beacons = beacons;
       _loadFailed = false;

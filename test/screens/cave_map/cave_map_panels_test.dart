@@ -682,6 +682,31 @@ void main() {
       expect(labels, ['Alpha - beta', 'beta - Alpha', 'zeta - Beta']);
     });
 
+    testWidgets('puts Romanian letters in alphabet order, not after z', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        CaveMapPlaceListPanel(
+          items: [
+            inventedMapItem('Zănoaga'),
+            inventedMapItem('Șura'),
+            inventedMapItem('Albă'),
+          ],
+          onItemSelected: (_) {},
+        ),
+      );
+      final labels = tester
+          .widgetList<ListTile>(find.byType(ListTile))
+          .map((t) => (t.title! as Text).data)
+          .toList();
+      expect(labels, [
+        'Albă - Invented Cave',
+        'Șura - Invented Cave',
+        'Zănoaga - Invented Cave',
+      ]);
+    });
+
     testWidgets('does not reorder the list it was given', (tester) async {
       final items = [inventedMapItem('B'), inventedMapItem('A')];
       await show(

@@ -33,6 +33,7 @@ import 'package:speleoloc/screens/cave_document_import_page.dart';
 import 'package:speleoloc/screens/place_transfer/place_transfer_flows.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/utils/app_colors.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key, required this.title});
@@ -1086,8 +1087,7 @@ class _HomePageState extends ConsumerState<HomePage>
         FilterableListSortField<Cave>(
           id: 'title',
           label: LocServ.inst.t('title'),
-          compare: (a, b) =>
-              a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+          compare: (a, b) => compareNames(a.title, b.title),
           groupKeyOf: (cave) {
             final t = cave.title.trim();
             return t.isEmpty ? '' : t[0].toUpperCase();
@@ -1103,7 +1103,7 @@ class _HomePageState extends ConsumerState<HomePage>
             final bt = b.surfaceAreaUuid != null
                 ? (_surfaceAreaTitles[b.surfaceAreaUuid] ?? '')
                 : '';
-            return at.toLowerCase().compareTo(bt.toLowerCase());
+            return compareNames(at, bt);
           },
           groupKeyOf: (cave) => cave.surfaceAreaUuid != null
               ? (_surfaceAreaTitles[cave.surfaceAreaUuid] ?? '')

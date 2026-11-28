@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/services/map/mbtiles_reader.dart';
 import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// Why an MBTiles import could not complete. Carried by
 /// [MbTilesImportException] so the UI can show a specific message and, for
@@ -134,10 +135,7 @@ class MbTilesRegistry {
         _log.warning('Skipping unreadable MBTiles file $fileName', e, st);
       }
     }
-    result.sort(
-      (a, b) =>
-          a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()),
-    );
+    result.sort((a, b) => compareNames(a.displayName, b.displayName));
     return result;
   }
 

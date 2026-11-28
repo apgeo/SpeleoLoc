@@ -37,6 +37,7 @@ import 'package:speleoloc/utils/coordinate_formats.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// Full-screen geographic map of cave places (no AppBar; a compact
 /// toolbar sits on top of the map) that doubles as a GPS/geodata point
@@ -564,9 +565,7 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
           SnackBarService.showSuccess(loc.t('map_place_moved'));
         case PlacementKind.newEntrance:
           final caves = await ref.read(caveRepositoryProvider).getCaves()
-            ..sort(
-              (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-            );
+            ..sort((a, b) => compareNames(a.title, b.title));
           if (!mounted) return;
           if (caves.isEmpty) {
             SnackBarService.showWarning(loc.t('map_no_caves_for_entrance'));

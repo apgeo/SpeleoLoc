@@ -26,6 +26,9 @@ Already in the app's source, not yet in a published APK:
   to Romanian write them, taking the separator from the header line. Place
   names now match whether they were typed with the cedilla (ş, ţ) or the
   comma-below (ș, ț) letters. See [CSV import](features/csv-import.md).
+- **Sorting by name**: cave, place, area and map names now sort in
+  Romanian alphabet order, so Ă, Â, Î, Ș and Ț fall beside A, I, S and T
+  instead of after Z.
 - **Trips**: a trip can no longer be started while another one is
   recording on this phone.
 - **Sync and archives**: an archive entry that cannot be extracted is

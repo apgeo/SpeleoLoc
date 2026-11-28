@@ -8,6 +8,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/utils/app_colors.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// Single-selection picker over the places of one cave, filtered by a
 /// substring of the title or place code.
@@ -60,9 +61,7 @@ class _CavePlacePickerDialogState extends ConsumerState<CavePlacePickerDialog> {
       if (mounted) setState(() => _loadFailed = true);
       return;
     }
-    places.sort(
-      (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-    );
+    places.sort((a, b) => compareNames(a.title, b.title));
     if (mounted) {
       setState(() {
         _loadFailed = false;
