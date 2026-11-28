@@ -117,15 +117,26 @@ class _ScannerPageState extends State<ScannerPage>
   @override
   void initState() {
     super.initState();
-    QrScanConfig.load().then((cfg) {
-      if (mounted) setState(() => _scanConfig = cfg);
-    });
+    unawaited(_loadScanConfig());
     final memory = widget.torchMemory;
     if (memory == null) {
       _controller = MobileScannerController();
     } else {
       unawaited(_startWithRememberedTorch(memory));
     }
+  }
+
+  Future<void> _loadScanConfig() async {
+    final QrScanConfig cfg;
+    try {
+      cfg = await QrScanConfig.load();
+    } catch (e, st) {
+      // Scanning must work in the field regardless: the default reading of
+      // a code is kept.
+      log.warning('reading the QR scan settings failed', e, st);
+      return;
+    }
+    if (mounted) setState(() => _scanConfig = cfg);
   }
 
   Future<void> _startWithRememberedTorch(ScannerTorchMemory memory) async {

@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/utils/app_colors.dart';
 
 /// Single-selection picker over the places of one cave, filtered by a
@@ -29,12 +33,13 @@ class CavePlacePickerDialog extends ConsumerStatefulWidget {
 class _CavePlacePickerDialogState extends ConsumerState<CavePlacePickerDialog> {
   final _queryController = TextEditingController();
   List<CavePlace>? _places;
+  bool _loadFailed = false;
   String _query = '';
 
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   @override
@@ -44,13 +49,26 @@ class _CavePlacePickerDialogState extends ConsumerState<CavePlacePickerDialog> {
   }
 
   Future<void> _load() async {
-    final places = await ref
-        .read(cavePlaceRepositoryProvider)
-        .getCavePlaces(widget.caveUuid);
+    final List<CavePlace> places;
+    try {
+      places = await ref
+          .read(cavePlaceRepositoryProvider)
+          .getCavePlaces(widget.caveUuid);
+    } catch (e, st) {
+      // An empty list would read as "this cave has no places".
+      log.warning('reading the places to pick from failed', e, st);
+      if (mounted) setState(() => _loadFailed = true);
+      return;
+    }
     places.sort(
       (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
     );
-    if (mounted) setState(() => _places = places);
+    if (mounted) {
+      setState(() {
+        _loadFailed = false;
+        _places = places;
+      });
+    }
   }
 
   List<CavePlace> get _filtered {
@@ -88,7 +106,14 @@ class _CavePlacePickerDialogState extends ConsumerState<CavePlacePickerDialog> {
             ),
             const SizedBox(height: 8),
             Expanded(
-              child: places == null
+              child: _loadFailed
+                  ? LoadErrorView(
+                      onRetry: () {
+                        setState(() => _loadFailed = false);
+                        unawaited(_load());
+                      },
+                    )
+                  : places == null
                   ? const Center(child: CircularProgressIndicator())
                   : filtered.isEmpty
                   ? Center(

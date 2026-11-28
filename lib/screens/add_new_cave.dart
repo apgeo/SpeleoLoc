@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
@@ -10,6 +12,7 @@ import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/inline_load_retry.dart';
 import 'package:speleoloc/widgets/place_code_batch_ui.dart';
 import 'package:speleoloc/services/place_code/batch/place_code_batch_runner.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
@@ -86,6 +89,7 @@ class _CaveFormPageState extends ConsumerState<CaveFormPage>
 
   List<SurfaceArea> _surfaceAreas = [];
   bool _surfaceAreasLoaded = false;
+  bool _surfaceAreasFailed = false;
   Uuid? _selectedSurfaceAreaId;
 
   @override
@@ -97,15 +101,25 @@ class _CaveFormPageState extends ConsumerState<CaveFormPage>
       _caveLocalIndexController.text = widget.cave!.caveLocalIndex ?? '';
       _selectedSurfaceAreaId = widget.cave!.surfaceAreaUuid;
     }
-    _loadSurfaceAreas();
+    unawaited(_loadSurfaceAreas());
   }
 
-  void _loadSurfaceAreas() async {
-    final areas = await ref.read(caveRepositoryProvider).getSurfaceAreas();
+  Future<void> _loadSurfaceAreas() async {
+    final List<SurfaceArea> areas;
+    try {
+      areas = await ref.read(caveRepositoryProvider).getSurfaceAreas();
+    } catch (e, st) {
+      // The cave keeps the area it has: nothing here writes the area until
+      // the caver picks one, and a list that failed to load offers none.
+      log.warning('reading the surface areas failed', e, st);
+      if (mounted) setState(() => _surfaceAreasFailed = true);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _surfaceAreas = areas;
       _surfaceAreasLoaded = true;
+      _surfaceAreasFailed = false;
     });
   }
 
@@ -275,37 +289,41 @@ class _CaveFormPageState extends ConsumerState<CaveFormPage>
                 key: tourKeys['area_dropdown'],
                 children: [
                   Expanded(
-                    child: DropdownButtonFormField<Uuid?>(
-                      // Until the areas arrive, the cave's own area is not
-                      // among the items, which the dropdown asserts
-                      // against. It is built again once they are in,
-                      // because a form field reads its initial value only
-                      // when it is created.
-                      key: ValueKey(_surfaceAreasLoaded),
-                      initialValue:
-                          _surfaceAreas.any(
-                            (a) => a.uuid == _selectedSurfaceAreaId,
+                    child: _surfaceAreasFailed
+                        ? InlineLoadRetry(
+                            onRetry: () => unawaited(_loadSurfaceAreas()),
                           )
-                          ? _selectedSurfaceAreaId
-                          : null,
-                      decoration: InputDecoration(
-                        labelText: LocServ.inst.t('area_title'),
-                      ),
-                      items: [
-                        DropdownMenuItem(
-                          value: null,
-                          child: Text(LocServ.inst.t('none')),
-                        ),
-                        ..._surfaceAreas.map(
-                          (a) => DropdownMenuItem(
-                            value: a.uuid,
-                            child: Text(a.title),
+                        : DropdownButtonFormField<Uuid?>(
+                            // Until the areas arrive, the cave's own area is not
+                            // among the items, which the dropdown asserts
+                            // against. It is built again once they are in,
+                            // because a form field reads its initial value only
+                            // when it is created.
+                            key: ValueKey(_surfaceAreasLoaded),
+                            initialValue:
+                                _surfaceAreas.any(
+                                  (a) => a.uuid == _selectedSurfaceAreaId,
+                                )
+                                ? _selectedSurfaceAreaId
+                                : null,
+                            decoration: InputDecoration(
+                              labelText: LocServ.inst.t('area_title'),
+                            ),
+                            items: [
+                              DropdownMenuItem(
+                                value: null,
+                                child: Text(LocServ.inst.t('none')),
+                              ),
+                              ..._surfaceAreas.map(
+                                (a) => DropdownMenuItem(
+                                  value: a.uuid,
+                                  child: Text(a.title),
+                                ),
+                              ),
+                            ],
+                            onChanged: (v) =>
+                                setState(() => _selectedSurfaceAreaId = v),
                           ),
-                        ),
-                      ],
-                      onChanged: (v) =>
-                          setState(() => _selectedSurfaceAreaId = v),
-                    ),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
@@ -318,7 +336,7 @@ class _CaveFormPageState extends ConsumerState<CaveFormPage>
                           builder: (_) => const SurfaceAreasPage(),
                         ),
                       );
-                      if (result == true) _loadSurfaceAreas();
+                      if (result == true) unawaited(_loadSurfaceAreas());
                     },
                   ),
                 ],

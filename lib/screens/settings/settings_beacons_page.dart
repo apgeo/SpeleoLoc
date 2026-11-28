@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,8 @@ import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/beacon/beacon_match_engine.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 
 /// Settings → Beacon detection: master switch (runs the permission flow on
 /// enable), RSSI trigger threshold, re-trigger cooldown, auto-open toggle,
@@ -24,6 +27,7 @@ class SettingsBeaconsPage extends ConsumerStatefulWidget {
 
 class _SettingsBeaconsPageState extends ConsumerState<SettingsBeaconsPage> {
   BeaconDetectionConfig? _config;
+  bool _loadFailed = false;
 
   /// Read once: the toggles reach it after permission dialogs, when the
   /// page may already be gone.
@@ -33,12 +37,25 @@ class _SettingsBeaconsPageState extends ConsumerState<SettingsBeaconsPage> {
   void initState() {
     super.initState();
     _detection = ref.read(beaconDetectionServiceProvider);
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
-    final cfg = await BeaconDetectionConfig.load();
-    if (mounted) setState(() => _config = cfg);
+    final BeaconDetectionConfig cfg;
+    try {
+      cfg = await BeaconDetectionConfig.load();
+    } catch (e, st) {
+      log.warning('beacon detection settings not loaded', e, st);
+      // A page already showing the settings keeps them.
+      if (mounted && _config == null) setState(() => _loadFailed = true);
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _loadFailed = false;
+        _config = cfg;
+      });
+    }
   }
 
   Future<void> _update(BeaconDetectionConfig cfg) async {
@@ -87,7 +104,14 @@ class _SettingsBeaconsPageState extends ConsumerState<SettingsBeaconsPage> {
     return Scaffold(
       appBar: AppBar(title: Text(LocServ.inst.t('settings_beacons'))),
       body: cfg == null
-          ? const Center(child: CircularProgressIndicator())
+          ? _loadFailed
+                ? LoadErrorView(
+                    onRetry: () {
+                      setState(() => _loadFailed = false);
+                      unawaited(_load());
+                    },
+                  )
+                : const Center(child: CircularProgressIndicator())
           : ListView(
               children: [
                 SwitchListTile(

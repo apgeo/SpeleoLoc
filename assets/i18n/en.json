@@ -206,6 +206,7 @@
   "gps_error_title": "GPS error",
   "retry": "Retry",
   "load_failed_message": "This page could not be loaded. Nothing was changed.",
+  "error_unexpected": "Something went wrong.",
   "define_place_on_map": "Define place on map",
   "invalid_qr_code": "Invalid QR code",
   "old_point": "old",

@@ -35,6 +35,7 @@ import 'package:speleoloc/state/coordinate_format_notifier.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/coordinate_formats.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// Full-screen geographic map of cave places (no AppBar; a compact
@@ -82,6 +83,7 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
   late final CaveMapLayersController _layers;
 
   bool _loaded = false;
+  bool _loadFailed = false;
   CaveMapPanel _panel = CaveMapPanel.none;
 
   // Point placement (create/move/pick). Null when just browsing.
@@ -155,7 +157,9 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
 
   @override
   void dispose() {
-    unawaited(_layers.savePrefs());
+    // Before the preferences were read, saving would put the defaults over
+    // what the caver had chosen.
+    if (_loaded) unawaited(_layers.savePrefs());
     unawaited(_positionSub?.cancel());
     _gpsSession.removeListener(_onAveragingChanged);
     _gpsSession.dispose();
@@ -182,12 +186,15 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
       final prefs = await _layers.load();
       await _map.loadItems();
       _computeInitialCamera(prefs);
-      if (mounted) setState(() => _loaded = true);
+      if (mounted) {
+        setState(() {
+          _loadFailed = false;
+          _loaded = true;
+        });
+      }
     } catch (e, st) {
       _log.severe('Failed to load surface map data', e, st);
-      if (mounted) {
-        SnackBarService.showError(LocServ.inst.t('map_load_failed'));
-      }
+      if (mounted) setState(() => _loadFailed = true);
     }
   }
 
@@ -629,7 +636,15 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
       body: Stack(
         children: [
           Positioned.fill(
-            child: !_loaded
+            child: _loadFailed
+                ? LoadErrorView(
+                    message: LocServ.inst.t('map_load_failed'),
+                    onRetry: () {
+                      setState(() => _loadFailed = false);
+                      unawaited(_load());
+                    },
+                  )
+                : !_loaded
                 ? const Center(child: CircularProgressIndicator())
                 : FlutterMap(
                     mapController: _mapController,

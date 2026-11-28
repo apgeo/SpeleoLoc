@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,7 @@ import 'package:speleoloc/widgets/raster_map_nav_bar.dart';
 import 'package:speleoloc/widgets/raster_map_place_point_editor.dart';
 import 'package:speleoloc/widgets/raster_map/raster_map_screen_mixin.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -112,6 +114,9 @@ class _RasterMapPlaceSelectorPageState
   // Resolved image file for selected raster map; null while loading or not found.
   File? _imageFile;
   bool _imageLoaded = false;
+  bool _loadFailed = false;
+
+  static final _log = AppLogger.of('RasterMapPlaceSelector');
 
   Map<Uuid, String> _caveAreaTitles = {};
 
@@ -160,15 +165,26 @@ class _RasterMapPlaceSelectorPageState
   }
 
   Future<void> _loadCompactNavState() async {
-    final val = await SettingsHelper.loadStringConfig(
-      compactNavBarKey,
-      'false',
-    );
+    final String val;
+    try {
+      val = await SettingsHelper.loadStringConfig(compactNavBarKey, 'false');
+    } catch (e, st) {
+      // A display preference: the default layout serves.
+      _log.warning('reading the compact nav bar choice failed', e, st);
+      return;
+    }
     if (mounted) setState(() => _compactNavBar = val == 'true');
   }
 
   Future<void> _loadCavePlaceSortOption() async {
-    final option = await CavePlaceSortOption.load();
+    final CavePlaceSortOption option;
+    try {
+      option = await CavePlaceSortOption.load();
+    } catch (e, st) {
+      // A display preference: the default order serves.
+      _log.warning('reading the saved place sort failed', e, st);
+      return;
+    }
     if (mounted) {
       setState(() {
         _cavePlaceSortOption = option;
@@ -188,9 +204,16 @@ class _RasterMapPlaceSelectorPageState
   );
 
   Future<void> _loadCaveAreas() async {
-    final areas = await ref
-        .read(caveRepositoryProvider)
-        .getCaveAreas(widget.rasterMap.caveUuid);
+    final List<CaveArea> areas;
+    try {
+      areas = await ref
+          .read(caveRepositoryProvider)
+          .getCaveAreas(widget.rasterMap.caveUuid);
+    } catch (e, st) {
+      // Only the area names beside the places are missing.
+      _log.warning('reading the cave areas failed', e, st);
+      return;
+    }
     if (mounted) {
       setState(() {
         _caveAreaTitles = {for (final a in areas) a.uuid: a.title};
@@ -201,6 +224,16 @@ class _RasterMapPlaceSelectorPageState
   }
 
   Future<void> _loadRasterMaps() async {
+    try {
+      await _readRasterMaps();
+    } catch (e, st) {
+      // The map being edited is already known; what is missing is the list
+      // to switch to another map.
+      _log.warning("reading the cave's raster maps failed", e, st);
+    }
+  }
+
+  Future<void> _readRasterMaps() async {
     // The caver's saved order, shared with the other map lists, rather than
     // the default one.
     final savedSort = await RasterMapSortOption.load();
@@ -246,13 +279,24 @@ class _RasterMapPlaceSelectorPageState
   }
 
   Future<void> _loadDefinitionsForSelected() async {
-    final defs = await _definitions.getCavePlacesWithDefinitionsForRasterMap(
-      _selectedRasterMap.caveUuid,
-      _selectedRasterMap.uuid,
-    );
-    final file = await getDocumentsFile(_selectedRasterMap.fileName);
+    final List<CavePlaceWithDefinition> defs;
+    final File? file;
+    try {
+      defs = await _definitions.getCavePlacesWithDefinitionsForRasterMap(
+        _selectedRasterMap.caveUuid,
+        _selectedRasterMap.uuid,
+      );
+      file = await getDocumentsFile(_selectedRasterMap.fileName);
+    } catch (e, st) {
+      // The editor would otherwise open on the places the caller passed in,
+      // which may be older than the stored definitions.
+      _log.warning("reading the map's place definitions failed", e, st);
+      if (mounted) setState(() => _loadFailed = true);
+      return;
+    }
     if (!mounted) return;
     setState(() {
+      _loadFailed = false;
       _placesWithDefinitions = _sortPlaces(defs);
       _selectedDefinition = _findDefinition(
         _selectedCavePlaceId,
@@ -613,7 +657,14 @@ class _RasterMapPlaceSelectorPageState
                 ),
               ],
             ),
-      body: !_imageLoaded
+      body: _loadFailed
+          ? LoadErrorView(
+              onRetry: () {
+                setState(() => _loadFailed = false);
+                unawaited(_loadDefinitionsForSelected());
+              },
+            )
+          : !_imageLoaded
           ? const Center(child: CircularProgressIndicator())
           : _imageFile == null
           ? Center(child: Text(LocServ.inst.t('image_not_found')))

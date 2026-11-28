@@ -9,6 +9,7 @@ import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_controller.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_progress.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 
 /// Mini card shown at the bottom of the global drawer (right above the
 /// active-trip card) to give one-tap access to FTP sync + live feedback.
@@ -36,12 +37,21 @@ class _FtpSyncDrawerCardState extends ConsumerState<FtpSyncDrawerCard> {
   @override
   void initState() {
     super.initState();
-    _loadDefaultProfile();
+    unawaited(_loadDefaultProfile());
   }
 
   Future<void> _loadDefaultProfile() async {
-    final repo = ref.read(ftpProfileRepositoryProvider);
-    final profile = await repo.getDefaultProfile();
+    final FtpProfile? profile;
+    try {
+      profile = await ref
+          .read(ftpProfileRepositoryProvider)
+          .getDefaultProfile();
+    } catch (e, st) {
+      // The card stays hidden: offering to configure a connection would
+      // contradict one that is stored but could not be read.
+      log.warning('reading the default sync profile failed', e, st);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _defaultProfile = profile;
