@@ -28,13 +28,13 @@ class _CaveTripLogPageState extends ConsumerState<CaveTripLogPage>
   final tourKeys = TourKeySet(['editor', 'save']);
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'editor',
       titleLocKey: 'tour_cave_trip_log_editor_title',
       bodyLocKey: 'tour_cave_trip_log_editor_body',
       align: ContentAlign.top,
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'save',
       titleLocKey: 'tour_cave_trip_log_save_title',
       bodyLocKey: 'tour_cave_trip_log_save_body',

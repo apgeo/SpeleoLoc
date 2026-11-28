@@ -26,12 +26,12 @@ class _SettingsGeneralPageState extends State<SettingsGeneralPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'list',
       titleLocKey: 'tour_settings_general_list_title',
       bodyLocKey: 'tour_settings_general_list_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_settings_general_menu_title',
       bodyLocKey: 'tour_settings_general_menu_body',

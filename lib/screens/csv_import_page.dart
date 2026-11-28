@@ -98,22 +98,22 @@ class _CSVImportPageState extends State<CSVImportPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'file_picker',
       titleLocKey: 'tour_csv_import_file_picker_title',
       bodyLocKey: 'tour_csv_import_file_picker_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'column_mapping',
       titleLocKey: 'tour_csv_import_column_mapping_title',
       bodyLocKey: 'tour_csv_import_column_mapping_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'preview',
       titleLocKey: 'tour_csv_import_preview_title',
       bodyLocKey: 'tour_csv_import_preview_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_csv_import_menu_title',
       bodyLocKey: 'tour_csv_import_menu_body',

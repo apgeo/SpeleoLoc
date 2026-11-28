@@ -57,28 +57,28 @@ class _HomePageState extends ConsumerState<HomePage>
   ]);
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'scan_qr',
       titleLocKey: 'tour_home_scan_qr_title',
       bodyLocKey: 'tour_home_scan_qr_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'add_cave',
       titleLocKey: 'tour_home_add_cave_title',
       bodyLocKey: 'tour_home_add_cave_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'docs',
       titleLocKey: 'tour_home_docs_title',
       bodyLocKey: 'tour_home_docs_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'cave_list',
       titleLocKey: 'tour_home_cave_list_title',
       bodyLocKey: 'tour_home_cave_list_body',
       align: ContentAlign.top,
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_home_menu_title',
       bodyLocKey: 'tour_home_menu_body',

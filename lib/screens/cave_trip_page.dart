@@ -61,18 +61,18 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   final tourKeys = TourKeySet(['toolbar', 'map', 'menu']);
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'toolbar',
       titleLocKey: 'tour_cave_trip_toolbar_title',
       bodyLocKey: 'tour_cave_trip_toolbar_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'map',
       titleLocKey: 'tour_cave_trip_map_title',
       bodyLocKey: 'tour_cave_trip_map_body',
       align: ContentAlign.top,
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_cave_trip_menu_title',
       bodyLocKey: 'tour_cave_trip_menu_body',

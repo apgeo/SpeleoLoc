@@ -48,12 +48,12 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'pdf',
       titleLocKey: 'tour_generated_qr_viewer_pdf_title',
       bodyLocKey: 'tour_generated_qr_viewer_pdf_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_generated_qr_viewer_menu_title',
       bodyLocKey: 'tour_generated_qr_viewer_menu_body',

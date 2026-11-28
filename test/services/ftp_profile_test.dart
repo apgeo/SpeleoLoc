@@ -4,7 +4,7 @@ import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
 void main() {
   group('FtpProfile', () {
     test('round-trips through JSON without losing fields', () {
-      final profile = const FtpProfile(
+      const profile = FtpProfile(
         profileUuid: '018f5b7a-0000-7abc-9000-000000000001',
         displayName: 'Team NAS',
         protocol: FtpProtocol.sftp,
@@ -29,7 +29,7 @@ void main() {
     test(
       'effectivePort falls back to the protocol default when port is null',
       () {
-        final ftp = const FtpProfile(
+        const ftp = FtpProfile(
           profileUuid: '1',
           displayName: 'a',
           protocol: FtpProtocol.ftp,
@@ -49,7 +49,7 @@ void main() {
     );
 
     test('copyWith(clearPort: true) resets the port to null', () {
-      final p = const FtpProfile(
+      const p = FtpProfile(
         profileUuid: '1',
         displayName: 'a',
         protocol: FtpProtocol.ftp,

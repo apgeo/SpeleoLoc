@@ -23,12 +23,12 @@ class _SettingsPdfOutputPageState extends State<SettingsPdfOutputPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'list',
       titleLocKey: 'tour_settings_pdf_list_title',
       bodyLocKey: 'tour_settings_pdf_list_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_settings_pdf_menu_title',
       bodyLocKey: 'tour_settings_pdf_menu_body',

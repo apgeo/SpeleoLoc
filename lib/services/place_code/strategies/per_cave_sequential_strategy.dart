@@ -2,7 +2,6 @@ import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/place_code/place_code_reads.dart';
 import 'package:speleoloc/services/place_code/place_code_strategy.dart';
-import 'package:speleoloc/utils/uuid.dart';
 
 /// Strategy 2: per-cave sequential integer PCIs, stored as text.
 ///

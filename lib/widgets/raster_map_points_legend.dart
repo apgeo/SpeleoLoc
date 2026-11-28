@@ -105,7 +105,7 @@ class RasterMapPointsLegend extends StatelessWidget {
               Container(
                 width: big,
                 height: big,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: Colors.blue,
                   shape: BoxShape.circle,
                 ),
@@ -113,7 +113,7 @@ class RasterMapPointsLegend extends StatelessWidget {
               Container(
                 width: small,
                 height: small,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: Colors.orange,
                   shape: BoxShape.circle,
                 ),

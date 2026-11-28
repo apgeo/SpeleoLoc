@@ -8,7 +8,6 @@ import 'package:speleoloc/services/place_code/place_code_strategy.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
-import 'package:speleoloc/utils/uuid.dart';
 
 /// Scope of a single batch run. See
 /// `docs/features/place-code-identifiers.md`.

@@ -21,17 +21,17 @@ class _SQLCommandRunnerState extends ConsumerState<SQLCommandRunner>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'input',
       titleLocKey: 'tour_sql_runner_input_title',
       bodyLocKey: 'tour_sql_runner_input_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'output',
       titleLocKey: 'tour_sql_runner_output_title',
       bodyLocKey: 'tour_sql_runner_output_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_sql_runner_menu_title',
       bodyLocKey: 'tour_sql_runner_menu_body',

@@ -227,11 +227,11 @@ mixin AppBarMenuMixin<T extends StatefulWidget> on State<T> {
         // Mode toggle
         items.add(const PopupMenuDivider());
         items.add(
-          PopupMenuItem<String>(
+          const PopupMenuItem<String>(
             value: '_toggle_menu_mode',
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: [const Icon(Icons.menu_open, size: 20)],
+              children: [Icon(Icons.menu_open, size: 20)],
             ),
           ),
         );

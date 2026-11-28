@@ -13,7 +13,6 @@ import 'package:speleoloc/services/place_code/strategies/global_hierarchical_str
 import 'package:speleoloc/services/place_code/strategies/per_area_sequential_strategy.dart';
 import 'package:speleoloc/services/place_code/strategies/per_cave_sequential_strategy.dart';
 import 'package:speleoloc/utils/app_logger.dart';
-import 'package:speleoloc/utils/uuid.dart';
 
 export 'package:speleoloc/services/place_code/qcri_rules.dart' show QcriMode;
 

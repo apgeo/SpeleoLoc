@@ -65,33 +65,33 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
   ]);
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'title_field',
       titleLocKey: 'tour_cave_place_title_field_title',
       bodyLocKey: 'tour_cave_place_title_field_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'desc_field',
       titleLocKey: 'tour_cave_place_desc_field_title',
       bodyLocKey: 'tour_cave_place_desc_field_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'depth_field',
       titleLocKey: 'tour_cave_place_depth_field_title',
       bodyLocKey: 'tour_cave_place_depth_field_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'qr_field',
       titleLocKey: 'tour_cave_place_qr_field_title',
       bodyLocKey: 'tour_cave_place_qr_field_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'tabs',
       titleLocKey: 'tour_cave_place_tabs_title',
       bodyLocKey: 'tour_cave_place_tabs_body',
       align: ContentAlign.top,
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_cave_place_menu_title',
       bodyLocKey: 'tour_cave_place_menu_body',

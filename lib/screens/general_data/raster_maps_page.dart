@@ -34,17 +34,17 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'add',
       titleLocKey: 'tour_raster_maps_add_title',
       bodyLocKey: 'tour_raster_maps_add_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'list',
       titleLocKey: 'tour_raster_maps_list_title',
       bodyLocKey: 'tour_raster_maps_list_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_raster_maps_menu_title',
       bodyLocKey: 'tour_raster_maps_menu_body',
@@ -336,11 +336,11 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
               ListTile(
                 leading: SizedBox(width: 50, height: 50, child: _thumbnail(rm)),
                 title: Text(rm.title),
-                trailing: Row(
+                trailing: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     // Drag handle
-                    const Icon(Icons.drag_handle, color: Colors.grey),
+                    Icon(Icons.drag_handle, color: Colors.grey),
                   ],
                 ),
               ),

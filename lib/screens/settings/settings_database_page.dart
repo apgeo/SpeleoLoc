@@ -38,12 +38,12 @@ class _SettingsDatabasePageState extends ConsumerState<SettingsDatabasePage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'list',
       titleLocKey: 'tour_settings_db_list_title',
       bodyLocKey: 'tour_settings_db_list_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_settings_db_menu_title',
       bodyLocKey: 'tour_settings_db_menu_body',
