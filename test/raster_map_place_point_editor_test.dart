@@ -185,6 +185,72 @@ void main() {
     await tester.pump();
     expect(view.scale, closeTo(contained / 1.2, 1e-9));
   });
+  testWidgets('zooming onto points never shrinks a picture contained beyond '
+      'the zoom maximum', (tester) async {
+    final controller = RasterMapPlacePointEditorController();
+    await pumpEditor(
+      tester,
+      RasterMapPlacePointEditor(
+        controller: controller,
+        imageFile: tinyPicture,
+        cavePlacesWithDefinitions: const [],
+      ),
+    );
+    final view = photoViewController(tester);
+    final contained = view.scale!;
+    expect(contained, greaterThan(kMaxZoom));
+
+    controller.zoomToPoint(10, 10);
+    await tester.pump();
+    expect(view.scale, contained);
+
+    controller.zoomToFitPoints(const [Offset(10, 10), Offset(12, 12)]);
+    await tester.pump();
+    expect(view.scale, contained);
+  });
+
+  testWidgets('selecting a place does not shrink a picture contained beyond '
+      'the zoom maximum', (tester) async {
+    final placeUuid = Uuid.v7();
+    final pinned = CavePlaceWithDefinition(
+      CavePlace(
+        uuid: placeUuid,
+        caveUuid: Uuid.v7(),
+        title: 'Invented',
+        isEntrance: 0,
+        isMainEntrance: 0,
+      ),
+      CavePlaceToRasterMapDefinition(
+        uuid: Uuid.v7(),
+        cavePlaceUuid: placeUuid,
+        rasterMapUuid: Uuid.v7(),
+        xCoordinate: 20,
+        yCoordinate: 30,
+      ),
+    );
+    // Zooms onto a place picked while the picture is shown whole.
+    final controller = RasterMapPlacePointEditorController(showNavBar: true);
+    await pumpEditor(
+      tester,
+      RasterMapPlacePointEditor(
+        controller: controller,
+        imageFile: tinyPicture,
+        cavePlacesWithDefinitions: [pinned],
+        navBarStyle: const RasterMapNavBarStyle(),
+      ),
+    );
+    final view = photoViewController(tester);
+    final contained = view.scale!;
+    expect(contained, greaterThan(kMaxZoom));
+
+    tester
+        .widget<RasterMapNavBar>(find.byType(RasterMapNavBar))
+        .onCavePlaceSelected(pinned);
+    await tester.pump();
+    await tester.pump();
+    expect(view.scale, contained);
+  });
+
   testWidgets('a point tapped on one map is not saved on the map shown '
       'after it', (tester) async {
     CavePlaceWithDefinition place(String title) => CavePlaceWithDefinition(

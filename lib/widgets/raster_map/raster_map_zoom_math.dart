@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 /// Pure geometry helpers for the raster-map point editor, kept apart so they
@@ -27,6 +28,22 @@ double clampZoomStep(double from, double to) => to.clamp(
   from > kMaxZoom ? from : kMaxZoom,
 );
 
+/// The scale at which PhotoView contains [picture] in [viewport]: the whole
+/// picture shown, as large as it fits.
+double containedScale(Size picture, Size viewport) =>
+    math.min(viewport.width / picture.width, viewport.height / picture.height);
+
+/// Clamp a programmatic zoom onto a point into the legal range, floored at
+/// the picture's [contained] scale when that is known.
+///
+/// The levels such a zoom asks for are absolute scales picked for pictures
+/// larger than the map. A picture contained above them, or above
+/// [kMaxZoom], would be shrunk away from the edges instead of zoomed into.
+double clampPointZoom(double zoom, double? contained) {
+  if (contained == null) return clampZoom(zoom);
+  return zoom.clamp(contained, math.max(kMaxZoom, contained));
+}
+
 /// Returns the PhotoView `position` offset that centers the given image-space
 /// point in [viewport] at the given [scale].
 Offset offsetForPoint(
@@ -51,11 +68,15 @@ class FitPointsTransform {
 /// Computes a scale + offset that tightly fits all [imagePoints] into
 /// [viewport] with [padding] px of margin on each side.
 ///
+/// The scale stays below [kMaxZoom] unless the picture's [contained] scale
+/// is above it: a picture that small is not shrunk to frame its points.
+///
 /// Returns `null` when [imagePoints] is empty.
 FitPointsTransform? fitPointsTransform(
   List<Offset> imagePoints,
   Size viewport, {
   double padding = 40.0,
+  double? contained,
 }) {
   if (imagePoints.isEmpty) return null;
 
@@ -72,7 +93,10 @@ FitPointsTransform? fitPointsTransform(
   final imageH = (maxY - minY).clamp(1.0, double.infinity);
   final scaleX = (viewport.width - padding * 2) / imageW;
   final scaleY = (viewport.height - padding * 2) / imageH;
-  final scale = clampZoom(scaleX < scaleY ? scaleX : scaleY);
+  final fit = scaleX < scaleY ? scaleX : scaleY;
+  final scale = contained == null
+      ? clampZoom(fit)
+      : clampZoomStep(contained, fit);
 
   final centerX = (minX + maxX) / 2;
   final centerY = (minY + maxY) / 2;

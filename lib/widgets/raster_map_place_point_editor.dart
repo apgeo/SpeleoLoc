@@ -1092,10 +1092,24 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
     _photoViewController.position = newPos;
   }
 
+  /// The scale PhotoView contains the picture at, once both the picture's
+  /// size and the viewport's are known.
+  double? get _containedScale {
+    final width = _naturalImgW;
+    final height = _naturalImgH;
+    final viewport = _photoViewportSize;
+    if (width == null || height == null || width <= 0 || height <= 0) {
+      return null;
+    }
+    if (viewport == null || viewport.isEmpty) return null;
+    return containedScale(Size(width.toDouble(), height.toDouble()), viewport);
+  }
+
   /// Programmatically pan/zoom to center an image-space point in the viewport.
   @override
   void zoomToPoint(double imageX, double imageY, {double zoomLevel = 2.5}) {
-    _photoViewController.scale = zoomLevel;
+    final scale = clampPointZoom(zoomLevel, _containedScale);
+    _photoViewController.scale = scale;
 
     // Prefer the actual PhotoView viewport size; fall back to full screen if
     // not available (defensive).
@@ -1103,7 +1117,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
     _photoViewController.position = offsetForPoint(
       imageX,
       imageY,
-      zoomLevel,
+      scale,
       viewport,
     );
   }
@@ -1116,6 +1130,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
       imagePoints,
       viewport,
       padding: padding,
+      contained: _containedScale,
     );
     if (transform == null) return;
     _photoViewController.scale = transform.scale;
@@ -1139,7 +1154,9 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
     bool animate = false,
   }) {
     final currentScale = _photoViewController.scale ?? 1.0;
-    final endScale = targetScale ?? currentScale;
+    final endScale = targetScale == null
+        ? currentScale
+        : clampPointZoom(targetScale, _containedScale);
     final endPos = _offsetForPoint(imageX, imageY, endScale);
 
     if (!animate) {
