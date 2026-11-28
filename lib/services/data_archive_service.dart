@@ -58,12 +58,16 @@ class DataArchiveService {
   //  EXPORT
   // ---------------------------------------------------------------------------
 
-  /// Creates a zip archive at [outputDir] and returns the full path written.
+  /// Creates a zip archive at [outputDir] and returns where it was written.
+  ///
+  /// The "changes only" baseline is not moved here: the archive may still
+  /// have to be copied to where the caver chose, and that can be cancelled
+  /// or fail. Pass the result to [recordDelivered] once it is there.
   ///
   /// Pass [profileRepository] when [ExportSettings.includeFtpPasswords] is
   /// true — the method reads each profile's password from the OS keystore and
   /// stores them in `ftp_credentials.json` inside the archive.
-  Future<String> exportArchive({
+  Future<ExportedArchive> exportArchive({
     required ExportSettings settings,
     required String outputDir,
     ProgressCallback? onProgress,
@@ -71,6 +75,10 @@ class DataArchiveService {
   }) async {
     onProgress?.call('Preparing export...');
 
+    // Taken before anything is collected: a file added while the archive
+    // is built may be missing from it, so the next "changes only" export
+    // must still count it as new.
+    final startedAtMs = _clock.nowMs();
     final docsDir = await getApplicationDocumentsDirectory();
     final entries = <ZipEntrySource>[];
     final workDir = await Directory.systemTemp.createTemp('speleo_loc_export_');
@@ -85,13 +93,17 @@ class DataArchiveService {
         entries.add(ZipEntrySource.file(databaseFileName, snapshot.path));
       }
 
-      return await _writeExport(
+      final path = await _writeExport(
         settings: settings,
         outputDir: outputDir,
         docsDir: docsDir,
         entries: entries,
         onProgress: onProgress,
         profileRepository: profileRepository,
+      );
+      return ExportedArchive(
+        path: path,
+        baselineMs: settings.diffOnly ? null : startedAtMs,
       );
     } finally {
       try {
@@ -192,12 +204,14 @@ class DataArchiveService {
       rethrow;
     }
 
-    // 6. Record export timestamp (full exports only).
-    if (!settings.diffOnly) {
-      await _repo.setLastExportTimestamp(_clock.nowMs());
-    }
-
     return outputPath;
+  }
+
+  /// Makes [archive] the baseline of later "changes only" exports, when it
+  /// is a full export; call once it has reached the caver's destination.
+  Future<void> recordDelivered(ExportedArchive archive) async {
+    final baseline = archive.baselineMs;
+    if (baseline != null) await _repo.setLastExportTimestamp(baseline);
   }
 
   // ---------------------------------------------------------------------------

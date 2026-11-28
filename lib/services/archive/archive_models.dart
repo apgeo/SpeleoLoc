@@ -23,6 +23,18 @@ class ExportSettings {
   });
 }
 
+/// An export archive written by [DataArchiveService.exportArchive].
+class ExportedArchive {
+  /// Where the zip was written.
+  final String path;
+
+  /// When the export began, in epoch milliseconds, for a full export; null
+  /// for a "changes only" one, which leaves the baseline where it is.
+  final int? baselineMs;
+
+  const ExportedArchive({required this.path, this.baselineMs});
+}
+
 /// Replace vs Merge when importing into an existing database.
 enum ImportMode { replace, merge }
 
