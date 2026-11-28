@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:speleoloc/services/qr_scan_service.dart';
@@ -7,6 +9,8 @@ import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/utils/app_colors.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 
 /// QR code generation settings subpage: sizes, colors, error correction, label template, etc.
 class SettingsQrGenerationPage extends StatefulWidget {
@@ -40,6 +44,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
   ];
 
   Map<String, dynamic>? _cfg;
+  bool _loadFailed = false;
   Map<String, dynamic>? _pdfCfg;
   String _qrOutputKind = 'pdf';
   late TextEditingController _templateController;
@@ -54,7 +59,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
     super.initState();
     _templateController = TextEditingController();
     _scanDelimitersController = TextEditingController();
-    _load();
+    unawaited(_load());
   }
 
   @override
@@ -66,21 +71,34 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
   }
 
   Future<void> _load() async {
-    final cfg = await SettingsHelper.loadJsonConfig(
-      qrGenerationConfigKey,
-      _defaultQrConfig,
-    );
-    final pdfCfg = await SettingsHelper.loadJsonConfig(
-      pdfOutputConfigKey,
-      _defaultPdfConfig,
-    );
-    final outputKind = await SettingsHelper.loadStringConfig(
-      'qr_output_kind',
-      'pdf',
-    );
-    final scanConfig = await QrScanConfig.load();
+    final Map<String, dynamic> cfg;
+    final Map<String, dynamic> pdfCfg;
+    final String outputKind;
+    final QrScanConfig scanConfig;
+    try {
+      cfg = await SettingsHelper.loadJsonConfig(
+        qrGenerationConfigKey,
+        _defaultQrConfig,
+      );
+      pdfCfg = await SettingsHelper.loadJsonConfig(
+        pdfOutputConfigKey,
+        _defaultPdfConfig,
+      );
+      outputKind = await SettingsHelper.loadStringConfig(
+        'qr_output_kind',
+        'pdf',
+      );
+      scanConfig = await QrScanConfig.load();
+    } catch (e, st) {
+      // The controls save whole configurations, so none are offered until
+      // the stored one has been read: defaults would be written over it.
+      log.warning('QR generation settings not loaded', e, st);
+      if (mounted) setState(() => _loadFailed = true);
+      return;
+    }
     if (mounted) {
       setState(() {
+        _loadFailed = false;
         _cfg = cfg;
         _pdfCfg = pdfCfg;
         _qrOutputKind = outputKind;
@@ -349,7 +367,14 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
     if (cfg == null) {
       return Scaffold(
         appBar: AppBar(title: Text(LocServ.inst.t('settings_qr_generation'))),
-        body: const Center(child: CircularProgressIndicator()),
+        body: _loadFailed
+            ? LoadErrorView(
+                onRetry: () {
+                  setState(() => _loadFailed = false);
+                  unawaited(_load());
+                },
+              )
+            : const Center(child: CircularProgressIndicator()),
       );
     }
 

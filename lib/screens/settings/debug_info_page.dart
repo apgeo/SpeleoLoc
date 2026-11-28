@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' as drift;
@@ -12,6 +13,7 @@ import 'package:speleoloc/screens/settings/debug_config_dialog.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 
 class DebugInfoPage extends ConsumerStatefulWidget {
   const DebugInfoPage({super.key});
@@ -25,6 +27,7 @@ class _DebugInfoPageState extends ConsumerState<DebugInfoPage> {
   String? _dataDir;
   List<Configuration> _configs = [];
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -33,12 +36,24 @@ class _DebugInfoPageState extends ConsumerState<DebugInfoPage> {
   }
 
   Future<void> _load() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final configs = await ref
-        .read(configurationRepositoryProvider)
-        .getAllRows();
+    final Directory dir;
+    final List<Configuration> configs;
+    try {
+      dir = await getApplicationDocumentsDirectory();
+      configs = await ref.read(configurationRepositoryProvider).getAllRows();
+    } catch (e, st) {
+      AppLogger.of('DebugInfo').warning('debug info not loaded', e, st);
+      if (mounted) {
+        setState(() {
+          _loadFailed = true;
+          _loading = false;
+        });
+      }
+      return;
+    }
     if (!mounted) return;
     setState(() {
+      _loadFailed = false;
       _dataDir = dir.path;
       _dbPath = p.join(dir.path, 'speleo_loc.sqlite');
       _configs = configs;
@@ -125,6 +140,8 @@ class _DebugInfoPageState extends ConsumerState<DebugInfoPage> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: () => unawaited(_reload()))
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
