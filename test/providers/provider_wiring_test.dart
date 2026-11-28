@@ -117,6 +117,7 @@ void main() {
     'qrCodeLookupHandlerProvider': qrCodeLookupHandlerProvider,
     'logPointsScannerProvider': logPointsScannerProvider,
     'scannerTorchMemoryProvider': scannerTorchMemoryProvider,
+    'beaconDetectionServiceProvider': beaconDetectionServiceProvider,
     'lastLocatedPlaceProvider': lastLocatedPlaceProvider,
     'documentationRepositoryProvider': documentationRepositoryProvider,
     'documentationFileServiceProvider': documentationFileServiceProvider,
@@ -190,6 +191,7 @@ void main() {
     final appLifetime = <String, ProviderBase<Object?>>{
       'sessionPrefsProvider': sessionPrefsProvider,
       'documentFormatRegistryProvider': documentFormatRegistryProvider,
+      'beaconDetectionServiceProvider': beaconDetectionServiceProvider,
     };
     for (final entry in appLifetime.entries) {
       final first = container.read(entry.value);

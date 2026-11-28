@@ -805,11 +805,18 @@ final scannerTorchMemoryProvider = Provider<ScannerTorchMemory>(
   (ref) => ScannerTorchMemory(ref.watch(configurationRepositoryProvider)),
 );
 
+/// Automatic beacon detection. It runs for the app's whole life and keeps
+/// its own subscriptions, so it watches nothing that a database swap
+/// rebuilds: one instance per container, which the app's lifecycle drives.
+final beaconDetectionServiceProvider = Provider<BeaconDetectionService>(
+  (ref) => BeaconDetectionService(),
+);
+
 /// Where the device was last found, by a QR label or a beacon. The one
-/// instance lives on the beacon detection service, which still predates
-/// injection; QR scans record into the same one through this provider.
+/// instance lives on the beacon detection service; QR scans record into the
+/// same one through this provider.
 final lastLocatedPlaceProvider = Provider<LastLocatedPlace>(
-  (ref) => BeaconDetectionService.instance.lastLocated,
+  (ref) => ref.watch(beaconDetectionServiceProvider).lastLocated,
 );
 
 /// Documentation-file rows and their links to geofeatures.

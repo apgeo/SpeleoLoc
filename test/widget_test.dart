@@ -10,6 +10,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/screens/user_setup/user_setup_page.dart';
+import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/state/theme_mode_notifier.dart';
@@ -18,7 +19,9 @@ import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 void main() {
-  Future<ProviderContainer> bootContainer() async {
+  Future<ProviderContainer> bootContainer({
+    List<Override> overrides = const [],
+  }) async {
     // Mirror main()'s composition root: a ProviderContainer shared with the
     // widget tree AND registered as the legacy rootContainer (HomePage still
     // reaches repositories through service_locator.dart during the DI
@@ -27,7 +30,7 @@ void main() {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     final container = ProviderContainer(
-      overrides: [appDatabaseProvider.overrideWithValue(db)],
+      overrides: [appDatabaseProvider.overrideWithValue(db), ...overrides],
     );
     addTearDown(container.dispose);
     initRootContainer(container);
@@ -166,4 +169,56 @@ void main() {
     expect(shown(), Brightness.light);
     await unmount(tester);
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('the app drives the one detection service its provider holds', (
+    WidgetTester tester,
+  ) async {
+    final detection = _RecordingDetection();
+    final container = await bootContainer(
+      overrides: [beaconDetectionServiceProvider.overrideWithValue(detection)],
+    );
+    await container
+        .read(currentUserResolverProvider)
+        .createAndChoose(username: 'tester');
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const SpeleoLocApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(detection.lifecycle, [
+      AppLifecycleState.paused,
+      AppLifecycleState.resumed,
+    ]);
+    // QR scans and the 3D viewer read the place it last located.
+    expect(
+      identical(
+        container.read(lastLocatedPlaceProvider),
+        detection.lastLocated,
+      ),
+      isTrue,
+    );
+
+    await unmount(tester);
+    expect(detection.stopped, isTrue);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+}
+
+/// Records what the app asks of detection instead of scanning.
+class _RecordingDetection extends BeaconDetectionService {
+  final lifecycle = <AppLifecycleState>[];
+  bool stopped = false;
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> stop() async => stopped = true;
+
+  @override
+  void onLifecycle(AppLifecycleState state) => lifecycle.add(state);
 }

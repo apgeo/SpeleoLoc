@@ -11,7 +11,6 @@ import 'package:speleoloc/providers/ftp_sync_attendance_provider.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/archive/stale_part_file_sweeper.dart';
 import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
-import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
 import 'package:speleoloc/services/database_swap/set_aside_database_pruner.dart';
 import 'package:speleoloc/services/service_locator.dart';
@@ -70,7 +69,7 @@ Future<void> _runApp() async {
     definitions: () => container.read(definitionRepositoryProvider),
     lastLocated: container.read(lastLocatedPlaceProvider),
   );
-  BeaconDetectionService.instance.attach(beaconScreens);
+  container.read(beaconDetectionServiceProvider).attach(beaconScreens);
   BeaconAlertNotifier.instance.attachPlaceOpener(beaconScreens.openPlacePage);
 
   final swap = container.read(liveDatabaseSwapProvider);

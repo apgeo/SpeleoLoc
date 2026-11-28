@@ -53,6 +53,10 @@ import 'package:speleoloc/utils/serial_queue.dart';
 /// permissions itself — [start] silently stays off until the user enables
 /// detection in Settings → Beacon detection (which runs the request flow).
 class BeaconDetectionService {
+  /// The app's one instance is built by its provider, which the app's start,
+  /// lifecycle and screens all read.
+  BeaconDetectionService() : this._();
+
   BeaconDetectionService._({
     bool featureEnabled = BuildConfig.beaconsEnabled,
     Future<BeaconDetectionConfig> Function()? loadConfig,
@@ -81,8 +85,6 @@ class BeaconDetectionService {
     SharedBeaconRanging? ranging,
     Stream<RuuviSighting> Function()? ruuviSightings,
   }) = BeaconDetectionService._;
-
-  static final BeaconDetectionService instance = BeaconDetectionService._();
 
   /// False in builds that hide beacons. Such a build must never scan or
   /// show the background-service notification, even when a restored

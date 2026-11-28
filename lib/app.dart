@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/home_page.dart';
 import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
@@ -48,16 +49,21 @@ class _SpeleoLocAppState extends ConsumerState<SpeleoLocApp>
   final _lightTheme = buildAppTheme(Brightness.light);
   final _darkTheme = buildAppTheme(Brightness.dark);
 
+  /// Read once: dispose and the lifecycle callbacks drive the same instance
+  /// that start-up attached its screens to.
+  late final BeaconDetectionService _detection;
+
   @override
   void initState() {
     super.initState();
+    _detection = ref.read(beaconDetectionServiceProvider);
     WidgetsBinding.instance.addObserver(this);
     DeepLinkHandler.instance.init(navigatorKey);
     // Fire-and-forget: stays off unless enabled in settings AND
     // permissions are already granted; all failures are logged only.
     // A hidden feature must not scan either: a restored archive or an
     // earlier install can carry detection switched on.
-    if (BuildConfig.beaconsEnabled) BeaconDetectionService.instance.start();
+    if (BuildConfig.beaconsEnabled) _detection.start();
     // After the first frame (navigator must exist): if a detection
     // notification or an sp:// link cold-started the app, finish its
     // navigation.
@@ -70,7 +76,7 @@ class _SpeleoLocAppState extends ConsumerState<SpeleoLocApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    BeaconDetectionService.instance.stop();
+    _detection.stop();
     DeepLinkHandler.instance.dispose();
     super.dispose();
   }
@@ -78,7 +84,7 @@ class _SpeleoLocAppState extends ConsumerState<SpeleoLocApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Foreground-only scanning (background detection is a later phase).
-    BeaconDetectionService.instance.onLifecycle(state);
+    _detection.onLifecycle(state);
   }
 
   @override
