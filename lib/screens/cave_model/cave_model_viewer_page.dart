@@ -151,10 +151,19 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   }
 
   Future<void> _loadModels(Uuid cave) async {
-    final models = await ref.read(caveModelLocatorProvider).modelsOf(cave);
-    final chosen = await ref
-        .read(caveDefaultModelRepositoryProvider)
-        .defaultModelOf(cave);
+    final List<DocumentationFile> models;
+    final Uuid? chosen;
+    try {
+      models = await ref.read(caveModelLocatorProvider).modelsOf(cave);
+      chosen = await ref
+          .read(caveDefaultModelRepositoryProvider)
+          .defaultModelOf(cave);
+    } catch (e, st) {
+      // Only the switch to the cave's other models is missing; the model
+      // being viewed is already open.
+      _log.warning('reading the cave\'s models failed', e, st);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _models = models;

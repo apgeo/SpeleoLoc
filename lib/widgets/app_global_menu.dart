@@ -624,6 +624,16 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
   }
 
   Future<void> _load() async {
+    try {
+      await _read();
+    } catch (e, st) {
+      // The card stays as it was: it is a shortcut, and the trip page
+      // says for itself when the trip cannot be read.
+      log.warning('reading the active trip for the drawer failed', e, st);
+    }
+  }
+
+  Future<void> _read() async {
     final trip = await caveTripRepository.findById(widget.tripId);
     if (trip == null) return;
     final cave = await caveRepository.findById(trip.caveUuid);
