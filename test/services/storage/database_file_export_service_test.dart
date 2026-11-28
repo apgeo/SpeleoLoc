@@ -1,15 +1,18 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/data/source/database/legacy_timestamps.dart';
 import 'package:speleoloc/services/storage/database_file_export_service.dart';
+import 'package:speleoloc/utils/clock.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import '../../support/database_file_fixtures.dart';
+import '../../support/fake_file_picker.dart';
 
 /// The database export is a consistent copy taken through the open
 /// connection, not a copy of a file that may be mid-write. Every database
@@ -152,5 +155,33 @@ void main() {
     } finally {
       raw.close();
     }
+  });
+  test('each export is offered under a name of its own, so a folder that '
+      'already holds one keeps it', () async {
+    final picker = FakeFilePicker();
+    FilePicker.platform = picker;
+    final source = File(p.join(tmp.path, 'source.sqlite'))
+      ..writeAsBytesSync([1, 2, 3]);
+    final clock = FakeClock(DateTime(2026, 11, 28, 9, 5, 7));
+    final service = DatabaseFileExportService(clock: clock);
+
+    picker.savePath = p.join(tmp.path, 'first.sqlite');
+    await service.export(
+      source,
+      folderDialogTitle: 'Folder',
+      saveDialogTitle: 'Save',
+    );
+    clock.advance(const Duration(minutes: 1));
+    picker.savePath = p.join(tmp.path, 'second.sqlite');
+    await service.export(
+      source,
+      folderDialogTitle: 'Folder',
+      saveDialogTitle: 'Save',
+    );
+
+    expect(picker.saved.map((s) => s.fileName), [
+      'speleo_loc_export_2026-11-28_09-05-07.sqlite',
+      'speleo_loc_export_2026-11-28_09-06-07.sqlite',
+    ]);
   });
 }

@@ -22,6 +22,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/contained_path.dart';
+import 'package:speleoloc/utils/file_name_text.dart';
 import 'package:speleoloc/utils/part_file_write.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sign_in_carry_over.dart';
@@ -184,10 +185,7 @@ class DataArchiveService {
     // 5. Encode & write.
     onProgress?.call('Creating archive...');
 
-    final now = _clock.now();
-    final ts =
-        '${now.year}-${_pad(now.month)}-${_pad(now.day)}'
-        '_${_pad(now.hour)}-${_pad(now.minute)}-${_pad(now.second)}';
+    final ts = fileNameTimestamp(_clock.now());
     final suffix = settings.diffOnly ? '_diff' : '';
     final fileName = 'speleo_loc_$ts$suffix.zip';
     final outputPath = '$outputDir/$fileName';
@@ -647,6 +645,4 @@ class DataArchiveService {
       return false;
     }
   }
-
-  static String _pad(int n) => n.toString().padLeft(2, '0');
 }

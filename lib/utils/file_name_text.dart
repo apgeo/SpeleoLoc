@@ -65,3 +65,11 @@ final Map<int, String> _ascii = {
   0x153: 'oe', // œ
   0x152: 'OE', // Œ
 };
+
+/// [time] as generated export names carry it, `2026-11-28_09-05-07`: sorts
+/// in time order and holds no character a file system refuses.
+String fileNameTimestamp(DateTime time) {
+  String pad(int n) => n.toString().padLeft(2, '0');
+  return '${time.year}-${pad(time.month)}-${pad(time.day)}'
+      '_${pad(time.hour)}-${pad(time.minute)}-${pad(time.second)}';
+}
