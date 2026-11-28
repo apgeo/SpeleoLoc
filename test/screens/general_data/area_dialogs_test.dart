@@ -11,7 +11,6 @@ import 'package:speleoloc/screens/general_data/surface_area_dialog.dart';
 import 'package:speleoloc/services/cave_repository.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/utils/localization.dart';
-import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 import '../../support/layout_harness.dart';
 import '../../support/pump_app.dart';
@@ -54,7 +53,7 @@ void main() {
   String t(String key) => LocServ.inst.t(key);
 
   Future<T> real<T>(WidgetTester tester, Future<T> Function() body) async =>
-      (await tester.runAsync(body))!;
+      (await tester.runAsync(body)) as T;
 
   /// A page with one button that opens the dialog [builder] returns.
   Future<void> host(
