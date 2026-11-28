@@ -205,6 +205,7 @@
   "gps_error_title": "Eroare GPS",
   "retry": "Reîncearcă",
   "load_failed_message": "Pagina nu a putut fi încărcată. Nu s-a modificat nimic.",
+  "error_unexpected": "Ceva nu a mers bine.",
   "define_place_on_map": "Definește locul pe hartă",
   "invalid_qr_code": "Cod QR invalid",
   "old_point": "inițial",

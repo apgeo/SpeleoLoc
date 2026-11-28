@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
+import 'package:speleoloc/utils/localization.dart';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -37,9 +38,18 @@ class SnackBarService {
   static const _successDuration = Duration(seconds: 3);
   static const _infoDuration = Duration(seconds: 2);
 
-  /// Show a red error toast. Accepts [AppException] or any [Object].
+  /// Show a red error toast. Accepts an [AppException], whose message is
+  /// meant for the user, or a message already worded for the screen.
+  ///
+  /// Any other object is an unexpected failure: its text can carry names,
+  /// paths and values from the stored data, so a fixed sentence is shown and
+  /// the caller is expected to have logged the object.
   static void showError(Object error, {Duration? duration}) {
-    final msg = error is AppException ? error.message : error.toString();
+    final msg = switch (error) {
+      AppException() => error.message,
+      String() => error,
+      _ => LocServ.inst.t('error_unexpected'),
+    };
     _ToastManager.instance.show(
       msg,
       ToastType.error,
