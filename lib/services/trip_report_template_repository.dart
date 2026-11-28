@@ -4,6 +4,7 @@ import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// The `trip_report_templates` rows; the template files on disk belong to
 /// `TripReportExportService`.
@@ -17,9 +18,9 @@ class TripReportTemplateRepository implements ITripReportTemplateRepository {
   @override
   Future<List<TripReportTemplate>> getTripReportTemplates() async {
     try {
-      return await (_database.select(
-        _database.tripReportTemplates,
-      )..orderBy([(t) => OrderingTerm.asc(t.title)])).get();
+      final rows = await _database.select(_database.tripReportTemplates).get();
+      // Sorted here rather than in SQL: binary collation puts ș and ț after z.
+      return rows..sort((a, b) => compareNames(a.title, b.title));
     } catch (e, st) {
       _log.severe('Failed to load trip report templates', e, st);
       throw DbException(
