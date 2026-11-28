@@ -116,6 +116,21 @@ class _FakeTransport implements IFtpTransport {
   }
 }
 
+/// Takes its time over the goodbye, as a server answering QUIT slowly does:
+/// [disconnect] waits for [goodbye] once [holdGoodbye] is set.
+class _SlowGoodbyeTransport extends _FakeTransport {
+  _SlowGoodbyeTransport(super.profile);
+
+  bool holdGoodbye = false;
+  final Completer<void> goodbye = Completer<void>();
+
+  @override
+  Future<void> disconnect() async {
+    if (holdGoodbye) await goodbye.future;
+    await super.disconnect();
+  }
+}
+
 /// Connects like an SFTP server whose key this device trusts on first use:
 /// the key is recorded in [hostKeys] during the handshake.
 class _FirstUseSftpTransport extends _FakeTransport {
@@ -374,11 +389,13 @@ Iterable<String> _zipsOnly(Iterable<String> names) =>
     names.where((n) => n.endsWith('.zip'));
 
 /// Drives the controller through [FtpSyncController.progress] and returns the
-/// final progress once it reaches a terminal phase. A run that never ends
-/// fails the test with its last progress, rather than hanging the suite.
+/// final progress once it reaches a terminal phase and the run has closed:
+/// what the run learnt about the server is saved only after its end shows.
+/// A run that never ends fails the test with its last progress, rather than
+/// hanging the suite.
 Future<FtpSyncProgress> _waitForTerminal(FtpSyncController c) async {
   final deadline = DateTime.now().add(const Duration(seconds: 30));
-  while (c.progress.isRunning || c.progress.phase == FtpSyncPhase.idle) {
+  while (c.isRunning || c.progress.phase == FtpSyncPhase.idle) {
     if (DateTime.now().isAfter(deadline)) {
       fail('sync run did not end: ${c.progress.phase}');
     }
@@ -567,6 +584,55 @@ void main() {
       0,
       reason: 'no transport may connect for an FTPS profile',
     );
+  });
+
+  test('a sync asked for while the last run still closes its connection '
+      'starts once it has, and the run counts as running until then', () async {
+    final h = await _buildHarness();
+    await h.caveRepo.addCave('Alpha');
+    final profileRepo = FtpProfileRepository(h.db);
+    const profile = FtpProfile(
+      profileUuid: 'test-uuid',
+      displayName: 'Test',
+      protocol: FtpProtocol.ftp,
+      host: 'example.com',
+      port: 21,
+      username: 'u',
+      remoteFolder: '/',
+    );
+    await profileRepo.save(profile, password: 'pw');
+    await profileRepo.setDefaultUuid(profile.profileUuid);
+    final slow = _SlowGoodbyeTransport(profile)..holdGoodbye = true;
+    final controller = FtpSyncController(
+      db: h.db,
+      profileRepository: profileRepo,
+      archiveService: h.sync,
+      currentUserService: h.currentUser,
+      transportBuilder: (_) => slow,
+    );
+    final running = <bool>[];
+    controller.addListener(() => running.add(controller.isRunning));
+
+    final first = controller.startDefault();
+    while (controller.progress.isRunning ||
+        controller.progress.phase == FtpSyncPhase.idle) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(controller.progress.phase, FtpSyncPhase.completed);
+    expect(controller.isRunning, isTrue, reason: 'still saying goodbye');
+
+    final second = controller.startDefault();
+    slow
+      ..holdGoodbye = false
+      ..goodbye.complete();
+    await first;
+    expect(controller.isRunning, isFalse);
+    expect(running.last, isFalse, reason: 'listeners hear the run end');
+
+    await second;
+    expect(slow.connectCalls, 2, reason: 'the second sync was not dropped');
+    expect(controller.progress.phase, FtpSyncPhase.completed);
+    expect(controller.isRunning, isFalse);
   });
 
   test('a second start while the first still reads the profile joins the '

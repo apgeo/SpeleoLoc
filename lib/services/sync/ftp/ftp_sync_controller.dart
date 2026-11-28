@@ -141,22 +141,34 @@ class FtpSyncController extends ChangeNotifier {
   /// [ChangeNotifier.notifyListeners] on every change.
   FtpSyncProgress get progress => _progress;
 
-  bool get isRunning => _progress.isRunning;
+  /// Whether a run is under way. [progress] shows how a run ended before it
+  /// has closed its connection and saved what it learnt, and the run counts
+  /// as running until it has: the database must not be replaced under those
+  /// writes.
+  bool get isRunning => _progress.isRunning || _runCompleter != null;
 
   /// Fires one end-to-end sync using the default profile. Resolves when the
   /// pass completes, fails or is cancelled.
   ///
   /// Safe to call when already running: the call is ignored and the existing
-  /// run's completion future is returned.
+  /// run's completion future is returned. A call made once [progress] shows
+  /// how the last run ended, while that run still closes, starts a new run
+  /// as soon as it is over.
   Future<void> startDefault() {
-    if (isRunning) {
+    if (_progress.isRunning) {
       _log.info('startDefault(): already running — ignoring');
       return _runCompleter?.future ?? Future<void>.value();
     }
-    // The run only counts as running once the profile and password are read,
-    // so a second call in that window must join the first.
     final starting = _starting;
     if (starting != null) {
+      // To the caller the last run looks over — a tap on Sync right after it
+      // ended — so this asks for a new run rather than joining that one.
+      if (_runCompleter != null) {
+        _log.info('startDefault(): last run still closing — starting after');
+        return starting.then((_) => startDefault());
+      }
+      // The run only counts as running once the profile and password are
+      // read, so a second call in that window must join the first.
       _log.info('startDefault(): already starting — ignoring');
       return starting;
     }
@@ -215,7 +227,7 @@ class FtpSyncController extends ChangeNotifier {
   /// re-processing already-imported archives is safe, only wastes bandwidth.
   void pause() {
     final token = _cancelToken;
-    if (token == null || !isRunning) return;
+    if (token == null || !_progress.isRunning) return;
     _pauseRequested = true;
     _appendLog(FtpSyncLogLevel.info, 'Pause requested');
     token.cancel();
@@ -722,7 +734,7 @@ class FtpSyncController extends ChangeNotifier {
               entry.name,
               File(localPath),
               onProgress: (bytes, total) {
-                if (!isRunning) return;
+                if (!_progress.isRunning) return;
                 final sample = _recordSample(bytes, total);
                 if (!shown.admit(bytes, total)) return;
                 _emit(
@@ -1205,7 +1217,7 @@ class FtpSyncController extends ChangeNotifier {
         archiveFile,
         partName,
         onProgress: (bytes, total) {
-          if (!isRunning) return;
+          if (!_progress.isRunning) return;
           final sample = _recordSample(bytes, total);
           if (!shown.admit(bytes, total)) return;
           _emit(
@@ -1394,6 +1406,8 @@ class FtpSyncController extends ChangeNotifier {
       }
       _cancelToken = null;
       _runCompleter = null;
+      // Listeners on [isRunning] learn here that the run is over.
+      if (!_disposed) notifyListeners();
       if (!completer.isCompleted) completer.complete();
     }
   }
