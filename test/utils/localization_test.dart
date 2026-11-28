@@ -189,6 +189,34 @@ void main() {
       },
     );
 
+    test('SilexGIS counts agree with the number in both languages', () async {
+      await LocServ.inst.setLocale('en');
+      expect(count('silexgis_files_wifi', 1), '1 waits for Wi-Fi');
+      expect(count('silexgis_files_wifi', 2), '2 wait for Wi-Fi');
+      expect(count('silexgis_unresolved', 1), '1 row could not be stored');
+      expect(count('silexgis_unresolved', 5), '5 rows could not be stored');
+
+      await LocServ.inst.setLocale('ro');
+      String rows(int n) => count('silexgis_unresolved', n);
+      expect(rows(1), '1 rând nu a putut fi salvat');
+      expect(rows(2), '2 rânduri nu au putut fi salvate');
+      expect(rows(19), '19 rânduri nu au putut fi salvate');
+      expect(rows(20), '20 de rânduri nu au putut fi salvate');
+      expect(rows(21), '21 de rânduri nu au putut fi salvate');
+      expect(
+        count('silexgis_files_missing', 1),
+        '1 nu mai este pe acest dispozitiv',
+      );
+      expect(
+        count('silexgis_files_missing', 2),
+        '2 nu mai sunt pe acest dispozitiv',
+      );
+      expect(
+        count('silexgis_files_waiting', 20),
+        '20 de fotografii și documente nu au fost trimise',
+      );
+    });
+
     test('a message that names a column keeps its word order', () async {
       await LocServ.inst.setLocale('ro');
       expect(

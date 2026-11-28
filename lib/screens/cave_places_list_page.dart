@@ -432,10 +432,14 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
         builder: (ctx) => AlertDialog(
           title: Text(LocServ.inst.t('confirm')),
           content: Text(
-            LocServ.inst.t('silexgis_delete_travels_some', <String, String>{
-              'server': held.installation,
-              'count': '${held.count}',
-            }),
+            LocServ.inst.plural(
+              'silexgis_delete_travels_some',
+              held.count,
+              <String, String>{
+                'server': held.installation,
+                'count': '${held.count}',
+              },
+            ),
           ),
           actions: [
             TextButton(

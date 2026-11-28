@@ -623,10 +623,14 @@ class _HomePageState extends ConsumerState<HomePage>
               'count': '$count',
             }),
             if (held != null)
-              loc.t('silexgis_delete_travels_some', <String, String>{
-                'server': held.installation,
-                'count': '${held.count}',
-              }),
+              loc.plural(
+                'silexgis_delete_travels_some',
+                held.count,
+                <String, String>{
+                  'server': held.installation,
+                  'count': '${held.count}',
+                },
+              ),
           ].join('\n\n'),
         ),
         actions: [
