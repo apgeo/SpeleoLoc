@@ -196,6 +196,10 @@ nu puteți pierde o poziționare folosindu-le. Împreună fac din vizualizatorul
 de hărți o cale practică de a parcurge o peșteră: găsiți pinul, citiți
 locul, priviți fotografiile lui, reveniți.
 
+Fiecare buton are o zonă de atingere completă de 48 dp, pentru degete cu
+mănuși. Când nu încap pe un singur rând pe un ecran îngust, bara continuă pe
+al doilea rând; în banda verticală din modul peisaj se derulează.
+
 ## Legenda
 
 | Marcaj | Semnificație |
