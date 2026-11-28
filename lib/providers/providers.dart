@@ -36,6 +36,7 @@ import 'package:speleoloc/services/place_code/batch/place_code_batch_runner.dart
 import 'package:speleoloc/services/place_code/place_code_service.dart';
 import 'package:speleoloc/services/qr_code_lookup_service.dart';
 import 'package:speleoloc/services/range_code_generator.dart';
+import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/raster_map_repository.dart';
 import 'package:speleoloc/services/raw_sql_runner.dart';
 import 'package:speleoloc/services/scanner_torch_memory.dart';
@@ -689,7 +690,16 @@ final rasterMapRepositoryProvider = Provider<IRasterMapRepository>(
     ref.watch(appDatabaseProvider),
     ref.watch(currentUserServiceProvider),
     ref.watch(changeLoggerProvider),
+    pictures: ref.watch(rasterMapPictureFilesProvider),
     clock: ref.watch(clockProvider),
+  ),
+);
+
+/// Removes raster map pictures no record names any more.
+final rasterMapPictureFilesProvider = Provider<RasterMapPictureFiles>(
+  (ref) => RasterMapPictureFiles(
+    ref.watch(appDatabaseProvider),
+    baseDir: getApplicationDocumentsDirectory,
   ),
 );
 

@@ -9,6 +9,7 @@ import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/current_user_service.dart';
+import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/silexgis/model/silexgis_capabilities.dart';
 import 'package:speleoloc/services/silexgis/model/sync_documents.dart';
 import 'package:speleoloc/services/silexgis/model/sync_rasters.dart';
@@ -90,6 +91,7 @@ void main() {
       rasters: rasters,
       catalogue: catalogue,
       profileUuid: profile,
+      pictures: RasterMapPictureFiles(db, baseDir: () async => base),
       clock: clock,
     );
     await db.into(db.caves).insert(Cave(uuid: caveId, title: 'Invented'));
@@ -764,6 +766,72 @@ void main() {
     final revisions = await localState.readRevisions(profile);
     expect(revisions[map], isNull);
     expect(revisions[pin], isNull);
+  });
+
+  test('a tombstone removes the map\'s picture once the page is stored, '
+      'unless another map shows it', () async {
+    final map = Uuid.v7();
+    final other = Uuid.v7();
+    await applier.applyPage(
+      page(<Map<String, Object?>>[mapJson(map), mapJson(other)]),
+    );
+    final ownName = (await mapRow(map))!.fileName;
+    final sharedName = (await mapRow(other))!.fileName;
+    // A map of another type showing the second map's picture.
+    await db
+        .into(db.rasterMaps)
+        .insert(
+          RasterMapsCompanion.insert(
+            uuid: Uuid.v7(),
+            title: 'Profile',
+            mapType: 'extended profile',
+            fileName: sharedName,
+            caveUuid: caveId,
+          ),
+        );
+    for (final name in <String>[ownName, sharedName]) {
+      final file = File('${base.path}/$name');
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(const <int>[1, 2, 3]);
+    }
+
+    await applier.applyPage(
+      page(
+        const <Map<String, Object?>>[],
+        tombstones: <Map<String, Object?>>[
+          <String, Object?>{'id': map.toString(), 'deletedAt': revision},
+          <String, Object?>{'id': other.toString(), 'deletedAt': revision},
+        ],
+      ),
+    );
+
+    expect(File('${base.path}/$ownName').existsSync(), isFalse);
+    expect(File('${base.path}/$sharedName').existsSync(), isTrue);
+  });
+
+  test('a page that fails leaves the removed map\'s picture', () async {
+    final map = Uuid.v7();
+    await applier.applyPage(page(<Map<String, Object?>>[mapJson(map)]));
+    final name = (await mapRow(map))!.fileName;
+    final file = File('${base.path}/$name');
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(const <int>[1, 2, 3]);
+
+    await expectLater(
+      applier.applyPage(
+        page(
+          const <Map<String, Object?>>[],
+          tombstones: <Map<String, Object?>>[
+            <String, Object?>{'id': map.toString(), 'deletedAt': revision},
+          ],
+        ),
+        afterwards: () async => throw const FileSystemException('invented'),
+      ),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    expect(await mapRow(map), isNotNull);
+    expect(file.existsSync(), isTrue);
   });
 
   group('the picture', () {

@@ -102,6 +102,7 @@ void main() {
     'placeCodeBatchRunnerProvider': placeCodeBatchRunnerProvider,
     'rangeCodeGeneratorProvider': rangeCodeGeneratorProvider,
     'rasterMapRepositoryProvider': rasterMapRepositoryProvider,
+    'rasterMapPictureFilesProvider': rasterMapPictureFilesProvider,
     'definitionRepositoryProvider': definitionRepositoryProvider,
     'caveTripServiceProvider': caveTripServiceProvider,
     'caveDocumentImportServiceProvider': caveDocumentImportServiceProvider,

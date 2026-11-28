@@ -10,6 +10,7 @@ import 'package:speleoloc/services/archive/cut_short_file.dart';
 import 'package:speleoloc/services/archive/zip_file_writer.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/data_export_import_repository.dart';
+import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_map_picture_copies.dart';
 import 'package:speleoloc/services/sync/sync_merge_engine.dart';
@@ -269,7 +270,11 @@ class SyncArchiveService {
        _clock = clock,
        _registry = SyncTableRegistry(_db),
        _engine = SyncMergeEngine(_db, logger, clock: clock),
-       _fileRecords = DataExportImportRepository(_db);
+       _fileRecords = DataExportImportRepository(_db),
+       _pictures = RasterMapPictureFiles(
+         _db,
+         baseDir: assetsBaseDirResolver ?? getApplicationDocumentsDirectory,
+       );
 
   final AppDatabase _db;
   final Future<Directory> Function() _assetsBaseDirResolver;
@@ -277,6 +282,7 @@ class SyncArchiveService {
   final SyncTableRegistry _registry;
   final SyncMergeEngine _engine;
   final DataExportImportRepository _fileRecords;
+  final RasterMapPictureFiles _pictures;
   final _log = AppLogger.of('SyncArchiveService');
 
   static const _serializer = SyncValueSerializer();
@@ -563,6 +569,7 @@ class SyncArchiveService {
 
     // Parse the JSONL and merge into the DB. Returns the report
     // (with file counts still zero) plus the names of the `assets/*` entries.
+    final picturesBefore = await _pictures.named();
     final (partial, assetEntryNames) = await _mergeArchiveIntoDb(
       fileNames,
       contents,
@@ -570,6 +577,9 @@ class SyncArchiveService {
       zipPath,
       holdBackDeletions: holdBackDeletions,
     );
+    // The merge has committed: a map it deleted, or moved to another
+    // picture, leaves its earlier picture to no one.
+    await _pictures.removeUnnamed(picturesBefore);
 
     final assetResult = await _extractAssets(
       assetEntryNames,
