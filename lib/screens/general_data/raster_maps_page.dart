@@ -8,7 +8,9 @@ import 'package:speleoloc/providers/providers.dart';
 // fix import as bellow
 // import 'package:speleoloc/screens/general_data/raster_map_form.dart';
 import 'raster_map_form.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/icon_action_button.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/full_screen_image_viewer.dart';
@@ -51,6 +53,8 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
     ),
   ];
 
+  static final _log = AppLogger.of('RasterMapsPage');
+
   List<RasterMap> _rasterMaps = [];
 
   /// Where map pictures are stored, resolved once with the first load.
@@ -58,40 +62,73 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
 
   bool _changed = false;
   bool _reorderMode = false;
+  bool _loadFailed = false;
 
   @override
   void initState() {
     super.initState();
-    _loadRasterMaps();
+    unawaited(_loadRasterMaps());
   }
 
-  void _loadRasterMaps() async {
-    _rasterMaps = await ref
-        .read(rasterMapRepositoryProvider)
-        .getRasterMaps(widget.caveUuid);
-    _picturesDir ??= (await getApplicationDocumentsDirectory()).path;
-    if (mounted) setState(() {});
+  Future<void> _loadRasterMaps() async {
+    final List<RasterMap> maps;
+    try {
+      maps = await ref
+          .read(rasterMapRepositoryProvider)
+          .getRasterMaps(widget.caveUuid);
+      _picturesDir ??= (await getApplicationDocumentsDirectory()).path;
+    } catch (e, st) {
+      // An empty list would read as "no maps", which a failed read does
+      // not know.
+      _log.warning('reading the raster maps failed', e, st);
+      if (mounted) setState(() => _loadFailed = true);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _rasterMaps = maps;
+      _loadFailed = false;
+    });
   }
 
-  void _deleteRasterMap(Uuid id) async {
-    await ref.read(rasterMapRepositoryProvider).deleteRasterMap(id);
+  Future<void> _deleteRasterMap(Uuid id) async {
+    try {
+      await ref.read(rasterMapRepositoryProvider).deleteRasterMap(id);
+    } catch (e, st) {
+      await _deleteFailed(e, st);
+      return;
+    }
     _changed = true;
-    _loadRasterMaps();
+    unawaited(_loadRasterMaps());
     if (mounted) {
       SnackBarService.showSuccess(LocServ.inst.t('raster_map_deleted'));
     }
   }
 
   Future<void> _forceDeleteRasterMap(Uuid id) async {
-    await ref
-        .read(definitionRepositoryProvider)
-        .deleteAllDefinitionsForRasterMap(id);
-    await ref.read(rasterMapRepositoryProvider).deleteRasterMap(id);
+    try {
+      await ref
+          .read(definitionRepositoryProvider)
+          .deleteAllDefinitionsForRasterMap(id);
+      await ref.read(rasterMapRepositoryProvider).deleteRasterMap(id);
+    } catch (e, st) {
+      await _deleteFailed(e, st);
+      return;
+    }
     _changed = true;
-    _loadRasterMaps();
+    unawaited(_loadRasterMaps());
     if (mounted) {
       SnackBarService.showSuccess(LocServ.inst.t('raster_map_deleted'));
     }
+  }
+
+  /// The pins may already be gone when the map itself could not be deleted,
+  /// so the list is read again rather than trusted.
+  Future<void> _deleteFailed(Object e, StackTrace st) async {
+    _log.warning('deleting the raster map failed', e, st);
+    SnackBarService.showError(LocServ.inst.t('raster_map_delete_failed'));
+    _changed = true;
+    await _loadRasterMaps();
   }
 
   Future<void> _confirmDeleteRasterMap(Uuid id) async {
@@ -152,7 +189,7 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
         ),
       );
       if (confirmed == true) {
-        _deleteRasterMap(id);
+        unawaited(_deleteRasterMap(id));
       }
     }
   }
@@ -185,7 +222,7 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
     );
     if (result == true) {
       _changed = true;
-      _loadRasterMaps();
+      unawaited(_loadRasterMaps());
     }
   }
 
@@ -218,7 +255,7 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
                       );
                       if (result == true) {
                         _changed = true;
-                        _loadRasterMaps();
+                        unawaited(_loadRasterMaps());
                       }
                     },
             ),
@@ -261,7 +298,9 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
             ),
             // ── List ─────────────────────────────────────────────────────
             Expanded(
-              child: _reorderMode
+              child: _loadFailed
+                  ? LoadErrorView(onRetry: () => unawaited(_loadRasterMaps()))
+                  : _reorderMode
                   ? _buildReorderableList()
                   : _buildNormalList(),
             ),
@@ -322,9 +361,16 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
           _rasterMaps.insert(newIndex, item);
         });
         _changed = true;
-        await ref
-            .read(rasterMapRepositoryProvider)
-            .updateRasterMapOrder(_rasterMaps.map((rm) => rm.uuid).toList());
+        try {
+          await ref
+              .read(rasterMapRepositoryProvider)
+              .updateRasterMapOrder(_rasterMaps.map((rm) => rm.uuid).toList());
+        } catch (e, st) {
+          // The screen must not keep an order that was not stored.
+          _log.warning('saving the raster map order failed', e, st);
+          SnackBarService.showError(LocServ.inst.t('raster_map_order_failed'));
+          await _loadRasterMaps();
+        }
       },
       itemBuilder: (context, index) {
         final rm = _rasterMaps[index];
