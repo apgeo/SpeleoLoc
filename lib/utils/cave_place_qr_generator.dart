@@ -11,6 +11,7 @@ import 'package:barcode/barcode.dart' show BarcodeQRCorrectionLevel;
 
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/utils/constants.dart';
+import 'package:speleoloc/utils/file_name_text.dart';
 import 'package:speleoloc/utils/qr_generation_defaults.dart';
 import 'package:speleoloc/utils/qr_label_payload.dart';
 import 'package:speleoloc/utils/qr_label_template_engine.dart';
@@ -572,5 +573,5 @@ class CavePlaceQRCodePDFGenerator {
   }
 
   String _sanitizeFilename(String inName) =>
-      inName.replaceAll(RegExp(r'[^a-zA-Z0-9_\-\.]'), '_');
+      fileNameText(inName, fallback: 'place');
 }

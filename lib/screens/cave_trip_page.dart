@@ -26,6 +26,7 @@ import 'package:speleoloc/state/raster_map_reselection.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
+import 'package:speleoloc/utils/file_name_text.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
@@ -447,8 +448,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
       image.dispose();
       if (byteData == null || !mounted) return;
 
-      final tripTitle =
-          _trip?.title.replaceAll(RegExp(r'[^\w\-]'), '_') ?? 'trip';
+      final tripTitle = fileNameText(_trip?.title ?? '', fallback: 'trip');
       final ts = DateTime.now().millisecondsSinceEpoch;
       final saved = await const SaveDialogService().save(
         dialogTitle: LocServ.inst.t('trip_export_map'),
@@ -493,7 +493,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
 
     // Ask user where to save the exported file
     final ext = template.format; // 'odt' or 'docx'
-    final tripTitle = trip.title.replaceAll(RegExp(r'[^\w\-]'), '_');
+    final tripTitle = fileNameText(trip.title, fallback: 'trip');
     final defaultName = 'trip_report_$tripTitle.$ext';
 
     try {
