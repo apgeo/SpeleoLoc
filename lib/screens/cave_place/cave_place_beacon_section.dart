@@ -8,6 +8,7 @@ import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/beacon_picker_dialog.dart';
+import 'package:speleoloc/widgets/inline_load_retry.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// BLE tag registrations (iBeacon + Ruuvi) for one cave place: lists
@@ -175,28 +176,9 @@ class _CavePlaceBeaconSectionState
           ],
         ),
         if (_loadFailed)
-          Padding(
+          InlineLoadRetry(
             padding: const EdgeInsets.only(left: 28),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.error_outline,
-                  size: 18,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    LocServ.inst.t('load_failed_message'),
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _load,
-                  child: Text(LocServ.inst.t('retry')),
-                ),
-              ],
-            ),
+            onRetry: _load,
           ),
         if (!_loading)
           for (final b in _beacons)
