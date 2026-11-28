@@ -165,12 +165,39 @@ void main() {
     expect(find.text('major 7 / minor 1'), findsOneWidget);
     await drainToasts(tester);
   });
+
+  testWidgets('a failed read says so and offers a retry, instead of '
+      'showing a place with no beacons', (tester) async {
+    await seed(tester);
+    await tester.runAsync(
+      () => seedIBeacon(container, cave: cave, place: place, major: 7),
+    );
+    beacons.failReads = true;
+    await open(tester);
+
+    expect(find.text('major 7 / minor 1'), findsNothing);
+    expect(find.text(t('load_failed_message')), findsOneWidget);
+
+    beacons.failReads = false;
+    await tester.tap(find.text(t('retry')));
+    await settleWithRealTime(tester);
+
+    expect(find.text(t('load_failed_message')), findsNothing);
+    expect(find.text('major 7 / minor 1'), findsOneWidget);
+  });
 }
 
 class _FlakyBeacons extends BeaconRepository {
   _FlakyBeacons(super.db, super.user, super.logger);
 
+  bool failReads = false;
   bool failUnregister = false;
+
+  @override
+  Future<List<CavePlaceBeacon>> getBeaconsForPlace(Uuid cavePlaceUuid) async {
+    if (failReads) throw StateError('invented failure');
+    return super.getBeaconsForPlace(cavePlaceUuid);
+  }
 
   @override
   Future<void> unregisterBeacon(Uuid beaconUuid) async {

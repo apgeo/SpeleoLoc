@@ -37,6 +37,7 @@ class _CavePlaceBeaconSectionState
     extends ConsumerState<CavePlaceBeaconSection> {
   List<CavePlaceBeacon> _beacons = [];
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -45,12 +46,26 @@ class _CavePlaceBeaconSectionState
   }
 
   Future<void> _load() async {
-    final beacons = await ref
-        .read(beaconRepositoryProvider)
-        .getBeaconsForPlace(widget.cavePlaceUuid);
+    final List<CavePlaceBeacon> beacons;
+    try {
+      beacons = await ref
+          .read(beaconRepositoryProvider)
+          .getBeaconsForPlace(widget.cavePlaceUuid);
+    } catch (e, st) {
+      // An empty list would read as "no beacons registered", which is
+      // not what a failed read knows.
+      log.warning('reading the beacons of the place failed', e, st);
+      if (!mounted) return;
+      setState(() {
+        _loadFailed = true;
+        _loading = false;
+      });
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _beacons = beacons;
+      _loadFailed = false;
       _loading = false;
     });
   }
@@ -159,6 +174,30 @@ class _CavePlaceBeaconSectionState
             ),
           ],
         ),
+        if (_loadFailed)
+          Padding(
+            padding: const EdgeInsets.only(left: 28),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.error_outline,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    LocServ.inst.t('load_failed_message'),
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _load,
+                  child: Text(LocServ.inst.t('retry')),
+                ),
+              ],
+            ),
+          ),
         if (!_loading)
           for (final b in _beacons)
             b.beaconType == BeaconTypes.ruuvi
