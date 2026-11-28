@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/app_global_menu.dart';
 
 /// Plays one stored recording, with its waveform.
 ///
@@ -21,7 +22,8 @@ class SoundFileViewer extends StatefulWidget {
   State<SoundFileViewer> createState() => _SoundFileViewerState();
 }
 
-class _SoundFileViewerState extends State<SoundFileViewer> {
+class _SoundFileViewerState extends State<SoundFileViewer>
+    with AppBarMenuMixin<SoundFileViewer> {
   late PlayerController _playerController;
   bool _isPlaying = false;
   bool _prepared = false;
@@ -97,7 +99,8 @@ class _SoundFileViewerState extends State<SoundFileViewer> {
   @override
   void dispose() {
     unawaited(_completionSub?.cancel());
-    _playerController.stopAllPlayers();
+    // Stops this player only; stopping them all would also cut off a
+    // recorder's playback elsewhere in the app.
     _playerController.dispose();
     super.dispose();
   }
@@ -106,71 +109,59 @@ class _SoundFileViewerState extends State<SoundFileViewer> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Drag handle
-            Container(
-              width: 40,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.4,
-                ),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-
-            // Title
-            Text(
-              widget.doc.title,
-              style: theme.textTheme.titleMedium,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 16),
-
-            // Waveform
-            if (_failed)
-              SizedBox(
-                height: 80,
-                child: Center(
-                  child: Text(
-                    LocServ.inst.t('sound_playback_failed'),
-                    textAlign: TextAlign.center,
+    return Scaffold(
+      key: appMenuScaffoldKey,
+      endDrawer: buildAppMenuEndDrawer(),
+      appBar: AppBar(
+        title: Text(widget.doc.title),
+        actions: [buildAppBarMenuButton()],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Waveform
+                if (_failed)
+                  SizedBox(
+                    height: 80,
+                    child: Center(
+                      child: Text(
+                        LocServ.inst.t('sound_playback_failed'),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  )
+                else if (_prepared)
+                  AudioFileWaveforms(
+                    size: Size(MediaQuery.of(context).size.width - 64, 80),
+                    playerController: _playerController,
+                    enableSeekGesture: true,
+                    waveformType: WaveformType.long,
+                    playerWaveStyle: PlayerWaveStyle(
+                      fixedWaveColor: theme.colorScheme.outlineVariant,
+                      liveWaveColor: theme.colorScheme.primary,
+                      seekLineColor: theme.colorScheme.primary,
+                    ),
+                  )
+                else
+                  const SizedBox(
+                    height: 80,
+                    child: Center(child: CircularProgressIndicator()),
                   ),
-                ),
-              )
-            else if (_prepared)
-              AudioFileWaveforms(
-                size: Size(MediaQuery.of(context).size.width - 64, 80),
-                playerController: _playerController,
-                enableSeekGesture: true,
-                waveformType: WaveformType.long,
-                playerWaveStyle: PlayerWaveStyle(
-                  fixedWaveColor: theme.colorScheme.outlineVariant,
-                  liveWaveColor: theme.colorScheme.primary,
-                  seekLineColor: theme.colorScheme.primary,
-                ),
-              )
-            else
-              const SizedBox(
-                height: 80,
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-            // Play / pause button
-            IconButton.filled(
-              iconSize: 36,
-              onPressed: _prepared ? (_isPlaying ? _pause : _play) : null,
-              icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow),
+                // Play / pause button
+                IconButton.filled(
+                  iconSize: 36,
+                  onPressed: _prepared ? (_isPlaying ? _pause : _play) : null,
+                  icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -90,11 +90,9 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: SoundFileViewer(
-            file: File('/nonexistent/invented.wav'),
-            doc: _doc(),
-          ),
+        home: SoundFileViewer(
+          file: File('/nonexistent/invented.wav'),
+          doc: _doc(),
         ),
       ),
     );
@@ -103,6 +101,57 @@ void main() {
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text(LocServ.inst.t('sound_playback_failed')), findsOneWidget);
+  });
+
+  testWidgets('opens as a page of its own, titled with the recording', (
+    tester,
+  ) async {
+    final native = _FakeNativePlayer()..install();
+    addTearDown(native.uninstall);
+
+    // Pushed straight onto the navigator, as the documents list does, with
+    // no Scaffold or Material of the caller's around it.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SoundFileViewer(
+          file: File('/nonexistent/invented.wav'),
+          doc: _doc(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(tester.takeException(), isNull);
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Invented recording'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(Scaffold), findsOneWidget);
+  });
+
+  testWidgets('closing stops its own player, not every player in the app', (
+    tester,
+  ) async {
+    final native = _FakeNativePlayer()..install();
+    addTearDown(native.uninstall);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SoundFileViewer(
+          file: File('/nonexistent/invented.wav'),
+          doc: _doc(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(native.count('stopAllPlayers'), 0);
+    expect(native.count('stopPlayer'), 1);
   });
 
   group('a playing recording', () {
@@ -116,11 +165,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           navigatorKey: navigatorKey,
-          home: Scaffold(
-            body: SoundFileViewer(
-              file: File('/nonexistent/invented.wav'),
-              doc: _doc(),
-            ),
+          home: SoundFileViewer(
+            file: File('/nonexistent/invented.wav'),
+            doc: _doc(),
           ),
         ),
       );
