@@ -27,11 +27,34 @@ file that contains any `ftp_seed_*` key.
 | `ftp_seed_protocol` | no | `ftp` | `ftp` or `sftp`; `ftps` is no longer supported and seeds no profile |
 | `ftp_seed_port` | no | protocol default (21/22) | |
 | `ftp_seed_remote_folder` | no | `/` | |
+| `ftp_seed_host_key` | no | empty | SFTP only: the server's host-key fingerprint, `SHA256:<base64>`; see below |
 
 A define file carrying `ftp_seed_password` is **machine-local** and git-ignored
 (`build_settings.congres.json`, `build_settings.*.local.json`) — same treatment
 as `android/key.properties`. Recreate it from the table above; the values for a
 given hand-out build live with whoever owns that account.
+
+## Pinning the server's host key
+
+Without `ftp_seed_host_key`, the seeded SFTP profile trusts whichever host key
+the server shows on its first connection, as a profile typed by hand does. Set
+it, and the key is recorded when the profile is created, so the first
+connection already checks it: a server presenting any other key is refused,
+with no prompt to trust it.
+
+Take the value from the server itself, over a channel you trust (on the
+server, `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`), and copy the
+`SHA256:…` part only, without the key size before it or the comment after it.
+Trailing `=` padding may be left on. A fingerprint is not a secret.
+
+A value that is not a SHA-256 fingerprint pins nothing: the profile is still
+seeded, trusting on first use, and the app's log names `ftp_seed_host_key` as
+malformed. The key is ignored for a plain `ftp` profile, and it is written
+only when the profile is created — an install seeded by an earlier build
+keeps the key it already trusts.
+
+If the server's key changes, the seeded profile refuses to connect until the
+caver uses *Forget host key* in the profile editor, or the profile is deleted.
 
 ## Behaviour on the device
 
