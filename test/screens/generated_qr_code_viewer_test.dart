@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -64,12 +65,29 @@ void main() {
 
   String t(String key) => LocServ.inst.t(key);
 
-  Future<void> seed(WidgetTester tester) async {
+  /// Seeds an invented cave whose places [coded] carry a QR code and whose
+  /// places [bare] carry none.
+  Future<void> seed(
+    WidgetTester tester, {
+    List<String> coded = const ['Hall', 'Rift'],
+    List<String> bare = const [],
+  }) async {
     await tester.runAsync(() async {
       cave = await container
           .read(caveRepositoryProvider)
           .addCave('Invented cave');
-      for (final title in ['Hall', 'Rift']) {
+      for (final title in coded) {
+        final id = await seedPlaceIn(container, cave, title);
+        await container
+            .read(cavePlaceRepositoryProvider)
+            .updateCavePlace(
+              id,
+              CavePlacesCompanion(
+                qrCodeResourceIdentifier: Value('qinv${title.toLowerCase()}'),
+              ),
+            );
+      }
+      for (final title in bare) {
         await seedPlaceIn(container, cave, title);
       }
     });
@@ -299,6 +317,31 @@ void main() {
     await settleWithRealTime(tester);
     expect(picker.savedNames, ['Hall.png']);
     expect(find.textContaining(t('files_saved')), findsNothing);
+  });
+
+  String skipped(int n) =>
+      LocServ.inst.plural('qr_places_without_code_skipped', n, {'count': '$n'});
+
+  viewerTest('places without a code are left out and counted', (tester) async {
+    await seed(tester, bare: ['Sump']);
+    await chooseImages(tester, zip: false);
+    await open(tester);
+
+    expect(find.text(skipped(1)), findsOneWidget);
+    expect(find.byType(Image), findsNWidgets(2));
+    expect(find.text('Sump.png'), findsNothing);
+    expect(export(), findsOneWidget);
+  });
+
+  viewerTest('with no place carrying a code there is nothing to export', (
+    tester,
+  ) async {
+    await seed(tester, coded: [], bare: ['Sump', 'Chimney']);
+    await open(tester);
+
+    expect(find.text(skipped(2)), findsOneWidget);
+    expect(find.text(t('no_generated_files')), findsOneWidget);
+    expect(export(), findsNothing);
   });
 
   viewerTest('a save that fails says so', (tester) async {

@@ -161,7 +161,15 @@ class GenerationResult {
   final List<GeneratedFile> files;
   final Uint8List? zipBytes;
 
-  GenerationResult({required this.files, this.zipBytes});
+  /// Places left out because they have neither a QR code resource
+  /// identifier nor a place code identifier to encode.
+  final int skippedWithoutCode;
+
+  GenerationResult({
+    required this.files,
+    this.zipBytes,
+    this.skippedWithoutCode = 0,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -319,17 +327,32 @@ class QrImageRenderer {
 /// Depending on [GenerationPreferences.asPdf]:
 /// - **PDF**: produces a single PDF with one QR per page.
 /// - **Images**: produces one PNG per cave place, optionally zipped.
+///
+/// A place with no code to encode is left out and counted in
+/// [GenerationResult.skippedWithoutCode]: its square would encode nothing,
+/// and a printed square nobody can resolve is worse than none.
 class CavePlaceQRCodePDFGenerator {
   Future<GenerationResult> generate(
     List<CavePlace> places,
     GenerationPreferences prefs, {
     bool returnZip = false,
   }) async {
-    if (prefs.asPdf) {
-      return _generatePdf(places, prefs);
-    } else {
-      return _generateImages(places, prefs, returnZip: returnZip);
+    final printable = [
+      for (final p in places)
+        if (QrImageRenderer._qrDataForPlace(p, prefs).isNotEmpty) p,
+    ];
+    final skipped = places.length - printable.length;
+    if (printable.isEmpty) {
+      return GenerationResult(files: const [], skippedWithoutCode: skipped);
     }
+    final result = prefs.asPdf
+        ? await _generatePdf(printable, prefs)
+        : await _generateImages(printable, prefs, returnZip: returnZip);
+    return GenerationResult(
+      files: result.files,
+      zipBytes: result.zipBytes,
+      skippedWithoutCode: skipped,
+    );
   }
 
   // ---- PDF generation ----

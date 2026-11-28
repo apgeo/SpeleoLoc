@@ -191,6 +191,10 @@ withdrawn meanwhile with **Open Settings**.
 
 > 📷 [Previewing generated QR labels](../screenshots/04-places-and-qr-codes.md#qr-labels-pdf-preview) — Preview of the generated QR label sheet before exporting it.
 
+A place that has neither a QR code resource identifier (QCRI) nor a
+place code identifier (PCI) has nothing to encode, so it gets no
+label; the screen says how many places were left out this way.
+
 Whether you get a PDF or images is decided beforehand, not on this
 screen: **Settings → QR Code Generation → QR output** offers **PDF**
 (a multi-page grid sheet) or **Images** (one PNG per label).

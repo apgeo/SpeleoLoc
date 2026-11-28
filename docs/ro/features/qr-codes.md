@@ -198,6 +198,10 @@ permisiune retrasă între timp cu **Deschide setări**.
 
 > 📷 [Previzualizarea etichetelor QR generate](../screenshots/04-places-and-qr-codes.md#qr-labels-pdf-preview) — Previzualizarea foii cu etichete QR generate, înainte de export.
 
+Un loc care nu are nici identificator resursă cod QR (QCRI), nici
+identificator pentru loc (PCI) nu are ce codifica, așa că nu primește
+etichetă; ecranul spune câte locuri au fost lăsate deoparte astfel.
+
 Dacă obțineți un PDF sau imagini se decide dinainte, nu în acest ecran:
 **Setări → Generare grafică cod QR → Ieșire QR** oferă **PDF** (o foaie
 tip grilă, pe mai multe pagini) sau **Imagini** (câte un PNG per

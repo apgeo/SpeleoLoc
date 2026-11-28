@@ -224,7 +224,7 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
           KeyedSubtree(key: tourKeys['menu'], child: buildAppBarMenuButton()),
         ],
       ),
-      floatingActionButton: _result != null
+      floatingActionButton: _result?.files.isNotEmpty ?? false
           ? FloatingActionButton.extended(
               onPressed: () => _exportResult(context),
               icon: const Icon(Icons.download),
@@ -278,8 +278,29 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
             ),
           ),
           const Divider(height: 1),
+          if (!_isGenerating && (_result?.skippedWithoutCode ?? 0) > 0)
+            _buildSkippedNotice(_result!.skippedWithoutCode),
           // Content area
           Expanded(child: _buildContent()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSkippedNotice(int skipped) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
+        children: [
+          const Icon(Icons.info_outline, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              LocServ.inst.plural('qr_places_without_code_skipped', skipped, {
+                'count': '$skipped',
+              }),
+            ),
+          ),
         ],
       ),
     );
