@@ -245,6 +245,13 @@ sau nu poate fi citit, editorul spune **Documentul nu a putut fi deschis**
 și nu are buton de salvare, așa că documentul stocat nu este niciodată
 înlocuit cu unul gol.
 
+Un document text simplu sau CSV mai mare de 256 KB, sau unul care nu este
+salvat ca text UTF-8 (un export dintr-un program mai vechi care folosește
+altă pagină de cod), se deschide doar pentru citire în loc de editor: un
+rând sus spune de ce, nu există buton de salvare, iar textul apare ca în
+vizualizator. Editarea ar bloca ecranul la un fișier mare, iar salvarea
+unui fișier cu altă pagină de cod i-ar schimba unele litere.
+
 ### Redenumirea unui document
 
 Apăsați lung pe orice document și alegeți **Redenumire**, sau apăsați

@@ -237,6 +237,13 @@ record can arrive by sync before the file does) or cannot be read, the
 editor says **This document could not be opened** and has no Save
 button, so the stored document is never replaced by an empty one.
 
+A plain-text or CSV document larger than 256 KB, or one that is not
+stored as UTF-8 text (an export from an older program that uses another
+code page), opens read-only instead of in the editor: a line at the top
+says why, there is no Save button, and the text shows as it does in the
+viewer. Editing would freeze the screen on a large file, and saving a
+file in another code page would change some of its letters.
+
 ### Renaming a document
 
 Long-press any document and choose **Rename**, or press **Rename** in the
