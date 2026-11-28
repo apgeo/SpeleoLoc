@@ -45,17 +45,17 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'preview',
       titleLocKey: 'tour_camera_capture_preview_title',
       bodyLocKey: 'tour_camera_capture_preview_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'actions',
       titleLocKey: 'tour_camera_capture_actions_title',
       bodyLocKey: 'tour_camera_capture_actions_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_camera_capture_menu_title',
       bodyLocKey: 'tour_camera_capture_menu_body',

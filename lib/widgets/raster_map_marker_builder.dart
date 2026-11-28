@@ -659,7 +659,7 @@ class RasterMapMarkerBuilder {
         circleSize = 22;
         fontSize = tripOverlay.numberFontSize * 0.6;
         final angleStep = 2 * math.pi / group.length;
-        final radius = 14.0;
+        const radius = 14.0;
         final angle = -math.pi / 2 + angleStep * indexInGroup;
         offsetX = radius * math.cos(angle);
         offsetY = radius * math.sin(angle);

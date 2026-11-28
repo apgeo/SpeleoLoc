@@ -27,12 +27,12 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'list',
       titleLocKey: 'tour_settings_qr_gen_list_title',
       bodyLocKey: 'tour_settings_qr_gen_list_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_settings_qr_gen_menu_title',
       bodyLocKey: 'tour_settings_qr_gen_menu_body',

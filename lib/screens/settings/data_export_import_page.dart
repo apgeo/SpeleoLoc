@@ -55,12 +55,12 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'list',
       titleLocKey: 'tour_data_export_list_title',
       bodyLocKey: 'tour_data_export_list_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_data_export_menu_title',
       bodyLocKey: 'tour_data_export_menu_body',

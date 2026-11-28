@@ -41,22 +41,22 @@ class _RasterMapFormState extends ConsumerState<RasterMapForm>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'title_field',
       titleLocKey: 'tour_raster_map_form_title_field_title',
       bodyLocKey: 'tour_raster_map_form_title_field_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'type_dropdown',
       titleLocKey: 'tour_raster_map_form_type_dropdown_title',
       bodyLocKey: 'tour_raster_map_form_type_dropdown_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'image_picker',
       titleLocKey: 'tour_raster_map_form_image_picker_title',
       bodyLocKey: 'tour_raster_map_form_image_picker_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_raster_map_form_menu_title',
       bodyLocKey: 'tour_raster_map_form_menu_body',
@@ -407,9 +407,7 @@ class _RasterMapFormState extends ConsumerState<RasterMapForm>
             TextFormField(
               key: tourKeys['title_field'],
               controller: _titleController,
-              decoration: InputDecoration(
-                labelText: '${LocServ.inst.t('title')}',
-              ),
+              decoration: InputDecoration(labelText: LocServ.inst.t('title')),
             ),
             const SizedBox(height: 20),
             ElevatedButton(

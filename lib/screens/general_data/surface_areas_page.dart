@@ -28,17 +28,17 @@ class _SurfaceAreasPageState extends ConsumerState<SurfaceAreasPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'add',
       titleLocKey: 'tour_surface_areas_add_title',
       bodyLocKey: 'tour_surface_areas_add_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'list',
       titleLocKey: 'tour_surface_areas_list_title',
       bodyLocKey: 'tour_surface_areas_list_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_surface_areas_menu_title',
       bodyLocKey: 'tour_surface_areas_menu_body',

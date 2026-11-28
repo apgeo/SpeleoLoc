@@ -54,17 +54,17 @@ class _RasterMapPlaceSelectorPageState
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'map',
       titleLocKey: 'tour_raster_map_selector_map_title',
       bodyLocKey: 'tour_raster_map_selector_map_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'navbar',
       titleLocKey: 'tour_raster_map_selector_navbar_title',
       bodyLocKey: 'tour_raster_map_selector_navbar_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_raster_map_selector_menu_title',
       bodyLocKey: 'tour_raster_map_selector_menu_body',

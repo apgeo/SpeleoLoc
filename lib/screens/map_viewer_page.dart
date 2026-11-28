@@ -69,17 +69,17 @@ class _MapViewerPageState extends ConsumerState<MapViewerPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'map',
       titleLocKey: 'tour_map_viewer_map_title',
       bodyLocKey: 'tour_map_viewer_map_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'navbar',
       titleLocKey: 'tour_map_viewer_navbar_title',
       bodyLocKey: 'tour_map_viewer_navbar_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_map_viewer_menu_title',
       bodyLocKey: 'tour_map_viewer_menu_body',

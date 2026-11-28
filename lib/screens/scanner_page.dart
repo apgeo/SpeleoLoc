@@ -69,17 +69,17 @@ class _ScannerPageState extends State<ScannerPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'camera',
       titleLocKey: 'tour_scanner_camera_title',
       bodyLocKey: 'tour_scanner_camera_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'torch',
       titleLocKey: 'tour_scanner_torch_title',
       bodyLocKey: 'tour_scanner_torch_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_scanner_menu_title',
       bodyLocKey: 'tour_scanner_menu_body',

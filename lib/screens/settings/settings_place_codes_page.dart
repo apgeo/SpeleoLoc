@@ -397,7 +397,7 @@ class _SettingsPlaceCodesPageState extends ConsumerState<SettingsPlaceCodesPage>
   String _qcriPreview() {
     const sample = '040150001001';
     if (_qcriMode == 'hash' || (_qcriMode == 'mirror' && _qcriEntranceHash)) {
-      final hasher = const QcriHasher();
+      const hasher = QcriHasher();
       try {
         return hasher.hash(
           sample,

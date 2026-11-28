@@ -38,12 +38,12 @@ class _DocumentationFileViewerState extends State<DocumentationFileViewer>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'content',
       titleLocKey: 'tour_doc_file_viewer_content_title',
       bodyLocKey: 'tour_doc_file_viewer_content_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_doc_file_viewer_menu_title',
       bodyLocKey: 'tour_doc_file_viewer_menu_body',

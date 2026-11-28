@@ -51,17 +51,17 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'title_field',
       titleLocKey: 'tour_text_doc_editor_title_field_title',
       bodyLocKey: 'tour_text_doc_editor_title_field_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'content',
       titleLocKey: 'tour_text_doc_editor_content_title',
       bodyLocKey: 'tour_text_doc_editor_content_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_text_doc_editor_menu_title',
       bodyLocKey: 'tour_text_doc_editor_menu_body',

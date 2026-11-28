@@ -4,7 +4,6 @@ import 'package:speleoloc/services/place_code/cave_local_index_writer.dart';
 import 'package:speleoloc/services/place_code/place_code_reads.dart';
 import 'package:speleoloc/services/place_code/place_code_strategy.dart';
 import 'package:speleoloc/utils/qr_label_payload.dart';
-import 'package:speleoloc/utils/uuid.dart';
 
 /// Strategy 1 — Global hierarchical PCI (the default).
 ///

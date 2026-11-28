@@ -32,22 +32,22 @@ class _CaveFormPageState extends ConsumerState<CaveFormPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'title_field',
       titleLocKey: 'tour_add_new_cave_title_field_title',
       bodyLocKey: 'tour_add_new_cave_title_field_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'desc_field',
       titleLocKey: 'tour_add_new_cave_desc_field_title',
       bodyLocKey: 'tour_add_new_cave_desc_field_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'area_dropdown',
       titleLocKey: 'tour_add_new_cave_area_dropdown_title',
       bodyLocKey: 'tour_add_new_cave_area_dropdown_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_add_new_cave_menu_title',
       bodyLocKey: 'tour_add_new_cave_menu_body',

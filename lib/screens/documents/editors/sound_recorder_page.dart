@@ -62,17 +62,17 @@ class _SoundRecorderPageState extends ConsumerState<SoundRecorderPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'controls',
       titleLocKey: 'tour_sound_recorder_controls_title',
       bodyLocKey: 'tour_sound_recorder_controls_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'title_field',
       titleLocKey: 'tour_sound_recorder_title_field_title',
       bodyLocKey: 'tour_sound_recorder_title_field_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_sound_recorder_menu_title',
       bodyLocKey: 'tour_sound_recorder_menu_body',
