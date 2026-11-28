@@ -17,6 +17,7 @@ import 'package:speleoloc/screens/generated_qr_code_viewer.dart';
 import 'package:speleoloc/services/test_archive_import_service.dart';
 import 'package:speleoloc/utils/app_start_counter.dart';
 import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/utils/cave_place_flags.dart';
@@ -173,6 +174,7 @@ class _HomePageState extends ConsumerState<HomePage>
   }
 
   List<Cave> _caves = [];
+  bool _cavesFailed = false;
   final FilterableListController<Cave> _caveListController =
       FilterableListController<Cave>();
   Map<Uuid, int> _cavePlaceCounts = {};
@@ -235,7 +237,7 @@ class _HomePageState extends ConsumerState<HomePage>
   void initState() {
     super.initState();
     homePageRefreshNotifier.addListener(_onHomePageRefreshRequested);
-    _loadUiSettings();
+    unawaited(_loadUiSettings());
     _cavesSub = ref.read(caveRepositoryProvider).watchCaves().listen((_) {
       if (!mounted) return;
       _loadCaves();
@@ -262,14 +264,22 @@ class _HomePageState extends ConsumerState<HomePage>
   }
 
   Future<void> _loadUiSettings() async {
-    final showToolbar = await SettingsHelper.loadStringConfig(
-      showHomeToolbarKey,
-      showHomeToolbarDefault,
-    );
-    final allowBulkDeletes = await SettingsHelper.loadStringConfig(
-      allowMainObjectBulkDeletesKey,
-      allowMainObjectBulkDeletesDefault,
-    );
+    final String showToolbar;
+    final String allowBulkDeletes;
+    try {
+      showToolbar = await SettingsHelper.loadStringConfig(
+        showHomeToolbarKey,
+        showHomeToolbarDefault,
+      );
+      allowBulkDeletes = await SettingsHelper.loadStringConfig(
+        allowMainObjectBulkDeletesKey,
+        allowMainObjectBulkDeletesDefault,
+      );
+    } catch (e, st) {
+      // Display preferences: the defaults serve until the next refresh.
+      log.warning('reading the home page settings failed', e, st);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _showMainToolbar = showToolbar == 'true';
@@ -306,7 +316,7 @@ class _HomePageState extends ConsumerState<HomePage>
       _surfaceAreaTitles = {for (var a in areas) a.uuid: a.title};
 
       if (!mounted) return;
-      setState(() {});
+      setState(() => _cavesFailed = false);
 
       if (!_startupPromptsStarted) {
         _startupPromptsStarted = true;
@@ -325,10 +335,11 @@ class _HomePageState extends ConsumerState<HomePage>
         );
       }
     } catch (e, st) {
+      // The list says so itself: an empty one would read as "no caves",
+      // and the sample-data offer below depends on that being true.
       log.warning('loading the caves failed', e, st);
       if (!mounted) return;
-      SnackBarService.showError(LocServ.inst.t('error_loading_caves'));
-      rethrow;
+      setState(() => _cavesFailed = true);
     }
   }
 
@@ -740,7 +751,7 @@ class _HomePageState extends ConsumerState<HomePage>
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    child: _buildCaveList(),
+                    child: _buildCaveListOrError(),
                   ),
                 ),
               ],
@@ -756,7 +767,7 @@ class _HomePageState extends ConsumerState<HomePage>
                       height: 600,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: _buildCaveList(),
+                        child: _buildCaveListOrError(),
                       ),
                     ),
                   ],
@@ -1024,6 +1035,16 @@ class _HomePageState extends ConsumerState<HomePage>
       ),
     );
   }
+
+  Widget _buildCaveListOrError() => _cavesFailed
+      ? LoadErrorView(
+          message: LocServ.inst.t('error_loading_caves'),
+          onRetry: () {
+            setState(() => _cavesFailed = false);
+            unawaited(_loadCaves());
+          },
+        )
+      : _buildCaveList();
 
   Widget _buildCaveList() {
     return FilterableList<Cave>(
