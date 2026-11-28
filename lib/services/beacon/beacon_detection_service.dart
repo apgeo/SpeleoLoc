@@ -764,6 +764,12 @@ class BeaconDetectionService {
         ? await caveTripService.recordPoint(place.uuid, placeTitle: place.title)
         : null;
 
+    // Detection stopped while the trigger was being identified: the app
+    // left the screen without background mode, so an in-app sound, a
+    // message or an opened page would all land off screen. The point
+    // stays, since the caver was at the tag.
+    if (!_running) return;
+
     final soundEnabled = _engine.config.soundEnabled;
     if (_inBackground) {
       // App not on screen: loud notification instead of a toast.

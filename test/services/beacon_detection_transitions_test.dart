@@ -376,6 +376,31 @@ void main() {
       expect(host.placesDetected, 1);
       expect(await pointCount(trip), 1);
     });
+
+    test('still being identified when the app leaves the screen records its '
+        'point but says nothing', () async {
+      final d = service();
+      final trip = await registerIBeaconWithTrip();
+      await d.start();
+      await pumpEventQueue();
+      // Statements outside an open transaction wait for it, so the
+      // trigger's lookup waits here.
+      final lookups = Completer<void>();
+      final held = db.transaction(() => lookups.future);
+      await pumpEventQueue();
+
+      await nearTag();
+      leaveApp(d);
+      await pumpEventQueue();
+      expect(d.isRunning, isFalse);
+      lookups.complete();
+      await held;
+      await pumpEventQueue();
+
+      expect(host.placesDetected, 0);
+      expect(host.placesOpened, 0);
+      expect(await pointCount(trip), 1);
+    });
   });
 
   group('Ruuvi scan', () {
