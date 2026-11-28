@@ -7,8 +7,10 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/documents/editors/image_editor_i18n.dart';
+import 'package:speleoloc/screens/documents/editors/image_editor_output_configs.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/utils/edited_image_output.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -19,6 +21,10 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 ///   picture the server drew, saves the edit as a new document.
 /// * **Create mode**: expects [initialFile] (e.g. from file-picker or camera)
 ///   so the user can annotate / crop before the first save.
+///
+/// The result keeps the picture's resolution, its format where the editor
+/// can write it, and a photo's EXIF block with its position: a save replaces
+/// the stored picture, and sync replaces the server's with it.
 class ImageEditorPage extends ConsumerStatefulWidget {
   const ImageEditorPage({
     super.key,
@@ -48,6 +54,7 @@ class _ImageEditorPageState extends ConsumerState<ImageEditorPage> {
   bool _isEditing = false;
   bool _isLoading = true;
   Uint8List? _imageBytes;
+  EditedImageFormat _format = EditedImageFormat.png;
 
   /// Set to `true` once [_onImageEditingComplete] has successfully popped
   /// the route so that [onCloseEditor] does not issue a second pop.
@@ -74,24 +81,44 @@ class _ImageEditorPageState extends ConsumerState<ImageEditorPage> {
     } catch (e) {
       log.warning('Error loading image', e);
     }
+    final bytes = _imageBytes;
+    if (bytes != null) _format = EditedImageFormat.of(bytes);
     if (mounted) setState(() => _isLoading = false);
   }
 
-  Future<void> _onImageEditingComplete(Uint8List editedBytes) async {
+  Future<void> _onImageEditingComplete(Uint8List rendered) async {
     if (_isEditing) return;
+    // The editor hands back no bytes when it could not render the result;
+    // saving them would replace the picture with an empty file.
+    if (rendered.isEmpty) {
+      SnackBarService.showError(LocServ.inst.t('document_save_failed'));
+      return;
+    }
     setState(() => _isEditing = true);
 
     try {
+      final editedBytes = withSourceExif(
+        source: _imageBytes!,
+        edited: rendered,
+      );
       if (_isEditMode) {
         // ---- UPDATE existing image ----
         // A server copy that is not the file itself is never written over:
         // the edit becomes a new document beside it.
+        final doc = widget.existingDoc!;
         await ref
             .read(documentationByteEditServiceProvider)
-            .save(widget.existingDoc!, editedBytes);
+            .save(
+              doc,
+              editedBytes,
+              fileExtension: _format.namedBy(doc.fileName)
+                  ? null
+                  : _format.extension,
+            );
       } else {
         // ---- CREATE new image ----
-        final baseName = 'image_${DateTime.now().millisecondsSinceEpoch}.png';
+        final baseName =
+            'image_${DateTime.now().millisecondsSinceEpoch}.${_format.extension}';
         final files = ref.read(documentationFileServiceProvider);
         final saved = await files.saveBytes(
           baseName: baseName,
@@ -152,7 +179,10 @@ class _ImageEditorPageState extends ConsumerState<ImageEditorPage> {
 
     return ProImageEditor.memory(
       _imageBytes!,
-      configs: ProImageEditorConfigs(i18n: buildImageEditorI18n()),
+      configs: ProImageEditorConfigs(
+        i18n: buildImageEditorI18n(),
+        imageGeneration: imageGenerationConfigsFor(_format),
+      ),
       callbacks: ProImageEditorCallbacks(
         onImageEditingComplete: (bytes) async {
           await _onImageEditingComplete(bytes);

@@ -181,6 +181,21 @@ void main() {
     );
   });
 
+  for (final heldAs in <SilexgisHeldAs?>[null, SilexgisHeldAs.rendition]) {
+    test('content in another format is stored under its extension'
+        '${heldAs == null ? '' : ' (${heldAs.wireName} copy)'}', () async {
+      final document = await picture(heldAs: heldAs);
+
+      final id = await service.save(document, edited, fileExtension: 'png');
+
+      final row = await (db.select(
+        db.documentationFiles,
+      )..where((t) => t.uuid.equalsValue(id))).getSingle();
+      expect(row.fileName, endsWith('_picture_480.png'));
+      expect(await File('${base.path}/${row.fileName}').readAsBytes(), edited);
+    });
+  }
+
   test('a new title is saved and logged with the content', () async {
     final own = await picture();
 

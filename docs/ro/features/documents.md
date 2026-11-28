@@ -230,6 +230,14 @@ este șters. Versiunea anterioară a unei fotografii, a unei note sau a unei
 pe care celelalte telefoane nu îl au încă, următoarea sincronizare duce
 modificarea și pe telefoanele care au deja versiunea veche.
 
+O imagine salvată din editorul de imagini își păstrează rezoluția completă
+și formatul: o fotografie JPEG rămâne JPEG și își păstrează locația,
+momentul fotografierii și celelalte detalii ale camerei; un PNG rămâne PNG.
+Editorul nu poate scrie HEIC, WebP sau GIF, așa că o fotografie HEIC
+modificată se salvează ca JPEG, fără detaliile camerei (inclusiv locația),
+iar o imagine WebP sau GIF ca PNG; extensia numelui de fișier se schimbă
+în consecință.
+
 Dacă apăsați înapoi cu modificări nesalvate în editorul de text sau în cel
 de text formatat, un dialog oferă **Salvează**, **Anulează** (renunțarea la
 modificări) și **Anulează** (revenirea în editor), așa că o apăsare greșită

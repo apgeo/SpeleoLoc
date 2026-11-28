@@ -224,6 +224,13 @@ kept anywhere. Because the new file has a name the other phones do not
 have yet, the next sync carries the edit to phones that already hold
 the old version.
 
+A picture saved from the image editor keeps its full resolution and its
+format: a JPEG photo stays a JPEG and keeps its location, the time it
+was taken and the other camera details; a PNG stays a PNG. The editor
+cannot write HEIC, WebP or GIF, so an edited HEIC photo is saved as a
+JPEG, without its camera details (the location included), and a WebP or
+GIF picture as a PNG; the file name's extension changes to match.
+
 If you press back with unsaved changes in the text or rich-text editor,
 a dialog offers **Save**, **Discard** and **Cancel**, so a mis-tap will
 not lose a note you typed underground. Both editors refuse to save
