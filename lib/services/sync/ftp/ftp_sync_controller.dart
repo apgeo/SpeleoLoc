@@ -356,14 +356,18 @@ class FtpSyncController extends ChangeNotifier {
       );
     });
 
-    final transport = _transportBuilder(profile);
-    final tempDir = await _syncWorkspace();
     // What the run has learnt about the server's archives, kept even when it
     // stops part-way: an archive already imported is not downloaded again
     // by the next run.
     Set<String>? seenSoFar;
     FtpArchiveDeferrals? deferralsSoFar;
+    // Made inside the try: the run already shows as connecting, and only the
+    // finally below ends it, whatever fails.
+    IFtpTransport? openedTransport;
+    Directory? workspace;
     try {
+      final transport = openedTransport = _transportBuilder(profile);
+      final tempDir = workspace = await _syncWorkspace();
       final connectStartedAt = DateTime.now();
       await transport.connect(password: password);
       token.throwIfCancelled();
@@ -1334,7 +1338,7 @@ class FtpSyncController extends ChangeNotifier {
       );
     } finally {
       try {
-        await transport.disconnect();
+        await openedTransport?.disconnect();
       } catch (e, st) {
         _log.fine('best-effort transport.disconnect failed', e, st);
       }
@@ -1342,9 +1346,13 @@ class FtpSyncController extends ChangeNotifier {
       // Every way out of the run, failed and cancelled ones included, leaves
       // no downloaded archive or half-made upload in the temporary files.
       try {
-        await tempDir.delete(recursive: true);
+        await workspace?.delete(recursive: true);
       } catch (e, st) {
-        _log.fine('best-effort tempDir delete failed: ${tempDir.path}', e, st);
+        _log.fine(
+          'best-effort tempDir delete failed: ${workspace?.path}',
+          e,
+          st,
+        );
       }
       _cancelToken = null;
       _runCompleter = null;
