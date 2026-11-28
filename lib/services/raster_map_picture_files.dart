@@ -12,7 +12,8 @@ import 'package:speleoloc/utils/contained_path.dart';
 /// once its map is deleted, or shows another picture, nothing else ever
 /// reads or removes it. Two maps of one cave can share a picture (one per map
 /// type), and a documentation file may name the same path, so a file goes
-/// only when no row of either table names it.
+/// only when no row of either table names it. The same check serves a
+/// documentation file's earlier content, which a sync leaves to no one.
 ///
 /// Call [removeUnnamed] only once the change that let go of the names has
 /// committed: a file removed under a transaction that then rolls back would
@@ -110,7 +111,7 @@ class RasterMapPictureFiles {
         final file = File(path);
         if (await file.exists()) await file.delete();
       } on Exception catch (e, st) {
-        _log.warning('a raster map picture was not removed', e, st);
+        _log.warning('a stored file was not removed', e, st);
       }
     }
   }

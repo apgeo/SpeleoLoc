@@ -570,6 +570,7 @@ class SyncArchiveService {
     // Parse the JSONL and merge into the DB. Returns the report
     // (with file counts still zero) plus the names of the `assets/*` entries.
     final picturesBefore = await _pictures.named();
+    final documentsBefore = await _documentFileNames();
     final (partial, assetEntryNames) = await _mergeArchiveIntoDb(
       fileNames,
       contents,
@@ -578,8 +579,14 @@ class SyncArchiveService {
       holdBackDeletions: holdBackDeletions,
     );
     // The merge has committed: a map it deleted, or moved to another
-    // picture, leaves its earlier picture to no one.
-    await _pictures.removeUnnamed(picturesBefore);
+    // picture, leaves its earlier picture to no one, as does a document
+    // whose content was replaced on the other device, where the earlier
+    // file went at once. A document deleted there keeps its file here: the
+    // device that deleted it may have kept the file too.
+    await _pictures.removeUnnamed(<String>{
+      ...picturesBefore,
+      ...await _replacedDocumentFiles(documentsBefore),
+    });
 
     final assetResult = await _extractAssets(
       assetEntryNames,
@@ -592,6 +599,30 @@ class SyncArchiveService {
       filesSkipped: assetResult.skipped,
       filesFailed: assetResult.failed,
     );
+  }
+
+  /// The file each documentation file names, by its identifier.
+  Future<Map<String, String>> _documentFileNames() async {
+    final rows = await _db
+        .customSelect('SELECT uuid, file_name FROM documentation_files')
+        .get();
+    return <String, String>{
+      for (final row in rows)
+        Uuid.fromBytes(row.read<Uint8List>('uuid')).toString(): row
+            .read<String>('file_name'),
+    };
+  }
+
+  /// The files of [before] whose documents are still here, naming another.
+  Future<Iterable<String>> _replacedDocumentFiles(
+    Map<String, String> before,
+  ) async {
+    if (before.isEmpty) return const <String>[];
+    final now = await _documentFileNames();
+    return <String>[
+      for (final MapEntry(key: id, value: name) in before.entries)
+        if (now[id] case final current? when current != name) name,
+    ];
   }
 
   /// Merges a whole database file — the `speleo_loc.sqlite` inside a full

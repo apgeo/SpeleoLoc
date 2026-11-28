@@ -236,7 +236,8 @@ as a new file, the document is pointed at it and the old file is
 removed. The previous version of a photo, a note or a recording is not
 kept anywhere. Because the new file has a name the other phones do not
 have yet, the next sync carries the edit to phones that already hold
-the old version.
+the old version, and there too the old file is removed once no other
+document names it.
 
 A picture saved from the image editor keeps its full resolution and its
 format: a JPEG photo stays a JPEG and keeps its location, the time it

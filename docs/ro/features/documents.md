@@ -245,7 +245,8 @@ este scris ca fișier nou, documentul este legat de el, iar fișierul vechi
 este șters. Versiunea anterioară a unei fotografii, a unei note sau a unei
 înregistrări nu este păstrată nicăieri. Fiindcă fișierul nou are un nume
 pe care celelalte telefoane nu îl au încă, următoarea sincronizare duce
-modificarea și pe telefoanele care au deja versiunea veche.
+modificarea și pe telefoanele care au deja versiunea veche, iar și acolo
+fișierul vechi este șters, dacă niciun alt document nu îl folosește.
 
 O imagine salvată din editorul de imagini își păstrează rezoluția completă
 și formatul: o fotografie JPEG rămâne JPEG și își păstrează locația,
