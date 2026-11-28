@@ -82,7 +82,8 @@ Lista este grupată sub titluri, în ordinea în care aveți nevoie de ele:
   **Ca sistemul**, care se schimbă odată cu modul întunecat al
   telefonului. Toată aplicația se schimbă imediat. Hărțile, fotografiile,
   codurile QR și modelele 3D își păstrează culorile. Alegerea ține de
-  acest telefon și nu se sincronizează niciodată.
+  acest telefon: nu se sincronizează niciodată, iar restaurarea unei baze
+  de date sau a unei arhive o păstrează.
 - **Afișează bara de acțiuni pe pagina principală** — activată implicit; arată butoanele de
   scanare / adăugare / documente / setări într-o bară pe pagina
   principală. Cu opțiunea dezactivată, **Scanează QR**, **Adaugă peșteră

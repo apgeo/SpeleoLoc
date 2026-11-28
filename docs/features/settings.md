@@ -78,7 +78,8 @@ them: what you use in the field first, the data tools last.
 - **App theme** — **Light** (the default), **Dark**, or **Follow the
   system**, which switches with the phone's own dark mode. The whole app
   changes at once. Maps, photos, QR codes and 3D models keep their own
-  colours. The choice belongs to this phone and is never synced.
+  colours. The choice belongs to this phone: it is never synced, and
+  restoring a database or an archive keeps it.
 - **Show home toolbar** — on by default; displays the scan / add / documents / settings
   buttons in a toolbar on the home screen. With it off, **Scan QR**,
   **Add new cave** and **FTP / SFTP sync** move up into the top bar
