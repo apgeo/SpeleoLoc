@@ -32,6 +32,7 @@ import 'package:speleoloc/screens/csv_cave_place_import_page.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/start_trip/start_trip_dialog.dart';
 import 'package:speleoloc/utils/build_config.dart';
@@ -232,6 +233,8 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
   }
 
   Cave? _cave;
+  bool _caveFailed = false;
+  bool _placesFailed = false;
   List<CavePlace> _cavePlaces = [];
   final _qrCodeController = TextEditingController();
   bool _showManualQrSection = false;
@@ -318,6 +321,20 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
   /// and the one recording here. Counting ended trips only left the button
   /// hidden while a cave's first trip was still open.
   Future<void> _loadTripCount() async {
+    final int count;
+    try {
+      count = await _countTrips();
+    } catch (e, st) {
+      // Only the trips button depends on this, and it stays as it was.
+      AppLogger.of(
+        'CavePlacesListPage',
+      ).warning('counting the trips failed', e, st);
+      return;
+    }
+    if (mounted) setState(() => _pastTripsCount = count);
+  }
+
+  Future<int> _countTrips() async {
     final trips = await ref
         .read(caveTripRepositoryProvider)
         .getCaveTrips(widget.caveUuid);
@@ -330,7 +347,7 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
       for (final trip in trips)
         if (trip.uuid == active && trip.tripEndedAt == null) trip.uuid,
     };
-    if (mounted) setState(() => _pastTripsCount = shown.length);
+    return shown.length;
   }
 
   Future<void> _startTrip() async {
@@ -590,19 +607,48 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
 
   Future<void> _loadCave() async {
     // An ambiguous scanned or linked code prefers the last open cave.
-    unawaited(
-      ref
-          .read(configurationRepositoryProvider)
-          .writeString(lastOpenCaveKey, widget.caveUuid.toString()),
-    );
-    _cave = await ref.read(caveRepositoryProvider).findById(widget.caveUuid);
+    unawaited(_rememberOpenCave());
+    try {
+      _cave = await ref.read(caveRepositoryProvider).findById(widget.caveUuid);
+    } catch (e, st) {
+      AppLogger.of(
+        'CavePlacesListPage',
+      ).warning('reading the cave failed', e, st);
+      if (mounted) setState(() => _caveFailed = true);
+      return;
+    }
     if (!mounted) return;
-    setState(() {});
+    setState(() => _caveFailed = false);
+  }
+
+  Future<void> _rememberOpenCave() async {
+    try {
+      await ref
+          .read(configurationRepositoryProvider)
+          .writeString(lastOpenCaveKey, widget.caveUuid.toString());
+    } catch (e, st) {
+      AppLogger.of(
+        'CavePlacesListPage',
+      ).warning('remembering the open cave failed', e, st);
+    }
   }
 
   Future<void> _loadCavePlaces() => _placesReload.request();
 
   Future<void> _fetchCavePlaces() async {
+    try {
+      await _readCavePlaces();
+    } catch (e, st) {
+      // Keeping the old list would show places that may no longer be there,
+      // and an empty one would say there are none.
+      AppLogger.of(
+        'CavePlacesListPage',
+      ).warning('reading the cave places failed', e, st);
+      if (mounted) setState(() => _placesFailed = true);
+    }
+  }
+
+  Future<void> _readCavePlaces() async {
     // A reload queued behind one that was running can start after the page
     // has gone, when `ref` can no longer be read.
     if (!mounted) return;
@@ -636,6 +682,7 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
 
     if (!mounted) return;
     setState(() {
+      _placesFailed = false;
       _cavePlaces = cavePlaces;
       _rasterMapsCountForCave = rasterMapIds.length;
       _definitionCountByPlace = {
@@ -899,7 +946,7 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: _buildPlacesList(),
+                        child: _buildPlacesBody(),
                       ),
                     ),
                   ],
@@ -910,7 +957,7 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
                     padding: const EdgeInsets.all(16.0),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [_buildTopControls(), _buildPlacesList()],
+                      children: [_buildTopControls(), _buildPlacesBody()],
                     ),
                   ),
                 ),
@@ -1186,6 +1233,19 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
       ],
     );
   }
+
+  Widget _buildPlacesBody() => _caveFailed || _placesFailed
+      ? LoadErrorView(
+          onRetry: () {
+            setState(() {
+              _caveFailed = false;
+              _placesFailed = false;
+            });
+            unawaited(_loadCave());
+            unawaited(_loadCavePlaces());
+          },
+        )
+      : _buildPlacesList();
 
   Widget _buildPlacesList() {
     return FilterableList<CavePlace>(
