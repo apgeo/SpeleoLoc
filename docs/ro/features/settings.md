@@ -276,6 +276,9 @@ pagina Generare grafică cod QR, nu aici.
   descărcate ale hărții de bază, astfel încât zonele vizitate să
   funcționeze și în subteran sau fără semnal. Rândul **Cache-ul de
   hartă** de dedesubt arată cât spațiu ocupă și are un buton de golire.
+  Cache-ul păstrează cel mult circa 300 MB; peste atât, dalele descărcate
+  cel mai demult fac loc celor noi. Pe iOS nu intră în copiile de
+  siguranță ale dispozitivului.
 - **Încărcare automată MBTiles** — oferă ca straturi de hartă fișierele
   de hartă offline găsite în folderul MBTiles al aplicației.
 - **Folder MBTiles** — folderul în care se copiază fișierele `.mbtiles`,

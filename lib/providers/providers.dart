@@ -1,5 +1,6 @@
-import 'dart:io';
+import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
@@ -28,6 +29,7 @@ import 'package:speleoloc/services/location/last_located_place.dart';
 import 'package:speleoloc/services/location/location_service.dart';
 import 'package:speleoloc/services/map/mbtiles_deletion_service.dart';
 import 'package:speleoloc/services/map/mbtiles_registry.dart';
+import 'package:speleoloc/services/map/tile_cache_location.dart';
 import 'package:speleoloc/services/map/tile_disk_cache.dart';
 import 'package:speleoloc/services/network/connectivity_network_kind_probe.dart';
 import 'package:speleoloc/services/network/network_kind_probe.dart';
@@ -897,13 +899,19 @@ final rawSqlRunnerProvider = Provider<RawSqlRunner>(
   (ref) => RawSqlRunner(ref.watch(appDatabaseProvider)),
 );
 
-/// Disk cache for online base-map tiles, under the app-support directory
-/// (not documents — it is disposable data the user never browses).
+/// Disk cache for online base-map tiles, outside documents — it is
+/// disposable data the user never browses — and trimmed to its size cap
+/// once opened.
 final tileDiskCacheProvider = FutureProvider<TileDiskCache>((ref) async {
-  final support = await getApplicationSupportDirectory();
-  return TileDiskCache(
-    Directory('${support.path}${Platform.pathSeparator}tile_cache'),
+  final cache = TileDiskCache(
+    await tileCacheRoot(
+      platform: defaultTargetPlatform,
+      supportDir: getApplicationSupportDirectory,
+      cachesDir: getApplicationCacheDirectory,
+    ),
   );
+  unawaited(cache.trim());
+  return cache;
 });
 
 /// Generic device-location access (permission + position stream/one-shot)

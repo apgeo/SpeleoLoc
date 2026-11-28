@@ -249,7 +249,9 @@ Code Generation page, not here.
 - **Cache online map tiles** — keep downloaded base-map tiles on the
   device so visited areas still work underground or out of signal. The
   **Tile cache** row underneath shows how much space it uses and has a
-  button to clear it.
+  button to clear it. The cache keeps at most about 300 MB; past that,
+  the tiles fetched longest ago make room for new ones. On iOS it is
+  left out of the device's backups.
 - **Auto-load MBTiles** — offer the offline map files found in the app's
   MBTiles folder as map layers.
 - **MBTiles folder** — the folder to copy `.mbtiles` files into, with a
