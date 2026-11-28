@@ -236,6 +236,24 @@ void main() {
       );
     });
 
+    test('trip counts agree with the number', () async {
+      await LocServ.inst.setLocale('en');
+      expect(count('trip_status_points', 1), '1 point');
+      expect(count('trip_status_points', 2), '2 points');
+      expect(count('trip_points_short', 1), '1 pt');
+      expect(count('trip_points_short', 3), '3 pts');
+
+      await LocServ.inst.setLocale('ro');
+      expect(count('trip_status_points', 1), '1 punct');
+      expect(count('trip_status_points', 20), 'Puncte: 20');
+      String duplicates(int n) =>
+          LocServ.inst.plural('trip_media_result_duplicates', n, {'n': '$n'});
+      expect(duplicates(1), '1 deja înregistrat');
+      expect(duplicates(2), '2 deja înregistrate');
+      expect(duplicates(19), '19 deja înregistrate');
+      expect(duplicates(21), '21 deja înregistrate');
+    });
+
     test('a message that names a column keeps its word order', () async {
       await LocServ.inst.setLocale('ro');
       expect(

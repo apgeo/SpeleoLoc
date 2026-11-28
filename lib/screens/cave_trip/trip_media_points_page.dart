@@ -642,9 +642,11 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     ];
     if (outcome.pointsDuplicate > 0) {
       parts.add(
-        LocServ.inst.t('trip_media_result_duplicates', {
-          'n': outcome.pointsDuplicate.toString(),
-        }),
+        LocServ.inst.plural(
+          'trip_media_result_duplicates',
+          outcome.pointsDuplicate,
+          {'n': outcome.pointsDuplicate.toString()},
+        ),
       );
     }
     if (outcome.pointsDeleted > 0) {

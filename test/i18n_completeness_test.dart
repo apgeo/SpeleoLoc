@@ -23,9 +23,6 @@ const _dynamicPrefixes = {
 /// Keys that still count inside a single string and so read wrongly for some
 /// numbers. The list may only shrink: converting a key means removing it here.
 const _countedWithoutPlural = {
-  'trip_status_points',
-  'trip_points_short',
-  'trip_media_result_duplicates',
   'next_undefined_place_count',
   'model_search_station_hint',
 };

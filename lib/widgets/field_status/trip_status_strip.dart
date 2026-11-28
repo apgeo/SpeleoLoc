@@ -94,8 +94,9 @@ class _TripStatusStripState extends State<TripStatusStrip> {
   String? _points() {
     final count = widget.pointCount;
     if (count == null) return null;
-    if (count == 1) return LocServ.inst.t('trip_status_points_one');
-    return LocServ.inst.t('trip_status_points', {'count': count.toString()});
+    return LocServ.inst.plural('trip_status_points', count, {
+      'count': count.toString(),
+    });
   }
 
   @override
