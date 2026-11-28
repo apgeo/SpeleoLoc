@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/current_user_service.dart';
+import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/contained_path.dart';
 import 'package:speleoloc/utils/part_file_write.dart';
@@ -45,7 +46,8 @@ class DocumentationByteEditService {
        _currentUser = currentUser,
        _copies = copies,
        _baseDir = baseDir,
-       _clock = clock;
+       _clock = clock,
+       _pictures = RasterMapPictureFiles(db, baseDir: baseDir);
 
   final AppDatabase _db;
   final ChangeLogger _logger;
@@ -53,6 +55,7 @@ class DocumentationByteEditService {
   final DocumentationCopyRegister _copies;
   final Future<Directory> Function() _baseDir;
   final Clock _clock;
+  final RasterMapPictureFiles _pictures;
 
   static const String storageSubDir = 'documentation_files';
 
@@ -182,12 +185,14 @@ class DocumentationByteEditService {
   }
 
   /// Removes the file a revision replaced, unless another live row still
-  /// names it (two records can share one stored file after a merge).
+  /// names it (two records can share one stored file after a merge), and
+  /// unless a raster map does: map pictures live in the same folder.
   Future<void> _deleteIfUnreferenced(File file, String fileName) async {
     final others = await (_db.select(
       _db.documentationFiles,
     )..where((t) => t.fileName.equals(fileName) & t.deletedAt.isNull())).get();
     if (others.isNotEmpty) return;
+    if ((await _pictures.named()).contains(fileName)) return;
     await _deleteQuietly(file);
   }
 
