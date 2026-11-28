@@ -123,6 +123,11 @@ previzualizare apar trei butoane:
 Ieșirea din cameră închide tot ecranul, fără să adauge nimic. Pagina de sub
 cameră mai oferă și **Alege din galerie**, care atașează o imagine făcută
 mai devreme cu altă aplicație.
+Dacă nu se poate deschide camera — nu există cameră sau permisiunea pentru
+cameră a fost refuzată — ecranul rămâne deschis pe această pagină, ca să
+puteți alege totuși din galerie; când permisiunea a fost refuzată
+definitiv, apare și **Deschide setări**, de unde puteți permite din nou
+camera.
 
 O fotografie salvată direct primește un titlu automat, de forma
 `Photo 2026-09-01T14:32:05`; una salvată prin editorul de imagini se

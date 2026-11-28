@@ -1,12 +1,16 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/documents/editors/image_editor_page.dart';
 import 'package:speleoloc/services/saved_file_info.dart';
+import 'package:speleoloc/services/trip_readiness/camera_permission_gate.dart';
+import 'package:speleoloc/services/trip_readiness/trip_readiness.dart';
 import 'package:speleoloc/utils/image_compression_settings.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -25,11 +29,19 @@ class CameraCapturePage extends ConsumerStatefulWidget {
     this.cavePlaceUuid,
     this.caveUuid,
     this.caveAreaUuid,
+    @visibleForTesting this.picker,
+    @visibleForTesting this.cameraPermission,
   });
 
   final Uuid? cavePlaceUuid;
   final Uuid? caveUuid;
   final Uuid? caveAreaUuid;
+
+  /// The camera and gallery; the plugin's when null.
+  final ImagePicker? picker;
+
+  /// Tells a refusal for good from one the next attempt may still ask about.
+  final CameraPermissionGate? cameraPermission;
 
   @override
   ConsumerState<CameraCapturePage> createState() => _CameraCapturePageState();
@@ -62,9 +74,19 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
     ),
   ];
 
-  final ImagePicker _picker = ImagePicker();
+  late final ImagePicker _picker = widget.picker ?? ImagePicker();
+  late final CameraPermissionGate _cameraPermission =
+      widget.cameraPermission ?? const PermissionHandlerCameraGate();
   bool _isSaving = false;
   File? _capturedFile;
+
+  /// What went wrong opening the camera, as a localization key; the waiting
+  /// view shows it instead of the "opening" line.
+  String? _cameraProblem;
+
+  /// The camera permission is refused for good: only the system settings
+  /// can grant it now, so the waiting view offers them.
+  bool _cameraBlocked = false;
 
   @override
   void initState() {
@@ -74,6 +96,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   }
 
   Future<void> _takePhoto() async {
+    if (_cameraProblem != null) setState(() => _cameraProblem = null);
     try {
       final xFile = await _picker.pickImage(
         source: ImageSource.camera,
@@ -86,14 +109,67 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         if (_capturedFile == null) Navigator.pop(context);
         return;
       }
-      setState(() => _capturedFile = File(xFile.path));
-    } catch (e) {
-      log.warning('Camera error', e);
-      if (mounted) {
-        SnackBarService.showError(LocServ.inst.t('camera_error'));
-        Navigator.pop(context);
+      setState(() {
+        _capturedFile = File(xFile.path);
+        _cameraBlocked = false;
+      });
+    } on PlatformException catch (e, st) {
+      log.warning('Camera error', e, st);
+      if (!mounted) return;
+      if (e.code == 'camera_access_denied') {
+        await _onCameraRefused();
+      } else {
+        _showCameraProblem('camera_error');
       }
+    } catch (e, st) {
+      log.warning('Camera error', e, st);
+      if (mounted) _showCameraProblem('camera_error');
     }
+  }
+
+  // The page stays open on a camera failure: the gallery button below the
+  // camera one is the way on when the camera cannot be used.
+  void _showCameraProblem(String key) {
+    SnackBarService.showError(LocServ.inst.t(key));
+    setState(() => _cameraProblem = key);
+  }
+
+  Future<void> _onCameraRefused() async {
+    final readiness = await _cameraPermission.status();
+    if (!mounted) return;
+    if (readiness != CameraReadiness.blocked) {
+      SnackBarService.showWarning(LocServ.inst.t('camera_permission_denied'));
+      setState(() => _cameraProblem = 'camera_permission_denied');
+      return;
+    }
+    setState(() {
+      _cameraProblem = 'camera_permission_required';
+      _cameraBlocked = true;
+    });
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(LocServ.inst.t('permission_required')),
+        content: Text(LocServ.inst.t('camera_permission_required')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(LocServ.inst.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _openSettings();
+            },
+            child: Text(LocServ.inst.t('open_settings')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openSettings() {
+    unawaited(_cameraPermission.openSystemSettings());
   }
 
   Future<void> _pickFromGallery() async {
@@ -212,7 +288,13 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                 children: [
                   const Icon(Icons.camera_alt, size: 64, color: Colors.grey),
                   const SizedBox(height: 16),
-                  Text(LocServ.inst.t('waiting_for_camera')),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      LocServ.inst.t(_cameraProblem ?? 'waiting_for_camera'),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                   const SizedBox(height: 24),
                   FilledButton.icon(
                     onPressed: _takePhoto,
@@ -225,6 +307,14 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
                     icon: const Icon(Icons.photo_library),
                     label: Text(LocServ.inst.t('pick_from_gallery')),
                   ),
+                  if (_cameraBlocked) ...[
+                    const SizedBox(height: 12),
+                    TextButton.icon(
+                      onPressed: _openSettings,
+                      icon: const Icon(Icons.settings),
+                      label: Text(LocServ.inst.t('open_settings')),
+                    ),
+                  ],
                 ],
               ),
             )

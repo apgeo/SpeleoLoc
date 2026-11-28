@@ -119,6 +119,10 @@ three buttons appear under the preview:
 Backing out of the camera closes the whole screen without adding
 anything. The page underneath the camera also offers **Pick from
 gallery**, which attaches a picture you took earlier with another app.
+If the camera cannot be opened — no camera, or the camera permission
+refused — the screen stays open on that page so you can still pick from
+the gallery; when the permission has been refused for good, it also
+offers **Open Settings**, where you can allow the camera again.
 
 A photo saved directly gets an automatic title such as
 `Photo 2026-09-01T14:32:05`; one saved through the image editor is named
