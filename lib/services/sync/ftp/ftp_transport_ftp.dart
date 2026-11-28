@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:ftpconnect/ftpconnect.dart';
@@ -187,23 +188,36 @@ class FtpTransportFtp implements IFtpTransport {
       _log.fine('best-effort sizeFile failed for $remoteName', e, st);
       total = null;
     }
+    var stopping = false;
     try {
       final ok = await _client!.downloadFile(
         remoteName,
         localFile,
+        // Throwing from here does not stop ftpconnect: the error escapes its
+        // socket listener as an uncaught error, once per chunk, while the
+        // download goes on. Closing the connection is what ends it.
         onProgress: (progressInPercent, totalReceived, fileSize) {
-          cancelToken?.throwIfCancelled();
+          if (cancelToken?.cancelled ?? false) {
+            if (!stopping) {
+              stopping = true;
+              unawaited(disconnect());
+            }
+            return;
+          }
           if (onProgress != null) {
             onProgress(totalReceived, total);
           }
         },
       );
+      cancelToken?.throwIfCancelled();
       if (!ok) {
         throw const FtpTransportException('FTP download returned false');
       }
     } on TransferCancelledException {
       rethrow;
     } catch (e) {
+      // The connection closed under a cancelled download.
+      cancelToken?.throwIfCancelled();
       throw FtpTransportException('FTP download failed', e);
     }
   }

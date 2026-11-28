@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dartssh2/dartssh2.dart';
@@ -5,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_silence_watch.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport.dart';
+import 'package:speleoloc/services/sync/ftp/sftp_file_transfer.dart';
 import 'package:speleoloc/services/sync/ftp/sftp_host_key_verifier.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 
@@ -235,22 +237,27 @@ class FtpTransportSftp implements IFtpTransport {
     } catch (e, st) {
       _log.fine('best-effort sftp.stat failed for $remotePath', e, st);
     }
-    final sink = localFile.openWrite();
+    final SftpFile file;
     try {
-      await sftp.download(
-        remotePath,
+      file = await sftp.open(remotePath, mode: SftpFileOpenMode.read);
+    } catch (e) {
+      throw FtpTransportException('SFTP download failed', e);
+    }
+    final sink = localFile.openWrite();
+    var complete = false;
+    try {
+      await sftpReadInto(
+        file,
         sink,
         onProgress: (bytesRead) {
-          if (cancelToken?.cancelled == true) {
-            // Cannot cleanly interrupt dartssh2 download mid-stream;
-            // we let it complete but will throw after.
-            return;
-          }
+          if (cancelToken?.cancelled ?? false) return;
           if (onProgress != null) {
             onProgress(bytesRead, total);
           }
         },
+        cancelToken: cancelToken,
       );
+      complete = true;
       cancelToken?.throwIfCancelled();
     } on TransferCancelledException {
       rethrow;
@@ -258,6 +265,18 @@ class FtpTransportSftp implements IFtpTransport {
       throw FtpTransportException('SFTP download failed', e);
     } finally {
       await sink.close();
+      if (complete) {
+        await file.close();
+      } else {
+        // The server answers the close only after the reads still in
+        // flight, and on a dead link not at all.
+        unawaited(
+          file.close().catchError(
+            (Object e, StackTrace st) =>
+                _log.fine('SFTP close after a stopped download failed', e, st),
+          ),
+        );
+      }
     }
   }
 

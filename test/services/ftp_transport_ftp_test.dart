@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -64,4 +66,171 @@ void main() {
     await transport.disconnect();
     expect(accepted, isNotEmpty);
   });
+
+  group('a download', () {
+    late _FakeFtpServer ftp;
+    late Directory scratch;
+
+    setUp(() async {
+      ftp = await _FakeFtpServer.start();
+      scratch = await Directory.systemTemp.createTemp('ftp_transport_test_');
+    });
+    tearDown(() async {
+      await ftp.close();
+      await scratch.delete(recursive: true);
+    });
+
+    Future<IFtpTransport> connected() async {
+      final transport = ftpTransportBuilder(hostKeys: FtpHostKeyStore())(
+        FtpProfile(
+          profileUuid: 'ftp-uuid',
+          displayName: 'Invented FTP',
+          protocol: FtpProtocol.ftp,
+          host: InternetAddress.loopbackIPv4.address,
+          port: ftp.port,
+          username: 'caver',
+          remoteFolder: '/',
+        ),
+      );
+      await transport.connect(password: 'invented');
+      return transport;
+    }
+
+    test('arrives whole', () async {
+      final transport = await connected();
+      final local = File('${scratch.path}/a.zip');
+
+      await transport.downloadFile('a.zip', local);
+
+      expect(await local.readAsBytes(), ftp.payload);
+      await transport.disconnect();
+    });
+
+    // ftpconnect hides the data connection, so the bytes already on their
+    // way still arrive; the download must still stop reporting and say it
+    // was cancelled, without an uncaught error per chunk.
+    test('cancelled part-way asks the server to close, reports nothing '
+        'more, and raises no stray errors', () async {
+      final transport = await connected();
+      final token = CancelToken();
+      var progressAfterCancel = 0;
+
+      final download = transport.downloadFile(
+        'a.zip',
+        File('${scratch.path}/a.zip'),
+        onProgress: (bytes, _) {
+          if (token.cancelled) progressAfterCancel++;
+          token.cancel();
+        },
+        cancelToken: token,
+      );
+
+      await expectLater(
+        download.timeout(const Duration(seconds: 20)),
+        throwsA(isA<TransferCancelledException>()),
+      );
+      expect(progressAfterCancel, 0);
+      expect(ftp.quitReceived, isTrue);
+      await transport.disconnect();
+    });
+  });
+}
+
+/// Just enough of an FTP server on the loopback interface to sign in and
+/// serve one file slowly, in [chunkCount] chunks, over a passive data
+/// connection, dropped when the control connection closes.
+class _FakeFtpServer {
+  _FakeFtpServer._(this._control);
+
+  static Future<_FakeFtpServer> start() async {
+    final server = _FakeFtpServer._(
+      await ServerSocket.bind(InternetAddress.loopbackIPv4, 0),
+    );
+    server._control.listen(server._serve);
+    return server;
+  }
+
+  final ServerSocket _control;
+  ServerSocket? _passive;
+  Socket? _data;
+  bool _controlGone = false;
+  bool quitReceived = false;
+
+  static const int chunkSize = 4096;
+  static const int chunkCount = 16;
+  final List<int> payload = List<int>.generate(
+    chunkSize * chunkCount,
+    (i) => i % 251,
+  );
+
+  int get port => _control.port;
+
+  void _serve(Socket control) {
+    control.write('220 Invented FTP server\r\n');
+    utf8.decoder
+        .bind(control)
+        .transform(const LineSplitter())
+        .listen(
+          (line) => _answer(control, line),
+          onDone: () => _gone(control),
+          onError: (Object _) => _gone(control),
+        );
+  }
+
+  void _gone(Socket control) {
+    _controlGone = true;
+    _data?.destroy();
+    control.destroy();
+  }
+
+  Future<void> _answer(Socket control, String line) async {
+    switch (line.split(' ').first.toUpperCase()) {
+      case 'USER':
+        control.write('331 Password required\r\n');
+      case 'PASS':
+        control.write('230 Logged in\r\n');
+      case 'TYPE':
+        control.write('200 Type set\r\n');
+      case 'CWD':
+        control.write('250 Directory changed\r\n');
+      case 'SIZE':
+        control.write('213 ${payload.length}\r\n');
+      case 'PASV':
+        final passive = _passive = await ServerSocket.bind(
+          InternetAddress.loopbackIPv4,
+          0,
+        );
+        final p = passive.port;
+        control.write(
+          '227 Entering Passive Mode (127,0,0,1,${p >> 8},${p & 255})\r\n',
+        );
+      case 'RETR':
+        control.write('150 Opening data connection\r\n');
+        unawaited(_send(control));
+      case 'QUIT':
+        quitReceived = true;
+        control.write('221 Bye\r\n');
+        await control.close();
+      default:
+        control.write('502 Not implemented\r\n');
+    }
+  }
+
+  Future<void> _send(Socket control) async {
+    final data = _data = await _passive!.first;
+    for (var i = 0; i < chunkCount && !_controlGone; i++) {
+      data.add(payload.sublist(i * chunkSize, (i + 1) * chunkSize));
+      await data.flush();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    }
+    await data.close();
+    if (_controlGone || quitReceived) return;
+    control.write('226 Transfer complete\r\n');
+  }
+
+  Future<void> close() async {
+    _data?.destroy();
+    await _passive?.close();
+    await _control.close();
+  }
 }
