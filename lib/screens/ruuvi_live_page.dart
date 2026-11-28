@@ -13,9 +13,18 @@ import 'package:speleoloc/widgets/location_services_prompt.dart';
 /// (movement counter + acceleration) and signal diagnostics (RSSI, TX
 /// power, packet-loss estimate from measurement-sequence gaps).
 class RuuviLivePage extends StatefulWidget {
-  const RuuviLivePage({super.key, required this.macAddress, this.title});
+  const RuuviLivePage({
+    super.key,
+    required this.macAddress,
+    this.title,
+    this.sightings,
+  });
 
   final String macAddress;
+
+  /// Where the advertisements come from; the shared Ruuvi scan unless a
+  /// test supplies its own.
+  final Stream<RuuviSighting>? sightings;
 
   /// Context line, e.g. the place the tag is assigned to.
   final String? title;
@@ -66,7 +75,8 @@ class _RuuviLivePageState extends State<RuuviLivePage> {
   @override
   void initState() {
     super.initState();
-    _sub = RuuviScanService.instance.sightings.listen((s) {
+    final stream = widget.sightings ?? RuuviScanService.instance.sightings;
+    _sub = stream.listen((s) {
       if (s.advertisement.macAddress != widget.macAddress.toUpperCase()) {
         return;
       }
