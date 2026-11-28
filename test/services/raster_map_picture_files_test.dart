@@ -181,6 +181,143 @@ void main() {
     });
   });
 
+  group('deleting a cave', () {
+    late Directory docs;
+    late AppDatabase db;
+    late CurrentUserService currentUser;
+    late ChangeLogger logger;
+    late CaveRepository caves;
+    late Uuid cave;
+
+    setUp(() async {
+      docs = await Directory.systemTemp.createTemp('cave_pictures_');
+      db = AppDatabase.forTesting(NativeDatabase.memory());
+      late ChangeLogger loggerRef;
+      currentUser = CurrentUserService(
+        db,
+        UserRepository(db, () => loggerRef),
+        ConfigurationRepository(db),
+      );
+      await currentUser.initialize();
+      logger = loggerRef = ChangeLogger(db, currentUser);
+      caves = CaveRepository(
+        db,
+        currentUser,
+        logger,
+        pictures: RasterMapPictureFiles(db, baseDir: () async => docs),
+      );
+      cave = await caves.addCave('Invented');
+    });
+    tearDown(() async {
+      await db.close();
+      await docs.delete(recursive: true);
+    });
+
+    File picture(String name) => File(p.join(docs.path, name));
+    Directory caveFolder() =>
+        Directory(p.join(docs.path, RasterMapPictureFiles.caveFolder(cave)));
+
+    Future<String> addMap(String name, {String mapType = 'plane view'}) async {
+      final file = picture(name);
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(const <int>[1, 2, 3]);
+      await RasterMapRepository(db, currentUser, logger).addRasterMap(
+        RasterMapsCompanion.insert(
+          uuid: Uuid.v7(),
+          title: 'Map $mapType',
+          mapType: mapType,
+          fileName: name,
+          caveUuid: cave,
+        ),
+      );
+      return name;
+    }
+
+    test('removes its maps\' pictures and the folder they were in', () async {
+      final plan = await addMap('cave_$cave/raster_1.png');
+      final section = await addMap(
+        'cave_$cave/raster_2.png',
+        mapType: 'extended profile',
+      );
+
+      await caves.deleteCave(cave);
+
+      expect(picture(plan).existsSync(), isFalse);
+      expect(picture(section).existsSync(), isFalse);
+      expect(caveFolder().existsSync(), isFalse);
+    });
+
+    test(
+      'keeps a picture a documentation file names, and its folder',
+      () async {
+        final name = await addMap('cave_$cave/raster_1.png');
+        await db
+            .into(db.documentationFiles)
+            .insert(
+              DocumentationFilesCompanion.insert(
+                uuid: Uuid.v7(),
+                title: 'Invented scan',
+                fileName: name,
+                fileSize: 3,
+                fileHash: const Value('invented'),
+                fileType: 'image',
+              ),
+            );
+
+        await caves.deleteCave(cave);
+
+        expect(await db.select(db.rasterMaps).get(), isEmpty);
+        expect(picture(name).existsSync(), isTrue);
+        expect(caveFolder().existsSync(), isTrue);
+      },
+    );
+
+    test('keeps a folder that holds a file of its own', () async {
+      final name = await addMap('cave_$cave/raster_1.png');
+      final other = picture('cave_$cave/notes.txt');
+      await other.writeAsString('invented');
+
+      await caves.deleteCave(cave);
+
+      expect(picture(name).existsSync(), isFalse);
+      expect(other.existsSync(), isTrue);
+    });
+
+    test('inside a transaction that rolls back keeps the pictures', () async {
+      final name = await addMap('cave_$cave/raster_1.png');
+
+      await expectLater(
+        RasterMapPictureFiles.deferringRemovals(
+          () => db.transaction(() async {
+            await caves.deleteCave(cave);
+            // Inside the caller's transaction the files wait for it.
+            expect(picture(name).existsSync(), isTrue);
+            throw StateError('invented failure after the delete');
+          }),
+        ),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(await caves.findById(cave), isNotNull);
+      expect(picture(name).existsSync(), isTrue);
+      expect(caveFolder().existsSync(), isTrue);
+    });
+
+    test('inside a transaction that commits removes them after it', () async {
+      final name = await addMap('cave_$cave/raster_1.png');
+
+      await RasterMapPictureFiles.deferringRemovals(
+        () => db.transaction(() async {
+          await caves.deleteCave(cave);
+          expect(picture(name).existsSync(), isTrue);
+        }),
+      );
+
+      expect(picture(name).existsSync(), isFalse);
+      expect(caveFolder().existsSync(), isFalse);
+    });
+  });
+
   group('a sync archive', () {
     late Directory tmp;
     late SyncTestDevice a;

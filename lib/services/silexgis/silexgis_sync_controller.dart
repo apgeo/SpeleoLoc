@@ -541,6 +541,7 @@ class SilexgisSyncController extends ChangeNotifier {
                   copies: _copies,
                   rasters: _rasters,
                   baseDir: _documentsDir,
+                  pictures: RasterMapPictureFiles(_db, baseDir: _documentsDir),
                   profileUuid: profile.profileUuid,
                 )
               : null,

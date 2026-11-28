@@ -865,6 +865,7 @@ void main() {
         copies: copies,
         rasters: state ?? rasters,
         baseDir: () async => base,
+        pictures: RasterMapPictureFiles(db, baseDir: () async => base),
         profileUuid: profile,
       );
     }
@@ -1083,6 +1084,40 @@ void main() {
       );
     });
 
+    test('the earlier file of a newer revision stays while a documentation '
+        'file names it', () async {
+      final map = Uuid.v7();
+      final document = Uuid.v7();
+      await catalogued(document, mimeType: 'image/webp');
+      await applier.applyPage(
+        page(<Map<String, Object?>>[mapJson(map, document: document)]),
+      );
+      final first = fetcher(<ScriptedResponse>[address(document)]);
+      files.serve('/api/v1/files/f-$document/content', picture, 'image/webp');
+      expect((await first.fetchPending()).fetched, 1);
+      final earlier = (await mapRow(map))!.fileName;
+      await db
+          .into(db.documentationFiles)
+          .insert(
+            DocumentationFilesCompanion.insert(
+              uuid: Uuid.v7(),
+              title: 'Invented scan',
+              fileName: earlier,
+              fileSize: picture.length,
+              fileHash: const Value('invented'),
+              fileType: 'photo',
+            ),
+          );
+
+      await catalogued(document, mimeType: 'image/webp', version: 'version-2');
+      final second = fetcher(<ScriptedResponse>[address(document)]);
+      files.serve('/api/v1/files/f-$document/content', newer, 'image/webp');
+      expect((await second.fetchPending()).fetched, 1);
+
+      expect((await mapRow(map))!.fileName, isNot(earlier));
+      expect(await File('${base.path}/$earlier').readAsBytes(), picture);
+    });
+
     group('cut off on the way', () {
       Future<Uuid> cutOff(Uuid map, Uuid document) async {
         await applier.applyPage(
@@ -1258,6 +1293,7 @@ void main() {
         copies: copies,
         rasters: rasters,
         baseDir: () async => base,
+        pictures: RasterMapPictureFiles(db, baseDir: () async => base),
         profileUuid: profile,
       );
     }

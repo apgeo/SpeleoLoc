@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
+import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/silexgis/model/silexgis_problem.dart';
 import 'package:speleoloc/services/silexgis/model/sync_file_links.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_catalogue_repository.dart';
@@ -18,7 +19,6 @@ import 'package:speleoloc/services/silexgis/silexgis_raster_state_repository.dar
 import 'package:speleoloc/services/silexgis/silexgis_sync_api.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/image_format_sniffer.dart';
-import 'package:speleoloc/utils/contained_path.dart';
 
 /// What fetching the map pictures did.
 class SilexgisMapPicturesReport {
@@ -63,6 +63,7 @@ class SilexgisRasterPictureFetcher {
     required SilexgisFileCopyRepository copies,
     required SilexgisRasterStateRepository rasters,
     required Future<Directory> Function() baseDir,
+    required RasterMapPictureFiles pictures,
     required String profileUuid,
   }) : _db = db,
        _logger = logger,
@@ -73,6 +74,7 @@ class SilexgisRasterPictureFetcher {
        _copies = copies,
        _rasters = rasters,
        _baseDir = baseDir,
+       _pictures = pictures,
        _profileUuid = profileUuid;
 
   final AppDatabase _db;
@@ -84,6 +86,7 @@ class SilexgisRasterPictureFetcher {
   final SilexgisFileCopyRepository _copies;
   final SilexgisRasterStateRepository _rasters;
   final Future<Directory> Function() _baseDir;
+  final RasterMapPictureFiles _pictures;
   final String _profileUuid;
   final _log = AppLogger.of('SilexgisRasterPictureFetcher');
 
@@ -272,11 +275,10 @@ class SilexgisRasterPictureFetcher {
     );
 
     // Only once the map names the new file: until then the earlier one is
-    // the picture it shows.
+    // the picture it shows. A map of another type, or a documentation file,
+    // may still name it.
     if (relative != map.fileName && _isFetchedName(map, documentId)) {
-      final earlierPath = containedDocumentsPath(base.path, map.fileName);
-      final earlier = earlierPath == null ? null : File(earlierPath);
-      if (earlier != null && await earlier.exists()) await earlier.delete();
+      await _pictures.removeUnnamed(<String>[map.fileName]);
     }
     return true;
   }
