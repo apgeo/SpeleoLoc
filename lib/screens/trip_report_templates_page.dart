@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -7,6 +8,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/text_prompt_dialog.dart';
 import 'package:speleoloc/utils/app_colors.dart';
@@ -29,6 +31,7 @@ class _TripReportTemplatesPageState
     extends ConsumerState<TripReportTemplatesPage> {
   List<TripReportTemplate> _templates = [];
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -37,15 +40,36 @@ class _TripReportTemplatesPageState
   }
 
   Future<void> _load() async {
-    final templates = await ref
-        .read(tripReportTemplateRepositoryProvider)
-        .getTripReportTemplates();
+    final List<TripReportTemplate> templates;
+    try {
+      templates = await ref
+          .read(tripReportTemplateRepositoryProvider)
+          .getTripReportTemplates();
+    } catch (e, st) {
+      log.warning('loading the report templates failed', e, st);
+      if (mounted) {
+        setState(() {
+          _loadFailed = true;
+          _loading = false;
+        });
+      }
+      return;
+    }
     if (mounted) {
       setState(() {
         _templates = templates;
+        _loadFailed = false;
         _loading = false;
       });
     }
+  }
+
+  void _retry() {
+    setState(() {
+      _loadFailed = false;
+      _loading = true;
+    });
+    unawaited(_load());
   }
 
   Future<void> _addTemplate() async {
@@ -160,6 +184,8 @@ class _TripReportTemplatesPageState
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: _retry)
           : _templates.isEmpty
           ? Center(
               child: Padding(

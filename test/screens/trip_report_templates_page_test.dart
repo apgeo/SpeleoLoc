@@ -12,6 +12,7 @@ import 'package:speleoloc/screens/trip_report_templates_page.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/services/trip_report_template_repository.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 
 import '../support/fake_file_picker.dart';
 import '../support/layout_harness.dart';
@@ -147,6 +148,22 @@ void main() {
       'Zonal report | DOCX · 2.0 KB',
     ]);
     expect(find.text(LocServ.inst.t('template_none')), findsNothing);
+  });
+
+  testWidgets('a read that fails says so and retries', (tester) async {
+    faults.failReads = true;
+    await open(tester);
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(LoadErrorView), findsOneWidget);
+    expect(find.text(LocServ.inst.t('template_none')), findsNothing);
+
+    faults.failReads = false;
+    await tester.tap(find.text(LocServ.inst.t('retry')));
+    await settleWithRealTime(tester);
+
+    expect(find.byType(LoadErrorView), findsNothing);
+    expect(find.text(LocServ.inst.t('template_none')), findsOneWidget);
   });
 
   group('adding', () {
