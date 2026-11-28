@@ -180,7 +180,9 @@ Pictograma de salvare scrie tot ce este stocat pentru acest tag prin
 selectorul de fișiere al sistemului, ca fișier numit de forma
 `ruuvi_E1A24C90F3B7_2026-09-01T14-05-11.csv`. Are patru coloane —
 `timestamp_utc` (în UTC, nu ora locală), `temperature_c`, `humidity_pct`
-și `pressure_hpa` — gata pentru un tabel de calcul. Exportă întotdeauna
+și `pressure_hpa` — gata pentru un tabel de calcul; o valoare pe care
+tagul nu a înregistrat-o (tagul Pro 3-în-1 nu are senzor de presiune) este o
+celulă goală. Exportă întotdeauna
 tot setul stocat, nu intervalul de pe ecran, și confirmă cu **Istoric
 exportat (2874 rânduri)**. Dacă nu este nimic stocat încă, refuză:
 **Niciun istoric stocat încă — descarcă din tag**.

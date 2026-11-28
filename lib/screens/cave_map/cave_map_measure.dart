@@ -28,8 +28,9 @@ class MeasurePath {
     return (bearing % 360 + 360) % 360;
   }
 
-  /// `853 m` below one kilometer, `1.25 km` from there on.
-  static String formatMeters(double meters) => meters < 1000
+  /// `853 m` below one kilometer, `1.25 km` from there on. The cut-off is
+  /// taken on the rounded meters, so 999.6 m reads `1.00 km`, not `1000 m`.
+  static String formatMeters(double meters) => meters.round() < 1000
       ? '${meters.round()} m'
       : '${(meters / 1000).toStringAsFixed(2)} km';
 }

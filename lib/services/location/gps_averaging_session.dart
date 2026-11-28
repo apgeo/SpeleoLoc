@@ -53,6 +53,10 @@ class GpsAveragingSession extends ChangeNotifier {
   bool _disposed = false;
 
   GpsAveragingStatus get status => _status;
+
+  /// Technical description of the failure behind [GpsAveragingStatus.error].
+  /// It can quote platform internals, so it is for logs and diagnostics;
+  /// screens word the failure themselves.
   String? get errorMessage => _errorMessage;
 
   /// Whether fixes are currently being collected.
@@ -77,7 +81,16 @@ class GpsAveragingSession extends ChangeNotifier {
   /// Restarting discards the previous mean so two separate captures never
   /// blend. Returns `true` when the stream was started; on a readiness
   /// failure it returns `false` and reports the reason through [status].
-  Future<bool> start() async {
+  Future<bool> start() => _starting ??= _start().whenComplete(() {
+    _starting = null;
+  });
+
+  Future<bool>? _starting;
+
+  Future<bool> _start() async {
+    // A stream that reported an error is still subscribed but delivers
+    // nothing useful; starting again must replace it, not keep it.
+    if (_status == GpsAveragingStatus.error) await _dropSubscription();
     if (isRunning) return true;
     _errorMessage = null;
     _average = GpsRunningAverage();
@@ -122,13 +135,9 @@ class GpsAveragingSession extends ChangeNotifier {
   /// Stops collecting fixes but keeps the mean accumulated so far.
   Future<void> stop() async {
     if (_sub == null) return;
-    final sub = _sub;
-    _sub = null;
-    await sub?.cancel();
+    await _dropSubscription();
     if (_disposed) return;
-    _setStatus(
-      hasFix ? GpsAveragingStatus.stopped : GpsAveragingStatus.idle,
-    );
+    _setStatus(hasFix ? GpsAveragingStatus.stopped : GpsAveragingStatus.idle);
   }
 
   /// Stops and clears the mean, returning to [GpsAveragingStatus.idle].
@@ -138,6 +147,12 @@ class GpsAveragingSession extends ChangeNotifier {
     _average = GpsRunningAverage();
     _errorMessage = null;
     _setStatus(GpsAveragingStatus.idle);
+  }
+
+  Future<void> _dropSubscription() async {
+    final sub = _sub;
+    _sub = null;
+    await sub?.cancel();
   }
 
   void _onPosition(Position position) {

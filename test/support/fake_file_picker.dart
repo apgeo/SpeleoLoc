@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 
 /// A [FilePicker] that answers at once with what the test set, and counts
@@ -8,6 +10,12 @@ class FakeFilePicker extends FilePicker {
 
   /// The folder [getDirectoryPath] hands back; null stands for a cancel.
   String? directoryPath;
+
+  /// The path [saveFile] hands back; null stands for a cancelled dialog.
+  String? savePath;
+
+  /// The bytes and suggested name of every [saveFile] call, in order.
+  final List<({String? fileName, Uint8List? bytes})> saved = [];
 
   int pickFilesCalls = 0;
   int getDirectoryPathCalls = 0;
@@ -43,5 +51,19 @@ class FakeFilePicker extends FilePicker {
   }) async {
     getDirectoryPathCalls++;
     return directoryPath;
+  }
+
+  @override
+  Future<String?> saveFile({
+    String? dialogTitle,
+    String? fileName,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Uint8List? bytes,
+    bool lockParentWindow = false,
+  }) async {
+    saved.add((fileName: fileName, bytes: bytes));
+    return savePath;
   }
 }

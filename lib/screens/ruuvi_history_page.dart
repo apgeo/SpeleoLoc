@@ -113,9 +113,11 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
               r.measuredAt * 1000,
               isUtc: true,
             ).toIso8601String(),
-            r.temperatureC,
-            r.humidityPct,
-            r.pressureHpa,
+            // The converter writes a null as the word "null"; a tag without
+            // a sensor leaves its column empty instead.
+            r.temperatureC ?? '',
+            r.humidityPct ?? '',
+            r.pressureHpa ?? '',
           ],
       ];
       final bytes = Uint8List.fromList(

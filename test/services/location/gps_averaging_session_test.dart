@@ -206,6 +206,25 @@ void main() {
       expect(session.status, GpsAveragingStatus.error);
       expect(session.errorMessage, contains('gps blew up'));
     });
+
+    test('starting again after a stream error asks for a new stream', () async {
+      await session.start();
+      location.controller.addError(StateError('gps blew up'));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(await session.start(), isTrue);
+
+      expect(location.streamRequests, 2);
+      expect(session.status, GpsAveragingStatus.waitingForFix);
+      expect(session.errorMessage, isNull);
+    });
+
+    test('two starts at once open one stream', () async {
+      final both = await Future.wait([session.start(), session.start()]);
+
+      expect(both, [true, true]);
+      expect(location.streamRequests, 1);
+    });
   });
 
   group('stop / reset / restart', () {

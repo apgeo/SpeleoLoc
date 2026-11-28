@@ -204,6 +204,7 @@
   "gps_location_service_disabled_title": "Location services disabled",
   "gps_location_service_disabled_message": "Please enable location services on your device to record GPS coordinates.",
   "gps_error_title": "GPS error",
+  "gps_error_message": "The position could not be read. Check that location is switched on, then try again.",
   "retry": "Retry",
   "load_failed_message": "This page could not be loaded. Nothing was changed.",
   "error_unexpected": "Something went wrong.",
