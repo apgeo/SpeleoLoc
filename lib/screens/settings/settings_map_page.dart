@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/map/map_mbtiles_config.dart';
 import 'package:speleoloc/services/map/mbtiles_registry.dart';
+import 'package:speleoloc/services/storage/picked_file_cache.dart';
 import 'package:speleoloc/state/coordinate_format_notifier.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/constants.dart';
@@ -167,7 +168,14 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
     }
     final sourcePath = picked?.files.single.path;
     if (sourcePath == null) return; // cancelled, or no accessible path
-    await _copyIntoFolder(sourcePath, overwrite: false);
+    try {
+      await _copyIntoFolder(sourcePath, overwrite: false);
+    } finally {
+      // The picker's own copy of a file of a gigabyte or more would
+      // otherwise stay beside the imported one. Only once the overwrite
+      // question is answered: the copy is what an overwrite imports.
+      await clearPickedFileCopies();
+    }
   }
 
   Future<void> _copyIntoFolder(
