@@ -10,10 +10,10 @@ import 'package:speleoloc/widgets/silexgis_caver_picker.dart';
 class _FailingPeople extends Fake implements SilexgisPeopleService {
   @override
   Future<SilexgisCaverChoice?> choiceFor(Uuid userUuid) async =>
-      SilexgisCaverChoice(
+      const SilexgisCaverChoice(
         installation: 'Invented Club',
         caverId: 'c-1',
-        cavers: const [
+        cavers: [
           SilexgisCaver(caverId: 'c-1', fullName: 'Ana Invented'),
           SilexgisCaver(caverId: 'c-2', fullName: 'Ion Invented'),
         ],
