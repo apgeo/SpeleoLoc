@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/qr_label_template_engine.dart';
 
 CavePlace _place({
@@ -132,5 +133,129 @@ void main() {
         expect(segs.single.text, '');
       },
     );
+  });
+
+  group('QrLabelTemplateEngine values next to directives', () {
+    // Values are data: their digits, hex letters and `#` must never extend
+    // or form a directive, on either rendering path.
+    test('a numeric title after #fz keeps the template font size', () {
+      final segs = QrLabelTemplateEngine.parseSegments(
+        template: '#fz12@place_title',
+        place: _place(title: '12'),
+      );
+      expect(segs, hasLength(1));
+      expect(segs.single.text, '12');
+      expect(segs.single.fontSize, 12.0);
+      expect(
+        QrLabelTemplateEngine.resolve(
+          template: '#fz12@place_title',
+          place: _place(title: '12'),
+        ),
+        '12',
+      );
+    });
+
+    test('a title starting with digits is not read as a font size', () {
+      final segs = QrLabelTemplateEngine.parseSegments(
+        template: '#fz12@place_title',
+        place: _place(title: '10 Sala'),
+      );
+      expect(segs.single.text, '10 Sala');
+      expect(segs.single.fontSize, 12.0);
+    });
+
+    test('a cave title starting with hex letters keeps its letters', () {
+      final segs = QrLabelTemplateEngine.parseSegments(
+        template: '#fcFF0000@cave_title',
+        place: _place(),
+        caveTitle: 'Cerna',
+      );
+      expect(segs.single.text, 'Cerna');
+      expect(segs.single.fontColor, 'FF0000');
+      expect(
+        QrLabelTemplateEngine.resolve(
+          template: '#fcFF0000@cave_title',
+          place: _place(),
+          caveTitle: 'Cerna',
+        ),
+        'Cerna',
+      );
+    });
+
+    test('a # inside a title is printed', () {
+      final segs = QrLabelTemplateEngine.parseSegments(
+        template: '@place_title',
+        place: _place(title: 'Puț #2'),
+      );
+      expect(segs.map((s) => s.text).join(), 'Puț #2');
+      expect(
+        QrLabelTemplateEngine.resolve(
+          template: '#fz10@place_title',
+          place: _place(title: 'Puț #fz9'),
+        ),
+        'Puț #fz9',
+      );
+    });
+
+    test('a value is not substituted a second time', () {
+      expect(
+        QrLabelTemplateEngine.resolve(
+          template: '@place_title',
+          place: _place(title: 'x @depth', depth: 5),
+        ),
+        'x @depth',
+      );
+    });
+
+    test('an empty variable between two separators leaves one', () {
+      expect(
+        QrLabelTemplateEngine.resolve(
+          template: '@place_title, @description, @depth',
+          place: _place(title: 'Sala', depth: 5),
+        ),
+        'Sala, +5.0',
+      );
+    });
+
+    test('the default template renders the same on both paths', () {
+      final place = _place(title: 'Sala Mare', depth: 12);
+      expect(
+        QrLabelTemplateEngine.resolve(
+          template: defaultLabelTemplate,
+          place: place,
+        ),
+        'Sala Mare, +12.0',
+      );
+      final segs = QrLabelTemplateEngine.parseSegments(
+        template: defaultLabelTemplate,
+        place: place,
+      );
+      expect(segs, hasLength(1));
+      expect(segs.single.text, 'Sala Mare, +12.0');
+      expect(segs.single.fontSize, isNull);
+      expect(segs.single.fontColor, isNull);
+    });
+
+    test('the help example splits into one styled segment per line', () {
+      final segs = QrLabelTemplateEngine.parseSegments(
+        template: r'#fz14@place_title\n#fz10#fc888888@depth',
+        place: _place(title: 'Sala', depth: 3),
+      );
+      expect(segs, hasLength(2));
+      expect(segs[0].text, 'Sala\n');
+      expect(segs[0].fontSize, 14.0);
+      expect(segs[0].fontColor, isNull);
+      expect(segs[1].text, '+3.0');
+      expect(segs[1].fontSize, 10.0);
+      expect(segs[1].fontColor, '888888');
+    });
+
+    test('a directive with nothing after it is not printed', () {
+      final segs = QrLabelTemplateEngine.parseSegments(
+        template: '#fz12@place_title',
+        place: _place(title: ''),
+      );
+      expect(segs.map((s) => s.text).join(), '');
+    });
   });
 }
