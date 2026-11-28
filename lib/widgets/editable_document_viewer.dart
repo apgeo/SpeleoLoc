@@ -7,27 +7,21 @@ import 'package:speleoloc/utils/localization.dart';
 
 /// A wrapper that adds a floating "edit" button to any document viewer widget.
 ///
-/// The edit button only appears when the document's format has a registered
-/// editor ([DocumentFormatHandler.hasEditor]).
-///
-/// **Usage in the registry:**
-/// ```dart
-/// buildViewer: ({required file, required doc}) =>
-///     EditableDocumentViewer(
-///       doc: doc,
-///       file: file,
-///       child: MyActualViewer(file: file, doc: doc),
-///     ),
-/// ```
+/// The edit button only appears when [handler] can edit the document
+/// ([DocumentFormatHandler.canEdit]); [DocumentFormatHandler.buildEditableViewer]
+/// builds it.
 class EditableDocumentViewer extends StatelessWidget {
   const EditableDocumentViewer({
     super.key,
+    required this.handler,
     required this.doc,
     required this.file,
     required this.child,
     this.geofeatureLink,
   });
 
+  /// The handler of [doc]'s format, which builds its editor.
+  final DocumentFormatHandler handler;
   final DocumentationFile doc;
   final File file;
 
@@ -40,10 +34,7 @@ class EditableDocumentViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final handler = DocumentFormatRegistry.instance.handlerForDoc(doc);
-    final canEdit = handler?.canEdit(doc) ?? false;
-
-    if (!canEdit) return child;
+    if (!handler.canEdit(doc)) return child;
 
     return Stack(
       children: [
@@ -54,7 +45,7 @@ class EditableDocumentViewer extends StatelessWidget {
           child: FloatingActionButton.small(
             heroTag: 'editableDocViewer_${doc.uuid}',
             tooltip: LocServ.inst.t('edit'),
-            onPressed: () => _openEditor(context, handler!),
+            onPressed: () => _openEditor(context),
             child: const Icon(Icons.edit),
           ),
         ),
@@ -62,7 +53,7 @@ class EditableDocumentViewer extends StatelessWidget {
     );
   }
 
-  void _openEditor(BuildContext context, DocumentFormatHandler handler) {
+  void _openEditor(BuildContext context) {
     final link = geofeatureLink;
     final editor = handler.buildEditor!(
       cavePlaceUuid: link?.type == GeofeatureType.cavePlace

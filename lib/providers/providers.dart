@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
+import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/beacon/beacon_repository.dart';
 import 'package:speleoloc/services/cave_document_import_service.dart';
@@ -92,12 +93,14 @@ import 'package:speleoloc/services/sync/sync_merge_engine.dart';
 import 'package:speleoloc/services/trip_media/media_scan_cache.dart';
 import 'package:speleoloc/services/trip_media/trip_media_access.dart';
 import 'package:speleoloc/services/trip_media/trip_media_import_service.dart';
+import 'package:speleoloc/services/trip_report_export_service.dart';
 import 'package:speleoloc/services/trip_report_template_repository.dart';
 import 'package:speleoloc/services/user_identity/current_user_resolver.dart';
 import 'package:speleoloc/services/user_identity/user_handover.dart';
 import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/state/model_viewer_settings_notifier.dart';
 import 'package:speleoloc/utils/clock.dart';
+import 'package:speleoloc/utils/deep_link_handler.dart';
 import 'package:speleoloc/widgets/log_points_scanner.dart';
 import 'package:speleoloc/widgets/qr_code_lookup_handler.dart';
 
@@ -764,6 +767,11 @@ final tripReportTemplateRepositoryProvider =
       ),
     );
 
+/// Builds trip reports from the stored templates and keeps their files.
+final tripReportExportServiceProvider = Provider<TripReportExportService>(
+  (ref) => const TripReportExportService(),
+);
+
 /// Finds the cave places a scanned code names.
 final qrCodeLookupServiceProvider = Provider<QrCodeLookupService>(
   (ref) => QrCodeLookupService(ref.watch(appDatabaseProvider)),
@@ -794,16 +802,37 @@ final logPointsScannerProvider = Provider<LogPointsScanner>(
   ),
 );
 
+/// Opens the places `sp://` links name. It holds the platform channel's one
+/// handler for the app's whole life, so it watches nothing a database swap
+/// rebuilds and reads the lookup handler afresh for every link.
+final deepLinkHandlerProvider = Provider<DeepLinkHandler>(
+  (ref) => DeepLinkHandler(() => ref.read(qrCodeLookupHandlerProvider)),
+);
+
 /// Whether the scanner opens with the torch on, as it was last left.
 final scannerTorchMemoryProvider = Provider<ScannerTorchMemory>(
   (ref) => ScannerTorchMemory(ref.watch(configurationRepositoryProvider)),
 );
 
+/// Automatic beacon detection. It runs for the app's whole life and keeps
+/// its own subscriptions, so it watches nothing that a database swap
+/// rebuilds: one instance per container, which the app's lifecycle drives.
+final beaconDetectionServiceProvider = Provider<BeaconDetectionService>(
+  (ref) =>
+      BeaconDetectionService(alerts: ref.watch(beaconAlertNotifierProvider)),
+);
+
+/// The system notification for detections made off screen. Watches nothing,
+/// for the same reason as the detection service that raises it.
+final beaconAlertNotifierProvider = Provider<BeaconAlertNotifier>(
+  (ref) => BeaconAlertNotifier(),
+);
+
 /// Where the device was last found, by a QR label or a beacon. The one
-/// instance lives on the beacon detection service, which still predates
-/// injection; QR scans record into the same one through this provider.
+/// instance lives on the beacon detection service; QR scans record into the
+/// same one through this provider.
 final lastLocatedPlaceProvider = Provider<LastLocatedPlace>(
-  (ref) => BeaconDetectionService.instance.lastLocated,
+  (ref) => ref.watch(beaconDetectionServiceProvider).lastLocated,
 );
 
 /// Documentation-file rows and their links to geofeatures.
@@ -888,9 +917,6 @@ final placeTransferServiceProvider = Provider<PlaceTransferService>(
 
 /// Session-level preferences that persist for the lifetime of the app process.
 class SessionPrefs {
-  SessionPrefs._();
-  static final SessionPrefs instance = SessionPrefs._();
-
   /// User has confirmed auto-save when switching map/place.
   /// Resets on app restart.
   bool autoSaveConfirmed = false;
@@ -900,9 +926,9 @@ class SessionPrefs {
   }
 }
 
-final sessionPrefsProvider = Provider<SessionPrefs>(
-  (ref) => SessionPrefs.instance,
-);
+/// Watches nothing, so a database swap does not reset the answers given
+/// this session.
+final sessionPrefsProvider = Provider<SessionPrefs>((ref) => SessionPrefs());
 
 // -----------------------------------------------------------------------------
 // Stream providers — reactive list of rows backed by Drift `.watch()`.

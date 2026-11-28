@@ -23,7 +23,6 @@ import 'package:speleoloc/screens/cave_trip/trip_window_dialog.dart';
 import 'package:speleoloc/screens/cave_trip/trip_log_update_prompt.dart';
 import 'package:speleoloc/services/trip_participants.dart';
 import 'package:speleoloc/state/raster_map_reselection.dart';
-import 'package:speleoloc/services/trip_report_export_service.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
@@ -458,6 +457,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
     // Show template selection dialog
     final template = await _showTemplateSelectionDialog();
     if (template == null || !mounted) return;
+    final reports = ref.read(tripReportExportServiceProvider);
 
     // Ask user where to save the exported file
     final ext = template.format; // 'odt' or 'docx'
@@ -466,7 +466,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
 
     try {
       // Build document bytes first (required by FilePicker on Android/iOS)
-      final docBytes = await TripReportExportService.instance.buildReportBytes(
+      final docBytes = await reports.buildReportBytes(
         templateFileName: template.fileName,
         text: log,
       );
@@ -480,7 +480,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
       );
       if (outputPath == null || !mounted) return;
 
-      final finalPath = await TripReportExportService.instance.savePickedReport(
+      final finalPath = await reports.savePickedReport(
         pickedPath: outputPath,
         format: ext,
         bytes: docBytes,
@@ -490,7 +490,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
         SnackBarService.showSuccess(LocServ.inst.t('trip_export_success'));
       }
 
-      await TripReportExportService.instance.openWithSystem(finalPath);
+      await reports.openWithSystem(finalPath);
     } catch (e, st) {
       AppLogger.of(
         'CaveTripPage',

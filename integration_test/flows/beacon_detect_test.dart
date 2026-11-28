@@ -1,7 +1,6 @@
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/providers/providers.dart';
-import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/beacon/beacon_repository.dart';
 import 'package:speleoloc/services/service_locator.dart';
 
@@ -25,7 +24,7 @@ void main() {
       Recorder.instance.note('beacon_detect', 'no Bluetooth on this image');
       return;
     }
-    final service = BeaconDetectionService.instance;
+    final service = rootContainer.read(beaconDetectionServiceProvider);
     expect(
       await service.setEnabled(true),
       isTrue,

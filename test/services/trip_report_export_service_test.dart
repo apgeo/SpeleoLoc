@@ -16,7 +16,7 @@ void main() {
 
   late Directory root;
   late Directory docs;
-  final service = TripReportExportService.instance;
+  const service = TripReportExportService();
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('speleoloc_templates_');

@@ -1,10 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/beacon_tags_page.dart';
 import 'package:speleoloc/screens/settings/beacon_lab_page.dart';
-import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/beacon/beacon_match_engine.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -13,19 +14,25 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 /// Settings → Beacon detection: master switch (runs the permission flow on
 /// enable), RSSI trigger threshold, re-trigger cooldown, auto-open toggle,
 /// and a shortcut to the Beacon Lab diagnostics.
-class SettingsBeaconsPage extends StatefulWidget {
+class SettingsBeaconsPage extends ConsumerStatefulWidget {
   const SettingsBeaconsPage({super.key});
 
   @override
-  State<SettingsBeaconsPage> createState() => _SettingsBeaconsPageState();
+  ConsumerState<SettingsBeaconsPage> createState() =>
+      _SettingsBeaconsPageState();
 }
 
-class _SettingsBeaconsPageState extends State<SettingsBeaconsPage> {
+class _SettingsBeaconsPageState extends ConsumerState<SettingsBeaconsPage> {
   BeaconDetectionConfig? _config;
+
+  /// Read once: the toggles reach it after permission dialogs, when the
+  /// page may already be gone.
+  late final BeaconDetectionService _detection;
 
   @override
   void initState() {
     super.initState();
+    _detection = ref.read(beaconDetectionServiceProvider);
     _load();
   }
 
@@ -40,14 +47,14 @@ class _SettingsBeaconsPageState extends State<SettingsBeaconsPage> {
     _config = cfg;
     if (mounted) setState(() {});
     await cfg.save();
-    await BeaconDetectionService.instance.restart();
+    await _detection.restart();
   }
 
   Future<void> _toggleEnabled(bool enable) async {
     if (_config == null) return;
     // Shared flow (permissions, persistence, restart, user feedback) —
     // identical to the drawer quick-toggle.
-    await BeaconDetectionService.instance.setEnabled(enable);
+    await _detection.setEnabled(enable);
     await _load();
   }
 
@@ -56,8 +63,9 @@ class _SettingsBeaconsPageState extends State<SettingsBeaconsPage> {
     if (cfg == null) return;
     if (enable) {
       // Loud alerts need notification permission (Android 13+/iOS)…
-      await BeaconAlertNotifier.instance.ensureInitialized();
-      final notifOk = await BeaconAlertNotifier.instance.requestPermission();
+      final alerts = ref.read(beaconAlertNotifierProvider);
+      await alerts.ensureInitialized();
+      final notifOk = await alerts.requestPermission();
       if (!notifOk) {
         SnackBarService.showWarning(
           LocServ.inst.t('beacon_background_notif_denied'),
@@ -149,9 +157,7 @@ class _SettingsBeaconsPageState extends State<SettingsBeaconsPage> {
                 ),
                 SwitchListTile(
                   title: Text(LocServ.inst.t('beacon_detection_sound')),
-                  subtitle: Text(
-                    LocServ.inst.t('beacon_detection_sound_desc'),
-                  ),
+                  subtitle: Text(LocServ.inst.t('beacon_detection_sound_desc')),
                   value: cfg.soundEnabled,
                   onChanged: cfg.enabled
                       ? (v) => _update(cfg.copyWith(soundEnabled: v))

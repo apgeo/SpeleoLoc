@@ -6,6 +6,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_places_list_page.dart';
 import 'package:speleoloc/services/service_locator.dart';
+import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/place_status_indicators.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
@@ -69,6 +70,19 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));
   }
+
+  testWidgets('opening a cave remembers it as the last open one', (
+    tester,
+  ) async {
+    await open(tester);
+    final stored = await tester.runAsync(
+      () => container
+          .read(configurationRepositoryProvider)
+          .readString(lastOpenCaveKey),
+    );
+    expect(stored, caveUuid.toString());
+    await unmount(tester);
+  });
 
   testWidgets('every toolbar button has a tooltip, which is also its label', (
     tester,

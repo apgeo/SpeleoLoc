@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/active_trip_reconciler_provider.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
+import 'package:speleoloc/providers/document_format_providers.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/state/app_notifiers.dart';
@@ -110,10 +111,15 @@ void main() {
     'caveTripRepositoryProvider': caveTripRepositoryProvider,
     'tripReportTemplateRepositoryProvider':
         tripReportTemplateRepositoryProvider,
+    'tripReportExportServiceProvider': tripReportExportServiceProvider,
+    'documentFormatRegistryProvider': documentFormatRegistryProvider,
     'qrCodeLookupServiceProvider': qrCodeLookupServiceProvider,
     'qrCodeLookupHandlerProvider': qrCodeLookupHandlerProvider,
     'logPointsScannerProvider': logPointsScannerProvider,
     'scannerTorchMemoryProvider': scannerTorchMemoryProvider,
+    'deepLinkHandlerProvider': deepLinkHandlerProvider,
+    'beaconDetectionServiceProvider': beaconDetectionServiceProvider,
+    'beaconAlertNotifierProvider': beaconAlertNotifierProvider,
     'lastLocatedPlaceProvider': lastLocatedPlaceProvider,
     'documentationRepositoryProvider': documentationRepositoryProvider,
     'documentationFileServiceProvider': documentationFileServiceProvider,
@@ -182,6 +188,26 @@ void main() {
     }
   });
 
+  test('the app-lifetime objects are built once per container', () {
+    // Each holds state that callers share; a second instance would split it.
+    final appLifetime = <String, ProviderBase<Object?>>{
+      'sessionPrefsProvider': sessionPrefsProvider,
+      'documentFormatRegistryProvider': documentFormatRegistryProvider,
+      'beaconDetectionServiceProvider': beaconDetectionServiceProvider,
+      'beaconAlertNotifierProvider': beaconAlertNotifierProvider,
+      'deepLinkHandlerProvider': deepLinkHandlerProvider,
+    };
+    for (final entry in appLifetime.entries) {
+      final first = container.read(entry.value);
+      container.invalidate(appDatabaseProvider);
+      expect(
+        identical(container.read(entry.value), first),
+        isTrue,
+        reason: entry.key,
+      );
+    }
+  });
+
   test('the asynchronous providers resolve without an error', () async {
     final asyncProviders = <String, ProviderBase<AsyncValue<Object?>>>{
       'usersStreamProvider': usersStreamProvider,
@@ -202,6 +228,7 @@ void main() {
       'lib/providers/providers.dart',
       'lib/providers/model_viewer_providers.dart',
       'lib/providers/database_swap_providers.dart',
+      'lib/providers/document_format_providers.dart',
       'lib/providers/active_trip_reconciler_provider.dart',
       'lib/providers/trip_readiness_providers.dart',
     ]) {

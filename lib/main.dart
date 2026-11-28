@@ -9,10 +9,7 @@ import 'package:speleoloc/providers/active_trip_reconciler_provider.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/ftp_sync_attendance_provider.dart';
 import 'package:speleoloc/providers/providers.dart';
-import 'package:speleoloc/screens/documents/document_format_registry.dart';
 import 'package:speleoloc/services/archive/stale_part_file_sweeper.dart';
-import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
-import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
 import 'package:speleoloc/services/database_swap/set_aside_database_pruner.dart';
 import 'package:speleoloc/services/service_locator.dart';
@@ -64,9 +61,6 @@ Future<void> _runApp() async {
   final container = ProviderContainer();
   initRootContainer(container);
 
-  // Register built-in document format handlers (editors & viewers).
-  registerBuiltInDocumentFormats();
-
   final beaconScreens = BeaconDetectionScreenHost(
     navigator: navigatorKey,
     trips: () => container.read(caveTripServiceProvider),
@@ -74,8 +68,10 @@ Future<void> _runApp() async {
     definitions: () => container.read(definitionRepositoryProvider),
     lastLocated: container.read(lastLocatedPlaceProvider),
   );
-  BeaconDetectionService.instance.attach(beaconScreens);
-  BeaconAlertNotifier.instance.attachPlaceOpener(beaconScreens.openPlacePage);
+  container.read(beaconDetectionServiceProvider).attach(beaconScreens);
+  container
+      .read(beaconAlertNotifierProvider)
+      .attachPlaceOpener(beaconScreens.openPlacePage);
 
   final swap = container.read(liveDatabaseSwapProvider);
   await startApp(

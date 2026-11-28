@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/home_page.dart';
 import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
@@ -48,37 +49,47 @@ class _SpeleoLocAppState extends ConsumerState<SpeleoLocApp>
   final _lightTheme = buildAppTheme(Brightness.light);
   final _darkTheme = buildAppTheme(Brightness.dark);
 
+  // Read once, in initState: dispose and the lifecycle callbacks must reach
+  // the same app-lifetime instances start-up wired, and a ref is no longer
+  // usable in dispose.
+  late final BeaconDetectionService _detection;
+  late final BeaconAlertNotifier _alerts;
+  late final DeepLinkHandler _deepLinks;
+
   @override
   void initState() {
     super.initState();
+    _detection = ref.read(beaconDetectionServiceProvider);
+    _alerts = ref.read(beaconAlertNotifierProvider);
+    _deepLinks = ref.read(deepLinkHandlerProvider);
     WidgetsBinding.instance.addObserver(this);
-    DeepLinkHandler.instance.init(navigatorKey);
+    _deepLinks.init(navigatorKey);
     // Fire-and-forget: stays off unless enabled in settings AND
     // permissions are already granted; all failures are logged only.
     // A hidden feature must not scan either: a restored archive or an
     // earlier install can carry detection switched on.
-    if (BuildConfig.beaconsEnabled) BeaconDetectionService.instance.start();
+    if (BuildConfig.beaconsEnabled) _detection.start();
     // After the first frame (navigator must exist): if a detection
     // notification or an sp:// link cold-started the app, finish its
     // navigation.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(DeepLinkHandler.instance.handleInitialLink());
-      unawaited(BeaconAlertNotifier.instance.handleLaunchFromNotification());
+      unawaited(_deepLinks.handleInitialLink());
+      unawaited(_alerts.handleLaunchFromNotification());
     });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    BeaconDetectionService.instance.stop();
-    DeepLinkHandler.instance.dispose();
+    _detection.stop();
+    _deepLinks.dispose();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Foreground-only scanning (background detection is a later phase).
-    BeaconDetectionService.instance.onLifecycle(state);
+    _detection.onLifecycle(state);
   }
 
   @override

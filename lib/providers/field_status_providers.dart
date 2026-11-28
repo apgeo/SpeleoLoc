@@ -2,16 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/utils/uuid.dart';
 import 'package:speleoloc/providers/providers.dart';
-import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 
 /// Whether automatic beacon detection is switched on.
 ///
 /// A plain [Provider] over the service's listenable rather than a
-/// `ChangeNotifierProvider`: the latter would dispose the singleton's
-/// notifier together with a container, and the next container (a restored
-/// database, the next test) would find it dead.
+/// `ChangeNotifierProvider`: the service owns its notifier and keeps it
+/// alive for as long as it lives itself.
 final beaconDetectionEnabledProvider = Provider<ValueListenable<bool>>(
-  (ref) => BeaconDetectionService.instance.enabledListenable,
+  (ref) => ref.watch(beaconDetectionServiceProvider).enabledListenable,
 );
 
 /// True while a trip is open on this device or beacon detection is on —

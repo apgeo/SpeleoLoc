@@ -130,6 +130,7 @@ class DocumentFormatHandler {
     final viewer = buildViewer!(file: file, doc: doc);
     if (!canEdit(doc)) return viewer;
     return EditableDocumentViewer(
+      handler: this,
       doc: doc,
       file: file,
       geofeatureLink: geofeatureLink,
@@ -139,7 +140,7 @@ class DocumentFormatHandler {
 }
 
 // ---------------------------------------------------------------------------
-//  DocumentFormatRegistry — singleton registry
+//  DocumentFormatRegistry
 // ---------------------------------------------------------------------------
 
 /// Central registry that maps file extensions to [DocumentFormatHandler]s.
@@ -149,10 +150,6 @@ class DocumentFormatHandler {
 /// [DocumentFormatHandler.extensions] contains the extension wins,
 /// so registration order matters when extensions overlap.
 class DocumentFormatRegistry {
-  DocumentFormatRegistry._();
-
-  static final DocumentFormatRegistry instance = DocumentFormatRegistry._();
-
   final List<DocumentFormatHandler> _handlers = [];
 
   /// All registered handlers (read-only).
@@ -288,14 +285,11 @@ DocumentThumbnailBuilder _iconThumb(IconData icon, {Color? tint}) {
 }
 
 // ---------------------------------------------------------------------------
-//  Bootstrap — call once at app startup (e.g. in main.dart)
+//  Built-in formats
 // ---------------------------------------------------------------------------
 
-/// Registers all built-in format handlers.  Call early (before the first
-/// [DocumentFormatRegistry.instance] lookup that expects data).
-void registerBuiltInDocumentFormats() {
-  final reg = DocumentFormatRegistry.instance;
-
+/// Registers all built-in format handlers in [reg].
+void registerBuiltInDocumentFormats(DocumentFormatRegistry reg) {
   // ---- Plain text ---- (editor + viewer)
   reg.register(
     DocumentFormatHandler(

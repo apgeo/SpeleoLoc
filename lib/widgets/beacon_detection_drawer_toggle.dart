@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -9,23 +11,23 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 /// current screen. Delegates to [BeaconDetectionService.setEnabled] — the
 /// same flow (permissions, persistence, restart, feedback) as the settings
 /// page, which therefore stays in sync via [enabledListenable].
-class BeaconDetectionDrawerToggle extends StatefulWidget {
+class BeaconDetectionDrawerToggle extends ConsumerStatefulWidget {
   const BeaconDetectionDrawerToggle({super.key, this.service});
 
   /// The detection service to drive; the app's own instance when null.
   final BeaconDetectionService? service;
 
   @override
-  State<BeaconDetectionDrawerToggle> createState() =>
+  ConsumerState<BeaconDetectionDrawerToggle> createState() =>
       _BeaconDetectionDrawerToggleState();
 }
 
 class _BeaconDetectionDrawerToggleState
-    extends State<BeaconDetectionDrawerToggle> {
+    extends ConsumerState<BeaconDetectionDrawerToggle> {
   bool _busy = false;
 
   BeaconDetectionService get _service =>
-      widget.service ?? BeaconDetectionService.instance;
+      widget.service ?? ref.read(beaconDetectionServiceProvider);
 
   Future<void> _toggle(bool enable) async {
     setState(() => _busy = true);
