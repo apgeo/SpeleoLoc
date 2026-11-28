@@ -18,6 +18,7 @@ import 'package:speleoloc/services/sync/ftp/ftp_sync_progress.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transfer_progress_throttle.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport_factory.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_transport_guard.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -80,6 +81,7 @@ class FtpSyncController extends ChangeNotifier {
   final FtpHostKeyStore _hostKeys;
   final FtpTransportBuilder? _transportBuilderOverride;
   final Future<String> Function() _appVersionReader;
+  final Duration _silenceLimit;
 
   // Syncs run without a dialog, so a server's first host key is trusted
   // without asking and reported in the log instead.
@@ -125,13 +127,15 @@ class FtpSyncController extends ChangeNotifier {
     FtpHostKeyStore? hostKeyStore,
     FtpTransportBuilder? transportBuilder,
     Future<String> Function()? appVersionReader,
+    Duration transferSilenceLimit = FtpTransportGuard.defaultSilenceLimit,
   }) : _db = db,
        _profileRepo = profileRepository,
        _archiveService = archiveService,
        _currentUser = currentUserService,
        _hostKeys = hostKeyStore ?? FtpHostKeyStore(),
        _transportBuilderOverride = transportBuilder,
-       _appVersionReader = appVersionReader ?? _defaultAppVersion;
+       _appVersionReader = appVersionReader ?? _defaultAppVersion,
+       _silenceLimit = transferSilenceLimit;
 
   /// Latest live progress snapshot. Listeners are notified via
   /// [ChangeNotifier.notifyListeners] on every change.
@@ -182,10 +186,21 @@ class FtpSyncController extends ChangeNotifier {
     return _run(profile, password);
   }
 
-  /// Requests cancellation of the in-flight run. Transfers abort as soon as
-  /// they observe the token; the run resolves on the [FtpSyncPhase.cancelled]
-  /// terminal state.
+  /// Requests cancellation of the in-flight run. The connection is dropped
+  /// and the step in flight given up at once, even one stalled on a dead
+  /// link; the run resolves on the [FtpSyncPhase.cancelled] terminal state.
+  /// A paused run, which holds no connection, simply becomes cancelled.
   void cancel() {
+    if (_progress.isPaused) {
+      _appendLog(FtpSyncLogLevel.warning, 'Sync cancelled');
+      _emit(
+        (s) => s.copyWith(
+          phase: FtpSyncPhase.cancelled,
+          statusMessage: 'ftp_phase_cancelled',
+        ),
+      );
+      return;
+    }
     final token = _cancelToken;
     if (token == null) return;
     _pauseRequested = false;
@@ -356,14 +371,24 @@ class FtpSyncController extends ChangeNotifier {
       );
     });
 
-    final transport = _transportBuilder(profile);
-    final tempDir = await _syncWorkspace();
     // What the run has learnt about the server's archives, kept even when it
     // stops part-way: an archive already imported is not downloaded again
     // by the next run.
     Set<String>? seenSoFar;
     FtpArchiveDeferrals? deferralsSoFar;
+    // Made inside the try: the run already shows as connecting, and only the
+    // finally below ends it, whatever fails.
+    IFtpTransport? openedTransport;
+    Directory? workspace;
     try {
+      // Cancel and pause drop the connection through the guard, and a link
+      // that goes silent fails the run instead of holding it.
+      final transport = openedTransport = FtpTransportGuard(
+        _transportBuilder(profile),
+        cancelToken: token,
+        silenceLimit: _silenceLimit,
+      );
+      final tempDir = workspace = await _syncWorkspace();
       final connectStartedAt = DateTime.now();
       await transport.connect(password: password);
       token.throwIfCancelled();
@@ -716,6 +741,8 @@ class FtpSyncController extends ChangeNotifier {
             );
           } on TransferCancelledException {
             rethrow;
+          } on FtpConnectionLostException {
+            rethrow;
           } catch (e) {
             downloadError = e.toString();
           }
@@ -796,6 +823,8 @@ class FtpSyncController extends ChangeNotifier {
             deferrals.markUnreadable(entry.name, entry.size);
           }
         } on TransferCancelledException {
+          rethrow;
+        } on FtpConnectionLostException {
           rethrow;
         } catch (e) {
           rejection = 'could not read its .sha256 checksum file: $e';
@@ -1313,6 +1342,19 @@ class FtpSyncController extends ChangeNotifier {
           errorMessage: e.message,
         ),
       );
+    } on FtpConnectionLostException catch (e) {
+      _appendLog(FtpSyncLogLevel.error, 'Connection lost: ${e.message}');
+      _emit(
+        (s) => s.copyWith(
+          phase: FtpSyncPhase.failed,
+          statusMessage: 'ftp_connection_lost',
+          errorMessage: LocServ.inst.t('ftp_connection_lost_sync', {
+            'seconds': '${e.silence.inSeconds}',
+          }),
+          clearBytesPerSecond: true,
+          clearStepEta: true,
+        ),
+      );
     } on FtpTransportException catch (e) {
       _appendLog(FtpSyncLogLevel.error, 'Transport error: ${e.message}');
       _emit(
@@ -1334,7 +1376,7 @@ class FtpSyncController extends ChangeNotifier {
       );
     } finally {
       try {
-        await transport.disconnect();
+        await openedTransport?.disconnect();
       } catch (e, st) {
         _log.fine('best-effort transport.disconnect failed', e, st);
       }
@@ -1342,9 +1384,13 @@ class FtpSyncController extends ChangeNotifier {
       // Every way out of the run, failed and cancelled ones included, leaves
       // no downloaded archive or half-made upload in the temporary files.
       try {
-        await tempDir.delete(recursive: true);
+        await workspace?.delete(recursive: true);
       } catch (e, st) {
-        _log.fine('best-effort tempDir delete failed: ${tempDir.path}', e, st);
+        _log.fine(
+          'best-effort tempDir delete failed: ${workspace?.path}',
+          e,
+          st,
+        );
       }
       _cancelToken = null;
       _runCompleter = null;
@@ -1429,6 +1475,10 @@ class FtpSyncController extends ChangeNotifier {
       try {
         await transport.deleteFile(e.name);
         _appendLog(FtpSyncLogLevel.info, 'Removed leftover upload ${e.name}');
+      } on TransferCancelledException {
+        rethrow;
+      } on FtpConnectionLostException {
+        rethrow;
       } catch (err) {
         _appendLog(
           FtpSyncLogLevel.warning,

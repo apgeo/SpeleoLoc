@@ -26,6 +26,13 @@ class FakeFtpFolder {
 
   Exception? Function(FtpFolderStep step, String name)? fault;
 
+  /// Decides, before every step, whether it first waits for the returned
+  /// future; one that never completes stands for a link gone silent.
+  Future<void>? Function(FtpFolderStep step, String name)? hold;
+
+  /// How many times a transport over this folder was disconnected.
+  int disconnects = 0;
+
   IFtpTransport transport(FtpProfile profile) => _Transport(this, profile);
 
   /// Puts [name] in the folder as a device publishes it: with its `.sha256`
@@ -41,7 +48,9 @@ class FakeFtpFolder {
   /// The archives in the folder, without their checksum files.
   Iterable<String> get archives => files.keys.where((n) => n.endsWith('.zip'));
 
-  void _step(FtpFolderStep step, String name) {
+  Future<void> _step(FtpFolderStep step, String name) async {
+    final wait = hold?.call(step, name);
+    if (wait != null) await wait;
     final failure = fault?.call(step, name);
     if (failure != null) throw failure;
   }
@@ -56,18 +65,20 @@ class _Transport implements IFtpTransport {
   final FtpProfile profile;
 
   @override
-  Future<void> connect({required String password}) async =>
+  Future<void> connect({required String password}) =>
       _folder._step(FtpFolderStep.connect, '');
 
   @override
-  Future<void> disconnect() async {}
+  Future<void> disconnect() async {
+    _folder.disconnects++;
+  }
 
   @override
   Future<void> verifyReadWriteAccess() async {}
 
   @override
   Future<List<RemoteFileEntry>> listFolder() async {
-    _folder._step(FtpFolderStep.list, '');
+    await _folder._step(FtpFolderStep.list, '');
     return [
       for (final e in _folder.files.entries)
         RemoteFileEntry(name: e.key, size: e.value.length),
@@ -81,7 +92,7 @@ class _Transport implements IFtpTransport {
     TransferProgressCallback? onProgress,
     CancelToken? cancelToken,
   }) async {
-    _folder._step(FtpFolderStep.upload, remoteName);
+    await _folder._step(FtpFolderStep.upload, remoteName);
     final bytes = await localFile.readAsBytes();
     _folder.files[remoteName] = bytes;
     _folder.uploads.add(remoteName);
@@ -90,7 +101,7 @@ class _Transport implements IFtpTransport {
 
   @override
   Future<void> rename(String fromName, String toName) async {
-    _folder._step(FtpFolderStep.rename, fromName);
+    await _folder._step(FtpFolderStep.rename, fromName);
     final bytes = _folder.files.remove(fromName);
     if (bytes == null) throw FtpTransportException('missing $fromName');
     _folder.files[toName] = bytes;
@@ -98,7 +109,7 @@ class _Transport implements IFtpTransport {
 
   @override
   Future<void> deleteFile(String remoteName) async {
-    _folder._step(FtpFolderStep.delete, remoteName);
+    await _folder._step(FtpFolderStep.delete, remoteName);
     _folder.files.remove(remoteName);
   }
 
@@ -109,7 +120,7 @@ class _Transport implements IFtpTransport {
     TransferProgressCallback? onProgress,
     CancelToken? cancelToken,
   }) async {
-    _folder._step(FtpFolderStep.download, remoteName);
+    await _folder._step(FtpFolderStep.download, remoteName);
     final bytes = _folder.files[remoteName];
     if (bytes == null) throw FtpTransportException('missing $remoteName');
     _folder.downloads.add(remoteName);

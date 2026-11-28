@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -82,11 +83,24 @@ abstract class IFtpTransport {
 class CancelToken {
   bool _cancelled = false;
   bool _paused = false;
+  Completer<void>? _whenCancelled;
 
   bool get cancelled => _cancelled;
   bool get paused => _paused;
 
-  void cancel() => _cancelled = true;
+  /// Completes on [cancel], for waits that cannot poll [cancelled]: a
+  /// transfer on a dead link reports no progress to poll it from.
+  Future<void> get whenCancelled {
+    final done = _whenCancelled ??= Completer<void>();
+    if (_cancelled && !done.isCompleted) done.complete();
+    return done.future;
+  }
+
+  void cancel() {
+    _cancelled = true;
+    final done = _whenCancelled;
+    if (done != null && !done.isCompleted) done.complete();
+  }
 
   void pause() => _paused = true;
   void resume() => _paused = false;
@@ -123,6 +137,20 @@ class FtpTransportException implements Exception {
   String toString() =>
       'FtpTransportException: $message'
       '${cause != null ? ' (cause: $cause)' : ''}';
+}
+
+/// Thrown when nothing came from the server for [silence]: the link dropped
+/// or the server stopped answering, and the connection was given up.
+class FtpConnectionLostException extends FtpTransportException {
+  final Duration silence;
+  FtpConnectionLostException(this.silence)
+    : super(
+        'Nothing came from the server for ${silence.inSeconds} s; '
+        'the connection was given up',
+      );
+
+  @override
+  String toString() => 'FtpConnectionLostException: $message';
 }
 
 /// Thrown for a profile stored with [FtpProtocol.ftps], before any socket is

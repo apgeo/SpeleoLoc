@@ -436,6 +436,8 @@
   "ftp_test_connection": "Test connection",
   "ftp_connection_ok": "Connection successful",
   "ftp_connection_failed": "Connection failed",
+  "ftp_connection_lost_sync": "The connection to the server was lost: nothing came from it for {seconds} s. Try again once the network is back; if it keeps happening, check the server address and port in the profile. Archives already imported are not downloaded again.",
+  "ftp_connection_test_silent": "The server stopped answering: nothing came from it for {seconds} s. Check the server address, the port and the network.",
   "ftp_auth_failed": "Authentication failed",
   "ftp_required_field": "Required",
   "ftp_port_invalid": "Invalid port",

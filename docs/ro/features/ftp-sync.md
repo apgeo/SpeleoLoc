@@ -217,9 +217,11 @@ așteptați, acolo să vă uitați întâi.
 - **Pornește sincronizarea** (pornire) — afișat când nicio rulare nu este
   în curs sau în pauză; pornește o rulare nouă cu profilul implicit.
 - **Pauză** / **Reia sincronizarea**.
-- **Anulează sincronizarea** (stop) — întrerupe transferul în curs de
-  îndată ce observă. Ce nu a fost încă importat este pur și simplu preluat
-  data viitoare.
+- **Anulează sincronizarea** (stop) — încheie rularea pe loc și închide
+  conexiunea, chiar și în mijlocul unui transfer blocat pe o legătură
+  căzută. La o rulare în pauză o încheie, iar **Pornește sincronizarea**
+  reapare. Ce nu a fost încă importat este pur și simplu preluat data
+  viitoare.
 - **Setări sincronizare FTP** (roată dințată) — deschide lista de
   profiluri, pentru când observați o configurare greșită în mijlocul unei
   rulări.
@@ -505,6 +507,14 @@ aducă de două ori.
   mașină). Întrebați-i administratorul; doar după ce confirmă cheia nouă,
   deschideți profilul și apăsați **Uită cheia de gazdă**, apoi
   **Testează conexiunea** pentru a o înregistra pe cea nouă.
+- **Legătura cu serverul s-a pierdut** — de la server nu a mai venit
+  nimic timp de 60 de secunde în timpul unui pas (30 de secunde pentru
+  stabilirea unei conexiuni SFTP), așa că rularea a renunțat în loc să
+  aștepte la nesfârșit. De obicei e un semnal mobil slab sau căzut:
+  sincronizați din nou după ce revine rețeaua. Arhivele importate înainte
+  de pierdere rămân importate și nu se mai descarcă. Dacă se întâmplă la
+  fiecare încercare, verificați adresa și portul serverului din profil.
+  **Testează conexiunea** renunță la fel, cu **Serverul nu mai răspunde**.
 - **FTPS nu mai este acceptat** — profilul a fost salvat cu FTPS de o
   versiune anterioară. Serverului nu i s-a trimis nimic. Deschideți-l și
   treceți-l pe SFTP, ca în [Mutarea unui profil FTPS pe

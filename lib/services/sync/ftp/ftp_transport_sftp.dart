@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dartssh2/dartssh2.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_silence_watch.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport.dart';
+import 'package:speleoloc/services/sync/ftp/sftp_file_transfer.dart';
 import 'package:speleoloc/services/sync/ftp/sftp_host_key_verifier.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 
@@ -25,7 +28,20 @@ class FtpTransportSftp implements IFtpTransport {
   SSHClient? _ssh;
   SftpClient? _sftp;
 
-  FtpTransportSftp(this.profile, {required this.hostKeyVerifier});
+  /// How long the server may stay silent between the socket opening and
+  /// SFTP being ready: handshake, login, subsystem start and the folder
+  /// check. dartssh2 sets no limit on any of them, and its own handshake
+  /// timer would also run while the user reads a new host key, so the
+  /// clock here stops for that question instead.
+  final Duration connectTimeout;
+
+  static const Duration defaultConnectTimeout = Duration(seconds: 30);
+
+  FtpTransportSftp(
+    this.profile, {
+    required this.hostKeyVerifier,
+    this.connectTimeout = defaultConnectTimeout,
+  });
 
   @override
   Future<void> connect({required String password}) async {
@@ -34,38 +50,59 @@ class FtpTransportSftp implements IFtpTransport {
         'FtpTransportSftp requires an SFTP profile',
       );
     }
+    SSHClient? client;
     try {
       final socket = await SSHSocket.connect(
         profile.host,
         profile.effectivePort,
         timeout: const Duration(seconds: 30),
       );
-      final client = SSHClient(
+      final silence = FtpSilenceWatch(connectTimeout);
+      final ssh = client = SSHClient(
         socket,
         username: profile.username,
         onPasswordRequest: () => password,
-        onVerifyHostKey: hostKeyVerifier.verify,
+        onVerifyHostKey: (type, fingerprint) => silence.stoppedDuring(
+          () => hostKeyVerifier.verify(type, fingerprint),
+        ),
       );
-      await client.authenticated;
-      final sftp = await client.sftp();
-      _ssh = client;
+      final sftp = await silence.race(_openSftp(ssh));
+      _ssh = ssh;
       _sftp = sftp;
-      // Ensure remote folder exists.
-      try {
-        await sftp.stat(profile.remoteFolder);
-      } on SftpStatusError {
-        try {
-          await sftp.mkdir(profile.remoteFolder);
-        } catch (e) {
-          _log.warning('SFTP mkdir failed for ${profile.remoteFolder}: $e');
-        }
-      }
+    } on FtpConnectionLostException {
+      _closeQuietly(client);
+      rethrow;
     } on SSHAuthFailError catch (e) {
       throw FtpAuthException(e.toString());
     } catch (e) {
+      _closeQuietly(client);
       final rejection = hostKeyVerifier.rejection;
       if (rejection != null) throw rejection;
       throw FtpTransportException('SFTP connect failed', e);
+    }
+  }
+
+  Future<SftpClient> _openSftp(SSHClient ssh) async {
+    await ssh.authenticated;
+    final sftp = await ssh.sftp();
+    // Ensure remote folder exists.
+    try {
+      await sftp.stat(profile.remoteFolder);
+    } on SftpStatusError {
+      try {
+        await sftp.mkdir(profile.remoteFolder);
+      } catch (e) {
+        _log.warning('SFTP mkdir failed for ${profile.remoteFolder}: $e');
+      }
+    }
+    return sftp;
+  }
+
+  void _closeQuietly(SSHClient? client) {
+    try {
+      client?.close();
+    } catch (e, st) {
+      _log.fine('best-effort ssh.close after a failed connect failed', e, st);
     }
   }
 
@@ -159,28 +196,17 @@ class FtpTransportSftp implements IFtpTransport {
           SftpFileOpenMode.truncate,
     );
     try {
-      final writer = handle.write(
-        localFile.openRead().cast(),
-        onProgress: (bytes) {
-          if (cancelToken?.cancelled == true) {
-            // Fire-and-forget abort; the Future chain below will observe.
-            writerRefAbort(() => _abortIfStarted());
-          } else if (onProgress != null) {
-            onProgress(bytes, total);
-          }
-        },
+      await sftpWriteAndClose(
+        handle,
+        localFile,
+        onProgress: (bytes) => onProgress?.call(bytes, total),
+        cancelToken: cancelToken,
       );
-      _activeWriter = writer;
-      await writer.done;
-      if (cancelToken?.cancelled == true) {
-        throw const TransferCancelledException();
-      }
+    } on TransferCancelledException {
+      rethrow;
     } catch (e) {
-      if (e is TransferCancelledException) rethrow;
+      cancelToken?.throwIfCancelled();
       throw FtpTransportException('SFTP upload failed', e);
-    } finally {
-      _activeWriter = null;
-      await handle.close();
     }
   }
 
@@ -200,22 +226,27 @@ class FtpTransportSftp implements IFtpTransport {
     } catch (e, st) {
       _log.fine('best-effort sftp.stat failed for $remotePath', e, st);
     }
-    final sink = localFile.openWrite();
+    final SftpFile file;
     try {
-      await sftp.download(
-        remotePath,
+      file = await sftp.open(remotePath, mode: SftpFileOpenMode.read);
+    } catch (e) {
+      throw FtpTransportException('SFTP download failed', e);
+    }
+    final sink = localFile.openWrite();
+    var complete = false;
+    try {
+      await sftpReadInto(
+        file,
         sink,
         onProgress: (bytesRead) {
-          if (cancelToken?.cancelled == true) {
-            // Cannot cleanly interrupt dartssh2 download mid-stream;
-            // we let it complete but will throw after.
-            return;
-          }
+          if (cancelToken?.cancelled ?? false) return;
           if (onProgress != null) {
             onProgress(bytesRead, total);
           }
         },
+        cancelToken: cancelToken,
       );
+      complete = true;
       cancelToken?.throwIfCancelled();
     } on TransferCancelledException {
       rethrow;
@@ -223,6 +254,18 @@ class FtpTransportSftp implements IFtpTransport {
       throw FtpTransportException('SFTP download failed', e);
     } finally {
       await sink.close();
+      if (complete) {
+        await file.close();
+      } else {
+        // The server answers the close only after the reads still in
+        // flight, and on a dead link not at all.
+        unawaited(
+          file.close().catchError(
+            (Object e, StackTrace st) =>
+                _log.fine('SFTP close after a stopped download failed', e, st),
+          ),
+        );
+      }
     }
   }
 
@@ -247,20 +290,6 @@ class FtpTransportSftp implements IFtpTransport {
   }
 
   // ---- internal helpers ----
-
-  SftpFileWriter? _activeWriter;
-
-  /// No-op wrapper to silence lints around async abort; kept explicit for
-  /// readability of [uploadFile]'s cancellation path.
-  void writerRefAbort(void Function() fn) => fn();
-
-  void _abortIfStarted() {
-    final w = _activeWriter;
-    if (w == null) return;
-    // Fire-and-forget — errors propagate through writer.done.
-    // ignore: discarded_futures
-    w.abort();
-  }
 
   SftpClient _requireConnected() {
     final s = _sftp;
