@@ -484,11 +484,18 @@ class _FtpProfileEditPageState extends State<_FtpProfileEditPage> {
     setState(() => _showPassword = !_showPassword);
   }
 
+  /// The password to store on save; null keeps the stored one. On an
+  /// existing profile an empty field means keep, as its helper text says:
+  /// focusing the field clears the placeholder, so typing and deleting
+  /// would otherwise save an empty password over the real one.
+  String? get _typedPassword =>
+      _passwordChanged && _password.text.isNotEmpty ? _password.text : null;
+
   Future<String?> _resolvePassword() async {
-    if (_passwordChanged || widget.existing == null) {
-      return _password.text;
-    }
-    return widget.repository.readPassword(widget.existing!.profileUuid);
+    final existing = widget.existing;
+    if (existing == null) return _password.text;
+    return _typedPassword ??
+        widget.repository.readPassword(existing.profileUuid);
   }
 
   Future<void> _test() async {
@@ -572,10 +579,7 @@ class _FtpProfileEditPageState extends State<_FtpProfileEditPage> {
     }
     setState(() => _saving = true);
     try {
-      await widget.repository.save(
-        _currentProfile(),
-        password: _passwordChanged ? _password.text : null,
-      );
+      await widget.repository.save(_currentProfile(), password: _typedPassword);
       _saved = true;
       if (!mounted) return;
       Navigator.pop(context, true);

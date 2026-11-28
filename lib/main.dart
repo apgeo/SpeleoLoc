@@ -170,7 +170,10 @@ Future<void> _startDatabaseServices(ProviderContainer container) async {
   // without one does nothing. Failure must not block startup — the user can
   // always configure the endpoint by hand.
   try {
-    await ensureSeededFtpProfile(container.read(ftpProfileRepositoryProvider));
+    await ensureSeededFtpProfile(
+      container.read(ftpProfileRepositoryProvider),
+      hostKeys: container.read(ftpHostKeyStoreProvider),
+    );
   } catch (e, st) {
     AppLogger.of(
       'Main',

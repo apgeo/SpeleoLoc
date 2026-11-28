@@ -119,6 +119,29 @@ void main() {
     expect(await incoming.readString(beaconDetectionConfigKey), mine);
   });
 
+  test('keeps whether this device dismissed the seeded FTP profile, not '
+      'the exporter\'s', () async {
+    // A full export carries the whole database, so the exporter's dismissal
+    // would otherwise decide whether this device's build seeds its profile.
+    final incoming = ConfigurationRepository(after);
+    await incoming.writeString(ConfigKey.ftpSeededProfileDismissed, 'true');
+
+    await (await DevicePreferencesCarryOver.capture(before)).applyTo(after);
+    expect(
+      await incoming.readString(ConfigKey.ftpSeededProfileDismissed),
+      isNull,
+    );
+
+    await ConfigurationRepository(
+      before,
+    ).writeString(ConfigKey.ftpSeededProfileDismissed, 'true');
+    await (await DevicePreferencesCarryOver.capture(before)).applyTo(after);
+    expect(
+      await incoming.readString(ConfigKey.ftpSeededProfileDismissed),
+      'true',
+    );
+  });
+
   test('drops the exporter\'s language when this device chose none', () async {
     await (await DevicePreferencesCarryOver.capture(before)).applyTo(after);
     expect(

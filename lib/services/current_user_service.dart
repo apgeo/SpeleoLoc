@@ -32,6 +32,13 @@ class ConfigKey {
   /// UUID of the profile selected as default for one-tap sync.
   static const String ftpDefaultProfileUuid = 'ftp_default_profile_uuid';
 
+  /// Set when the caver deleted the profile the build seeds, so it is not
+  /// put back on the next start. Device-local, and never in [synced]: it
+  /// records this device's choice, so a database replace keeps this
+  /// device's value rather than the replacing data's.
+  static const String ftpSeededProfileDismissed =
+      'ftp_seeded_profile_dismissed';
+
   /// JSON map `{ archiveFilename: iso8601Timestamp }` — filenames already
   /// imported from the remote (so future downloads skip them).
   static const String ftpSeenArchives = 'ftp_seen_archives';
