@@ -31,7 +31,14 @@ import 'package:speleoloc/widgets/sync_conflict_dialog.dart';
 /// a zip archive.  Import: replace everything, or merge with conflict
 /// resolution.
 class DataExportImportPage extends ConsumerStatefulWidget {
-  const DataExportImportPage({super.key});
+  /// URL or asset path of the sample-data archive; empty hides the download
+  /// button. Defaults to the build's configured archive.
+  final String testArchiveSource;
+
+  const DataExportImportPage({
+    super.key,
+    this.testArchiveSource = testArchiveUrl,
+  });
 
   @override
   ConsumerState<DataExportImportPage> createState() =>
@@ -131,7 +138,8 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
 
           // -- Test data section -- builds with sample data enabled, and
           // only actionable when an archive URL is configured.
-          if (BuildConfig.sampleDataEnabled && testArchiveUrl.isNotEmpty) ...[
+          if (BuildConfig.sampleDataEnabled &&
+              widget.testArchiveSource.isNotEmpty) ...[
             const Divider(height: 32),
             Text(
               LocServ.inst.t('test_data_section'),
@@ -486,7 +494,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
 
     try {
       await TestArchiveImportService.importFrom(
-        urlOrPath: testArchiveUrl,
+        urlOrPath: widget.testArchiveSource,
         silexgisTokens: ref.read(silexgisTokenStoreProvider),
         databaseSwap: ref.read(liveDatabaseSwapProvider),
         silexgisSignIns: ref.read(silexgisAuthRegistryProvider),
