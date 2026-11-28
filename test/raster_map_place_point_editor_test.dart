@@ -4,8 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:photo_view/photo_view.dart';
+import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/widgets/raster_map_nav_bar.dart';
 import 'package:speleoloc/widgets/raster_map/raster_map_zoom_math.dart';
 import 'package:speleoloc/widgets/raster_map_place_point_editor.dart';
+
+import 'support/layout_harness.dart';
 
 /// The editor reading its picture from a file, with no provider handed in:
 /// the path the map editor screen takes.
@@ -15,6 +19,10 @@ import 'package:speleoloc/widgets/raster_map_place_point_editor.dart';
 /// the real event loop but resumes in the fake-async zone, which nothing
 /// advances while the body is suspended, so the test waits forever.
 void main() {
+  // Real fonts: the fallback glyph boxes are too tall for the nav bar's
+  // place chips.
+  useLayoutHarness();
+
   late Directory tmp;
   late File redPicture;
   late File greenPicture;
@@ -176,5 +184,61 @@ void main() {
     controller.zoomOut();
     await tester.pump();
     expect(view.scale, closeTo(contained / 1.2, 1e-9));
+  });
+  testWidgets('a point tapped on one map is not saved on the map shown '
+      'after it', (tester) async {
+    CavePlaceWithDefinition place(String title) => CavePlaceWithDefinition(
+      CavePlace(
+        uuid: Uuid.v7(),
+        caveUuid: Uuid.v7(),
+        title: title,
+        isEntrance: 0,
+        isMainEntrance: 0,
+      ),
+      null,
+    );
+    final hall = place('Invented hall');
+    final shaft = place('Invented shaft');
+    final mapA = Uuid.v7();
+    final mapB = Uuid.v7();
+    final controller = RasterMapPlacePointEditorController(
+      initialTapDefinesNewPoint: true,
+      showNavBar: true,
+      cavePlaceUuid: hall.cavePlace.uuid,
+    );
+    final savedOn = <Uuid>[];
+    RasterMapPlacePointEditor editorOn(Uuid map) => RasterMapPlacePointEditor(
+      controller: controller,
+      imageFile: redPicture,
+      cavePlacesWithDefinitions: [hall, shaft],
+      selectedRasterMapUuid: map,
+      navBarStyle: const RasterMapNavBarStyle(),
+      onAutoSaveRequested: (_, map, _, _) async {
+        savedOn.add(map);
+        return true;
+      },
+      onSavePointRequested: (_, map, _, _) async => savedOn.add(map),
+    );
+
+    await pumpEditor(tester, editorOn(mapA));
+    final view = tester.getRect(find.byType(PhotoView));
+    await tester.tapAt(
+      view.topLeft + const Offset(25, 25) * (view.width / 100),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Map A was deleted elsewhere and the host now shows map B in the same
+    // editor: the tapped pixels belong to A's picture.
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: editorOn(mapB))));
+    await tester.pump();
+
+    tester
+        .widget<RasterMapNavBar>(find.byType(RasterMapNavBar))
+        .onCavePlaceSelected(shaft);
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+
+    expect(savedOn, isEmpty);
   });
 }

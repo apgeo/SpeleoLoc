@@ -592,6 +592,16 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
   void didUpdateWidget(RasterMapPlacePointEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
 
+    // A tapped point is in the old map's picture pixels. The host can swap
+    // the map under this State without a key, as when the shown map is
+    // deleted from the maps page; settling the point later would store it
+    // on the new map, at a spot the caver never touched there.
+    if (widget.selectedRasterMapUuid != oldWidget.selectedRasterMapUuid) {
+      _userHasSelectedNewPoint = false;
+      _imageSelectedX = null;
+      _imageSelectedY = null;
+    }
+
     // If the image file changed (raster map switch), reset decoded sampling
     // data so stale pixels from the old image are not used for text color.
     if (widget.imageFile.path != oldWidget.imageFile.path) {
