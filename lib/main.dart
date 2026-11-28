@@ -9,7 +9,6 @@ import 'package:speleoloc/providers/active_trip_reconciler_provider.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/ftp_sync_attendance_provider.dart';
 import 'package:speleoloc/providers/providers.dart';
-import 'package:speleoloc/screens/documents/document_format_registry.dart';
 import 'package:speleoloc/services/archive/stale_part_file_sweeper.dart';
 import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
@@ -63,9 +62,6 @@ Future<void> _runApp() async {
   // (e.g. [CaveTripService]) via [rootContainer] from service_locator.dart.
   final container = ProviderContainer();
   initRootContainer(container);
-
-  // Register built-in document format handlers (editors & viewers).
-  registerBuiltInDocumentFormats();
 
   final beaconScreens = BeaconDetectionScreenHost(
     navigator: navigatorKey,

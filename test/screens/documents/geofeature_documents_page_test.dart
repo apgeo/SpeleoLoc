@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
-import 'package:speleoloc/screens/documents/document_format_registry.dart';
 import 'package:speleoloc/screens/geofeature_documents_page.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/documents_controller.dart';
@@ -49,12 +48,6 @@ class _RenameFails implements IDocumentationRepository {
 /// documents folder, so thumbnails fall back to icons.
 void main() {
   useLayoutHarness();
-
-  setUpAll(() {
-    if (DocumentFormatRegistry.instance.handlerById('audio') == null) {
-      registerBuiltInDocumentFormats();
-    }
-  });
 
   // title, file name, type, size in bytes, created at, description
   const fixtures = <(String, String, String, int, int, String?)>[

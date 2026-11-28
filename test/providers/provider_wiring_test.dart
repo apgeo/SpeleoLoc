@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/active_trip_reconciler_provider.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
+import 'package:speleoloc/providers/document_format_providers.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/state/app_notifiers.dart';
@@ -111,6 +112,7 @@ void main() {
     'tripReportTemplateRepositoryProvider':
         tripReportTemplateRepositoryProvider,
     'tripReportExportServiceProvider': tripReportExportServiceProvider,
+    'documentFormatRegistryProvider': documentFormatRegistryProvider,
     'qrCodeLookupServiceProvider': qrCodeLookupServiceProvider,
     'qrCodeLookupHandlerProvider': qrCodeLookupHandlerProvider,
     'logPointsScannerProvider': logPointsScannerProvider,
@@ -187,6 +189,7 @@ void main() {
     // Each holds state that callers share; a second instance would split it.
     final appLifetime = <String, ProviderBase<Object?>>{
       'sessionPrefsProvider': sessionPrefsProvider,
+      'documentFormatRegistryProvider': documentFormatRegistryProvider,
     };
     for (final entry in appLifetime.entries) {
       final first = container.read(entry.value);
@@ -219,6 +222,7 @@ void main() {
       'lib/providers/providers.dart',
       'lib/providers/model_viewer_providers.dart',
       'lib/providers/database_swap_providers.dart',
+      'lib/providers/document_format_providers.dart',
       'lib/providers/active_trip_reconciler_provider.dart',
       'lib/providers/trip_readiness_providers.dart',
     ]) {

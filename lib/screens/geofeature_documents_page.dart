@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:speleoloc/providers/document_format_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/documents/editors/camera_capture_page.dart';
@@ -102,6 +103,7 @@ class _GeofeatureDocumentsPageState
 
   // Data
   late final DocumentsController _controller;
+  late final DocumentFormatRegistry _formats;
   List<DocumentationFile> _filteredDocs = [];
   bool _isLoading = true;
   String? _docsDir;
@@ -145,6 +147,7 @@ class _GeofeatureDocumentsPageState
       widget.source,
       ref.read(documentationRepositoryProvider),
     );
+    _formats = ref.read(documentFormatRegistryProvider);
     _searchCtrl.addListener(_applyFilter);
     _init();
   }
@@ -308,7 +311,7 @@ class _GeofeatureDocumentsPageState
   // -----------------------------------------------------------------------
 
   bool _isImageDoc(DocumentationFile doc) =>
-      DocumentFormatRegistry.instance.handlerForDoc(doc)?.formatId == 'image';
+      _formats.handlerForDoc(doc)?.formatId == 'image';
 
   /// Opens [tapped] in the swipeable image gallery, positioned at its place
   /// among the other images currently shown (same filter/sort order).
@@ -350,8 +353,7 @@ class _GeofeatureDocumentsPageState
     }
     if (!mounted) return;
 
-    final registry = DocumentFormatRegistry.instance;
-    final page = registry.buildBestOpener(
+    final page = _formats.buildBestOpener(
       file: file,
       doc: doc,
       link: widget.source.geofeatureLink,
@@ -376,9 +378,8 @@ class _GeofeatureDocumentsPageState
 
   /// Small (48×48) thumbnail used in list / category modes.
   Widget _buildSmallThumbnail(DocumentationFile doc) {
-    final registry = DocumentFormatRegistry.instance;
     final file = _resolveDocFile(doc);
-    return registry.buildThumbnail(
+    return _formats.buildThumbnail(
       context: context,
       doc: doc,
       resolvedFile: file,
@@ -393,9 +394,8 @@ class _GeofeatureDocumentsPageState
 
   /// Expanding thumbnail used in grid mode (fills available space).
   Widget _buildLargeThumbnail(DocumentationFile doc) {
-    final registry = DocumentFormatRegistry.instance;
     final file = _resolveDocFile(doc);
-    return registry.buildThumbnail(
+    return _formats.buildThumbnail(
       context: context,
       doc: doc,
       resolvedFile: file,
@@ -642,7 +642,7 @@ class _GeofeatureDocumentsPageState
     final file = await getDocumentsFile(doc.fileName);
     if (file == null || !mounted) return;
 
-    final handler = DocumentFormatRegistry.instance.handlerForDoc(doc);
+    final handler = _formats.handlerForDoc(doc);
     final page =
         handler?.buildEditableViewer(
           file: file,
@@ -656,7 +656,7 @@ class _GeofeatureDocumentsPageState
   /// Open a document explicitly in editor mode.
   Future<void> _openDocumentForEditing(DocumentationFile doc) async {
     if (doc.fileName.isEmpty) return;
-    final handler = DocumentFormatRegistry.instance.handlerForDoc(doc);
+    final handler = _formats.handlerForDoc(doc);
     if (handler == null || !handler.canEdit(doc)) return;
     final editor = handler.buildEditorForLink(
       link: widget.source.geofeatureLink,
@@ -689,7 +689,7 @@ class _GeofeatureDocumentsPageState
     Offset position,
     DocumentationFile doc,
   ) {
-    final handler = DocumentFormatRegistry.instance.handlerForDoc(doc);
+    final handler = _formats.handlerForDoc(doc);
     final hasViewer = handler?.hasViewer ?? false;
     final hasEditor = handler?.canEdit(doc) ?? false;
 
