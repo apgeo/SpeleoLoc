@@ -1272,10 +1272,7 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
           id: 'title',
           label: LocServ.inst.t('title'),
           compare: (a, b) => compareNames(a.title, b.title),
-          groupKeyOf: (cp) {
-            final t = cp.title.trim();
-            return t.isEmpty ? '' : t[0].toUpperCase();
-          },
+          groupKeyOf: (cp) => nameGroupKey(cp.title),
         ),
         FilterableListSortField<CavePlace>(
           id: 'cave_area',

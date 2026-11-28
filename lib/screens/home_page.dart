@@ -1088,10 +1088,7 @@ class _HomePageState extends ConsumerState<HomePage>
           id: 'title',
           label: LocServ.inst.t('title'),
           compare: (a, b) => compareNames(a.title, b.title),
-          groupKeyOf: (cave) {
-            final t = cave.title.trim();
-            return t.isEmpty ? '' : t[0].toUpperCase();
-          },
+          groupKeyOf: (cave) => nameGroupKey(cave.title),
         ),
         FilterableListSortField<Cave>(
           id: 'surface_area',

@@ -127,4 +127,42 @@ void main() {
       }
     });
   });
+
+  group('nameGroupKey', () {
+    test('ş and ș, and any letter case, share one header', () {
+      expect(nameGroupKey('Şura'), 'Ș');
+      expect(nameGroupKey('Șura'), 'Ș');
+      expect(nameGroupKey('șura'), 'Ș');
+      expect(nameGroupKey('ţară'), 'Ț');
+      expect(nameGroupKey('Țară'), 'Ț');
+    });
+
+    test('other accents read as the base letter, Romanian ones do not', () {
+      expect(nameGroupKey('Élan'), 'E');
+      expect(nameGroupKey('Straße'), 'S');
+      expect(nameGroupKey('Ăsta'), 'Ă');
+      expect(nameGroupKey('Înalt'), 'Î');
+      expect(nameGroupKey('âlva'), 'Â');
+    });
+
+    test('leading space is ignored and an empty name has no header', () {
+      expect(nameGroupKey('  peștera'), 'P');
+      expect(nameGroupKey(''), '');
+      expect(nameGroupKey('   '), '');
+      expect(nameGroupKey('7 izvoare'), '7');
+    });
+
+    test('the headers of a sorted list follow the alphabet, each once', () {
+      final sorted = _sorted(<String>[
+        'Zid', 'Şura', 'Sala', 'Țevi', 'șanț', 'Șura', 'Tabără', 'Ana', //
+        'Ățar', 'Șoim',
+      ]);
+      final headers = <String>[];
+      for (final name in sorted) {
+        final key = nameGroupKey(name);
+        if (headers.isEmpty || headers.last != key) headers.add(key);
+      }
+      expect(headers, <String>['A', 'Ă', 'S', 'Ș', 'T', 'Ț', 'Z']);
+    });
+  });
 }
