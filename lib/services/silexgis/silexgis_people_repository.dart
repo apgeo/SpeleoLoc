@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/silexgis/model/sync_people.dart';
 import 'package:speleoloc/utils/clock.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// Who made the link a phone user has on an installation.
 enum SilexgisLinkSource {
@@ -66,13 +67,11 @@ class SilexgisPeopleRepository {
   // --------------------------------------------------------------- directory
 
   Future<List<SilexgisCaver>> readDirectory(String profileUuid) async {
-    final rows =
-        await (_db.select(_db.silexgisPerson)
-              ..where((t) => t.profileUuid.equals(profileUuid))
-              ..orderBy(<OrderClauseGenerator<SilexgisPerson>>[
-                (t) => OrderingTerm(expression: t.fullName),
-              ]))
-            .get();
+    final rows = await (_db.select(
+      _db.silexgisPerson,
+    )..where((t) => t.profileUuid.equals(profileUuid))).get();
+    // Sorted here rather than in SQL: binary collation puts ș and ț after z.
+    rows.sort((a, b) => compareNames(a.fullName, b.fullName));
     return <SilexgisCaver>[
       for (final row in rows)
         SilexgisCaver(
