@@ -193,7 +193,11 @@ class _SettingsPdfOutputPageState extends State<SettingsPdfOutputPage>
                 textAlign: TextAlign.center,
                 keyboardType: TextInputType.number,
                 onChanged: (v) {
-                  final val = (int.tryParse(v) ?? min).clamp(min, max);
+                  // An emptied field is the caver about to type a number,
+                  // not a choice of the smallest grid.
+                  final typed = int.tryParse(v);
+                  if (typed == null) return;
+                  final val = typed.clamp(min, max);
                   cfg[configKey] = val;
                   _saveConfig(cfg);
                 },
