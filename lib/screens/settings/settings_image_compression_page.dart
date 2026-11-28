@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/image_compression_settings.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 
 /// Settings page for image compression on import.
@@ -37,6 +41,7 @@ class _SettingsImageCompressionPageState
   ];
 
   ImageCompressionSettings? _settings;
+  bool _loadFailed = false;
   late TextEditingController _resolutionCtrl;
   late TextEditingController _qualityCtrl;
 
@@ -56,9 +61,17 @@ class _SettingsImageCompressionPageState
   }
 
   Future<void> _load() async {
-    final s = await ImageCompressionSettings.load();
+    final ImageCompressionSettings s;
+    try {
+      s = await ImageCompressionSettings.load();
+    } catch (e, st) {
+      log.warning('image compression settings not loaded', e, st);
+      if (mounted) setState(() => _loadFailed = true);
+      return;
+    }
     if (!mounted) return;
     setState(() {
+      _loadFailed = false;
       _settings = s;
       _resolutionCtrl.text = s.maxResolution.toString();
       _qualityCtrl.text = s.quality.toString();
@@ -91,7 +104,14 @@ class _SettingsImageCompressionPageState
     if (s == null) {
       return Scaffold(
         appBar: AppBar(title: Text(LocServ.inst.t('image_compression'))),
-        body: const Center(child: CircularProgressIndicator()),
+        body: _loadFailed
+            ? LoadErrorView(
+                onRetry: () {
+                  setState(() => _loadFailed = false);
+                  unawaited(_load());
+                },
+              )
+            : const Center(child: CircularProgressIndicator()),
       );
     }
 
