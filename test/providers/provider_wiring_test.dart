@@ -117,6 +117,7 @@ void main() {
     'qrCodeLookupHandlerProvider': qrCodeLookupHandlerProvider,
     'logPointsScannerProvider': logPointsScannerProvider,
     'scannerTorchMemoryProvider': scannerTorchMemoryProvider,
+    'pendingCaptureMemoryProvider': pendingCaptureMemoryProvider,
     'deepLinkHandlerProvider': deepLinkHandlerProvider,
     'beaconDetectionServiceProvider': beaconDetectionServiceProvider,
     'beaconAlertNotifierProvider': beaconAlertNotifierProvider,

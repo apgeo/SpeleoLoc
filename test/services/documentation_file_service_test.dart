@@ -80,4 +80,60 @@ void main() {
     expect(await File(loose.absolutePath).exists(), isFalse);
     expect(await File(kept.absolutePath).exists(), isTrue);
   });
+
+  group('a file the database refuses', () {
+    setUp(() async {
+      await db.customStatement(
+        'CREATE TEMP TRIGGER refuse_document BEFORE INSERT ON '
+        "documentation_files BEGIN SELECT RAISE(ABORT, 'invented'); END",
+      );
+    });
+
+    Future<List<String>> stored() async => [
+      for (final f in (await files.getStorageFolder()).listSync())
+        f.path.split(Platform.pathSeparator).last,
+    ];
+
+    test('written from bytes is removed again', () async {
+      final saved = await files.saveText(
+        baseName: 'note.txt',
+        content: 'an invented field note',
+      );
+
+      await expectLater(
+        files.insertRecord(title: 'Invented', savedFile: saved),
+        throwsA(anything),
+      );
+      expect(await stored(), isEmpty);
+    });
+
+    test('copied from a file is removed, the original kept', () async {
+      final source = await File(
+        '${base.path}/recording.wav',
+      ).writeAsString('invented audio');
+      final saved = await files.saveExternalFile(source);
+
+      await expectLater(
+        files.insertRecord(title: 'Invented', savedFile: saved),
+        throwsA(anything),
+      );
+      expect(await stored(), isEmpty);
+      expect(await source.readAsString(), 'invented audio');
+    });
+  });
+
+  test('a save leaves no part file beside the stored one', () async {
+    final source = await File('${base.path}/photo.jpg').writeAsString('x');
+    final copied = await files.saveExternalFile(source);
+    final written = await files.saveText(baseName: 'n.txt', content: 'y');
+
+    final names = [
+      for (final f in (await files.getStorageFolder()).listSync())
+        f.path.split(Platform.pathSeparator).last,
+    ];
+    expect(names, hasLength(2));
+    expect(names, everyElement(isNot(endsWith('.part'))));
+    expect(await File(copied.absolutePath).readAsString(), 'x');
+    expect(await File(written.absolutePath).readAsString(), 'y');
+  });
 }

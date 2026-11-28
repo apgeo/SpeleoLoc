@@ -728,6 +728,8 @@
   "text_content_hint": "Type or paste your text here...",
   "camera_error": "Could not open camera",
   "waiting_for_camera": "Opening camera...",
+  "camera_photo_recovered": "This photo was taken just before the app was closed. Save it to keep it; it is attached where the camera was opened from.",
+  "camera_photo_recovered_unlinked": "This photo was taken just before the app was closed, and where it was meant to go is no longer known. Saving puts it in the documents list, attached to nothing.",
   "take_photo": "Take photo",
   "pick_from_gallery": "Pick from gallery",
   "retake": "Retake",

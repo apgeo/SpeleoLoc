@@ -18,6 +18,7 @@ import 'package:speleoloc/screens/documents/document_renamer.dart';
 import 'package:speleoloc/screens/documents/viewers/image_gallery_viewer_page.dart';
 import 'package:speleoloc/services/documents_controller.dart';
 import 'package:speleoloc/services/cave_document_import_service.dart';
+import 'package:speleoloc/services/storage/picked_file_cache.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -619,6 +620,7 @@ class _GeofeatureDocumentsPageState
     } finally {
       if (mounted) Navigator.of(context).pop(); // dismiss progress dialog
       progress.dispose();
+      await clearPickedFileCopies();
     }
 
     if (!mounted) return;

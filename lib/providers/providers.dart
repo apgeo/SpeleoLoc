@@ -31,6 +31,7 @@ import 'package:speleoloc/services/map/mbtiles_registry.dart';
 import 'package:speleoloc/services/map/tile_disk_cache.dart';
 import 'package:speleoloc/services/network/connectivity_network_kind_probe.dart';
 import 'package:speleoloc/services/network/network_kind_probe.dart';
+import 'package:speleoloc/services/pending_capture_memory.dart';
 import 'package:speleoloc/services/place_code/batch/place_code_batch_runner.dart';
 import 'package:speleoloc/services/place_code/place_code_service.dart';
 import 'package:speleoloc/services/qr_code_lookup_service.dart';
@@ -812,6 +813,10 @@ final deepLinkHandlerProvider = Provider<DeepLinkHandler>(
 /// Whether the scanner opens with the torch on, as it was last left.
 final scannerTorchMemoryProvider = Provider<ScannerTorchMemory>(
   (ref) => ScannerTorchMemory(ref.watch(configurationRepositoryProvider)),
+);
+
+final pendingCaptureMemoryProvider = Provider<PendingCaptureMemory>(
+  (ref) => PendingCaptureMemory(ref.watch(configurationRepositoryProvider)),
 );
 
 /// Automatic beacon detection. It runs for the app's whole life and keeps

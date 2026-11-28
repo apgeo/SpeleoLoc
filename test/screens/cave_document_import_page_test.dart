@@ -115,6 +115,18 @@ void main() {
   bool runEnabled(WidgetTester tester) =>
       tester.widget<ElevatedButton>(runButton()).onPressed != null;
 
+  /// Taps Run and waits, a bounded time, for the summary: each file is
+  /// copied through a part file, many real file steps the fake clock does
+  /// not drive on its own.
+  Future<void> runToSummary(WidgetTester tester) async {
+    await tester.tap(runButton());
+    final summary = find.text(t('import_docs_summary_title'));
+    for (var i = 0; i < 100 && summary.evaluate().isEmpty; i++) {
+      await settleWithRealTime(tester, rounds: 1);
+    }
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('a cancelled folder picker closes the page without a '
       'result', (tester) async {
     folder('Alpha Cave', 1);
@@ -215,9 +227,7 @@ void main() {
     folder('Mystery', 3);
     await open(tester);
 
-    await tester.tap(runButton());
-    await settleWithRealTime(tester, rounds: 25);
-    await tester.pumpAndSettle();
+    await runToSummary(tester);
 
     expect(find.text(t('import_docs_summary_title')), findsOneWidget);
     expect(
@@ -244,9 +254,7 @@ void main() {
       'answers false', (tester) async {
     folder('Alpha Cave', 2);
     await open(tester);
-    await tester.tap(runButton());
-    await settleWithRealTime(tester, rounds: 25);
-    await tester.pumpAndSettle();
+    await runToSummary(tester);
     await tester.tap(find.text(t('ok')));
     await tester.pumpAndSettle();
     expect(result, isTrue);
@@ -254,9 +262,7 @@ void main() {
     await tester.tap(find.text('open'));
     await settleWithRealTime(tester);
     await tester.pumpAndSettle();
-    await tester.tap(runButton());
-    await settleWithRealTime(tester, rounds: 25);
-    await tester.pumpAndSettle();
+    await runToSummary(tester);
     expect(
       find.text(t('import_docs_summary_skipped').replaceAll('{count}', '2')),
       findsOneWidget,

@@ -14,6 +14,7 @@ import 'package:speleoloc/utils/documentation_file_helper.dart';
 import 'package:speleoloc/utils/file_digest.dart';
 import 'package:speleoloc/utils/image_compression_settings.dart';
 import 'package:speleoloc/utils/image_compressor.dart';
+import 'package:speleoloc/utils/part_file_write.dart';
 
 /// Stores documentation files in app storage and records them.
 ///
@@ -78,7 +79,9 @@ class DocumentationFileService {
     final baseName = sourceFile.path.split(Platform.pathSeparator).last;
     final outName = _uniqueStorageName(folder, baseName);
     final outPath = '${folder.path}/$outName';
-    await sourceFile.copy(outPath);
+    // Through a `.part`: a copy cut short (a full disk, the app killed) must
+    // not leave a partial file under a name sync would take as whole.
+    await copyThroughPart(sourceFile, File(outPath));
 
     final digest = await FileDigest.of(outPath);
 
@@ -165,7 +168,7 @@ class DocumentationFileService {
     final folder = await getStorageFolder();
     final outName = _uniqueStorageName(folder, baseName);
     final outPath = '${folder.path}/$outName';
-    await File(outPath).writeAsBytes(bytes, flush: true);
+    await writeThroughPart(File(outPath), (out) => out.writeFrom(bytes));
 
     return SavedFileInfo(
       relativePath: '$_subDir/$outName',
@@ -192,6 +195,10 @@ class DocumentationFileService {
   /// [title] and [description] are the user-facing metadata.
   /// [savedFile] comes from one of the `save*` methods above.
   /// [parentLink] connects the file to a cave / cave-place / cave-area.
+  ///
+  /// When the row cannot be inserted the stored file is removed, since
+  /// nothing would ever name it again; [savedFile] must therefore be a fresh
+  /// copy from a `save*` method, not a file another row already names.
   Future<Uuid> insertRecord({
     required String title,
     String? description,
@@ -220,10 +227,16 @@ class DocumentationFileService {
           createdAt: drift.Value(_clock.nowMs()),
         );
 
-    final docId = await _repository.insertDocumentationFile(
-      companion: companion,
-      parentLink: parentLink,
-    );
+    final Uuid docId;
+    try {
+      docId = await _repository.insertDocumentationFile(
+        companion: companion,
+        parentLink: parentLink,
+      );
+    } catch (_) {
+      await _deleteUnrecorded(savedFile.absolutePath);
+      rethrow;
+    }
     await _changeLogger.logInsert('documentation_files', docId);
     await _caveTripService.linkDocument(
       docId,
@@ -231,6 +244,17 @@ class DocumentationFileService {
       textContent: textContent,
     );
     return docId;
+  }
+
+  // The save has already failed; a file left behind only takes space, so a
+  // failed delete is logged rather than hiding the original error.
+  Future<void> _deleteUnrecorded(String absolutePath) async {
+    try {
+      final f = File(absolutePath);
+      if (await f.exists()) await f.delete();
+    } catch (e, st) {
+      _log.warning('Could not remove the unrecorded file $absolutePath', e, st);
+    }
   }
 
   /// Returns matching documentation files that share the same size+hash.
