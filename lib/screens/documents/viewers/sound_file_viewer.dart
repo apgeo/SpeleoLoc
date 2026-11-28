@@ -7,47 +7,15 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 
-/// Overlay audio player widget.
+/// Plays one stored recording, with its waveform.
 ///
-/// Displays a compact player with waveform visualisation that can be shown
-/// as a dialog on top of the current screen.  By default the widget
-/// automatically pops when playback finishes ([autoClose] = `true`).
-///
-/// Usage:
-/// ```dart
-/// SoundFileViewer.show(context, file: file, doc: doc);
-/// ```
+/// Opened as a page; it stays open when playback ends so the recording can be
+/// replayed, and pauses while another page covers it.
 class SoundFileViewer extends StatefulWidget {
-  const SoundFileViewer({
-    super.key,
-    required this.file,
-    required this.doc,
-    this.autoClose = true,
-  });
+  const SoundFileViewer({super.key, required this.file, required this.doc});
 
   final File file;
   final DocumentationFile doc;
-
-  /// When `true` the overlay closes itself once playback finishes.
-  final bool autoClose;
-
-  /// Convenience method to show the viewer as a modal bottom-sheet overlay.
-  static Future<void> show(
-    BuildContext context, {
-    required File file,
-    required DocumentationFile doc,
-    bool autoClose = true,
-  }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (_) =>
-          SoundFileViewer(file: file, doc: doc, autoClose: autoClose),
-    );
-  }
 
   @override
   State<SoundFileViewer> createState() => _SoundFileViewerState();
@@ -60,11 +28,25 @@ class _SoundFileViewerState extends State<SoundFileViewer> {
   bool _failed = false;
   StreamSubscription<void>? _completionSub;
 
+  /// Whether this page's route is the top one; false while, for instance, the
+  /// recording's editor is open over it.
+  bool _routeIsCurrent = true;
+
   @override
   void initState() {
     super.initState();
     _playerController = PlayerController();
     _prepare();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    if (isCurrent == _routeIsCurrent) return;
+    _routeIsCurrent = isCurrent;
+    // Playing on under the editor would mix with what it records or plays.
+    if (!isCurrent && _isPlaying) unawaited(_pause());
   }
 
   Future<void> _prepare() async {
@@ -73,20 +55,19 @@ class _SoundFileViewerState extends State<SoundFileViewer> {
         path: widget.file.path,
         shouldExtractWaveform: true,
       );
+      // The default finish mode releases the native player, after which Play
+      // does nothing; pausing at the end keeps the recording replayable.
+      await _playerController.setFinishMode(finishMode: FinishMode.pause);
 
       // Closed while the player was being prepared: nothing to listen to.
       if (!mounted) return;
       _completionSub = _playerController.onCompletion.listen((_) {
         if (!mounted) return;
         setState(() => _isPlaying = false);
-        if (widget.autoClose) {
-          Navigator.of(context).pop();
-        }
       });
 
       setState(() => _prepared = true);
-      // Auto-start playback.
-      unawaited(_play());
+      if (_routeIsCurrent) unawaited(_play());
     } catch (e) {
       log.warning('prepare error', e);
       if (mounted) setState(() => _failed = true);

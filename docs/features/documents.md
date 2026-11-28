@@ -183,8 +183,9 @@ That distinction matters most for audio: tapping an audio note in a cave
 or place list opens the **recorder**, not a player. To just listen,
 long-press it and choose **Open** — playback starts by itself once the
 waveform is ready, a play/pause button sits underneath, you can tap or
-drag the waveform to seek, and the player closes itself when the
-recording ends.
+drag the waveform to seek. The player stays open when the recording
+ends, so you can play it again, and pauses while another page, such as
+the recorder opened with its pencil (**Edit**) button, covers it.
 
 ### The photo gallery
 

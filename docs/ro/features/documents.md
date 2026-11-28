@@ -188,8 +188,10 @@ Distincția contează cel mai mult la audio: apăsarea unei note audio într-o
 listă de peșteră sau de loc deschide **reportofonul**, nu un player. Ca doar
 să ascultați, apăsați lung pe ea și alegeți **Deschide** — redarea pornește
 singură de îndată ce forma de undă este gata, dedesubt stă un buton de
-redare/pauză, puteți apăsa sau trage forma de undă pentru a derula, iar
-playerul se închide singur când se termină înregistrarea.
+redare/pauză și puteți apăsa sau trage forma de undă pentru a derula.
+Playerul rămâne deschis când se termină înregistrarea, ca să o puteți reda
+din nou, și se oprește pe pauză cât timp îl acoperă altă pagină, de pildă
+reportofonul deschis cu butonul lui creion (**Editează**).
 
 ### Galeria foto
 
