@@ -135,7 +135,9 @@ class _BeaconLabPageState extends State<BeaconLabPage>
         }
       }
       SnackBarService.showSuccess(
-        LocServ.inst.t('beacon_lab_log_exported', {'n': '${_logLines.length}'}),
+        LocServ.inst.plural('beacon_lab_log_exported', _logLines.length, {
+          'n': '${_logLines.length}',
+        }),
       );
     } catch (e, st) {
       _log.warning('Log export failed', e, st);

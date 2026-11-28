@@ -1821,9 +1821,11 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
       OverlayIconButton(
         icon: Icons.location_searching,
         tooltip: undefinedCount > 0
-            ? LocServ.inst.t('next_undefined_place_count', {
-                'count': undefinedCount.toString(),
-              })
+            ? LocServ.inst.plural(
+                'next_undefined_place_count',
+                undefinedCount,
+                {'count': undefinedCount.toString()},
+              )
             : LocServ.inst.t('all_places_have_definitions'),
         active: false,
         enabled: undefinedCount > 0,

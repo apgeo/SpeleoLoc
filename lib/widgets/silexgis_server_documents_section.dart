@@ -264,7 +264,8 @@ class _SilexgisServerDocumentsSectionState
     };
     final message = <String>[
       for (final MapEntry(:key, :value) in counts.entries)
-        if (value > 0) LocServ.inst.t(key, <String, String>{'count': '$value'}),
+        if (value > 0)
+          LocServ.inst.plural(key, value, <String, String>{'count': '$value'}),
     ].join(', ');
     if (message.isEmpty) return;
     if (counts['silexgis_docs_downloaded'] == summary.results.length) {

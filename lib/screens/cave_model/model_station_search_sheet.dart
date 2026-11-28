@@ -39,9 +39,11 @@ class _ModelStationSearchSheetState extends State<ModelStationSearchSheet> {
               autofocus: true,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
-                hintText: LocServ.inst.t('model_search_station_hint', {
-                  'count': '${widget.names.length}',
-                }),
+                hintText: LocServ.inst.plural(
+                  'model_search_station_hint',
+                  widget.names.length,
+                  {'count': '${widget.names.length}'},
+                ),
               ),
               onChanged: (v) => setState(() => _filter = v),
             ),

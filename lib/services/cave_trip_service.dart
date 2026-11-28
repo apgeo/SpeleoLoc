@@ -14,6 +14,25 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/constants.dart';
 
+/// A window edit that would give a trip still recording an end time. The
+/// screen words it itself, so it matches on the type, not the message.
+class TripEndOnLiveTripException extends ValidationException {
+  const TripEndOnLiveTripException()
+    : super('Cannot set an end time on a live trip');
+}
+
+/// A window edit that would end a trip before it starts.
+class TripWindowInvertedException extends ValidationException {
+  const TripWindowInvertedException()
+    : super('A trip cannot end before it starts');
+}
+
+/// Restarting a trip while a different one is recording.
+class TripRestartBlockedException extends ValidationException {
+  const TripRestartBlockedException()
+    : super('Another trip is recording; stop it before restarting this one');
+}
+
 class CaveTripService {
   CaveTripService(
     this._db,
@@ -133,9 +152,7 @@ class CaveTripService {
   Future<void> restartTrip(Uuid tripUuid) async {
     final running = activeTripIdNotifier.value;
     if (running != null && running != tripUuid) {
-      throw const ValidationException(
-        'Another trip is recording; stop it before restarting this one',
-      );
+      throw const TripRestartBlockedException();
     }
     isPausedNotifier.value = false;
     await _clearPause();
@@ -375,12 +392,12 @@ class CaveTripService {
     final old = await _tripRow(tripUuid);
     if (old == null) return;
     if (endedAt != null && old.tripEndedAt == null) {
-      throw const ValidationException('Cannot set an end time on a live trip');
+      throw const TripEndOnLiveTripException();
     }
     final newStart = startedAt?.millisecondsSinceEpoch ?? old.tripStartedAt;
     final newEnd = endedAt?.millisecondsSinceEpoch ?? old.tripEndedAt;
     if (newEnd != null && newEnd < newStart) {
-      throw const ValidationException('A trip cannot end before it starts');
+      throw const TripWindowInvertedException();
     }
     await _tripRows.updateCaveTripWindow(
       tripUuid,

@@ -847,9 +847,11 @@ class _SetPickerDialog extends StatelessWidget {
                 return ListTile(
                   title: Text(set.name),
                   subtitle: Text(
-                    LocServ.inst.t('silexgis_set_roots', <String, String>{
-                      'count': '${set.rootFeatureIds.length}',
-                    }),
+                    LocServ.inst.plural(
+                      'silexgis_set_roots',
+                      set.rootFeatureIds.length,
+                      <String, String>{'count': '${set.rootFeatureIds.length}'},
+                    ),
                   ),
                   // A selection with no caving group refuses every row this
                   // account creates.

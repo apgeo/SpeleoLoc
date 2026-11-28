@@ -20,45 +20,6 @@ const _dynamicPrefixes = {
   'sort_field_',
 };
 
-/// Keys that still count inside a single string and so read wrongly for some
-/// numbers. The list may only shrink: converting a key means removing it here.
-const _countedWithoutPlural = {
-  'trip_status_points',
-  'trip_points_short',
-  'trip_media_result_duplicates',
-  'next_undefined_place_count',
-  'beacon_lab_log_exported',
-  'ruuvi_history_range_empty',
-  'ruuvi_download_downloading',
-  'ruuvi_download_done',
-  'ruuvi_history_exported',
-  'silexgis_set_roots',
-  'silexgis_unresolved',
-  'silexgis_review_waiting',
-  'silexgis_decisions_to_make',
-  'silexgis_kept_after_removal',
-  'silexgis_delete_travels_some',
-  'silexgis_docs_downloaded',
-  'silexgis_docs_already_held',
-  'silexgis_docs_unavailable',
-  'silexgis_docs_withheld',
-  'silexgis_docs_failed',
-  'silexgis_files_waiting',
-  'silexgis_files_wifi',
-  'silexgis_files_quota',
-  'silexgis_files_too_large',
-  'silexgis_files_type',
-  'silexgis_files_missing',
-  'silexgis_files_not_matching',
-  'silexgis_files_failed',
-  'silexgis_trip_collisions',
-  'silexgis_raster_collisions',
-  'silexgis_raster_pictures_missing',
-  'silexgis_model_mappings_dropped',
-  'silexgis_mobile_data_body',
-  'model_search_station_hint',
-};
-
 /// Guards `assets/i18n/*.json` against code referencing keys that no locale
 /// defines — `LocServ.t` falls back to the raw key string, so a missing key
 /// leaks identifiers like `select_all` straight into the UI (this happened;
@@ -278,14 +239,9 @@ void main() {
           entry.key,
     };
     expect(
-      offenders.difference(_countedWithoutPlural),
+      offenders,
       isEmpty,
       reason: 'make these plural keys and read them with LocServ.plural',
-    );
-    expect(
-      _countedWithoutPlural.difference(offenders),
-      isEmpty,
-      reason: 'converted already; remove them from the allow-list',
     );
   });
 }

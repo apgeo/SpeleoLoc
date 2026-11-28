@@ -213,8 +213,15 @@ void main() {
         tripUuid,
         startedAt: DateTime(2025, 7, 4, 17, 0),
       ),
-      throwsA(isA<ValidationException>()),
+      throwsA(isA<TripWindowInvertedException>()),
       reason: 'a start moved past the recorded end',
+    );
+    final live = await service.startTrip(caveUuid, 'Live trip');
+    expect(
+      () =>
+          service.updateTripWindow(live, endedAt: DateTime(2025, 7, 4, 17, 0)),
+      throwsA(isA<TripEndOnLiveTripException>()),
+      reason: 'a live trip is ended by stopping it',
     );
   });
 }

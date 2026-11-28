@@ -104,11 +104,11 @@ void main() {
     expect(find.text('First visit'), findsOneWidget);
     expect(find.text('Second visit'), findsOneWidget);
     expect(
-      find.text(LocServ.inst.t('trip_points_short', {'count': '2'})),
+      find.text(LocServ.inst.plural('trip_points_short', 2, {'count': '2'})),
       findsOneWidget,
     );
     expect(
-      find.text(LocServ.inst.t('trip_points_short', {'count': '0'})),
+      find.text(LocServ.inst.plural('trip_points_short', 0, {'count': '0'})),
       findsOneWidget,
     );
     expect(button('trip_no_history'), findsNothing);
@@ -244,7 +244,7 @@ void main() {
       expect(button('trip_stop'), findsNothing);
       expect(find.text('Running'), findsOneWidget);
       expect(
-        find.text(LocServ.inst.t('trip_points_short', {'count': '0'})),
+        find.text(LocServ.inst.plural('trip_points_short', 0, {'count': '0'})),
         findsOneWidget,
         reason: 'the stopped trip is in the history now',
       );
