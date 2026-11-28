@@ -103,17 +103,10 @@ class _UsersPageState extends ConsumerState<UsersPage>
   /// Romanian alphabet order the other lists use. The automatic user is
   /// sorted like anyone else. Ties fall back to the username, which is
   /// unique, so the order does not depend on how the rows were stored.
-  static List<User> _sortedForDisplay(List<User> users) {
-    String keyOf(User u) {
-      final name = _fullNameOf(u);
-      return name.isEmpty ? u.username : name;
-    }
-
-    return [...users]..sort((a, b) {
-      final byName = compareNames(keyOf(a), keyOf(b));
-      return byName != 0 ? byName : compareNames(a.username, b.username);
-    });
-  }
+  /// Ordered by the username, the row's title, so the list reads in the
+  /// order it shows.
+  static List<User> _sortedForDisplay(List<User> users) =>
+      [...users]..sort((a, b) => compareNames(a.username, b.username));
 
   Future<void> _showAddEditDialog({User? existing}) async {
     final saved = await showDialog<bool>(

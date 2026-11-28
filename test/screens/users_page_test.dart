@@ -98,17 +98,17 @@ void main() {
     expect(find.text('invented_cora'), findsOneWidget);
   });
 
-  testWidgets('people are listed by name, or by username when they have '
-      'none, in Romanian alphabet order', (tester) async {
-    await seed(tester, 'u_zeta', firstName: 'Zeta', lastName: 'Invented');
-    await seed(tester, 'u_t', firstName: 'Țara', lastName: 'Invented');
-    await seed(tester, 'u_s', firstName: 'Şerban', lastName: 'Invented');
-    await seed(tester, 'u_sava', firstName: 'Sava');
-    await seed(tester, 'zz_nameless');
+  testWidgets('people are listed by username, the row title, in Romanian '
+      'alphabet order', (tester) async {
+    await seed(tester, 'zeta', firstName: 'Ana', lastName: 'Invented');
+    await seed(tester, 'țara', firstName: 'Bob');
+    await seed(tester, 'şerban');
+    await seed(tester, 'sava', firstName: 'Zoe');
+    await seed(tester, 'tudor');
     await open(tester);
 
     double top(String username) => tester.getTopLeft(tileOf(username)).dy;
-    final order = ['u_sava', 'u_s', 'u_t', 'u_zeta', 'zz_nameless'];
+    final order = ['sava', 'şerban', 'tudor', 'țara', 'zeta'];
     for (var i = 1; i < order.length; i++) {
       expect(top(order[i - 1]), lessThan(top(order[i])), reason: order[i]);
     }
