@@ -231,6 +231,28 @@ void main() {
     );
   });
 
+  test('the old file stays while a raster map names it', () async {
+    final own = await picture();
+    await db
+        .into(db.rasterMaps)
+        .insert(
+          RasterMapsCompanion.insert(
+            uuid: Uuid.v7(),
+            title: 'Map',
+            mapType: 'plane view',
+            fileName: own.fileName,
+            caveUuid: caveId,
+          ),
+        );
+
+    await service.save(own, edited);
+
+    expect(
+      await File('${base.path}/${own.fileName}').readAsString(),
+      'invented picture',
+    );
+  });
+
   test('so does the server\'s stored file', () async {
     final original = await picture(heldAs: SilexgisHeldAs.original);
 
