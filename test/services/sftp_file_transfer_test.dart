@@ -7,20 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport.dart';
 import 'package:speleoloc/services/sync/ftp/sftp_file_transfer.dart';
 
-/// A remote file whose read stream the test feeds by hand.
+const _chunk = 64 * 1024;
+
+/// A remote file of [size] bytes whose read stream the test feeds by hand.
 class _FakeRemoteFile implements SftpFile {
-  final StreamController<Uint8List> chunks = StreamController<Uint8List>();
-  bool readStopped = false;
-
-  /// Cancelling the read never completes, as when the read in flight waits
-  /// on a dead link.
-  bool deadLink = false;
-
-  /// Requests still in flight when the read stops fail later, unawaited,
-  /// as dartssh2's read-ahead does once the connection closes.
-  bool strayFailureAfterStop = false;
-
-  _FakeRemoteFile() {
+  _FakeRemoteFile({this.size = 16 * _chunk}) {
     chunks.onCancel = () {
       readStopped = true;
       if (strayFailureAfterStop) {
@@ -34,14 +25,22 @@ class _FakeRemoteFile implements SftpFile {
     };
   }
 
-  void Function(int bytesRead)? _onProgress;
-  int _sent = 0;
+  final int size;
+  final StreamController<Uint8List> chunks = StreamController<Uint8List>();
+  bool readStopped = false;
 
-  void send(int length) {
-    chunks.add(Uint8List(length));
-    _sent += length;
-    _onProgress?.call(_sent);
-  }
+  /// Cancelling the read never completes, as when the read in flight waits
+  /// on a dead link.
+  bool deadLink = false;
+
+  /// Requests still in flight when the read stops fail later, unawaited,
+  /// as dartssh2's read-ahead does once the connection closes.
+  bool strayFailureAfterStop = false;
+
+  void send(int length) => chunks.add(Uint8List(length));
+
+  @override
+  Future<SftpFileAttrs> stat() async => SftpFileAttrs(size: size);
 
   @override
   Stream<Uint8List> read({
@@ -50,10 +49,7 @@ class _FakeRemoteFile implements SftpFile {
     void Function(int bytesRead)? onProgress,
     int chunkSize = 0,
     int maxPendingRequests = 0,
-  }) {
-    _onProgress = onProgress;
-    return chunks.stream;
-  }
+  }) => chunks.stream;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -105,23 +101,104 @@ class _Sink implements StreamSink<List<int>> {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// A remote file read the way dartssh2 reads one: a request per
+/// [chunkSize] at fixed offsets, answered in order, each answer cut to
+/// [maxAnswer] bytes as a server with a smaller read limit does.
+class _OffsetRemoteFile implements SftpFile {
+  _OffsetRemoteFile(this.content, {required this.maxAnswer});
+
+  final Uint8List content;
+  final int maxAnswer;
+
+  @override
+  Future<SftpFileAttrs> stat() async => SftpFileAttrs(size: content.length);
+
+  @override
+  Stream<Uint8List> read({
+    int? length,
+    int offset = 0,
+    void Function(int bytesRead)? onProgress,
+    int chunkSize = 0,
+    int maxPendingRequests = 0,
+  }) async* {
+    final end = offset + length!;
+    for (var at = offset; at < end; at += chunkSize) {
+      await Future<void>.delayed(Duration.zero);
+      final asked = (end - at).clamp(0, chunkSize);
+      yield Uint8List.sublistView(content, at, at + asked.clamp(0, maxAnswer));
+    }
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CollectingSink implements StreamSink<List<int>> {
+  final BytesBuilder _bytes = BytesBuilder();
+
+  Uint8List get bytes => _bytes.toBytes();
+
+  @override
+  void add(List<int> data) => _bytes.add(data);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   group('an SFTP download', () {
     test('reads every chunk into the sink', () async {
-      final file = _FakeRemoteFile();
+      final file = _FakeRemoteFile(size: _chunk + 5);
       final sink = _Sink();
       final progress = <int>[];
 
       final reading = sftpReadInto(file, sink, onProgress: progress.add);
       file
-        ..send(10)
+        ..send(_chunk)
         ..send(5);
       await file.chunks.close();
       await reading;
 
-      expect(sink.bytes, 15);
-      expect(progress, [10, 15]);
+      expect(sink.bytes, _chunk + 5);
+      expect(progress, [_chunk, _chunk + 5]);
     });
+
+    test('that ends before the size the server gave fails as '
+        'incomplete', () async {
+      final file = _FakeRemoteFile(size: 3 * _chunk);
+
+      final reading = sftpReadInto(file, _Sink());
+      file.send(_chunk);
+      await file.chunks.close();
+
+      await expectLater(
+        reading,
+        throwsA(
+          isA<FtpTransportException>().having(
+            (e) => e.message,
+            'message',
+            contains('$_chunk of ${3 * _chunk}'),
+          ),
+        ),
+      );
+    });
+
+    // Like a server that caps its reads below what dartssh2 asks for; the
+    // second cap is under the smallest read the download falls back to.
+    for (final cap in [20000, 3000]) {
+      test('from a server that answers at most $cap bytes a read arrives '
+          'whole and in order', () async {
+        final content = Uint8List.fromList(
+          List<int>.generate(5 * _chunk + 123, (i) => (i * 7) % 251),
+        );
+        final file = _OffsetRemoteFile(content, maxAnswer: cap);
+        final sink = _CollectingSink();
+
+        await sftpReadInto(file, sink);
+
+        expect(sink.bytes, content);
+      });
+    }
 
     test('cancelled part-way stops reading at once, even when the read in '
         'flight never answers', () async {
@@ -130,7 +207,7 @@ void main() {
       final token = CancelToken();
 
       final reading = sftpReadInto(file, sink, cancelToken: token);
-      file.send(10);
+      file.send(_chunk);
       await Future<void>.delayed(Duration.zero);
       token.cancel();
 
@@ -139,7 +216,7 @@ void main() {
         throwsA(isA<TransferCancelledException>()),
       );
       expect(file.readStopped, isTrue);
-      expect(sink.bytes, 10);
+      expect(sink.bytes, _chunk);
     });
 
     test('requests that fail after it stopped raise no uncaught '
