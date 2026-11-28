@@ -304,7 +304,7 @@ salvate în altă parte, de aceea **Restaurează baza de date din fișier** și
 
 - **Exportă baza de date** — salvează o copie a fișierului bazei de date
   prin dialogul de salvare al dispozitivului, propusă cu numele
-  `speleo_loc_export.sqlite` (pe iOS, într-un folder ales de
+  `speleo_loc_export_<dată>_<oră>.sqlite` (pe iOS, într-un folder ales de
   dumneavoastră). Este instantaneul rapid pe care să îl faceți înainte
   de orice operațiune riscantă și este exact ce așteaptă înapoi
   **Restaurează baza de date din fișier**. Conține doar baza de date:

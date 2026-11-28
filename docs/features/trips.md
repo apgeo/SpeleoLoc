@@ -185,8 +185,9 @@ above the image:
 **Play route** reveals the points one at a time, roughly 0.8 s each;
 press it again (it turns into a red stop) to jump to the full route.
 **Fit trip** zooms and pans so the whole route fits on screen.
-**Export map** saves a PNG of the current map view into the app's
-documents folder and shows the full path in the confirmation message.
+**Export map** saves a PNG of the current map view where you choose in
+your device's save dialog and shows where it went in the confirmation
+message.
 
 The map here is read-only: tapping a place in the places strip only
 highlights it and centres the map on it. It never records a point, and

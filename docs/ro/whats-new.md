@@ -31,6 +31,15 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
 - **Sortarea după nume**: numele peșterilor, locurilor, zonelor și
   hărților se sortează acum în ordinea alfabetului românesc, deci Ă, Â, Î,
   Ș și Ț stau lângă A, I, S și T, nu după Z.
+- **Exporturi**: un raport de tură salvat pe Android nu mai este raportat
+  ca eșuat. **Exportă harta** la o tură întreabă unde să salveze imaginea,
+  în loc să o ascundă în dosarul propriu al aplicației. Numele de fișiere
+  păstrează titlul lizibil (Peștera devine Pestera, nu Pe_tera). Baza de
+  date dintr-un export de date este o copie consecventă chiar și cât timp
+  aplicația scrie, iar o salvare anulată nu mai mută reperul exportului
+  diferențial. **Exportă baza de date** pune ora în numele fiecărei copii,
+  așa că pe iOS nu o mai înlocuiește pe cea anterioară. Vedeți
+  [Export, import și copie de siguranță a bazei de date](features/database-export-import.md).
 - **Ture**: o tură nu mai poate fi pornită cât timp alta înregistrează pe
   acest telefon.
 - **Sincronizare și arhive**: o intrare de arhivă care nu poate fi

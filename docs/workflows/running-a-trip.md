@@ -255,8 +255,9 @@ appear:
   time at roughly one every 0.8 seconds. Press it again (it has turned
   into a red stop) to jump to the finished route.
 - **Fit trip** — zooms and pans so the whole route fits on screen.
-- **Export map** — saves a picture of the current view into the app's
-  documents folder; the confirmation message shows the file path.
+- **Export map** — saves a picture of the current view through your
+  device's save dialog, where you choose the destination; the
+  confirmation message shows where it went.
 
 If a stretch of the route is missing, you are probably on the wrong
 map: points whose place has no pin on the **selected** map are skipped

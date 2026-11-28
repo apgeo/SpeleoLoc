@@ -236,7 +236,7 @@ dispozitivului.
    |---|---|
    | **Include fișiere documentație** | împachetează fotografiile, schițele, înregistrările audio și notițele |
    | **Include imagini hărți** | împachetează hărțile scanate ale peșterilor |
-   | **Export diferențial (doar fișiere noi)** | baza de date pleacă tot **integral**; se împachetează doar fișierele de documentație și imaginile de hartă *adăugate de la ultimul export complet*. Un export diferențial nu mută acel reper, așa că următorul diferențial se măsoară tot de la același export complet. |
+   | **Export diferențial (doar fișiere noi)** | baza de date pleacă tot **integral**; se împachetează doar fișierele de documentație și imaginile de hartă *adăugate de la ultimul export complet*. Un export diferențial nu mută acel reper, așa că următorul diferențial se măsoară tot de la același export complet. Un export complet contează abia după ce a fost salvat unde l-ați ales. |
    | **Include parolele conturilor FTP** | prezent doar în copii ale aplicației construite special; salvează datele de autentificare la servere în interiorul arhivei |
 
    Nu există un selector de peșteri: fiecare export acoperă toată baza de
@@ -312,7 +312,7 @@ deloc o astfel de secțiune — nici buton, nici notificare. Vezi
 
 | Acțiune | Ce face |
 |---|---|
-| **Exportă baza de date** | scrie o copie brută `speleo_loc_export.sqlite` prin dialogul de salvare al dispozitivului (pe iOS, un folder ales de dumneavoastră). Fără fotografii, fără imagini de hartă — doar un instantaneu pentru același dispozitiv. |
+| **Exportă baza de date** | scrie o copie brută `speleo_loc_export_<dată>_<oră>.sqlite` prin dialogul de salvare al dispozitivului (pe iOS, un folder ales de dumneavoastră). Fără fotografii, fără imagini de hartă — doar un instantaneu pentru același dispozitiv. |
 | **Restaurează baza de date din fișier** | înlocuiește baza de date cu un fișier `.sqlite` sau `.db` ales de dumneavoastră, după o singură confirmare, apoi repornește aplicația. Nu poate primi un zip — restaurați o arhivă întreagă din **Export / Import Date**. Un fișier salvat de o versiune mai nouă a aplicației este refuzat, iar datele dumneavoastră rămân cum erau. |
 | **Reinițializați baza de date** | șterge tot și lasă aplicația goală. |
 

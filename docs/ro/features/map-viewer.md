@@ -368,8 +368,9 @@ harta este afișată apar încă trei butoane:
   înaintează. Butonul devine un buton roșu de oprire cât timp rulează.
 - **Încadrează traseul** — mărește astfel încât toate locurile vizitate în
   tură să încapă pe ecran.
-- **Exportă harta** — salvează ce vedeți, inclusiv ruta, ca PNG în stocarea
-  proprie a aplicației; mesajul care urmează dă numele fișierului. Este o
+- **Exportă harta** — salvează ce vedeți, inclusiv ruta, ca PNG unde
+  alegeți în dialogul de salvare al dispozitivului; mesajul care urmează
+  arată unde a ajuns. Este o
   imagine de sine stătătoare. Exportarea unui **raport de tură** este o
   acțiune separată și nu preia această imagine — vedeți
   [Rapoarte de tură](trip-reports.md).

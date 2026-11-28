@@ -94,6 +94,11 @@ Two consequences bite people:
 - A diff export does not move the baseline. Your next diff is still
   measured from the same full export, not from the diff you just made.
 
+A full export becomes the baseline only once it is saved where you chose:
+cancel the save dialog, or let the save fail, and the baseline stays where
+it was. The baseline is the moment the export *started*, so a file added
+while a long export was running goes into the next diff.
+
 So a diff is a convenience for topping up a team-mate who already has last
 month's full archive. It is not a backup.
 
@@ -114,9 +119,11 @@ would trust with your own server login.
 ### A raw database copy
 
 **Settings → Database → Export database**. Writes a copy of the database
-as `speleo_loc_export.sqlite` — on Android and desktop your device's save
-dialog opens with that name filled in and you choose where it goes; on iOS
-you pick the folder.
+named with the date and time, such as
+`speleo_loc_export_2026-11-28_09-05-07.sqlite` — on Android and desktop
+your device's save dialog opens with that name filled in and you choose
+where it goes; on iOS you pick the folder. Each export gets a name of its
+own, so an earlier copy in the same folder is kept.
 
 It is small and fast, but it contains **no** documentation files and **no**
 raster map images. Restoring it on a device that does not already hold

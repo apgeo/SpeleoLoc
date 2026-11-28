@@ -195,8 +195,8 @@ hărților de deasupra imaginii:
 apăsați-l din nou (devine un stop roșu) ca să săriți la traseul
 complet. **Încadrează traseul** mărește și deplasează harta astfel încât
 tot traseul să încapă pe ecran. **Exportă harta** salvează un PNG al
-vederii curente în folderul de documente al aplicației și arată calea
-completă în mesajul de confirmare.
+vederii curente unde alegeți în dialogul de salvare al dispozitivului și
+arată în mesajul de confirmare unde a ajuns.
 
 Harta de aici este doar pentru citit: apăsarea unui loc din banda
 locurilor doar îl evidențiază și centrează harta pe el. Nu înregistrează

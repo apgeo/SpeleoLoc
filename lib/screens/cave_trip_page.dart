@@ -9,9 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/screens/cave_model/view_in_model_button.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
+import 'package:speleoloc/services/storage/save_dialog_service.dart';
 import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/cave_trip/trip_details_page.dart';
 import 'package:speleoloc/screens/cave_trip/trip_log_stale_banner.dart';
@@ -26,6 +26,7 @@ import 'package:speleoloc/state/raster_map_reselection.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
+import 'package:speleoloc/utils/file_name_text.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
@@ -122,6 +123,9 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
 
   // Route playback animation state
   bool _isPlayingRoute = false;
+
+  /// A map image is being saved; the export button waits for it.
+  bool _exportingMap = false;
   int _animatedPointCount = 0;
   AnimationController? _playbackController;
 
@@ -429,26 +433,40 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
 
   // --- Export map as image ---
 
+  /// Saves the map as a PNG where the caver picks: the app's own documents
+  /// folder cannot be reached from outside the app on a phone.
   Future<void> _exportMapImage() async {
+    if (_exportingMap) return;
     final boundary =
         _mapRepaintKey.currentContext?.findRenderObject()
             as RenderRepaintBoundary?;
     if (boundary == null) return;
-    final image = await boundary.toImage(pixelRatio: 2.0);
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (byteData == null) return;
+    setState(() => _exportingMap = true);
+    try {
+      final image = await boundary.toImage(pixelRatio: 2.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (byteData == null || !mounted) return;
 
-    final dir = await getApplicationDocumentsDirectory();
-    final tripTitle =
-        _trip?.title.replaceAll(RegExp(r'[^\w\-]'), '_') ?? 'trip';
-    final ts = DateTime.now().millisecondsSinceEpoch;
-    final file = File('${dir.path}/trip_map_${tripTitle}_$ts.png');
-    await file.writeAsBytes(byteData.buffer.asUint8List());
-
-    if (mounted) {
-      SnackBarService.showSuccess(
-        '${LocServ.inst.t('trip_map_exported')}: ${file.path}',
+      final tripTitle = fileNameText(_trip?.title ?? '', fallback: 'trip');
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final saved = await const SaveDialogService().save(
+        dialogTitle: LocServ.inst.t('trip_export_map'),
+        fileName: 'trip_map_${tripTitle}_$ts.png',
+        bytes: byteData.buffer.asUint8List(),
       );
+      if (saved != null && mounted) {
+        SnackBarService.showSuccess(
+          '${LocServ.inst.t('trip_map_exported')}: $saved',
+        );
+      }
+    } catch (e, st) {
+      AppLogger.of('CaveTripPage').warning('exporting the map failed', e, st);
+      if (mounted) {
+        SnackBarService.showError(LocServ.inst.t('trip_map_export_failed'));
+      }
+    } finally {
+      if (mounted) setState(() => _exportingMap = false);
     }
   }
 
@@ -475,7 +493,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
 
     // Ask user where to save the exported file
     final ext = template.format; // 'odt' or 'docx'
-    final tripTitle = trip.title.replaceAll(RegExp(r'[^\w\-]'), '_');
+    final tripTitle = fileNameText(trip.title, fallback: 'trip');
     final defaultName = 'trip_report_$tripTitle.$ext';
 
     try {

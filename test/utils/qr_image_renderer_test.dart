@@ -100,4 +100,10 @@ void main() {
     // The label's strip keeps the image background.
     expect(argb(1, image.height - 2), pageBg);
   });
+  test('an image file name keeps a Romanian title readable', () async {
+    final p = place().copyWith(title: 'Peștera Mică');
+    final result = await CavePlaceQRCodePDFGenerator().generate([p], base);
+
+    expect(result.files.single.name, 'Pestera_Mica.png');
+  });
 }

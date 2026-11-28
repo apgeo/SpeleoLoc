@@ -4,13 +4,13 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Variable;
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
-import 'package:speleoloc/data/source/database/legacy_timestamps.dart';
 import 'package:speleoloc/services/data_export_import_repository.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/services/device_preferences_carry_over.dart';
 import 'package:speleoloc/services/database_restore_helper.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
+import 'package:speleoloc/services/storage/database_file_export_service.dart';
 
 import 'package:speleoloc/services/archive/archive_extraction.dart';
 import 'package:speleoloc/services/archive/archive_models.dart';
@@ -22,6 +22,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/contained_path.dart';
+import 'package:speleoloc/utils/file_name_text.dart';
 import 'package:speleoloc/utils/part_file_write.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sign_in_carry_over.dart';
@@ -43,6 +44,7 @@ class DataArchiveService {
   final DataExportImportRepository _repo;
   final Clock _clock;
   final LiveDatabaseSwap _databaseSwap;
+  final DatabaseFileExportService _snapshots;
   final _log = AppLogger.of('DataArchiveService');
 
   /// Pass the app's [databaseSwap] (from its provider) wherever a replace
@@ -51,19 +53,25 @@ class DataArchiveService {
     this._repo, {
     Clock clock = const SystemClock(),
     LiveDatabaseSwap? databaseSwap,
+    DatabaseFileExportService snapshots = const DatabaseFileExportService(),
   }) : _clock = clock,
-       _databaseSwap = databaseSwap ?? LiveDatabaseSwap();
+       _databaseSwap = databaseSwap ?? LiveDatabaseSwap(),
+       _snapshots = snapshots;
 
   // ---------------------------------------------------------------------------
   //  EXPORT
   // ---------------------------------------------------------------------------
 
-  /// Creates a zip archive at [outputDir] and returns the full path written.
+  /// Creates a zip archive at [outputDir] and returns where it was written.
+  ///
+  /// The "changes only" baseline is not moved here: the archive may still
+  /// have to be copied to where the caver chose, and that can be cancelled
+  /// or fail. Pass the result to [recordDelivered] once it is there.
   ///
   /// Pass [profileRepository] when [ExportSettings.includeFtpPasswords] is
   /// true — the method reads each profile's password from the OS keystore and
   /// stores them in `ftp_credentials.json` inside the archive.
-  Future<String> exportArchive({
+  Future<ExportedArchive> exportArchive({
     required ExportSettings settings,
     required String outputDir,
     ProgressCallback? onProgress,
@@ -71,27 +79,32 @@ class DataArchiveService {
   }) async {
     onProgress?.call('Preparing export...');
 
+    // Taken before anything is collected: a file added while the archive
+    // is built may be missing from it, so the next "changes only" export
+    // must still count it as new.
+    final startedAtMs = _clock.nowMs();
     final docsDir = await getApplicationDocumentsDirectory();
     final entries = <ZipEntrySource>[];
     final workDir = await Directory.systemTemp.createTemp('speleo_loc_export_');
     try {
-      // 1. Flush the WAL and snapshot the database file at once, so writes
-      // made while the zip is built do not tear the copy.
-      await appDatabase.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
-      final dbFile = File('${docsDir.path}/$databaseFileName');
-      if (await dbFile.exists()) {
-        final snapshot = await dbFile.copy('${workDir.path}/$databaseFileName');
-        await dropLegacyTimestampsMarkerFrom(appDatabase, snapshot.path);
-        entries.add(ZipEntrySource.file(databaseFileName, snapshot.path));
-      }
+      // 1. Snapshot the database through its connection: drift writes from
+      // its own isolate, and a plain copy of the file can catch a commit
+      // half-way.
+      final snapshot = File('${workDir.path}/$databaseFileName');
+      await _snapshots.writeSnapshot(appDatabase, snapshot);
+      entries.add(ZipEntrySource.file(databaseFileName, snapshot.path));
 
-      return await _writeExport(
+      final path = await _writeExport(
         settings: settings,
         outputDir: outputDir,
         docsDir: docsDir,
         entries: entries,
         onProgress: onProgress,
         profileRepository: profileRepository,
+      );
+      return ExportedArchive(
+        path: path,
+        baselineMs: settings.diffOnly ? null : startedAtMs,
       );
     } finally {
       try {
@@ -172,10 +185,7 @@ class DataArchiveService {
     // 5. Encode & write.
     onProgress?.call('Creating archive...');
 
-    final now = _clock.now();
-    final ts =
-        '${now.year}-${_pad(now.month)}-${_pad(now.day)}'
-        '_${_pad(now.hour)}-${_pad(now.minute)}-${_pad(now.second)}';
+    final ts = fileNameTimestamp(_clock.now());
     final suffix = settings.diffOnly ? '_diff' : '';
     final fileName = 'speleo_loc_$ts$suffix.zip';
     final outputPath = '$outputDir/$fileName';
@@ -192,12 +202,14 @@ class DataArchiveService {
       rethrow;
     }
 
-    // 6. Record export timestamp (full exports only).
-    if (!settings.diffOnly) {
-      await _repo.setLastExportTimestamp(_clock.nowMs());
-    }
-
     return outputPath;
+  }
+
+  /// Makes [archive] the baseline of later "changes only" exports, when it
+  /// is a full export; call once it has reached the caver's destination.
+  Future<void> recordDelivered(ExportedArchive archive) async {
+    final baseline = archive.baselineMs;
+    if (baseline != null) await _repo.setLastExportTimestamp(baseline);
   }
 
   // ---------------------------------------------------------------------------
@@ -633,6 +645,4 @@ class DataArchiveService {
       return false;
     }
   }
-
-  static String _pad(int n) => n.toString().padLeft(2, '0');
 }

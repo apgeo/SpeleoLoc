@@ -79,15 +79,16 @@ void main() {
     SyncTestDevice d, {
     bool passwords = false,
     FtpProfileRepository? profiles,
-  }) => DataArchiveService(DataExportImportRepository(d.db)).exportArchive(
-    settings: ExportSettings(
-      includeDocumentationFiles: false,
-      includeRasterMaps: false,
-      includeFtpPasswords: passwords,
-    ),
-    outputDir: out.path,
-    profileRepository: profiles,
-  );
+  }) async =>
+      (await DataArchiveService(DataExportImportRepository(d.db)).exportArchive(
+        settings: ExportSettings(
+          includeDocumentationFiles: false,
+          includeRasterMaps: false,
+          includeFtpPasswords: passwords,
+        ),
+        outputDir: out.path,
+        profileRepository: profiles,
+      )).path;
 
   test('a replace import brings every record back, and keeps this phone\'s '
       'device id', () async {

@@ -274,8 +274,9 @@ apar încă trei butoane:
   devenit un stop roșu) ca să săriți la traseul complet.
 - **Încadrează traseul** — mărește și deplasează imaginea astfel încât
   tot traseul să încapă pe ecran.
-- **Exportă harta** — salvează o imagine a vederii curente în dosarul de
-  documente al aplicației; mesajul de confirmare arată calea fișierului.
+- **Exportă harta** — salvează o imagine a vederii curente prin dialogul
+  de salvare al dispozitivului, unde alegeți destinația; mesajul de
+  confirmare arată unde a ajuns.
 
 Dacă lipsește o porțiune din traseu, probabil sunteți pe harta greșită:
 punctele al căror loc nu are un pin pe harta **selectată** sunt sărite

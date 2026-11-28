@@ -213,18 +213,18 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       ),
     );
 
-    final String outputPath;
+    final service = DataArchiveService(
+      ref.read(dataExportImportRepositoryProvider),
+    );
+    final ExportedArchive exported;
     try {
-      final service = DataArchiveService(
-        ref.read(dataExportImportRepositoryProvider),
-      );
       // Belt-and-suspenders: even if [_includeFtpPasswords] were somehow
       // set to true (e.g. via tooling outside the UI gate), the
       // build-time [exportFtpPasswordsEnabled] flag still hard-disables
       // password serialization in production builds.
       final includePasswords =
           exportFtpPasswordsEnabled && _includeFtpPasswords;
-      outputPath = await service.exportArchive(
+      exported = await service.exportArchive(
         settings: ExportSettings(
           includeDocumentationFiles: _includeDocFiles,
           includeRasterMaps: _includeRasterMaps,
@@ -250,25 +250,30 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     Navigator.pop(context); // close progress
 
     if (!Platform.isAndroid) {
+      // Written straight into the folder the caver picked.
+      await _recordDelivered(service, exported);
       SnackBarService.showSuccess(
-        '${LocServ.inst.t('export_success')}: $outputPath',
+        '${LocServ.inst.t('export_success')}: ${exported.path}',
       );
       return;
     }
 
     // Hand the cached archive to its user-chosen destination; a null result
     // means the user cancelled the save dialog.
-    final archive = File(outputPath);
+    final archive = File(exported.path);
     try {
       final saved = await const SafStorageService().saveDocument(
         fileName: archive.uri.pathSegments.last,
         mimeType: 'application/zip',
         sourcePath: archive.path,
       );
-      if (saved != null && context.mounted) {
-        SnackBarService.showSuccess(
-          '${LocServ.inst.t('export_success')}: $saved',
-        );
+      if (saved != null) {
+        await _recordDelivered(service, exported);
+        if (context.mounted) {
+          SnackBarService.showSuccess(
+            '${LocServ.inst.t('export_success')}: $saved',
+          );
+        }
       }
     } catch (e, st) {
       log.warning('saving the export archive failed', e, st);
@@ -277,6 +282,20 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       }
     } finally {
       if (await archive.exists()) await archive.delete();
+    }
+  }
+
+  /// The archive is already where the caver chose, so failing to record
+  /// that is not a failed export: the next "changes only" export just
+  /// carries more than it needs to.
+  Future<void> _recordDelivered(
+    DataArchiveService service,
+    ExportedArchive exported,
+  ) async {
+    try {
+      await service.recordDelivered(exported);
+    } catch (e, st) {
+      log.warning('recording the export baseline failed', e, st);
     }
   }
 

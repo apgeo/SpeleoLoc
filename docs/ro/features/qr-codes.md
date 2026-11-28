@@ -192,7 +192,8 @@ permisiune retrasă între timp cu **Deschide setări**.
 4. Apăsați **Exportă** în dreapta jos și alegeți unde să puneți
    fișierul. Un PDF este oferit ca `cave_places_qr.pdf`; imaginile sosesc
    întotdeauna ca un singur `qr_codes.zip` care conține câte un PNG per
-   etichetă, fiecare denumit după locul lui.
+   etichetă, fiecare denumit după locul lui, cu diacriticele scrise fără
+   semne (`Pestera_Mica.png` pentru Peștera Mică).
 
 > 📷 [Previzualizarea etichetelor QR generate](../screenshots/04-places-and-qr-codes.md#qr-labels-pdf-preview) — Previzualizarea foii cu etichete QR generate, înainte de export.
 
