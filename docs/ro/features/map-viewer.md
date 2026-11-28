@@ -170,6 +170,10 @@ hartă* și pe harta turei:
 **Administrare hărți** părăsește harta și deschide ecranul
 [Hărți](raster-maps.md) al peșterii, unde hărțile se adaugă, se editează,
 se reordonează și se șterg.
+Pe *Poziționare locuri pe hartă*, un punct pe care tocmai l-ați atins este
+salvat mai întâi, pe harta pe care l-ați atins, cu aceeași întrebare ca la
+comutarea la alt loc; **Anulează** vă lasă pe hartă, cu punctul încă în
+așteptare.
 
 ## Bara de acțiuni de sub hartă
 

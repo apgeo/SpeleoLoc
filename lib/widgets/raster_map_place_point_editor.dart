@@ -1403,6 +1403,9 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
   /// not open, so the point is neither saved behind their back nor lost.
   Future<bool> _settlePendingPointBeforeLeaving() => _autoSaveIfNeeded();
 
+  @override
+  Future<bool> settlePendingPoint() => _settlePendingPointBeforeLeaving();
+
   /// Open CavePlacePage for the currently selected cave place.
   Future<void> _openCavePlacePage() async {
     if (!await _settlePendingPointBeforeLeaving()) return;

@@ -38,6 +38,7 @@ abstract interface class RasterMapEditorHost {
   void ensureBothListsVisible();
   void setFullScreen(bool v);
   void setColorInverted(bool v);
+  Future<bool> settlePendingPoint();
 }
 
 /// - `isReadonly` - when true, taps won't change the selected point.
@@ -258,4 +259,11 @@ class RasterMapPlacePointEditorController {
 
   /// Inverts or restores the raster-map image colours.
   void setColorInverted(bool v) => _host?.setColorInverted(v);
+
+  /// Saves a tapped point that is still pending, asking the caver as a
+  /// switch of place would. Call it before opening a page that can change
+  /// or delete the shown map. False when the caver declined: the page must
+  /// then not open, and the point stays on the map.
+  Future<bool> settlePendingPoint() =>
+      _host?.settlePendingPoint() ?? Future.value(true);
 }
