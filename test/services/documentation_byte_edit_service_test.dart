@@ -237,6 +237,21 @@ void main() {
     expect(await service.save(original, edited), original.uuid);
   });
 
+  test('a new document the database refuses leaves no file behind', () async {
+    final copy = await picture(heldAs: SilexgisHeldAs.rendition);
+    await db.customStatement(
+      'CREATE TEMP TRIGGER refuse_document BEFORE INSERT ON '
+      "documentation_files BEGIN SELECT RAISE(ABORT, 'invented'); END",
+    );
+
+    await expectLater(service.save(copy, edited), throwsA(anything));
+
+    final stored = Directory('${base.path}/documentation_files').listSync();
+    expect(stored.map((f) => f.path.split('/').last), [
+      'srv_1_picture_480.jpg',
+    ]);
+  });
+
   test(
     'a file name that leaves the documents folder is never written',
     () async {

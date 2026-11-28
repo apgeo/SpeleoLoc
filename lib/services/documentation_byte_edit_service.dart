@@ -7,6 +7,7 @@ import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/contained_path.dart';
+import 'package:speleoloc/utils/part_file_write.dart';
 
 /// Says whether a documentation file is a copy that must never take new
 /// content in place.
@@ -171,7 +172,12 @@ class DocumentationByteEditService {
     for (var n = 1; await File('${folder.path}/$name').exists(); n++) {
       name = 'doc_${now}_${n}_$stem';
     }
-    await File('${folder.path}/$name').writeAsBytes(bytes, flush: true);
+    // Through a `.part`: a write cut short (a full disk, the app killed)
+    // must not leave a partial file under a name sync would take as whole.
+    await writeThroughPart(
+      File('${folder.path}/$name'),
+      (out) => out.writeFrom(bytes),
+    );
     return '$storageSubDir/$name';
   }
 
@@ -208,8 +214,24 @@ class DocumentationByteEditService {
       bytes,
       fileExtension,
     );
-    final now = _clock.nowMs();
+    var committed = false;
+    try {
+      final id = await _recordAsNew(copy, fileName, bytes, title: title);
+      committed = true;
+      return id;
+    } finally {
+      // No row names the new file unless the transaction went through.
+      if (!committed) await _deleteQuietly(File('${base.path}/$fileName'));
+    }
+  }
 
+  Future<Uuid> _recordAsNew(
+    DocumentationFile copy,
+    String fileName,
+    Uint8List bytes, {
+    String? title,
+  }) async {
+    final now = _clock.nowMs();
     final id = Uuid.v7();
     final author = await _currentUser.currentOrSystem();
     await _db.transaction(() async {
