@@ -52,6 +52,15 @@ void main() {
     expect(result.skippedWithoutCode, 1);
   });
 
+  test('an empty QR code field falls back to the place code', () async {
+    final result = await CavePlaceQRCodePDFGenerator().generate([
+      place('Emptied', qcri: '', pci: 'PCI00002'),
+      place('Blank both', qcri: '  ', pci: ''),
+    ], const GenerationPreferences(asPdf: false, exportImagesAsZip: false));
+    expect(result.files.map((f) => f.name), ['Emptied.png']);
+    expect(result.skippedWithoutCode, 1);
+  });
+
   test('every place with a code gives no skipped count', () async {
     final result = await CavePlaceQRCodePDFGenerator().generate([
       place('Coded', qcri: 'qinvent1'),
