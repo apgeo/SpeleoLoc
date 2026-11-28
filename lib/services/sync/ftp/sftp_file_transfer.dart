@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport.dart';
@@ -53,6 +55,101 @@ Future<void> sftpReadInto(
     Error.throwWithStackTrace(e, st);
   });
 });
+
+/// Bytes per write, and writes awaiting the server's answer at once: about
+/// the megabyte dartssh2's own writer keeps on the wire.
+const int _writeBlock = 64 * 1024;
+const int _writesInFlight = 16;
+
+/// Writes [source] into [file] from its start, reporting the bytes the
+/// server has confirmed to [onProgress], and closes [file].
+///
+/// Closing a handle under writes still in flight fails them, so [file] is
+/// closed only once every write sent has been answered. Cancelling
+/// [cancelToken] stops sending at once and throws
+/// [TransferCancelledException]; the close then follows in the background,
+/// as it does after a failed write: on a dead link it never comes, and
+/// nothing waits for it.
+Future<void> sftpWriteAndClose(
+  SftpFile file,
+  File source, {
+  void Function(int bytesWritten)? onProgress,
+  CancelToken? cancelToken,
+}) => _contained(() async {
+  final sending = _sendAll(file, source, onProgress, cancelToken);
+  try {
+    final sent = await Future.any<bool>([
+      sending.then((_) => true),
+      if (cancelToken != null) cancelToken.whenCancelled.then((_) => false),
+    ]);
+    if (!sent) throw const TransferCancelledException();
+    cancelToken?.throwIfCancelled();
+    await file.close();
+  } catch (_) {
+    unawaited(
+      sending
+          .then((_) {}, onError: (Object _) {})
+          .then((_) => file.close())
+          .catchError(
+            (Object e, StackTrace st) =>
+                _log.fine('SFTP close after a stopped upload failed', e, st),
+          ),
+    );
+    rethrow;
+  }
+});
+
+/// Sends [source] in blocks, keeping [_writesInFlight] unanswered at most.
+/// Completes once every write sent has been answered, with the first
+/// failure if there was one; stops sending at the first failure or when
+/// [cancelToken] is cancelled.
+Future<void> _sendAll(
+  SftpFile file,
+  File source,
+  void Function(int bytesWritten)? onProgress,
+  CancelToken? cancelToken,
+) async {
+  final input = await source.open();
+  final inFlight = <Future<void>>{};
+  Object? failure;
+  StackTrace? failureTrace;
+  void fail(Object e, StackTrace st) {
+    failure ??= e;
+    failureTrace ??= st;
+  }
+
+  var offset = 0;
+  var written = 0;
+  try {
+    while (failure == null && !(cancelToken?.cancelled ?? false)) {
+      final Uint8List block;
+      try {
+        block = await input.read(_writeBlock);
+      } catch (e, st) {
+        fail(e, st);
+        break;
+      }
+      if (block.isEmpty) break;
+      final at = offset;
+      offset += block.length;
+      late final Future<void> write;
+      write = file
+          .writeBytes(block, offset: at)
+          .then((_) {
+            written += block.length;
+            if (!(cancelToken?.cancelled ?? false)) onProgress?.call(written);
+          }, onError: fail)
+          .whenComplete(() => inFlight.remove(write));
+      inFlight.add(write);
+      if (inFlight.length >= _writesInFlight) await Future.any(inFlight);
+    }
+    await Future.wait(inFlight.toList());
+  } finally {
+    await input.close();
+  }
+  final error = failure;
+  if (error != null) Error.throwWithStackTrace(error, failureTrace!);
+}
 
 /// Runs [transfer] in a zone of its own. dartssh2 issues read-ahead and
 /// write requests it does not always await; when a transfer stops early and

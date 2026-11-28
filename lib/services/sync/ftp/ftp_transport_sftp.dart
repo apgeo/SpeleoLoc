@@ -196,28 +196,17 @@ class FtpTransportSftp implements IFtpTransport {
           SftpFileOpenMode.truncate,
     );
     try {
-      final writer = handle.write(
-        localFile.openRead().cast(),
-        onProgress: (bytes) {
-          if (cancelToken?.cancelled == true) {
-            // Fire-and-forget abort; the Future chain below will observe.
-            writerRefAbort(() => _abortIfStarted());
-          } else if (onProgress != null) {
-            onProgress(bytes, total);
-          }
-        },
+      await sftpWriteAndClose(
+        handle,
+        localFile,
+        onProgress: (bytes) => onProgress?.call(bytes, total),
+        cancelToken: cancelToken,
       );
-      _activeWriter = writer;
-      await writer.done;
-      if (cancelToken?.cancelled == true) {
-        throw const TransferCancelledException();
-      }
+    } on TransferCancelledException {
+      rethrow;
     } catch (e) {
-      if (e is TransferCancelledException) rethrow;
+      cancelToken?.throwIfCancelled();
       throw FtpTransportException('SFTP upload failed', e);
-    } finally {
-      _activeWriter = null;
-      await handle.close();
     }
   }
 
@@ -301,20 +290,6 @@ class FtpTransportSftp implements IFtpTransport {
   }
 
   // ---- internal helpers ----
-
-  SftpFileWriter? _activeWriter;
-
-  /// No-op wrapper to silence lints around async abort; kept explicit for
-  /// readability of [uploadFile]'s cancellation path.
-  void writerRefAbort(void Function() fn) => fn();
-
-  void _abortIfStarted() {
-    final w = _activeWriter;
-    if (w == null) return;
-    // Fire-and-forget — errors propagate through writer.done.
-    // ignore: discarded_futures
-    w.abort();
-  }
 
   SftpClient _requireConnected() {
     final s = _sftp;

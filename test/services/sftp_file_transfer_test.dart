@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
@@ -52,6 +53,42 @@ class _FakeRemoteFile implements SftpFile {
   }) {
     _onProgress = onProgress;
     return chunks.stream;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A remote file the upload writes into. Each write waits for the test to
+/// answer it, unless [answerAtOnce].
+class _FakeUploadTarget implements SftpFile {
+  bool answerAtOnce = false;
+  final List<(int offset, int length, Completer<void> answer)> writes = [];
+  final List<int> received = [];
+  int closes = 0;
+  int unansweredAtClose = -1;
+
+  int get unanswered => writes.where((w) => !w.$3.isCompleted).length;
+
+  void answerAll() {
+    for (final w in writes) {
+      if (!w.$3.isCompleted) w.$3.complete();
+    }
+  }
+
+  @override
+  Future<void> writeBytes(Uint8List data, {int offset = 0}) {
+    final answer = Completer<void>();
+    writes.add((offset, data.length, answer));
+    received.addAll(data);
+    if (answerAtOnce) answer.complete();
+    return answer.future;
+  }
+
+  @override
+  Future<void> close() async {
+    closes++;
+    unansweredAtClose = unanswered;
   }
 
   @override
@@ -127,6 +164,121 @@ void main() {
 
       await expectLater(reading, throwsA(isA<SftpStatusError>()));
       expect(file.readStopped, isTrue);
+    });
+  });
+
+  group('an SFTP upload', () {
+    late Directory scratch;
+    late File source;
+    final bytes = List<int>.generate(300 * 1024, (i) => i % 253);
+
+    setUp(() async {
+      scratch = await Directory.systemTemp.createTemp('sftp_upload_test_');
+      source = File('${scratch.path}/a.zip')..writeAsBytesSync(bytes);
+    });
+    tearDown(() => scratch.delete(recursive: true));
+
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 200 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    }
+
+    Future<void> settle() =>
+        Future<void>.delayed(const Duration(milliseconds: 20));
+
+    test('sends the whole file in order, then closes it', () async {
+      final target = _FakeUploadTarget()..answerAtOnce = true;
+      final progress = <int>[];
+
+      await sftpWriteAndClose(target, source, onProgress: progress.add);
+
+      expect(target.received, bytes);
+      expect(
+        [for (final w in target.writes) w.$1],
+        [for (var at = 0; at < bytes.length; at += 64 * 1024) at],
+      );
+      expect(progress.last, bytes.length);
+      expect(target.closes, 1);
+      expect(target.unansweredAtClose, 0);
+    });
+
+    test('keeps at most 16 writes waiting for an answer', () async {
+      final big = File('${scratch.path}/big.zip')
+        ..writeAsBytesSync(List<int>.filled(40 * 64 * 1024, 7));
+      final target = _FakeUploadTarget();
+      final upload = sftpWriteAndClose(target, big);
+      await until(() => target.writes.length >= 16);
+      await settle();
+      expect(target.writes, hasLength(16));
+
+      target.writes.first.$3.complete();
+      await until(() => target.writes.length >= 17);
+      await settle();
+      expect(target.writes, hasLength(17));
+      expect(target.unanswered, 16);
+
+      while (target.writes.length < 40 || target.unanswered > 0) {
+        target.answerAll();
+        await settle();
+      }
+      await upload;
+      expect(target.received, hasLength(40 * 64 * 1024));
+    });
+
+    test('cancelled with writes in flight stops at once, sends nothing more, '
+        'and closes only once they are answered', () async {
+      final target = _FakeUploadTarget();
+      final token = CancelToken();
+      final upload = sftpWriteAndClose(target, source, cancelToken: token);
+      await until(() => target.writes.length >= 5);
+      expect(target.unanswered, greaterThan(0));
+      final sent = target.writes.length;
+
+      token.cancel();
+      await expectLater(
+        upload.timeout(const Duration(seconds: 2)),
+        throwsA(isA<TransferCancelledException>()),
+      );
+      await settle();
+      expect(target.writes, hasLength(sent));
+      expect(target.closes, 0, reason: 'writes are still in flight');
+
+      target.answerAll();
+      await settle();
+      expect(target.closes, 1);
+      expect(target.unansweredAtClose, 0);
+    });
+
+    test('a failed write fails the upload once the others are answered, '
+        'and closes the file', () async {
+      final target = _FakeUploadTarget();
+      final upload = sftpWriteAndClose(target, source);
+      await until(() => target.writes.length >= 5);
+      target.writes.first.$3.completeError(SftpStatusError(4, 'Failure'));
+      await settle();
+      expect(target.closes, 0);
+
+      target.answerAll();
+      await expectLater(upload, throwsA(isA<SftpStatusError>()));
+      await settle();
+      expect(target.closes, 1);
+      expect(target.unansweredAtClose, 0);
+    });
+
+    test('writes failing as the connection closes after a cancel raise no '
+        'uncaught error', () async {
+      final target = _FakeUploadTarget();
+      final token = CancelToken();
+      final upload = sftpWriteAndClose(target, source, cancelToken: token);
+      await settle();
+
+      token.cancel();
+      await expectLater(upload, throwsA(isA<TransferCancelledException>()));
+      for (final w in target.writes) {
+        w.$3.completeError(SftpAbortError('Connection closed'));
+      }
+      await settle();
     });
   });
 }
