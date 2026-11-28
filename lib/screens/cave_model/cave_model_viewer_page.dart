@@ -250,8 +250,17 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     unawaited(_start());
   }
 
-  void _send(ModelViewerCommand command) =>
-      unawaited(_controller.send(command));
+  void _send(ModelViewerCommand command) => unawaited(_sendNow(command));
+
+  Future<void> _sendNow(ModelViewerCommand command) async {
+    try {
+      await _controller.send(command);
+    } on Exception catch (e, st) {
+      // The page may be navigating, reloading or already parked; the command
+      // is lost either way, and must not surface as an uncaught error.
+      _log.fine('a command did not reach the viewer', e, st);
+    }
+  }
 
   // ---------------------------------------------------------------- events
 
