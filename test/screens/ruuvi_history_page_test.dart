@@ -308,7 +308,7 @@ void main() {
 
     testWidgets('a failure is reported without its cause', (tester) async {
       history.rows = [reading(60)];
-      history.clearError = DbException('disk exploded 42');
+      history.clearError = const DbException('disk exploded 42');
       await open(tester);
       await tapTip(tester, 'Clear stored history');
       await tapText(tester, 'Yes');
@@ -357,7 +357,7 @@ void main() {
       await open(tester);
       await tapTip(tester, 'Download from tag');
       expect(download.macs, hasLength(1));
-      download.gate.completeError(IoException('tag secret 42 not seen'));
+      download.gate.completeError(const IoException('tag secret 42 not seen'));
       await settleWithRealTime(tester, rounds: 3);
       expect(find.textContaining('secret 42'), findsNothing);
       expect(find.byType(LinearProgressIndicator), findsNothing);
