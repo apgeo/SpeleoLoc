@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_host_key_store.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_transport_guard.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport_sftp.dart';
 import 'package:speleoloc/services/sync/ftp/sftp_host_key.dart';
 import 'package:speleoloc/services/sync/ftp/sftp_host_key_verifier.dart';
@@ -51,7 +52,9 @@ void main() {
     await server.close();
   });
 
-  FtpTransportSftp transport() {
+  FtpTransportSftp transport({
+    Duration connectTimeout = const Duration(milliseconds: 300),
+  }) {
     final profile = FtpProfile(
       profileUuid: 'silent-uuid',
       displayName: 'Silent server',
@@ -67,9 +70,47 @@ void main() {
         profile: profile,
         store: _MemoryHostKeyStore(),
       ),
-      connectTimeout: const Duration(milliseconds: 300),
+      connectTimeout: connectTimeout,
     );
   }
+
+  // The guard gives the caller back at once; the handshake it gave up on
+  // would otherwise go on, on a transport nobody holds any more, and a
+  // session it completed would be kept alive until the app ends.
+  test('cancelled during the handshake closes the socket at once', () async {
+    final token = CancelToken();
+    final sftp = FtpTransportGuard(
+      transport(connectTimeout: const Duration(seconds: 30)),
+      cancelToken: token,
+    );
+
+    final connecting = sftp.connect(password: 'invented');
+    while (accepted.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    token.cancel();
+
+    await expectLater(
+      connecting.timeout(const Duration(seconds: 2)),
+      throwsA(isA<TransferCancelledException>()),
+    );
+    await clientLeft.future.timeout(const Duration(seconds: 3));
+  });
+
+  test('a connect cut short by disconnect says it was cancelled', () async {
+    final sftp = transport(connectTimeout: const Duration(seconds: 30));
+
+    final connecting = sftp.connect(password: 'invented');
+    while (accepted.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    await sftp.disconnect();
+
+    await expectLater(
+      connecting.timeout(const Duration(seconds: 3)),
+      throwsA(isA<TransferCancelledException>()),
+    );
+  });
 
   test('a handshake that never finishes fails as a lost connection and '
       'closes the socket', () async {
