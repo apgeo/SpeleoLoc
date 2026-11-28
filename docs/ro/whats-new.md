@@ -19,6 +19,11 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   luminoasă, cea întunecată sau pe cea aleasă în setările telefonului.
   Tema luminoasă rămâne cea implicită. Vedeți
   [Setări](features/settings.md#general).
+- **Editorul de hărți**: butoanele barei laterale de instrumente au zone de
+  atingere mai mari, iar fiecare loc din banda de locuri arată un pin
+  (plin sau contur) și este anunțat de cititoarele de ecran ca având sau nu
+  un punct pe hartă, astfel încât starea nu mai depinde de deosebirea
+  culorilor.
 - **Documente**: fotografiile și celelalte documente pot fi redenumite, din
   meniul de apăsare lungă sau din antetul galeriei foto. Se schimbă doar
   titlul, iar redenumirea se sincronizează ca orice altă modificare. Vedeți

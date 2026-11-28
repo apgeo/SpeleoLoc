@@ -681,7 +681,16 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
     Key key,
     double titleGap,
   ) {
-    return Container(
+    final avatarRadius = isSelected
+        ? s.placesAvatarRadiusSelected
+        : s.placesAvatarRadius;
+    final status = LocServ.inst.t(
+      hasDef ? 'nav_place_has_point' : 'nav_place_no_point',
+      {'title': cpwd.cavePlace.title},
+    );
+    // The avatar colour alone must not carry the state: the badge glyph and
+    // the spoken label say whether the place has a point on this map.
+    final item = Container(
       key: key,
       margin: const EdgeInsets.symmetric(horizontal: 1),
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -702,20 +711,28 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircleAvatar(
-            radius: isSelected
-                ? s.placesAvatarRadiusSelected
-                : s.placesAvatarRadius,
-            backgroundColor: hasDef
-                ? (isSelected
-                      ? Colors.blue
-                      : const Color.fromARGB(255, 252, 136, 127))
-                : Colors.grey[400],
-            child: Text(
-              cpwd.cavePlace.title.isNotEmpty
-                  ? cpwd.cavePlace.title[0].toUpperCase()
-                  : '?',
-            ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              CircleAvatar(
+                radius: avatarRadius,
+                backgroundColor: hasDef
+                    ? (isSelected
+                          ? Colors.blue
+                          : const Color.fromARGB(255, 252, 136, 127))
+                    : Colors.grey[400],
+                child: Text(
+                  cpwd.cavePlace.title.isNotEmpty
+                      ? cpwd.cavePlace.title[0].toUpperCase()
+                      : '?',
+                ),
+              ),
+              Positioned(
+                right: -_kPlaceBadgeOverhang,
+                bottom: -_kPlaceBadgeOverhang,
+                child: _PlaceStatusBadge(hasPoint: hasDef),
+              ),
+            ],
           ),
           SizedBox(height: titleGap),
           SizedBox(
@@ -735,6 +752,13 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
           ),
         ],
       ),
+    );
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: status,
+      selected: isSelected,
+      child: item,
     );
   }
 
@@ -760,6 +784,35 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
               _PlaceGroup(areaTitle: key.isEmpty ? '—' : key, items: map[key]!),
         )
         .toList();
+  }
+}
+
+/// How far the status badge sticks out past the avatar's edge, so it does not
+/// grow the compact band.
+const double _kPlaceBadgeOverhang = 3.0;
+
+/// Pin glyph (filled when the place has a point on the map, outlined when it
+/// has none) so the state is readable without telling the avatar colours apart.
+class _PlaceStatusBadge extends StatelessWidget {
+  const _PlaceStatusBadge({required this.hasPoint});
+
+  final bool hasPoint;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        shape: BoxShape.circle,
+        border: Border.all(color: scheme.outline, width: 0.5),
+      ),
+      child: Icon(
+        hasPoint ? Icons.place : Icons.place_outlined,
+        size: 11,
+        color: scheme.onSurface,
+      ),
+    );
   }
 }
 

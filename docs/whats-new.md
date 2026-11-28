@@ -18,6 +18,10 @@ Already in the app's source, not yet in a published APK:
 - **Dark theme**: Settings → General → **App theme** offers light, dark,
   or following the phone's own setting. Light stays the default. See
   [Settings](features/settings.md#general).
+- **Map editor**: the buttons of the side toolbar have larger tap areas,
+  and each place in the place strip shows a pin (filled or outlined) and
+  is announced by screen readers as having or lacking a point on the map,
+  so the state no longer depends on telling colours apart.
 - **Documents**: photos and other documents can be renamed, from the
   long-press menu or the photo gallery's header. Only the title changes,
   and the rename syncs like any other edit. See

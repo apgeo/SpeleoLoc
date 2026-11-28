@@ -1315,6 +1315,8 @@
   "next_undefined_place_count": "Următorul loc fără coordonate ({count} rămase)",
   "all_places_have_definitions": "Toate locurile au deja o locație definită",
   "navbar_view_options": "Vizualizare bară navigație",
+  "nav_place_has_point": "{title}: are un punct pe această hartă",
+  "nav_place_no_point": "{title}: nu are niciun punct pe această hartă",
   "toolbar_toggle_maps": "Afișează lista hărților",
   "toolbar_toggle_places": "Afișează lista locurilor",
   "more_actions": "Mai multe acțiuni",
