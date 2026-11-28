@@ -213,8 +213,9 @@ class _CaveDocumentImportPageState
     var failed = 0;
     var cavesTouched = 0;
 
-    // SAF sources materialize into per-row temp directories, removed after
-    // the run so the copies never outlive the import.
+    // SAF sources materialize into per-row temp directories one file at a
+    // time (the service removes each copy once stored); the folders go after
+    // each row, and the root after the run, so nothing outlives the import.
     // Resolved inside the guarded block: a failing lookup must release
     // _importing like any other failure.
     Directory? tempRoot;
@@ -228,22 +229,13 @@ class _CaveDocumentImportPageState
           '${tempRoot.path}${Platform.pathSeparator}$index',
         );
         await rowTempDir.create(recursive: true);
-        final files = <File>[];
-        for (final f in w.files) {
-          try {
-            files.add(await f.materialize(rowTempDir));
-          } catch (e, st) {
-            _log.warning('Could not read ${f.name}', e, st);
-            failed++;
-            if (mounted) _progress.value++;
-          }
-        }
-        final outcome = await _service.importFilesToGeofeature(
+        final outcome = await _service.importSourcesToGeofeature(
           link: DocumentationGeofeatureLink(
             type: GeofeatureType.cave,
             geofeatureUuid: w.row.selectedCaveUuid!,
           ),
-          files: files,
+          sources: w.files,
+          tempDir: rowTempDir,
           compressImages: true,
           // The progress callback fires from an async loop; never touch the
           // notifier once the route (and _progress) has been disposed.
@@ -255,6 +247,7 @@ class _CaveDocumentImportPageState
         skipped += outcome.skippedDuplicates;
         failed += outcome.failed;
         if (outcome.imported > 0) cavesTouched++;
+        await _deleteQuietly(rowTempDir);
       }
     } catch (e, st) {
       // An unexpected failure must release _importing — PopScope would
@@ -266,13 +259,7 @@ class _CaveDocumentImportPageState
       }
       return;
     } finally {
-      try {
-        if (tempRoot != null && await tempRoot.exists()) {
-          await tempRoot.delete(recursive: true);
-        }
-      } catch (e, st) {
-        _log.fine('Could not remove bulk-import temp dir', e, st);
-      }
+      if (tempRoot != null) await _deleteQuietly(tempRoot);
     }
 
     if (!mounted) return;
@@ -284,6 +271,14 @@ class _CaveDocumentImportPageState
       cavesTouched: cavesTouched,
     );
     if (mounted) Navigator.pop(context, imported > 0);
+  }
+
+  Future<void> _deleteQuietly(Directory dir) async {
+    try {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } catch (e, st) {
+      _log.fine('Could not remove bulk-import temp dir', e, st);
+    }
   }
 
   Future<void> _showSummary({
