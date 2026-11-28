@@ -8,9 +8,11 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/general_data/documentation_files_page.dart';
 import 'package:speleoloc/screens/geofeature_documents_page.dart';
+import 'package:speleoloc/services/cave_repository.dart';
 import 'package:speleoloc/services/documents_controller.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 
 import '../../support/invented_beacons.dart';
 import '../../support/layout_harness.dart';
@@ -24,6 +26,7 @@ void main() {
 
   late AppDatabase db;
   late ProviderContainer container;
+  late _FlakyCaves caves;
   late Directory docsDir;
   late Uuid cave;
   late Uuid place;
@@ -35,7 +38,16 @@ void main() {
     addTearDown(() => docsDir.deleteSync(recursive: true));
     db = AppDatabase.forTesting(NativeDatabase.memory());
     container = ProviderContainer(
-      overrides: [appDatabaseProvider.overrideWithValue(db)],
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        caveRepositoryProvider.overrideWith(
+          (ref) => caves = _FlakyCaves(
+            ref.watch(appDatabaseProvider),
+            ref.watch(currentUserServiceProvider),
+            ref.watch(changeLoggerProvider),
+          ),
+        ),
+      ],
     );
     initRootContainer(container);
   });
@@ -103,4 +115,34 @@ void main() {
     await open(tester, DocumentationFilesPage(caveUuid: Uuid.v7()));
     expect(shown(tester).geofeatureTitle, '');
   });
+
+  testWidgets('a failed lookup says so and retries, instead of '
+      'spinning for ever', (tester) async {
+    await seed(tester);
+    caves.failReads = true;
+    await open(tester, DocumentationFilesPage(caveUuid: cave));
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(LoadErrorView), findsOneWidget);
+
+    caves.failReads = false;
+    await tester.tap(find.text(t('retry')));
+    await settleWithRealTime(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoadErrorView), findsNothing);
+    expect(shown(tester).geofeatureTitle, 'Invented cave');
+  });
+}
+
+class _FlakyCaves extends CaveRepository {
+  _FlakyCaves(super.db, super.user, super.logger);
+
+  bool failReads = false;
+
+  @override
+  Future<Cave?> findById(Uuid id) async {
+    if (failReads) throw StateError('invented failure');
+    return super.findById(id);
+  }
 }
