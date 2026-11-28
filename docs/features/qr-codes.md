@@ -176,19 +176,26 @@ withdrawn meanwhile with **Open Settings**.
 2. The **Generated QR Codes** screen opens and builds the file
    straight away. In PDF mode the finished A4 sheet is shown right
    there — scroll and pinch to check that the labels are the size you
-   want. In Images mode there is nothing to preview and the screen
-   reads "No generated files"; exporting still works.
+   want. In Images mode the screen counts the images and shows a
+   thumbnail of each one.
 3. The toolbar of that screen carries **Regenerate PDF** plus
    shortcuts to **QR Generation Settings** and **PDF Output
    Settings** — coming back from either one rebuilds the sheet with
    your changes.
 4. Tap **Export** at the bottom right and choose where to put the
-   file. A PDF is offered as `cave_places_qr.pdf`; images always
-   arrive as a single `qr_codes.zip` holding one PNG per label, each
-   named after its place, with diacritics written plain
-   (`Pestera_Mica.png` for Peștera Mică).
+   file. A PDF is offered as `cave_places_qr.pdf`. Images arrive as a
+   single `qr_codes.zip` holding one PNG per label, each named after
+   its place with diacritics written plain (`Pestera_Mica.png` for
+   Peștera Mică) — unless **Export images as zip** is off: then a
+   computer asks for one folder and writes every PNG into it, while a
+   phone opens its save dialog once per image (cancel one to stop
+   there).
 
 > 📷 [Previewing generated QR labels](../screenshots/04-places-and-qr-codes.md#qr-labels-pdf-preview) — Preview of the generated QR label sheet before exporting it.
+
+A place that has neither a QR code resource identifier (QCRI) nor a
+place code identifier (PCI) has nothing to encode, so it gets no
+label; the screen says how many places were left out this way.
 
 Whether you get a PDF or images is decided beforehand, not on this
 screen: **Settings → QR Code Generation → QR output** offers **PDF**
@@ -244,7 +251,7 @@ the grid, which is under **Settings → PDF Output**.
 | **QR background color** | The colour behind the code's modules and its margin, on sheets and on images alike. The label under the code stays on white. |
 | **DPI (quality)** | Shown, but currently changes nothing in the output. |
 | **Error correction** | **L**, **M** (default), **Q** or **H** — how much of a damaged code can still be read. Applies to PDF, images and preview. |
-| **Export images as zip** | Has no effect on the **Generated QR Codes** screen, which always exports images as one ZIP. |
+| **Export images as zip** | On by default: **Export** saves the images as one `qr_codes.zip`. Off: each PNG is saved on its own. |
 | **Include deep link prefix** | On by default: the code carries `sp://` plus the identifier. Off: the bare identifier. Greyed out while a landing address is set. |
 | **Landing address for printed labels** | Empty by default. Set it and the code carries that address plus the identifier instead of `sp://`, so a stranger's camera can open it in a browser. |
 | **PDF QR code padding (pt)** | **Horizontal padding** and **Vertical padding** around each code inside its grid cell — this is what decides how big a code is printed. |

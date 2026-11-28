@@ -183,19 +183,26 @@ permisiune retrasă între timp cu **Deschide setări**.
 2. Se deschide ecranul **Coduri QR generate**, care construiește fișierul
    imediat. În modul PDF, foaia A4 finalizată este afișată chiar acolo —
    derulați și apropiați degetele ca să verificați că etichetele au
-   dimensiunea dorită. În modul Imagini nu este nimic de previzualizat și
-   ecranul afișează „Nu sunt fișiere generate"; exportul funcționează
-   totuși.
+   dimensiunea dorită. În modul Imagini, ecranul arată câte imagini au
+   fost generate și o miniatură a fiecăreia.
 3. Bara de sus a acelui ecran conține **Regenerare PDF** plus scurtături
    către **Setări generare QR** și **Setări ieșire PDF** — revenirea din
    oricare dintre ele reconstruiește foaia cu modificările dumneavoastră.
 4. Apăsați **Exportă** în dreapta jos și alegeți unde să puneți
-   fișierul. Un PDF este oferit ca `cave_places_qr.pdf`; imaginile sosesc
-   întotdeauna ca un singur `qr_codes.zip` care conține câte un PNG per
-   etichetă, fiecare denumit după locul lui, cu diacriticele scrise fără
-   semne (`Pestera_Mica.png` pentru Peștera Mică).
+   fișierul. Un PDF este oferit ca `cave_places_qr.pdf`. Imaginile sosesc
+   ca un singur `qr_codes.zip` care conține câte un PNG per etichetă,
+   fiecare denumit după locul lui, cu diacriticele scrise fără semne
+   (`Pestera_Mica.png` pentru Peștera Mică) — dacă nu ați oprit
+   **Exportă imaginile ca zip**: atunci un calculator cere un singur
+   folder și scrie toate PNG-urile în el, iar un telefon deschide
+   dialogul de salvare pentru fiecare imagine (anulați unul ca să vă
+   opriți acolo).
 
 > 📷 [Previzualizarea etichetelor QR generate](../screenshots/04-places-and-qr-codes.md#qr-labels-pdf-preview) — Previzualizarea foii cu etichete QR generate, înainte de export.
+
+Un loc care nu are nici identificator resursă cod QR (QCRI), nici
+identificator pentru loc (PCI) nu are ce codifica, așa că nu primește
+etichetă; ecranul spune câte locuri au fost lăsate deoparte astfel.
 
 Dacă obțineți un PDF sau imagini se decide dinainte, nu în acest ecran:
 **Setări → Generare grafică cod QR → Ieșire QR** oferă **PDF** (o foaie
@@ -253,7 +260,7 @@ excepția grilei, care este în **Setări → Ieșire PDF**.
 | **Culoare fond QR** | Culoarea din spatele modulelor codului și a marginii lui, atât pe foi cât și pe imagini. Eticheta de sub cod rămâne pe alb. |
 | **DPI (calitate)** | Afișată, dar deocamdată nu schimbă nimic în rezultat. |
 | **Corecția erorii** | **L**, **M** (implicit), **Q** sau **H** — cât dintr-un cod deteriorat mai poate fi citit. Se aplică la PDF, la imagini și la previzualizare. |
-| **Exportă imaginile ca zip** | Nu are efect în ecranul **Coduri QR generate**, care exportă întotdeauna imaginile ca un singur ZIP. |
+| **Exportă imaginile ca zip** | Pornit implicit: **Exportă** salvează imaginile ca un singur `qr_codes.zip`. Oprit: fiecare PNG este salvat separat. |
 | **Include prefix deep link** | Activat implicit: codul poartă `sp://` plus identificatorul. Dezactivat: identificatorul simplu. Gri cât timp este setată o adresă de destinație. |
 | **Adresa de destinație pentru etichetele tipărite** | Goală implicit. O setați și codul poartă acea adresă plus identificatorul în loc de `sp://`, așa că o poate deschide în browser camera unui necunoscut. |
 | **Spațiere cod QR în PDF (pt)** | **Spațiere orizontală** și **Spațiere verticală** în jurul fiecărui cod, în celula lui de grilă — asta decide cât de mare se printează un cod. |
