@@ -11,6 +11,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/general_data/raster_map_form.dart';
 import 'package:speleoloc/screens/general_data/raster_maps_page.dart';
+import 'package:speleoloc/services/raster_map_repository.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
@@ -35,6 +36,7 @@ void main() {
 
   late AppDatabase db;
   late ProviderContainer container;
+  late _FlakyMaps maps;
   late Directory documents;
   late Uuid cave;
   late Uuid place;
@@ -43,7 +45,16 @@ void main() {
   setUp(() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     container = ProviderContainer(
-      overrides: [appDatabaseProvider.overrideWithValue(db)],
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        rasterMapRepositoryProvider.overrideWith(
+          (ref) => maps = _FlakyMaps(
+            ref.watch(appDatabaseProvider),
+            ref.watch(currentUserServiceProvider),
+            ref.watch(changeLoggerProvider),
+          ),
+        ),
+      ],
     );
     initRootContainer(container);
   });
@@ -142,6 +153,21 @@ void main() {
       await tester.pumpAndSettle();
       await drainToasts(tester);
     });
+
+    testWidgets('a failed read says so and offers a retry', (tester) async {
+      await seed(tester, ['First']);
+      maps.failReads = true;
+      await open(tester);
+
+      expect(find.byType(LoadErrorView), findsOneWidget);
+      expect(find.text('First'), findsNothing);
+
+      maps.failReads = false;
+      await tester.tap(find.text(t('retry')));
+      await settleWithRealTime(tester);
+      expect(find.byType(LoadErrorView), findsNothing);
+      expect(find.text('First'), findsOneWidget);
+    });
   });
 
   group('reorder mode', () {
@@ -197,6 +223,22 @@ void main() {
 
       expect(shownTitles(tester), ['Second', 'Third', 'First']);
       expect(await storedTitles(tester), ['Second', 'Third', 'First']);
+    });
+
+    testWidgets('a failed save puts the stored order back and says '
+        'so', (tester) async {
+      await seed(tester, ['First', 'Second', 'Third']);
+      await open(tester);
+      await enter(tester);
+
+      maps.failOrder = true;
+      await dragRow(tester, 'First', 2);
+      await settleWithRealTime(tester);
+
+      expect(find.text(t('raster_map_order_failed')), findsOneWidget);
+      expect(shownTitles(tester), ['First', 'Second', 'Third']);
+      expect(await storedTitles(tester), ['First', 'Second', 'Third']);
+      await drainToasts(tester);
     });
   });
 
@@ -280,6 +322,21 @@ void main() {
       expect(pins, 0);
       await drainToasts(tester);
     });
+
+    testWidgets('a failed delete says so, keeps the list and reports no '
+        'deletion', (tester) async {
+      await seed(tester, ['First', 'Second']);
+      await open(tester);
+      maps.failDelete = true;
+      await tapDelete(tester, 0);
+      await tester.tap(find.text(t('yes')));
+      await settleWithRealTime(tester);
+
+      expect(find.text(t('raster_map_delete_failed')), findsOneWidget);
+      expect(find.text(t('raster_map_deleted')), findsNothing);
+      expect(shownTitles(tester), ['First', 'Second']);
+      await drainToasts(tester);
+    });
   });
 
   testWidgets('going back reports whether anything changed', (tester) async {
@@ -319,4 +376,31 @@ void main() {
     expect(results, [false, true]);
     await drainToasts(tester);
   });
+}
+
+/// A [RasterMapRepository] whose reads and writes the test can fail.
+class _FlakyMaps extends RasterMapRepository {
+  _FlakyMaps(super.db, super.user, super.logger);
+
+  bool failReads = false;
+  bool failOrder = false;
+  bool failDelete = false;
+
+  @override
+  Future<List<RasterMap>> getRasterMaps(Uuid caveUuid) async {
+    if (failReads) throw StateError('invented failure');
+    return super.getRasterMaps(caveUuid);
+  }
+
+  @override
+  Future<void> updateRasterMapOrder(List<Uuid> orderedIds) async {
+    if (failOrder) throw StateError('invented failure');
+    return super.updateRasterMapOrder(orderedIds);
+  }
+
+  @override
+  Future<void> deleteRasterMap(Uuid id) async {
+    if (failDelete) throw StateError('invented failure');
+    return super.deleteRasterMap(id);
+  }
 }
