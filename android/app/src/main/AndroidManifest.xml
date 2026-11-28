@@ -97,10 +97,14 @@
             </intent-filter>
         </activity>
         <!-- Foreground service hosting background beacon detection
-             (flutter_foreground_task). -->
+             (flutter_foreground_task). Stops with the task: swiping the app
+             away ends the Dart side that scans, and a service left behind
+             would keep its notification and wake lock with nothing
+             scanning. -->
         <service
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
             android:foregroundServiceType="connectedDevice|location"
+            android:stopWithTask="true"
             android:exported="false" />
         <receiver
             android:name="com.pravera.flutter_foreground_task.service.RebootReceiver"

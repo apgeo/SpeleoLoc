@@ -186,7 +186,8 @@ On a detection, with the app on screen:
 - if **Open place on detection** is on, the app opens the place on the
   most relevant raster map of that cave, falling back to the plain place
   form when the place is not pinned on any map;
-- that tag then stays quiet for the **re-trigger cooldown**.
+- that tag then stays quiet for the **re-trigger cooldown**, even if you
+  switch to another app and back meanwhile.
 
 ### What detection deliberately does not do
 
@@ -217,7 +218,9 @@ background. While detection runs with it on, a permanent notification
 reads **SpeleoLoc beacon detection — Scanning for cave beacons…**. It
 appears as soon as detection starts, with the app still on screen:
 Android lets the background scan hear tags only when that service was
-started while you were looking at the app.
+started while you were looking at the app. Swiping SpeleoLoc away from
+the recent apps ends detection, and the notification goes with it; open
+the app again to resume.
 
 Because it has to survive hours underground, background scanning is
 duty-cycled: one short burst about every **Background scan interval**
