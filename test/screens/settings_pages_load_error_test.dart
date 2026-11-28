@@ -11,6 +11,7 @@ import 'package:speleoloc/screens/settings/auto_tours_switch_tile.dart';
 import 'package:speleoloc/screens/settings/debug_info_page.dart';
 import 'package:speleoloc/screens/settings/settings_beacons_page.dart';
 import 'package:speleoloc/screens/settings/settings_general_page.dart';
+import 'package:speleoloc/screens/settings/settings_pdf_output_page.dart';
 import 'package:speleoloc/screens/settings/settings_qr_generation_page.dart';
 import 'package:speleoloc/screens/settings/settings_trip_log_page.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
@@ -136,6 +137,16 @@ void main() {
 
     expect(find.byType(LoadErrorView), findsNothing);
     expect(find.text(t('debug_info_data_dir')), findsOneWidget);
+  });
+
+  testWidgets('a screen opens when its tour cannot tell whether it was seen', (
+    tester,
+  ) async {
+    config.failing.add('tour_auto_disabled');
+    await pumpScreen(tester, container, const SettingsPdfOutputPage());
+
+    expect(find.text(t('pdf_grid_layout')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the tours switch stays off while its choice is unread', (
