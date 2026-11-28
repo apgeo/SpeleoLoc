@@ -64,6 +64,26 @@ class _FailingOnceConfigRepo extends _SlowConfigRepo {
   }
 }
 
+class _CountingUsers extends UserRepository {
+  _CountingUsers(super.db, super.logger);
+
+  int lookups = 0;
+
+  @override
+  Future<Uuid> findOrAddSelfAuthored({
+    required String username,
+    String? firstName,
+    String? details,
+  }) {
+    lookups++;
+    return super.findOrAddSelfAuthored(
+      username: username,
+      firstName: firstName,
+      details: details,
+    );
+  }
+}
+
 void main() {
   late AppDatabase db;
   setUp(() => db = AppDatabase.forTesting(NativeDatabase.memory()));
@@ -304,6 +324,34 @@ void main() {
     final log = await db.select(db.changeLog).get();
     expect(log.single.changedByUserUuid, insideId);
   });
+
+  test(
+    'a savepoint nested in the transaction that chose the user sees it',
+    () async {
+      late ChangeLogger loggerRef;
+      final users = _CountingUsers(db, () => loggerRef);
+      final svc = CurrentUserService(db, users, ConfigurationRepository(db));
+      loggerRef = ChangeLogger(db, svc);
+      await svc.initialize();
+
+      final ids = await db.transaction(() async {
+        final first = await svc.currentOrSystem();
+        // A repository write opens a savepoint, which drift runs on an engine
+        // of its own; it must not create and select the system user again.
+        final nested = await db.transaction(() => svc.currentOrSystem());
+        return (first, nested);
+      });
+
+      expect(ids.$2, ids.$1);
+      expect(users.lookups, 1);
+      final systemUsers = await (db.select(
+        db.users,
+      )..where((u) => u.username.equals('system'))).get();
+      expect(systemUsers, hasLength(1));
+      await pumpEventQueue();
+      expect(svc.currentUserUuid.value, ids.$1);
+    },
+  );
 
   test('"system" is reserved whatever its case or surrounding blanks', () {
     for (final name in ['system', 'System', ' SYSTEM ', 'sYsTeM']) {

@@ -173,8 +173,10 @@ void main() {
       expect(summary.updated, _placeCount);
       expect(progress, List.generate(_placeCount, (i) => i + 1));
 
-      // Settings are read once per batch, not once or more per place.
-      expect(counter.selects['configurations'], lessThanOrEqualTo(4));
+      // Settings are read once per batch, not once or more per place. The
+      // one read beyond the batch's own confirms, after the first chunk
+      // commits, the automatic user that chunk created.
+      expect(counter.selects['configurations'], lessThanOrEqualTo(5));
       // The place table is read whole twice (the scope and the snapshot);
       // beyond that each write reads back the one row it changes. Reading
       // it per place, as generation did, is about N²/2 rows here.

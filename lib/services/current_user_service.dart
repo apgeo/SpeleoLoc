@@ -174,9 +174,12 @@ class CurrentUserService {
 
   Future<void>? _initFuture;
 
-  /// Selections made inside a transaction, keyed by its engine, so they die
-  /// with it.
-  final Expando<_Selection> _uncommitted = Expando<_Selection>();
+  /// The latest selection made inside a transaction and not yet confirmed
+  /// by a committed read. Drift runs one transaction at a time on this
+  /// database, so a caller inside any transaction — the one that made the
+  /// change or a savepoint nested in it, which has an engine of its own — is
+  /// inside the transaction this selection belongs to.
+  _Selection? _uncommitted;
 
   /// Counts selection changes, so a committed read that a later change
   /// overtook does not overwrite it.
@@ -191,8 +194,11 @@ class CurrentUserService {
   /// The selected user as the caller sees it: inside a transaction that
   /// changed the selection, that change; otherwise [currentUserUuid].
   Uuid? get selectedUserUuid {
-    final uncommitted = _uncommitted[_engine];
-    return uncommitted == null ? currentUserUuid.value : uncommitted.uuid;
+    final uncommitted = _uncommitted;
+    if (uncommitted == null || identical(_engine, _db)) {
+      return currentUserUuid.value;
+    }
+    return uncommitted.uuid;
   }
 
   /// Loads `device_uuid` and `current_user_uuid` from `configurations` and
@@ -293,10 +299,11 @@ class CurrentUserService {
     final change = ++_selectionChanges;
     final engine = _engine;
     if (identical(engine, _db)) {
+      _uncommitted = null;
       currentUserUuid.value = uuid;
       return;
     }
-    _uncommitted[engine] = _Selection(uuid);
+    _uncommitted = _Selection(uuid);
     // Read outside the transaction: the read queues behind it and sees what
     // its commit or rollback kept. Not awaited, since awaiting from inside
     // would wait on the transaction's own end.
@@ -306,7 +313,10 @@ class CurrentUserService {
   Future<void> _publishCommittedSelection(int change) async {
     try {
       final committed = await _readCurrentUserUuid();
-      if (change == _selectionChanges) currentUserUuid.value = committed;
+      if (change == _selectionChanges) {
+        _uncommitted = null;
+        currentUserUuid.value = committed;
+      }
     } catch (e, st) {
       _log.warning('Could not read the committed user selection', e, st);
     }
