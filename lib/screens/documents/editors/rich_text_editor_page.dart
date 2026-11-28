@@ -150,6 +150,9 @@ class _RichTextEditorPageState extends ConsumerState<RichTextEditorPage>
   /// modifications, prompts the user to save, discard, or cancel.
   /// Returns `true` if navigation should proceed.
   Future<bool> _onWillPop() async {
+    // The save in flight closes the page itself; a dialog opened now would
+    // be the route its pop removes.
+    if (_isSaving) return false;
     if (!_isModified) return true;
     final result = await showDialog<String>(
       context: context,
@@ -180,7 +183,7 @@ class _RichTextEditorPageState extends ConsumerState<RichTextEditorPage>
   }
 
   Future<void> _save() async {
-    if (_isLoading || _loadFailed) return;
+    if (_isSaving || _isLoading || _loadFailed) return;
     final title = _titleCtrl.text.trim();
     if (title.isEmpty) {
       SnackBarService.showWarning(LocServ.inst.t('title_required'));

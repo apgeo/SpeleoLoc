@@ -161,6 +161,9 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
 
   /// Returns `true` if navigation should proceed.
   Future<bool> _onWillPop() async {
+    // The save in flight closes the page itself; a dialog opened now would
+    // be the route its pop removes.
+    if (_isSaving) return false;
     if (!_isModified) return true;
     final result = await showDialog<String>(
       context: context,
@@ -191,7 +194,7 @@ class _TextDocumentEditorPageState extends ConsumerState<TextDocumentEditorPage>
   }
 
   Future<void> _save() async {
-    if (!_canSave) return;
+    if (_isSaving || !_canSave) return;
     final title = _titleCtrl.text.trim();
     if (title.isEmpty) {
       SnackBarService.showWarning(LocServ.inst.t('title_required'));
