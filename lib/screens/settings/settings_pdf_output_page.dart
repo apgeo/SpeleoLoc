@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 
 /// PDF output settings: grid layout (rows/columns per page).
@@ -36,6 +40,7 @@ class _SettingsPdfOutputPageState extends State<SettingsPdfOutputPage>
   ];
 
   Map<String, dynamic>? _cfg;
+  bool _loadFailed = false;
   late TextEditingController _columnsController;
   late TextEditingController _rowsController;
 
@@ -55,13 +60,21 @@ class _SettingsPdfOutputPageState extends State<SettingsPdfOutputPage>
   }
 
   Future<void> _load() async {
-    final cfg = await SettingsHelper.loadJsonConfig(
-      pdfOutputConfigKey,
-      _defaultPdfConfig,
-    );
+    final Map<String, dynamic> cfg;
+    try {
+      cfg = await SettingsHelper.loadJsonConfig(
+        pdfOutputConfigKey,
+        _defaultPdfConfig,
+      );
+    } catch (e, st) {
+      log.warning('pdf output settings not loaded', e, st);
+      if (mounted) setState(() => _loadFailed = true);
+      return;
+    }
 
     if (mounted) {
       setState(() {
+        _loadFailed = false;
         _cfg = cfg;
         _columnsController.text = (cfg['gridColumns'] ?? 4).toString();
         _rowsController.text = (cfg['gridRows'] ?? 5).toString();
@@ -83,7 +96,14 @@ class _SettingsPdfOutputPageState extends State<SettingsPdfOutputPage>
     if (cfg == null) {
       return Scaffold(
         appBar: AppBar(title: Text(LocServ.inst.t('settings_pdf_output'))),
-        body: const Center(child: CircularProgressIndicator()),
+        body: _loadFailed
+            ? LoadErrorView(
+                onRetry: () {
+                  setState(() => _loadFailed = false);
+                  unawaited(_load());
+                },
+              )
+            : const Center(child: CircularProgressIndicator()),
       );
     }
 
@@ -173,7 +193,11 @@ class _SettingsPdfOutputPageState extends State<SettingsPdfOutputPage>
                 textAlign: TextAlign.center,
                 keyboardType: TextInputType.number,
                 onChanged: (v) {
-                  final val = (int.tryParse(v) ?? min).clamp(min, max);
+                  // An emptied field is the caver about to type a number,
+                  // not a choice of the smallest grid.
+                  final typed = int.tryParse(v);
+                  if (typed == null) return;
+                  final val = typed.clamp(min, max);
                   cfg[configKey] = val;
                   _saveConfig(cfg);
                 },
