@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
@@ -265,6 +266,33 @@ void main() {
 
     expect(result, isFalse);
     expect(await storedDocuments(tester), 2);
+    await drainToasts(tester);
+  });
+
+  testWidgets('a working folder that cannot be found does not trap the user '
+      'on the importing view', (tester) async {
+    folder('Alpha Cave', 1);
+    await open(tester);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (call) async {
+        if (call.method == 'getTemporaryDirectory') {
+          throw PlatformException(code: 'unavailable');
+        }
+        return '${scratch.path}/documents';
+      },
+    );
+
+    await tester.tap(runButton());
+    await settleWithRealTime(tester, rounds: 10);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(runButton(), findsOneWidget);
+    expect(find.text(t('documents_import_failed')), findsOneWidget);
+    expect(await storedDocuments(tester), 0);
     await drainToasts(tester);
   });
 }

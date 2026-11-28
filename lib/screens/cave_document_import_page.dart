@@ -214,11 +214,14 @@ class _CaveDocumentImportPageState
 
     // SAF sources materialize into per-row temp directories, removed after
     // the run so the copies never outlive the import.
-    final tempRoot = Directory(
-      '${(await getTemporaryDirectory()).path}'
-      '${Platform.pathSeparator}bulk_import',
-    );
+    // Resolved inside the guarded block: a failing lookup must release
+    // _importing like any other failure.
+    Directory? tempRoot;
     try {
+      tempRoot = Directory(
+        '${(await getTemporaryDirectory()).path}'
+        '${Platform.pathSeparator}bulk_import',
+      );
       for (final (index, w) in work.indexed) {
         final rowTempDir = Directory(
           '${tempRoot.path}${Platform.pathSeparator}$index',
@@ -263,7 +266,9 @@ class _CaveDocumentImportPageState
       return;
     } finally {
       try {
-        if (await tempRoot.exists()) await tempRoot.delete(recursive: true);
+        if (tempRoot != null && await tempRoot.exists()) {
+          await tempRoot.delete(recursive: true);
+        }
       } catch (e, st) {
         _log.fine('Could not remove bulk-import temp dir', e, st);
       }
