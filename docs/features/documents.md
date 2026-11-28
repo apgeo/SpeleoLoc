@@ -183,8 +183,9 @@ That distinction matters most for audio: tapping an audio note in a cave
 or place list opens the **recorder**, not a player. To just listen,
 long-press it and choose **Open** — playback starts by itself once the
 waveform is ready, a play/pause button sits underneath, you can tap or
-drag the waveform to seek, and the player closes itself when the
-recording ends.
+drag the waveform to seek. The player stays open when the recording
+ends, so you can play it again, and pauses while another page, such as
+the recorder opened with its pencil (**Edit**) button, covers it.
 
 ### The photo gallery
 
@@ -257,7 +258,9 @@ Opening an audio document in the recorder does not start from scratch.
 Play the existing recording, drag the waveform to the point you want,
 then press record: everything from that point on is replaced by the new
 take, and everything before it is kept. There is no trim function, and
-saving replaces the original recording.
+saving replaces the original recording. If you only change the title,
+saving renames the recording and leaves the sound as it is; leaving
+with a changed title asks first, as with a new take.
 
 Only WAV recordings can be re-recorded, which is what the recorder
 itself produces. An imported MP3, OGG, M4A or FLAC file has no **Edit**

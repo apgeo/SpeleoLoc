@@ -188,8 +188,10 @@ Distincția contează cel mai mult la audio: apăsarea unei note audio într-o
 listă de peșteră sau de loc deschide **reportofonul**, nu un player. Ca doar
 să ascultați, apăsați lung pe ea și alegeți **Deschide** — redarea pornește
 singură de îndată ce forma de undă este gata, dedesubt stă un buton de
-redare/pauză, puteți apăsa sau trage forma de undă pentru a derula, iar
-playerul se închide singur când se termină înregistrarea.
+redare/pauză și puteți apăsa sau trage forma de undă pentru a derula.
+Playerul rămâne deschis când se termină înregistrarea, ca să o puteți reda
+din nou, și se oprește pe pauză cât timp îl acoperă altă pagină, de pildă
+reportofonul deschis cu butonul lui creion (**Editează**).
 
 ### Galeria foto
 
@@ -266,7 +268,9 @@ Deschiderea unui document audio în reportofon nu pornește de la zero. Redați
 înregistrarea existentă, trageți de forma de undă până în punctul dorit,
 apoi apăsați înregistrare: tot ce urmează după acel punct este înlocuit de
 noua preluare, iar tot ce este înainte se păstrează. Nu există funcție de
-tăiere, iar salvarea înlocuiește înregistrarea originală.
+tăiere, iar salvarea înlocuiește înregistrarea originală. Dacă schimbați
+doar titlul, salvarea redenumește înregistrarea și lasă sunetul neatins;
+la ieșirea cu titlul schimbat sunteți întrebat întâi, ca la o preluare nouă.
 
 Doar înregistrările WAV pot fi reînregistrate, adică exact formatul pe care îl
 produce reportofonul. Un fișier MP3, OGG, M4A sau FLAC importat nu are acțiunea
