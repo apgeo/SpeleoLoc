@@ -68,6 +68,8 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
     if (!await ensureLocationServicesEnabled(context)) {
       return;
     }
+    // The location prompt can outlive the page.
+    if (!mounted) return;
     setState(() {
       _downloading = true;
       _progress = null;
