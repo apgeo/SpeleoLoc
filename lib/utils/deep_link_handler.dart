@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:speleoloc/data/source/database/app_database.dart';
-import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/deep_link_parser.dart';
@@ -131,14 +129,6 @@ class DeepLinkHandler {
       // Deep-link prefix has already been stripped in handleUri; skipping
       // the handler's own preprocessing avoids re-parsing the URL.
       preprocessPayload: false,
-    );
-  }
-
-  /// Save the last opened cave ID to configurations.
-  static Future<void> saveLastOpenCave(Uuid caveUuid) async {
-    await configurationRepository.writeString(
-      lastOpenCaveKey,
-      caveUuid.toString(),
     );
   }
 

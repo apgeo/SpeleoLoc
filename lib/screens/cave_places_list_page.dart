@@ -29,7 +29,6 @@ import 'package:speleoloc/widgets/filterable_list.dart';
 import 'package:speleoloc/screens/add_new_cave.dart';
 import 'package:speleoloc/screens/general_data/cave_areas_page.dart';
 import 'package:speleoloc/screens/csv_cave_place_import_page.dart';
-import 'package:speleoloc/utils/deep_link_handler.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -590,9 +589,13 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
   }
 
   Future<void> _loadCave() async {
+    // An ambiguous scanned or linked code prefers the last open cave.
+    unawaited(
+      ref
+          .read(configurationRepositoryProvider)
+          .writeString(lastOpenCaveKey, widget.caveUuid.toString()),
+    );
     _cave = await ref.read(caveRepositoryProvider).findById(widget.caveUuid);
-    // Save last open cave for deep link resolution
-    unawaited(DeepLinkHandler.saveLastOpenCave(widget.caveUuid));
     if (!mounted) return;
     setState(() {});
   }
