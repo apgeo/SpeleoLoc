@@ -189,6 +189,19 @@ void main() {
       },
     );
 
+    test('a message that names a column keeps its word order', () async {
+      await LocServ.inst.setLocale('ro');
+      expect(
+        LocServ.inst.t('csv_column_required', {'column': 'Latitudine'}),
+        'Selectează o coloană pentru Latitudine.',
+      );
+      await LocServ.inst.setLocale('en');
+      expect(
+        LocServ.inst.t('csv_column_required', {'column': 'Latitude'}),
+        'Select a column for Latitude.',
+      );
+    });
+
     test('the server document estimate agrees with its file count', () async {
       String estimate(String key, int files) => LocServ.inst.plural(
         key,

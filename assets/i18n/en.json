@@ -298,7 +298,7 @@
   "csv_skip": "Skip",
   "csv_update_all": "Update all",
   "csv_skip_all": "Skip all",
-  "csv_column_required": "column must be selected.",
+  "csv_column_required": "Select a column for {column}.",
   "and": "and",
   "more": "more",
   "new_point_saved_for": "New point defined for",

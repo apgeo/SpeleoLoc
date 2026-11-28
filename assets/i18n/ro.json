@@ -300,7 +300,7 @@
   "csv_skip": "Omite",
   "csv_update_all": "Actualizează toate",
   "csv_skip_all": "Omite toate",
-  "csv_column_required": "coloana trebuie selectată.",
+  "csv_column_required": "Selectează o coloană pentru {column}.",
   "and": "și",
   "more": "în plus",
   "new_point_saved_for": "Punct nou definit pentru",

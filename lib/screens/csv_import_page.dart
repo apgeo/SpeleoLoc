@@ -207,7 +207,9 @@ class _CSVImportPageState extends State<CSVImportPage>
     // Validate required columns
     for (final def in widget.columnDefinitions) {
       if (def.required && _columnMappings[def.key] == null) {
-        _showMessage('${def.label} ${LocServ.inst.t('csv_column_required')}');
+        _showMessage(
+          LocServ.inst.t('csv_column_required', {'column': def.label}),
+        );
         return;
       }
     }

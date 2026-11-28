@@ -192,8 +192,9 @@ void main() {
 
       expect(
         find.text(
-          '${LocServ.inst.t('csv_field_place_name')} '
-          '${LocServ.inst.t('csv_column_required')}',
+          LocServ.inst.t('csv_column_required', {
+            'column': LocServ.inst.t('csv_field_place_name'),
+          }),
         ),
         findsOneWidget,
       );
