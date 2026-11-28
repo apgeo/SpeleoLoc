@@ -172,10 +172,14 @@ class FtpTransportSftp implements IFtpTransport {
   }
 
   @override
-  Future<List<RemoteFileEntry>> listFolder() async {
+  Future<List<RemoteFileEntry>> listFolder({void Function()? onAlive}) async {
     final sftp = _requireConnected();
     try {
-      final names = await sftp.listdir(profile.remoteFolder);
+      final names = <SftpName>[];
+      await for (final batch in sftp.readdir(profile.remoteFolder)) {
+        names.addAll(batch);
+        onAlive?.call();
+      }
       return names
           .where((n) => n.filename != '.' && n.filename != '..')
           // Exclude directories when attrs expose the type (size-only is fine

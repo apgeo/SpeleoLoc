@@ -153,8 +153,10 @@ class FtpTransportFtp implements IFtpTransport {
     }
   }
 
+  // ftpconnect reads the whole listing before it hands anything back, so
+  // [onAlive] is never called.
   @override
-  Future<List<RemoteFileEntry>> listFolder() async {
+  Future<List<RemoteFileEntry>> listFolder({void Function()? onAlive}) async {
     _requireConnected();
     try {
       final entries = await _client!.listDirectoryContent();

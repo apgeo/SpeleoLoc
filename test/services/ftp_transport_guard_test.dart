@@ -19,6 +19,8 @@ const _profile = FtpProfile(
 /// A transport whose steps run [step] and otherwise never finish, as on a
 /// link that went silent.
 class _ScriptedTransport implements IFtpTransport {
+  _ScriptedTransport([this.profile = _profile]);
+
   Future<void> Function(TransferProgressCallback? onProgress)? step;
   int disconnects = 0;
 
@@ -26,7 +28,7 @@ class _ScriptedTransport implements IFtpTransport {
       step?.call(onProgress) ?? Completer<void>().future;
 
   @override
-  FtpProfile get profile => _profile;
+  final FtpProfile profile;
 
   @override
   Future<void> connect({required String password}) => _run(null);
@@ -38,8 +40,8 @@ class _ScriptedTransport implements IFtpTransport {
   Future<void> verifyReadWriteAccess() => _run(null);
 
   @override
-  Future<List<RemoteFileEntry>> listFolder() async {
-    await _run(null);
+  Future<List<RemoteFileEntry>> listFolder({void Function()? onAlive}) async {
+    await _run(onAlive == null ? null : (_, _) => onAlive());
     return const [];
   }
 
@@ -159,6 +161,53 @@ void main() {
       guard.listFolder().timeout(const Duration(seconds: 2)),
       throwsA(isA<FtpConnectionLostException>()),
     );
+  });
+
+  test('an SFTP listing that keeps arriving in parts outlives the '
+      'limit', () async {
+    inner = _ScriptedTransport(_profile.copyWith(protocol: FtpProtocol.sftp));
+    guard = FtpTransportGuard(inner, cancelToken: token, silenceLimit: limit);
+    var parts = 0;
+    inner.step = (onPart) async {
+      for (var i = 0; i < 6; i++) {
+        await Future<void>.delayed(limit ~/ 3);
+        onPart?.call(i, null);
+      }
+    };
+
+    await guard.listFolder(onAlive: () => parts++);
+
+    expect(parts, 6);
+    expect(inner.disconnects, 0);
+  });
+
+  test('an SFTP listing whose parts stop fails as a lost connection', () async {
+    inner = _ScriptedTransport(_profile.copyWith(protocol: FtpProtocol.sftp));
+    guard = FtpTransportGuard(inner, cancelToken: token, silenceLimit: limit);
+    inner.step = (onPart) async {
+      onPart?.call(0, null);
+      await Completer<void>().future;
+    };
+
+    await expectLater(
+      guard.listFolder().timeout(limit * 3),
+      throwsA(
+        isA<FtpConnectionLostException>().having(
+          (e) => e.silence,
+          'silence',
+          limit,
+        ),
+      ),
+    );
+  });
+
+  test('a plain FTP listing, which shows no parts, may take longer than '
+      'the limit', () async {
+    inner.step = (_) => Future<void>.delayed(limit * 3);
+
+    await guard.listFolder();
+
+    expect(inner.disconnects, 0);
   });
 
   test('a step settling after it was given up reports nothing', () async {

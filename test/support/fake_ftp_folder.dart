@@ -77,7 +77,7 @@ class _Transport implements IFtpTransport {
   Future<void> verifyReadWriteAccess() async {}
 
   @override
-  Future<List<RemoteFileEntry>> listFolder() async {
+  Future<List<RemoteFileEntry>> listFolder({void Function()? onAlive}) async {
     await _folder._step(FtpFolderStep.list, '');
     return [
       for (final e in _folder.files.entries)

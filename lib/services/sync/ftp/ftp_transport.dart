@@ -46,7 +46,11 @@ abstract class IFtpTransport {
 
   /// Lists files in [profile.remoteFolder]. Returned entries are NOT guaranteed
   /// to be sorted; callers should sort by filename-embedded timestamp.
-  Future<List<RemoteFileEntry>> listFolder();
+  ///
+  /// [onAlive] is called each time a part of the listing arrives, by a
+  /// transport that can see the parts; a long listing over a slow link is
+  /// then told apart from a dead one.
+  Future<List<RemoteFileEntry>> listFolder({void Function()? onAlive});
 
   /// Uploads [localFile] to [profile.remoteFolder] with the given [remoteName].
   ///
