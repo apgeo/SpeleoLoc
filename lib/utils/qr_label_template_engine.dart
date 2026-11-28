@@ -110,7 +110,7 @@ class QrLabelTemplateEngine {
     var i = 0;
     while (i < template.length) {
       if (template.startsWith(r'\n', i)) {
-        units.add(_Unit('\n', style));
+        units.add(_Unit('\n', style, fromValue: false));
         inDirectiveRun = false;
         i += 2;
         continue;
@@ -137,14 +137,14 @@ class QrLabelTemplateEngine {
         if (name != null) {
           final value = values[name]!;
           for (final c in value.split('')) {
-            units.add(_Unit(c, style));
+            units.add(_Unit(c, style, fromValue: true));
           }
           inDirectiveRun = false;
           i += 1 + name.length;
           continue;
         }
       }
-      units.add(_Unit(ch, style));
+      units.add(_Unit(ch, style, fromValue: false));
       inDirectiveRun = false;
       i++;
     }
@@ -153,7 +153,9 @@ class QrLabelTemplateEngine {
 
   /// Cleans up resolved text: collapses duplicate separators left behind
   /// when variables resolve to empty, trims separators at line boundaries,
-  /// and removes blank lines.
+  /// and removes blank lines. Only the template's own separators are
+  /// touched: a value is printed as it is, so the minus of a negative depth
+  /// at the start of a line survives.
   static List<_Unit> _cleanupResolved(List<_Unit> units) {
     final lines = <List<_Unit>>[[]];
     final breaks = <_Unit>[];
@@ -186,7 +188,7 @@ class QrLabelTemplateEngine {
       var j = i + 1;
       while (true) {
         var k = j;
-        while (k < line.length && _isSpace(line[k])) {
+        while (k < line.length && _isSpace(line[k]) && !line[k].fromValue) {
           k++;
         }
         if (k < line.length &&
@@ -200,9 +202,15 @@ class QrLabelTemplateEngine {
       i = j - 1;
     }
 
+    // Spaces inside a value are kept; a template space next to another
+    // space is the one dropped.
     final spaced = <_Unit>[];
-    for (final u in collapsed) {
-      if (u.char == ' ' && spaced.isNotEmpty && spaced.last.char == ' ') {
+    for (var i = 0; i < collapsed.length; i++) {
+      final u = collapsed[i];
+      if (u.char == ' ' &&
+          !u.fromValue &&
+          ((spaced.isNotEmpty && spaced.last.char == ' ') ||
+              (i + 1 < collapsed.length && collapsed[i + 1].char == ' '))) {
         continue;
       }
       spaced.add(u);
@@ -219,7 +227,8 @@ class QrLabelTemplateEngine {
     return spaced.sublist(start, end);
   }
 
-  static bool _isSeparator(_Unit u) => _separators.contains(u.char);
+  static bool _isSeparator(_Unit u) =>
+      !u.fromValue && _separators.contains(u.char);
 
   static bool _isSpace(_Unit u) => _whitespace.hasMatch(u.char);
 
@@ -243,10 +252,11 @@ class _Style {
 }
 
 /// One UTF-16 code unit of the rendered label, tagged with the style it is
-/// drawn in.
+/// drawn in and whether it came from a substituted value or the template.
 class _Unit {
   final String char;
   final _Style style;
+  final bool fromValue;
 
-  const _Unit(this.char, this.style);
+  const _Unit(this.char, this.style, {required this.fromValue});
 }

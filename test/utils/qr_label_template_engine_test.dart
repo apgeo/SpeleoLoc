@@ -55,9 +55,6 @@ void main() {
         ),
         '+7.0',
       );
-      // Wrap negative depth in a context word: `_cleanupResolved` strips
-      // a leading `-` as a separator, so the minus only survives when
-      // there is non-separator text before `@depth` (the realistic case).
       expect(
         QrLabelTemplateEngine.resolve(
           template: 'd @depth',
@@ -214,6 +211,45 @@ void main() {
           place: _place(title: 'Sala', depth: 5),
         ),
         'Sala, +5.0',
+      );
+    });
+
+    test('a negative depth at the start of a line keeps its minus', () {
+      final place = _place(title: 'Sala', depth: -45);
+      expect(
+        QrLabelTemplateEngine.resolve(template: '@depth', place: place),
+        '-45.0',
+      );
+      expect(
+        QrLabelTemplateEngine.resolve(
+          template: r'@place_title\n@depth',
+          place: place,
+        ),
+        'Sala\n-45.0',
+      );
+      final segs = QrLabelTemplateEngine.parseSegments(
+        template: r'@depth, @place_title',
+        place: place,
+      );
+      expect(segs.single.text, '-45.0, Sala');
+    });
+
+    test('a value is printed as typed, separators and spaces included', () {
+      expect(
+        QrLabelTemplateEngine.resolve(
+          template: '@cave_title - @place_title',
+          place: _place(title: 'Sala  Mare -'),
+          caveTitle: '- Cerna',
+        ),
+        '- Cerna - Sala  Mare -',
+      );
+      // The template's own separators around an empty value still go.
+      expect(
+        QrLabelTemplateEngine.resolve(
+          template: '@cave_title -  @place_title',
+          place: _place(title: 'Sala'),
+        ),
+        'Sala',
       );
     });
 
