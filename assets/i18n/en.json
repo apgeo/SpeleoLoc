@@ -251,6 +251,7 @@
   "csv_file_requirements": "The CSV file must contain a header row with column names.",
   "csv_select_file": "Select CSV File",
   "csv_file_empty": "The selected CSV file is empty.",
+  "csv_file_encoding_note": "The file is not UTF-8, so it was read as {encoding}. Check that the letters with accents look right.",
   "csv_column_mappings": "Column mappings",
   "csv_rows_found": "Data rows found",
   "csv_field_cave_name": "Cave name",
