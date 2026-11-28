@@ -218,6 +218,101 @@ void main() {
     });
   });
 
+  group('points logged while the page is open', () {
+    /// A trip being recorded that has reached one place; returns the trip
+    /// and a second place of the same cave, not visited yet.
+    Future<(Uuid, Uuid)> liveTrip(WidgetTester tester) => run(tester, () async {
+      final (cave, hall) = await seedPlace(container, 'Invented Cave', 'Hall');
+      final gallery = await seedPlaceIn(container, cave, 'Gallery');
+      final service = container.read(caveTripServiceProvider);
+      final trip = await service.startTrip(cave, 'Invented Trip');
+      await service.recordPoint(hall);
+      return (trip, gallery);
+    });
+
+    Future<void> logPoint(WidgetTester tester, Uuid place) async {
+      await run(
+        tester,
+        () => container.read(caveTripServiceProvider).recordPoint(place),
+      );
+      await settleWithRealTime(tester);
+    }
+
+    Future<void> save(WidgetTester tester) async {
+      await tester.tap(find.byTooltip(LocServ.inst.t('save')));
+      await settleWithRealTime(tester);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('saving keeps the line of a point logged after the page '
+        'opened', (tester) async {
+      final (trip, gallery) = await liveTrip(tester);
+      await open(tester, trip);
+      final loaded = editorText(tester);
+      await tester.enterText(find.byType(TextField), '$loaded\nMet the team.');
+
+      await logPoint(tester, gallery);
+      expect(
+        find.text(LocServ.inst.t('trip_log_changed_appended')),
+        findsOneWidget,
+      );
+      await save(tester);
+
+      final log = (await storedLog(tester, trip))!;
+      expect(log, contains('Hall'));
+      expect(log, contains('Met the team.'));
+      expect(log, contains('Gallery'), reason: 'the point logged meanwhile');
+      expect(find.text(LocServ.inst.t('trip_log_saved')), findsOneWidget);
+      await drainToasts(tester);
+    });
+
+    testWidgets('an editor left untouched follows the log', (tester) async {
+      final (trip, gallery) = await liveTrip(tester);
+      await open(tester, trip);
+
+      await logPoint(tester, gallery);
+
+      expect(editorText(tester), await storedLog(tester, trip));
+      expect(editorText(tester), contains('Gallery'));
+      expect(
+        find.text(LocServ.inst.t('trip_log_changed_appended')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a log rewritten meanwhile keeps the caver\'s text and is '
+        'marked out of date', (tester) async {
+      final (trip, _) = await liveTrip(tester);
+      await open(tester, trip);
+      await tester.enterText(find.byType(TextField), 'Typed by hand.');
+
+      await run(
+        tester,
+        () => container
+            .read(caveTripRepositoryProvider)
+            .updateTripLog(trip, 'Rewritten elsewhere.'),
+      );
+      await settleWithRealTime(tester);
+      expect(
+        find.text(LocServ.inst.t('trip_log_changed_rewritten')),
+        findsOneWidget,
+      );
+      await save(tester);
+
+      expect(await storedLog(tester, trip), 'Typed by hand.');
+      final row = await run(
+        tester,
+        () => container.read(caveTripRepositoryProvider).findById(trip),
+      );
+      expect(row!.logStaleSince, isNotNull);
+      expect(
+        find.text(LocServ.inst.t('trip_log_saved_behind')),
+        findsOneWidget,
+      );
+      await drainToasts(tester);
+    });
+  });
+
   testWidgets('a read that fails says so and retries', (tester) async {
     final trip = await endedTrip(tester);
     final log = (await storedLog(tester, trip))!;
