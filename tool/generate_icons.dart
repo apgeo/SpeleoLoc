@@ -5,7 +5,7 @@
 import 'dart:io';
 import 'package:image/image.dart' as img;
 
-final srcPath = 'assets/icons/speleo_loc_5.png';
+const srcPath = 'assets/icons/speleo_loc_5.png';
 
 void main() {
   final srcFile = File(srcPath);
