@@ -178,4 +178,18 @@ void main() {
     expect(find.textContaining('adapter exploded'), findsNothing);
     await close(tester);
   });
+
+  testWidgets('a failure after values keeps them and says so', (tester) async {
+    await open(tester);
+    await hear(tester, inventedRuuviSighting());
+    sightings.addError(StateError('adapter exploded 42'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('8.25 °C'), findsOneWidget);
+    expect(find.textContaining('check Bluetooth is on'), findsOneWidget);
+    // Advertisements arriving again withdraw the warning.
+    await hear(tester, inventedRuuviSighting(sequence: 101));
+    expect(find.textContaining('check Bluetooth is on'), findsNothing);
+    await close(tester);
+  });
 }
