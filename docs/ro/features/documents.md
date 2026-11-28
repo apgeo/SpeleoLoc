@@ -326,10 +326,9 @@ adăuga documente noi acolo și nu puteți schimba cărei peșteri sau cărui lo
 
 Fiindcă nu există o peșteră sau un loc în context, apăsarea aici pe un
 document text, text formatat sau audio deschide întâi **vizualizatorul**, cu
-un buton mic cu creion în colț pentru trecerea în editor. O ciudățenie: un
-document cu text formatat nu are vizualizator propriu, așa că arată aceeași
-pagină substitut ca un fișier nerecunoscut — folosiți butonul cu creion ca
-să-l citiți ca lumea.
+un buton mic cu creion în colț pentru trecerea în editor. Un document cu
+text formatat își arată textul formatat, doar pentru citire, iar un fișier
+Markdown apare ca text simplu.
 
 Un fișier text simplu sau CSV mai mare de 256 KB arată în vizualizator doar
 primii 256 KB, cu un rând deasupra care spune cât din fișier reprezintă

@@ -315,10 +315,9 @@ change which cave or place a document belongs to.
 
 Because there is no cave or place in context, tapping a text, rich-text
 or audio document here opens the **viewer** first, with a small pencil
-button in the corner for switching to the editor. One oddity: a
-rich-text document has no viewer of its own, so it shows the same
-placeholder page as an unrecognised file — use the pencil button to
-read it properly.
+button in the corner for switching to the editor. A rich-text document
+shows its formatted text read-only, and a Markdown file shows as plain
+text.
 
 A plain-text or CSV file larger than 256 KB shows only its first 256 KB in
 the viewer, with a line above saying how much of the file that is. Bytes

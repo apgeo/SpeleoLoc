@@ -87,7 +87,7 @@ class _DocumentationFileViewerState extends State<DocumentationFileViewer>
     Widget body;
     if (['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp'].contains(ext)) {
       body = Center(child: Image.file(widget.file));
-    } else if (['txt', 'csv', 'rtf'].contains(ext)) {
+    } else if (['txt', 'md', 'csv', 'rtf'].contains(ext)) {
       body = TextFileView(path: widget.file.path);
     } else if (ext == 'pdf') {
       if (_pdfController == null) {
