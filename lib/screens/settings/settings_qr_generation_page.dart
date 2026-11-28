@@ -11,6 +11,7 @@ import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/utils/app_colors.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/utils/decimal_text.dart';
 
 /// QR code generation settings subpage: sizes, colors, error correction, label template, etc.
 class SettingsQrGenerationPage extends StatefulWidget {
@@ -118,7 +119,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
   String? _rangeError(String? text, num min, num max, {bool whole = true}) {
     final value = whole
         ? int.tryParse(text ?? '')
-        : double.tryParse(text ?? '');
+        : parseDecimalText(text ?? '');
     if (value != null && value >= min && value <= max) return null;
     return LocServ.inst.t('value_between', {'min': '$min', 'max': '$max'});
   }
@@ -478,7 +479,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
                   validator: (v) => _rangeError(v, 4, 120, whole: false),
                   onChanged: (v) async {
                     if (_rangeError(v, 4, 120, whole: false) != null) return;
-                    cfg['labelFontSize'] = double.parse(v);
+                    cfg['labelFontSize'] = parseDecimalText(v);
                     await _saveConfig(cfg);
                   },
                 ),
@@ -627,7 +628,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
                   ),
                   onChanged: (v) async {
                     cfg['pdfQrPaddingH'] =
-                        double.tryParse(v) ?? cfg['pdfQrPaddingH'];
+                        parseDecimalText(v) ?? cfg['pdfQrPaddingH'];
                     await _saveConfig(cfg);
                   },
                 ),
@@ -644,7 +645,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
                   ),
                   onChanged: (v) async {
                     cfg['pdfQrPaddingV'] =
-                        double.tryParse(v) ?? cfg['pdfQrPaddingV'];
+                        parseDecimalText(v) ?? cfg['pdfQrPaddingV'];
                     await _saveConfig(cfg);
                   },
                 ),
