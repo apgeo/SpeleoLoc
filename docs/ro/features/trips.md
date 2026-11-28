@@ -484,6 +484,14 @@ tratați-vă notele ca pe ceva fragil:
   rescrie textul generat și păstrează ce ați scris după el; un jurnal
   al cărui text generat l-ați reformulat este lăsat neatins și marcat
   ca neactualizat.
+- Un punct înregistrat **cât timp ecranul jurnalului este deschis** —
+  din bara de stare, de un beacon sau dintr-un link scanat — nu se
+  pierde la salvare. Dacă nu ați scris încă nimic, rândul nou apare pur
+  și simplu. Dacă ați scris, o notă sub bara de sus spune *„S-au
+  înregistrat puncte cât timp editai”*, iar salvarea adaugă rândurile
+  lor după textul dumneavoastră. Când jurnalul a fost în schimb rescris
+  (stilul **Narativ**, o regenerare, o sincronizare), salvarea păstrează
+  textul dumneavoastră și marchează jurnalul ca neactualizat.
 
 Adăugați astfel de note la sfârșitul turei și păstrați o copie în altă
 parte dacă sunt importante.

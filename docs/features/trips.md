@@ -449,6 +449,13 @@ your notes as fragile:
   **Narrative** style a new point or document rewrites the generated
   text and keeps what you typed after it; a log whose generated text
   you reworded is left alone and marked out of date.
+- A point logged **while the log screen is open** — from the status
+  strip, a beacon or a scanned link — is not lost when you save. If you
+  have not typed anything yet, the new line simply appears. If you have,
+  a note under the top bar says *"Points were logged while you were
+  editing"*, and saving adds their lines after your text. When the log
+  was rewritten instead (the **Narrative** style, a regeneration, a
+  sync), saving keeps your text and marks the log out of date.
 
 Add such notes at the end of the trip, and keep a copy elsewhere if
 they matter.
