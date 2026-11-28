@@ -433,6 +433,8 @@
   "ftp_test_connection": "Testează conexiunea",
   "ftp_connection_ok": "Conexiune reușită",
   "ftp_connection_failed": "Conexiune eșuată",
+  "ftp_connection_lost_sync": "Legătura cu serverul s-a pierdut: nu a mai venit nimic de la el timp de {seconds} s. Sincronizarea poate fi reluată când rețeaua revine; dacă se repetă, merită verificate adresa și portul serverului din profil. Arhivele deja importate nu se mai descarcă.",
+  "ftp_connection_test_silent": "Serverul nu mai răspunde: nu a venit nimic de la el timp de {seconds} s. Verifică adresa serverului, portul și rețeaua.",
   "ftp_auth_failed": "Autentificare eșuată",
   "ftp_required_field": "Obligatoriu",
   "ftp_port_invalid": "Port invalid",

@@ -11,6 +11,7 @@ import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport_factory.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_transport_guard.dart';
 import 'package:speleoloc/services/sync/ftp/sftp_host_key.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -504,10 +505,14 @@ class _FtpProfileEditPageState extends State<_FtpProfileEditPage> {
       return;
     }
     if (!_hostKeyTrustedByTest) _hostKeyBeforeTest = _hostKey;
-    final transport = ftpTransportBuilder(
-      hostKeys: widget.hostKeys,
-      confirmFirstUse: _confirmFirstUse,
-    )(profile);
+    // A server that stops answering must not hold the test, and with it
+    // the Save button, forever.
+    final transport = FtpTransportGuard(
+      ftpTransportBuilder(
+        hostKeys: widget.hostKeys,
+        confirmFirstUse: _confirmFirstUse,
+      )(profile),
+    );
     String? errorMsg;
     try {
       await transport.connect(password: password);
@@ -521,6 +526,10 @@ class _FtpProfileEditPageState extends State<_FtpProfileEditPage> {
       errorMsg = LocServ.inst.t('ftp_ftps_unsupported');
     } on FtpAuthException catch (e) {
       errorMsg = '${LocServ.inst.t('ftp_auth_failed')}: ${e.message}';
+    } on FtpConnectionLostException catch (e) {
+      errorMsg = LocServ.inst.t('ftp_connection_test_silent', {
+        'seconds': '${e.silence.inSeconds}',
+      });
     } on FtpTransportException catch (e) {
       errorMsg = '${LocServ.inst.t('ftp_connection_failed')}: ${e.message}';
     } catch (e, st) {
