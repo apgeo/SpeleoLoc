@@ -147,7 +147,9 @@ void main() {
     expect(find.text(t('import_docs_match_by_title')), findsOneWidget);
     expect(find.text(t('import_docs_unmatched')), findsOneWidget);
     expect(
-      find.text(t('import_docs_files_count').replaceAll('{count}', '2')),
+      find.text(
+        LocServ.inst.plural('import_docs_files_count', 2, {'count': '2'}),
+      ),
       findsOneWidget,
     );
     expect(runEnabled(tester), isTrue);

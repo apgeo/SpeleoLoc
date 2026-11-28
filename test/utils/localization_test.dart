@@ -149,6 +149,80 @@ void main() {
         contains('Current main entrances: A, B'),
       );
     });
+
+    String count(String key, int n, [Map<String, String> extra = const {}]) =>
+        LocServ.inst.plural(key, n, {'count': '$n', ...extra});
+
+    test(
+      'counts that used to be glued onto a noun agree with the number',
+      () async {
+        await LocServ.inst.setLocale('en');
+        expect(count('import_docs_files_count', 1), '1 file');
+        expect(count('import_docs_files_count', 3), '3 files');
+        expect(count('transfer_import_done', 1), 'Imported 1 place');
+        expect(count('transfer_import_skipped', 2), '2 duplicates skipped');
+        expect(count('model_map_unmapped', 4), 'Map the 4 unmapped places');
+        expect(count('qr_range_skipped', 2), '2 already recorded, skipped');
+        expect(count('sync_import_files', 1), '1 file');
+        expect(
+          count('trip_installation_hidden', 1, {'installation': 'X'}),
+          '1 trip from X hidden',
+        );
+
+        await LocServ.inst.setLocale('ro');
+        expect(count('import_docs_files_count', 1), '1 fișier');
+        expect(count('import_docs_files_count', 3), '3 fișiere');
+        expect(count('import_docs_files_count', 20), '20 de fișiere');
+        expect(count('transfer_import_done', 20), '20 de puncte importate');
+        expect(count('transfer_import_skipped', 1), '1 duplicat omis');
+        expect(count('model_map_unmapped', 1), 'Asociază punctul neasociat');
+        expect(
+          count('model_map_unmapped', 22),
+          'Asociază cele 22 de puncte neasociate',
+        );
+        expect(count('qr_range_skipped', 2), '2 deja înregistrate, omise');
+        expect(count('sync_import_files', 0), '0 fișiere');
+        expect(
+          count('trip_installation_hidden', 21, {'installation': 'X'}),
+          '21 de ture de pe X ascunse',
+        );
+      },
+    );
+
+    test('a message that names a column keeps its word order', () async {
+      await LocServ.inst.setLocale('ro');
+      expect(
+        LocServ.inst.t('csv_column_required', {'column': 'Latitudine'}),
+        'Selectează o coloană pentru Latitudine.',
+      );
+      await LocServ.inst.setLocale('en');
+      expect(
+        LocServ.inst.t('csv_column_required', {'column': 'Latitude'}),
+        'Select a column for Latitude.',
+      );
+    });
+
+    test('the server document estimate agrees with its file count', () async {
+      String estimate(String key, int files) => LocServ.inst.plural(
+        key,
+        files,
+        {'files': '$files', 'size': '1 MB', 'unknown': '1'},
+      );
+      await LocServ.inst.setLocale('en');
+      expect(estimate('silexgis_docs_estimate', 1), '1 file, 1 MB');
+      expect(estimate('silexgis_docs_estimate', 5), '5 files, 1 MB');
+      expect(
+        estimate('silexgis_docs_estimate_none_known', 1),
+        '1 file, size known only once it arrives',
+      );
+      await LocServ.inst.setLocale('ro');
+      expect(estimate('silexgis_docs_estimate', 1), '1 fișier, 1 MB');
+      expect(estimate('silexgis_docs_estimate', 20), '20 de fișiere, 1 MB');
+      expect(
+        estimate('silexgis_docs_estimate_some_unknown', 3),
+        '3 fișiere, 1 MB plus 1 de mărime necunoscută',
+      );
+    });
   });
 
   group('material locales', () {

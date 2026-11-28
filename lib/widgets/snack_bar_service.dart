@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:speleoloc/services/silexgis/silexgis_exception.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 // ---------------------------------------------------------------------------
@@ -38,23 +40,31 @@ class SnackBarService {
   static const _successDuration = Duration(seconds: 3);
   static const _infoDuration = Duration(seconds: 2);
 
-  /// Show a red error toast. Accepts an [AppException], whose message is
-  /// meant for the user, or a message already worded for the screen.
+  /// Show a red error toast. Accepts a message already worded for the screen,
+  /// or a [SilexgisException], which carries the server's own sentence.
   ///
-  /// Any other object is an unexpected failure: its text can carry names,
-  /// paths and values from the stored data, so a fixed sentence is shown and
-  /// the caller is expected to have logged the object.
+  /// Every other object is an unexpected failure and gets a fixed localised
+  /// sentence. That includes the other [AppException]s: [DbException],
+  /// [IoException] and the service-level [ValidationException]s are worded in
+  /// English for the log and can name ids and paths, so showing them would
+  /// put untranslated text and raw identifiers on the screen. The real text is
+  /// logged here instead.
   static void showError(Object error, {Duration? duration}) {
     final msg = switch (error) {
-      AppException() => error.message,
+      SilexgisException() => error.message,
       String() => error,
-      _ => LocServ.inst.t('error_unexpected'),
+      _ => _hide(error),
     };
     _ToastManager.instance.show(
       msg,
       ToastType.error,
       duration: duration ?? _errorDuration,
     );
+  }
+
+  static String _hide(Object error) {
+    AppLogger.of('SnackBarService').warning('error not shown as is', error);
+    return LocServ.inst.t('error_unexpected');
   }
 
   /// Show a green success / confirmation toast.

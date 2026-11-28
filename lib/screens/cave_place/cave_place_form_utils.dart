@@ -5,6 +5,7 @@
 library;
 
 import 'package:flutter/services.dart';
+import 'package:speleoloc/utils/decimal_text.dart';
 
 /// Formats a nullable depth value: `null` → empty; trims trailing `.0`.
 String formatDepthValue(double? value) {
@@ -22,9 +23,8 @@ int computeDescriptionLines(String text) {
 /// Parses a user-entered depth. Accepts comma or dot as decimal separator.
 /// Returns `null` for empty / `-` / unparseable input.
 double? parseDepthValue(String input) {
-  final trimmed = input.trim();
-  if (trimmed.isEmpty || trimmed == '-') return null;
-  return double.tryParse(trimmed.replaceAll(',', '.'));
+  if (input.trim() == '-') return null;
+  return parseDecimalText(input);
 }
 
 /// Parses a user-entered latitude, longitude or altitude. A decimal comma
@@ -35,12 +35,7 @@ double? parseDepthValue(String input) {
 /// apart by the text itself, so a cleared field can still clear the column
 /// while a typo blocks the save instead of erasing the stored value.
 /// NaN and infinities are rejected because `double.tryParse` accepts them.
-double? parseCoordinateValue(String input) {
-  final trimmed = input.trim();
-  if (trimmed.isEmpty) return null;
-  final value = double.tryParse(trimmed.replaceAll(',', '.'));
-  return value != null && value.isFinite ? value : null;
-}
+double? parseCoordinateValue(String input) => parseDecimalText(input);
 
 /// Input formatter that constrains the depth field to an optionally-negative
 /// number with up to 4 integer digits and 1 decimal digit.

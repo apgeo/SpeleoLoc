@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/services/silexgis/silexgis_exception.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -83,10 +84,36 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
-    testWidgets('says what an application exception says', (tester) async {
-      await shown(tester, const ValidationException('Invented rule broken'));
-      expect(find.text('Invented rule broken'), findsOneWidget);
+    testWidgets('says what the server said in a SilexGIS failure', (
+      tester,
+    ) async {
+      await shown(tester, const SilexgisAuthException('Invented refusal'));
+      expect(find.text('Invented refusal'), findsOneWidget);
       await expire(tester);
+    });
+
+    testWidgets('shows the localised generic text for a database failure', (
+      tester,
+    ) async {
+      const uuid = '0b1c2d3e-0000-4000-8000-123456789abc';
+      await LocServ.inst.setLocale('ro');
+      await LocServ.inst.load();
+      addTearDown(() async {
+        await LocServ.inst.setLocale('en');
+        await LocServ.inst.load();
+      });
+      for (final error in <Object>[
+        const DbException('Cave place $uuid not found'),
+        const IoException('Could not read /invented/path'),
+        const ValidationException('Another trip is recording'),
+      ]) {
+        await shown(tester, error);
+        expect(find.text('Ceva nu a mers bine.'), findsOneWidget);
+        expect(find.textContaining(uuid), findsNothing);
+        expect(find.textContaining('Another'), findsNothing);
+        expect(find.textContaining('invented'), findsNothing);
+        await expire(tester);
+      }
     });
 
     testWidgets('shows a message already worded for the screen', (

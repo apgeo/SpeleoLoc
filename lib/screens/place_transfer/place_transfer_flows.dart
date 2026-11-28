@@ -142,11 +142,13 @@ Future<bool> importPlacesFlow(BuildContext context, WidgetRef ref) async {
           fallbackTitle: loc.t('transfer_waypoint'),
         );
     if (context.mounted) {
+      final done = loc.plural('transfer_import_done', result.created, {
+        'count': '${result.created}',
+      });
       SnackBarService.showSuccess(
-        loc
-            .t('transfer_import_done')
-            .replaceAll('{created}', '${result.created}')
-            .replaceAll('{skipped}', '${result.skipped}'),
+        result.skipped == 0
+            ? done
+            : '$done (${loc.plural('transfer_import_skipped', result.skipped, {'count': '${result.skipped}'})})',
       );
     }
     return result.created > 0;
