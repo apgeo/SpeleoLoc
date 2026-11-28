@@ -172,7 +172,9 @@ The save icon writes everything stored for this tag through the system
 file picker, as a file named like
 `ruuvi_E1A24C90F3B7_2026-09-01T14-05-11.csv`. It has four columns —
 `timestamp_utc` (in UTC, not local time), `temperature_c`,
-`humidity_pct` and `pressure_hpa` — ready for a spreadsheet. It always
+`humidity_pct` and `pressure_hpa` — ready for a spreadsheet; a value
+the tag did not record (the 3-in-1 Pro tag has no pressure sensor) is an empty
+cell. It always
 exports the whole stored set, not the range currently on screen, and
 confirms with **History exported (2874 rows)**. With nothing stored yet
 it declines: **No stored history yet — download from the tag**.
