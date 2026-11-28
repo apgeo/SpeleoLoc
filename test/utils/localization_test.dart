@@ -254,6 +254,34 @@ void main() {
       expect(duplicates(21), '21 deja înregistrate');
     });
 
+    test('the station search hint and the next-place tooltip agree', () async {
+      await LocServ.inst.setLocale('en');
+      expect(count('model_search_station_hint', 1), 'Name of the station');
+      expect(
+        count('model_search_station_hint', 5),
+        'Name of one of 5 stations',
+      );
+
+      await LocServ.inst.setLocale('ro');
+      expect(count('model_search_station_hint', 1), 'Numele stației');
+      expect(
+        count('model_search_station_hint', 19),
+        'Numele uneia din cele 19 stații',
+      );
+      expect(
+        count('model_search_station_hint', 20),
+        'Numele uneia din cele 20 de stații',
+      );
+      expect(
+        count('next_undefined_place_count', 1),
+        'Următorul loc fără coordonate (1 rămas)',
+      );
+      expect(
+        count('next_undefined_place_count', 21),
+        'Următorul loc fără coordonate (21 rămase)',
+      );
+    });
+
     test('a message that names a column keeps its word order', () async {
       await LocServ.inst.setLocale('ro');
       expect(

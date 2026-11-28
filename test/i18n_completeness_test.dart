@@ -20,13 +20,6 @@ const _dynamicPrefixes = {
   'sort_field_',
 };
 
-/// Keys that still count inside a single string and so read wrongly for some
-/// numbers. The list may only shrink: converting a key means removing it here.
-const _countedWithoutPlural = {
-  'next_undefined_place_count',
-  'model_search_station_hint',
-};
-
 /// Guards `assets/i18n/*.json` against code referencing keys that no locale
 /// defines — `LocServ.t` falls back to the raw key string, so a missing key
 /// leaks identifiers like `select_all` straight into the UI (this happened;
@@ -246,14 +239,9 @@ void main() {
           entry.key,
     };
     expect(
-      offenders.difference(_countedWithoutPlural),
+      offenders,
       isEmpty,
       reason: 'make these plural keys and read them with LocServ.plural',
-    );
-    expect(
-      _countedWithoutPlural.difference(offenders),
-      isEmpty,
-      reason: 'converted already; remove them from the allow-list',
     );
   });
 }
