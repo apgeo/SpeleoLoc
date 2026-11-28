@@ -140,7 +140,7 @@ class _GpsRecorderPageState extends State<GpsRecorderPage> {
       return _StatusPanel(
         icon: Icons.error_outline,
         title: loc.t('gps_error_title'),
-        message: _session.errorMessage!,
+        message: loc.t('gps_error_message'),
         primaryAction: ElevatedButton(
           onPressed: _start,
           child: Text(loc.t('retry')),

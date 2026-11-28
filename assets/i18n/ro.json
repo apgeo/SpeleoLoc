@@ -203,6 +203,7 @@
   "gps_location_service_disabled_title": "Servicii de locație dezactivate",
   "gps_location_service_disabled_message": "Activează serviciile de locație pe dispozitiv pentru a înregistra coordonate GPS.",
   "gps_error_title": "Eroare GPS",
+  "gps_error_message": "Poziția nu a putut fi citită. Verifică dacă locația este activată, apoi încearcă din nou.",
   "retry": "Reîncearcă",
   "load_failed_message": "Pagina nu a putut fi încărcată. Nu s-a modificat nimic.",
   "error_unexpected": "Ceva nu a mers bine.",

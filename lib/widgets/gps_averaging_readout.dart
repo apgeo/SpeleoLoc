@@ -25,7 +25,7 @@ class GpsAveragingReadout extends StatelessWidget {
       case GpsAveragingStatus.permissionDenied:
         message = loc.t('gps_permission_denied_short');
       case GpsAveragingStatus.error:
-        message = session.errorMessage ?? loc.t('gps_error_title');
+        message = loc.t('gps_error_title');
       case GpsAveragingStatus.waitingForFix:
         message = loc.t('gps_waiting_for_fix');
       case GpsAveragingStatus.idle:
