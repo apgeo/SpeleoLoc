@@ -29,9 +29,11 @@ not exist yet, create them first with the caves import.
 
 ## File format
 
-- Plain text saved as **UTF-8**, with the extension `.csv` or `.txt` —
-  the file chooser offers nothing else, and a file saved in another
-  encoding fails to load with an error message.
+- Plain text, with the extension `.csv` or `.txt` — the file chooser
+  offers nothing else. **UTF-8** is expected; a file that is not valid
+  UTF-8 (Excel on Windows saves "CSV (separated by ;)" in Windows-1250)
+  is read as Windows-1250, or as Latin-1 if that fails, and a note under
+  the file name says which, so you can check the accented letters.
 - The first row must be a **header row** with column names. The names
   themselves do not matter: you always pick which column feeds which
   field from a dropdown.

@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:convert';
+import 'package:speleoloc/services/csv_text_decoder.dart';
 import 'package:speleoloc/services/csv_text_parser.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -132,6 +132,9 @@ class _CSVImportPageState extends State<CSVImportPage>
   bool _isLoading = false;
   String? _errorMessage;
 
+  // Set when the file was not UTF-8, so the user can check the letters.
+  String? _encodingNote;
+
   Future<void> _pickFile() async {
     try {
       final result = await FilePicker.platform.pickFiles(
@@ -146,12 +149,12 @@ class _CSVImportPageState extends State<CSVImportPage>
       setState(() {
         _isLoading = true;
         _errorMessage = null;
+        _encodingNote = null;
       });
 
-      final file = File(path);
-      final content = await file.readAsString(encoding: utf8);
+      final decoded = decodeCsvBytes(await File(path).readAsBytes());
       if (!mounted) return;
-      final csvData = parseCsvText(content);
+      final csvData = parseCsvText(decoded.text);
 
       if (csvData.isEmpty) {
         setState(() {
@@ -168,6 +171,7 @@ class _CSVImportPageState extends State<CSVImportPage>
         _csvData = csvData;
         _headers = headers;
         _columnMappings.clear();
+        _encodingNote = _encodingNoteFor(decoded.encoding);
         _isLoading = false;
       });
     } catch (e, st) {
@@ -178,6 +182,18 @@ class _CSVImportPageState extends State<CSVImportPage>
         _errorMessage = LocServ.inst.t('csv_file_unreadable');
       });
     }
+  }
+
+  String? _encodingNoteFor(CsvTextEncoding encoding) {
+    return switch (encoding) {
+      CsvTextEncoding.utf8 => null,
+      CsvTextEncoding.windows1250 => LocServ.inst.t('csv_file_encoding_note', {
+        'encoding': 'Windows-1250',
+      }),
+      CsvTextEncoding.latin1 => LocServ.inst.t('csv_file_encoding_note', {
+        'encoding': 'Latin-1',
+      }),
+    };
   }
 
   List<String> _getHeaders(List<List<dynamic>> csvData) {
@@ -346,6 +362,17 @@ class _CSVImportPageState extends State<CSVImportPage>
                     Text(
                       _errorMessage!,
                       style: const TextStyle(color: Colors.red),
+                    ),
+                  ],
+
+                  if (_encodingNote != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _encodingNote!,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.of(context).mutedText,
+                      ),
                     ),
                   ],
 

@@ -160,8 +160,8 @@ class TripReportExportService {
     final paragraphs = text
         .split('\n')
         .map((line) {
-          final escaped = _escapeXml(line);
-          return '<text:p text:style-name="Standard">$escaped</text:p>';
+          final content = _odfWhitespace(_escapeXml(line));
+          return '<text:p text:style-name="Standard">$content</text:p>';
         })
         .join('\n');
 
@@ -173,6 +173,38 @@ class TripReportExportService {
       return xml;
     }
     return '${xml.substring(0, idx)}$paragraphs\n$closingTag${xml.substring(idx + closingTag.length)}';
+  }
+
+  static final _odfWhitespaceRun = RegExp(r'[ \t]+');
+
+  /// Rewrites the spaces and tabs of an already escaped line so ODF keeps
+  /// them: it collapses any run of white space in text to a single space and
+  /// drops it at the start of a paragraph. Runs become `<text:s text:c="n"/>`
+  /// and tabs `<text:tab/>`; only a lone space between two other characters
+  /// stays literal, as nothing around it can swallow it.
+  String _odfWhitespace(String escaped) {
+    return escaped.replaceAllMapped(_odfWhitespaceRun, (match) {
+      final run = match[0]!;
+      final interior = match.start > 0 && match.end < escaped.length;
+      if (run == ' ' && interior) return run;
+      final out = StringBuffer();
+      var spaces = 0;
+      void flushSpaces() {
+        if (spaces > 0) out.write('<text:s text:c="$spaces"/>');
+        spaces = 0;
+      }
+
+      for (final unit in run.split('')) {
+        if (unit == ' ') {
+          spaces++;
+        } else {
+          flushSpaces();
+          out.write('<text:tab/>');
+        }
+      }
+      flushSpaces();
+      return out.toString();
+    });
   }
 
   /// Appends text as a new paragraph to the DOCX word/document.xml `<w:body>`.

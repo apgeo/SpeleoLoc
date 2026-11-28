@@ -51,8 +51,8 @@ class PlaceTransferService {
   /// (this app's own export decoration) is stripped so re-importing an
   /// export dedupes against the original places instead of twinning them.
   /// Waypoints whose name matches an existing place title in the cave
-  /// (case-insensitive) are skipped; unnamed ones get a numbered fallback
-  /// title.
+  /// (case-insensitive) are skipped; unnamed ones get the next numbered
+  /// fallback title not yet used in the cave, so they are never skipped.
   Future<PlaceImportResult> importWaypoints(
     Uuid caveUuid,
     List<GeoWaypoint> waypoints, {
@@ -77,8 +77,12 @@ class PlaceTransferService {
           title = title.substring(0, title.length - exportSuffix.length).trim();
         }
         if (title.isEmpty) {
-          unnamed++;
-          title = '$fallbackTitle $unnamed';
+          // A fallback name carries no identity, so it must not be deduped
+          // against earlier imports: advance until the number is free.
+          do {
+            unnamed++;
+            title = '$fallbackTitle $unnamed';
+          } while (taken.contains(title.toLowerCase()));
         }
         if (!taken.add(title.toLowerCase())) {
           skipped++;

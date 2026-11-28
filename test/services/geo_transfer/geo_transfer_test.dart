@@ -229,6 +229,51 @@ void main() {
       expect(imported.isEntrance, 0);
     });
 
+    test(
+      'unnamed waypoints of a second import are numbered on, not skipped',
+      () async {
+        final cave = await caveRepo.addCave('Cave');
+        const unnamed = [
+          GeoWaypoint(name: '', latitude: 45.1, longitude: 22.1),
+          GeoWaypoint(name: ' ', latitude: 45.2, longitude: 22.2),
+        ];
+
+        final first = await service.importWaypoints(cave, unnamed);
+        final second = await service.importWaypoints(cave, unnamed);
+
+        expect((first.created, first.skipped), (2, 0));
+        expect((second.created, second.skipped), (2, 0));
+        final titles = (await placeRepo.getCavePlaces(
+          cave,
+        )).map((p) => p.title);
+        expect(titles.toSet(), {
+          'Waypoint 1',
+          'Waypoint 2',
+          'Waypoint 3',
+          'Waypoint 4',
+        });
+      },
+    );
+
+    test(
+      'a named waypoint equal to a fallback title is still deduped',
+      () async {
+        final cave = await caveRepo.addCave('Cave');
+        await insertPlace(cave, 'Waypoint 1', lat: 1, lng: 1);
+
+        final result = await service.importWaypoints(cave, const [
+          GeoWaypoint(name: 'waypoint 1', latitude: 45.1, longitude: 22.1),
+          GeoWaypoint(name: '', latitude: 45.2, longitude: 22.2),
+        ]);
+
+        expect((result.created, result.skipped), (1, 1));
+        final titles = (await placeRepo.getCavePlaces(
+          cave,
+        )).map((p) => p.title);
+        expect(titles.toSet(), {'Waypoint 1', 'Waypoint 2'});
+      },
+    );
+
     test('import → export round trip', () async {
       final cave = await caveRepo.addCave('Cave');
       await service.importWaypoints(cave, const [

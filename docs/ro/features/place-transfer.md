@@ -170,9 +170,11 @@ Din asta decurg două lucruri:
   redenumiți-le de mână sau importați fișierul în peștera din care a venit.
 
 Un punct de traseu fără niciun nume devine *Punct 1*, *Punct 2*, …,
-numerotându-le pe cele fără nume în ordinea în care apar. Dacă un loc cu
-acel nume există deja în peșteră, acel punct de traseu se socotește
-duplicat și este omis.
+numerotându-le pe cele fără nume în ordinea în care apar. Numerele deja
+folosite de un loc din peșteră sunt sărite, deci punctele fără nume nu
+sunt niciodată omise ca duplicate — importul unui al doilea fișier cu
+puncte fără nume continuă numerotarea. Importul aceluiași fișier fără
+nume de două ori creează deci punctele de două ori.
 
 Importul este totul-sau-nimic. Dacă eșuează la mijlocul listei, nu se
 creează absolut nimic — nu trebuie niciodată să curățați un import pe

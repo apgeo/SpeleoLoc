@@ -158,9 +158,11 @@ follow from this:
   hand, or import the file into the cave it came from.
 
 A waypoint with no name at all becomes *Waypoint 1*, *Waypoint 2*, …,
-numbering the unnamed ones in the order they appear. If a place with that
-name already exists in the cave, that waypoint counts as a duplicate and
-is skipped.
+numbering the unnamed ones in the order they appear. Numbers already
+used by a place in the cave are passed over, so unnamed waypoints are
+never skipped as duplicates — importing a second file of unnamed points
+continues the numbering. Importing the same unnamed file twice therefore
+creates its points twice.
 
 The import is all-or-nothing. If it fails part-way through the list,
 nothing at all is created — you never have to clean up half an import

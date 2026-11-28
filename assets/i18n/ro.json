@@ -250,6 +250,7 @@
   "csv_file_requirements": "Fișierul CSV trebuie să conțină un rând de antet cu numele coloanelor.",
   "csv_select_file": "Selectează fișier CSV",
   "csv_file_empty": "Fișierul CSV selectat este gol.",
+  "csv_file_encoding_note": "Fișierul nu este UTF-8, așa că a fost citit ca {encoding}. Verifică dacă literele cu diacritice arată corect.",
   "csv_column_mappings": "Mapare coloane",
   "csv_rows_found": "Rânduri de date găsite",
   "csv_field_cave_name": "Nume peșteră",
