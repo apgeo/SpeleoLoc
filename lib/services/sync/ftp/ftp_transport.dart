@@ -125,6 +125,20 @@ class FtpTransportException implements Exception {
       '${cause != null ? ' (cause: $cause)' : ''}';
 }
 
+/// Thrown when nothing came from the server for [silence]: the link dropped
+/// or the server stopped answering, and the connection was given up.
+class FtpConnectionLostException extends FtpTransportException {
+  final Duration silence;
+  FtpConnectionLostException(this.silence)
+    : super(
+        'Nothing came from the server for ${silence.inSeconds} s; '
+        'the connection was given up',
+      );
+
+  @override
+  String toString() => 'FtpConnectionLostException: $message';
+}
+
 /// Thrown for a profile stored with [FtpProtocol.ftps], before any socket is
 /// opened. The FTP library accepts every server certificate and offers no way
 /// to check it, so FTPS would send the password to whoever answers.

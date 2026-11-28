@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_silence_watch.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport.dart';
 import 'package:speleoloc/services/sync/ftp/sftp_host_key_verifier.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -25,7 +26,20 @@ class FtpTransportSftp implements IFtpTransport {
   SSHClient? _ssh;
   SftpClient? _sftp;
 
-  FtpTransportSftp(this.profile, {required this.hostKeyVerifier});
+  /// How long the server may stay silent between the socket opening and
+  /// SFTP being ready: handshake, login, subsystem start and the folder
+  /// check. dartssh2 sets no limit on any of them, and its own handshake
+  /// timer would also run while the user reads a new host key, so the
+  /// clock here stops for that question instead.
+  final Duration connectTimeout;
+
+  static const Duration defaultConnectTimeout = Duration(seconds: 30);
+
+  FtpTransportSftp(
+    this.profile, {
+    required this.hostKeyVerifier,
+    this.connectTimeout = defaultConnectTimeout,
+  });
 
   @override
   Future<void> connect({required String password}) async {
@@ -34,38 +48,59 @@ class FtpTransportSftp implements IFtpTransport {
         'FtpTransportSftp requires an SFTP profile',
       );
     }
+    SSHClient? client;
     try {
       final socket = await SSHSocket.connect(
         profile.host,
         profile.effectivePort,
         timeout: const Duration(seconds: 30),
       );
-      final client = SSHClient(
+      final silence = FtpSilenceWatch(connectTimeout);
+      final ssh = client = SSHClient(
         socket,
         username: profile.username,
         onPasswordRequest: () => password,
-        onVerifyHostKey: hostKeyVerifier.verify,
+        onVerifyHostKey: (type, fingerprint) => silence.stoppedDuring(
+          () => hostKeyVerifier.verify(type, fingerprint),
+        ),
       );
-      await client.authenticated;
-      final sftp = await client.sftp();
-      _ssh = client;
+      final sftp = await silence.race(_openSftp(ssh));
+      _ssh = ssh;
       _sftp = sftp;
-      // Ensure remote folder exists.
-      try {
-        await sftp.stat(profile.remoteFolder);
-      } on SftpStatusError {
-        try {
-          await sftp.mkdir(profile.remoteFolder);
-        } catch (e) {
-          _log.warning('SFTP mkdir failed for ${profile.remoteFolder}: $e');
-        }
-      }
+    } on FtpConnectionLostException {
+      _closeQuietly(client);
+      rethrow;
     } on SSHAuthFailError catch (e) {
       throw FtpAuthException(e.toString());
     } catch (e) {
+      _closeQuietly(client);
       final rejection = hostKeyVerifier.rejection;
       if (rejection != null) throw rejection;
       throw FtpTransportException('SFTP connect failed', e);
+    }
+  }
+
+  Future<SftpClient> _openSftp(SSHClient ssh) async {
+    await ssh.authenticated;
+    final sftp = await ssh.sftp();
+    // Ensure remote folder exists.
+    try {
+      await sftp.stat(profile.remoteFolder);
+    } on SftpStatusError {
+      try {
+        await sftp.mkdir(profile.remoteFolder);
+      } catch (e) {
+        _log.warning('SFTP mkdir failed for ${profile.remoteFolder}: $e');
+      }
+    }
+    return sftp;
+  }
+
+  void _closeQuietly(SSHClient? client) {
+    try {
+      client?.close();
+    } catch (e, st) {
+      _log.fine('best-effort ssh.close after a failed connect failed', e, st);
     }
   }
 
