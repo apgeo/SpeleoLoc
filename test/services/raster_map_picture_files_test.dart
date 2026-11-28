@@ -318,6 +318,59 @@ void main() {
     });
   });
 
+  group('held-back removals', () {
+    late Directory docs;
+    late AppDatabase db;
+
+    setUp(() async {
+      docs = await Directory.systemTemp.createTemp('raster_pictures_');
+      db = AppDatabase.forTesting(NativeDatabase.memory());
+    });
+    tearDown(() async {
+      await db.close();
+      await docs.delete(recursive: true);
+    });
+
+    test('one that throws an Error neither masks the failure of the '
+        'action nor stops the next', () async {
+      final unnamed = File(p.join(docs.path, 'cave_x', 'raster_1.png'));
+      await unnamed.parent.create(recursive: true);
+      await unnamed.writeAsBytes(const <int>[1, 2, 3]);
+      final broken = RasterMapPictureFiles(
+        db,
+        baseDir: () async => throw StateError('invented: database closed'),
+      );
+      final working = RasterMapPictureFiles(db, baseDir: () async => docs);
+      final failure = Exception('invented failure of the transaction');
+
+      await expectLater(
+        RasterMapPictureFiles.deferringRemovals<void>(() async {
+          await broken.removeUnnamed(['cave_x/raster_0.png']);
+          await working.removeUnnamed(['cave_x/raster_1.png']);
+          throw failure;
+        }),
+        throwsA(same(failure)),
+      );
+
+      expect(unnamed.existsSync(), isFalse);
+    });
+
+    test('one that throws an Error does not fail an action that '
+        'succeeded', () async {
+      final broken = RasterMapPictureFiles(
+        db,
+        baseDir: () async => throw StateError('invented: database closed'),
+      );
+
+      final result = await RasterMapPictureFiles.deferringRemovals(() async {
+        await broken.removeUnnamed(['cave_x/raster_0.png']);
+        return 7;
+      });
+
+      expect(result, 7);
+    });
+  });
+
   group('a sync archive', () {
     late Directory tmp;
     late SyncTestDevice a;
