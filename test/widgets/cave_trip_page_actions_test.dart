@@ -11,6 +11,7 @@ import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_state_repository.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 import '../support/device_profiles.dart';
 import '../support/layout_harness.dart';
@@ -72,6 +73,19 @@ void main() {
     );
     return uuid;
   });
+
+  Future<void> moveWindow(
+    Uuid trip, {
+    DateTime? startedAt,
+    DateTime? endedAt,
+  }) async => CaveTripStore(db).updateCaveTripWindow(
+    trip,
+    startedAt: startedAt?.millisecondsSinceEpoch,
+    endedAt: endedAt?.millisecondsSinceEpoch,
+    authorUuid: await container
+        .read(currentUserServiceProvider)
+        .currentOrSystem(),
+  );
 
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 6; i++) {
@@ -329,5 +343,134 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect((await row(tester, mine)).title, 'Renamed');
+  });
+
+  group('editing the times when the trip changed under the dialog', () {
+    final started = DateTime(2026, 10, 1, 9, 0, 30);
+    final ended = DateTime(2026, 10, 1, 10, 30, 30);
+
+    // An ended trip whose times are not on a whole minute, so that taking
+    // the pickers' values as they are changes them.
+    Future<Uuid> endedTrip(WidgetTester tester) => run(tester, () async {
+      final uuid = await service.startTrip(caveUuid, 'Old');
+      await service.stopTrip();
+      await moveWindow(uuid, startedAt: started, endedAt: ended);
+      return uuid;
+    });
+
+    Future<void> openWithToasts(WidgetTester tester, Uuid uuid) async {
+      final error = await LayoutHarness.renderAndCatch(
+        tester,
+        deviceProfiles[1],
+        () => Stack(
+          children: [
+            Positioned.fill(
+              child: UncontrolledProviderScope(
+                container: container,
+                child: CaveTripPage(tripUuid: uuid),
+              ),
+            ),
+            const AppToastHost(),
+          ],
+        ),
+      );
+      expect(error, isNull);
+      await settle(tester);
+    }
+
+    Future<void> openTimesDialog(WidgetTester tester) async {
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await settle(tester);
+      await tester.tap(find.text(LocServ.inst.t('trip_window_title')));
+      await settle(tester);
+    }
+
+    /// Takes the date and time a row offers, which drops the seconds.
+    Future<void> pickAsOffered(WidgetTester tester, String label) async {
+      await tester.tap(find.text(label));
+      await settle(tester);
+      for (final picker in [DatePickerDialog, TimePickerDialog]) {
+        await tester.tap(
+          find.descendant(of: find.byType(picker), matching: find.text('OK')),
+        );
+        await settle(tester);
+      }
+    }
+
+    // A toast removes itself after its duration; the test must not end first.
+    Future<void> letToastsExpire(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    testWidgets('an end set on a trip restarted meanwhile says so', (
+      tester,
+    ) async {
+      await seedCave(tester);
+      final uuid = await endedTrip(tester);
+      await openWithToasts(tester, uuid);
+      await openTimesDialog(tester);
+      await pickAsOffered(tester, LocServ.inst.t('trip_ended'));
+
+      await run(tester, () => service.restartTrip(uuid));
+      await tester.tap(find.widgetWithText(TextButton, LocServ.inst.t('ok')));
+      await settle(tester);
+
+      expect(
+        find.text(LocServ.inst.t('trip_window_end_while_live')),
+        findsOneWidget,
+      );
+      expect(find.text(LocServ.inst.t('error_unexpected')), findsNothing);
+      expect((await row(tester, uuid)).tripEndedAt, isNull);
+      await letToastsExpire(tester);
+    });
+
+    testWidgets('a start past an end that moved meanwhile says so', (
+      tester,
+    ) async {
+      await seedCave(tester);
+      final uuid = await endedTrip(tester);
+      await openWithToasts(tester, uuid);
+      await openTimesDialog(tester);
+      await pickAsOffered(tester, LocServ.inst.t('trip_started'));
+
+      await run(
+        tester,
+        () => moveWindow(uuid, endedAt: DateTime(2026, 10, 1, 8)),
+      );
+      await tester.tap(find.widgetWithText(TextButton, LocServ.inst.t('ok')));
+      await settle(tester);
+
+      expect(find.text(LocServ.inst.t('trip_window_inverted')), findsOneWidget);
+      expect(find.text(LocServ.inst.t('error_unexpected')), findsNothing);
+      await letToastsExpire(tester);
+    });
+
+    testWidgets('restarting while another trip started recording says which', (
+      tester,
+    ) async {
+      await seedCave(tester);
+      final uuid = await endedTrip(tester);
+      await openWithToasts(tester, uuid);
+
+      await tester.tap(find.text(LocServ.inst.t('trip_restart')));
+      await settle(tester);
+      final running = await run(
+        tester,
+        () => service.startTrip(caveUuid, 'Now'),
+      );
+      await tester.tap(find.byKey(const ValueKey('trip_restart_confirm')));
+      await settle(tester);
+
+      expect(service.activeTripIdNotifier.value, running);
+      expect(
+        find.text(
+          LocServ.inst.t('trip_restart_other_running', {'trip': 'Now'}),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(LocServ.inst.t('error_unexpected')), findsNothing);
+      await letToastsExpire(tester);
+    });
   });
 }

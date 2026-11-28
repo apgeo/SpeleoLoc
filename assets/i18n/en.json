@@ -826,6 +826,7 @@
   "trip_window_title": "Start and end times",
   "trip_window_live": "The trip is still running; its end is set when you stop it.",
   "trip_window_inverted": "The end is before the start.",
+  "trip_window_end_while_live": "The trip is running again, so its end cannot be set. Stop it first.",
   "trip_window_points_outside_one": "{n} recorded point would fall outside these times. It is kept as it is.",
   "trip_window_points_outside_other": "{n} recorded points would fall outside these times. They are kept as they are.",
   "trip_window_saved": "Trip times saved",

@@ -840,6 +840,7 @@
   "trip_window_title": "Ora de început și de sfârșit",
   "trip_window_live": "Tura este încă în desfășurare; sfârșitul se stabilește când o oprești.",
   "trip_window_inverted": "Sfârșitul este înaintea începutului.",
+  "trip_window_end_while_live": "Tura rulează din nou, așa că sfârșitul nu poate fi stabilit. Oprește-o mai întâi.",
   "trip_window_points_outside_one": "{n} punct înregistrat ar rămâne în afara acestor ore. Este păstrat așa cum este.",
   "trip_window_points_outside_few": "{n} puncte înregistrate ar rămâne în afara acestor ore. Sunt păstrate așa cum sunt.",
   "trip_window_points_outside_other": "{n} de puncte înregistrate ar rămâne în afara acestor ore. Sunt păstrate așa cum sunt.",

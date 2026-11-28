@@ -119,7 +119,7 @@ void main() {
 
       await expectLater(
         service.restartTrip(ended),
-        throwsA(isA<ValidationException>()),
+        throwsA(isA<TripRestartBlockedException>()),
       );
 
       expect(service.activeTripIdNotifier.value, running);

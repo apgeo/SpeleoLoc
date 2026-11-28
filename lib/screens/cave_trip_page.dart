@@ -23,7 +23,6 @@ import 'package:speleoloc/screens/cave_trip/trip_window_dialog.dart';
 import 'package:speleoloc/screens/cave_trip/trip_log_update_prompt.dart';
 import 'package:speleoloc/services/trip_participants.dart';
 import 'package:speleoloc/state/raster_map_reselection.dart';
-import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/file_name_text.dart';
@@ -701,27 +700,35 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
     if (trip == null) return;
     final running = _tripService.activeTripIdNotifier.value;
     if (running != null && running != trip.uuid) {
-      final other = await ref
-          .read(caveTripRepositoryProvider)
-          .findById(running);
-      SnackBarService.showWarning(
-        LocServ.inst.t('trip_restart_other_running', {
-          'trip': other?.title ?? '',
-        }),
-      );
+      await _warnOtherTripRecording(running);
       return;
     }
     if (!mounted || !await showTripRestartDialog(context, trip)) return;
     try {
       await _tripService.restartTrip(trip.uuid);
-    } on ValidationException catch (e) {
-      SnackBarService.showError(e);
+    } on TripRestartBlockedException {
+      // Another trip started recording while the question was open.
+      final other = _tripService.activeTripIdNotifier.value;
+      if (other == null) {
+        SnackBarService.showError(LocServ.inst.t('error_unexpected'));
+      } else {
+        await _warnOtherTripRecording(other);
+      }
       return;
     }
     if (mounted) {
       SnackBarService.showSuccess(LocServ.inst.t('trip_restarted'));
       unawaited(_load());
     }
+  }
+
+  Future<void> _warnOtherTripRecording(Uuid running) async {
+    final other = await ref.read(caveTripRepositoryProvider).findById(running);
+    SnackBarService.showWarning(
+      LocServ.inst.t('trip_restart_other_running', {
+        'trip': other?.title ?? '',
+      }),
+    );
   }
 
   /// The log page saves the log and may regenerate or accept it, so the
@@ -828,9 +835,12 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
             logUpdate: logUpdate,
           );
       SnackBarService.showSuccess(LocServ.inst.t('trip_window_saved'));
-    } on ValidationException catch (e) {
-      // The rule it broke is the message: an end before the start, say.
-      SnackBarService.showError(e);
+    } on TripEndOnLiveTripException {
+      // The trip was restarted while the dialog was open.
+      SnackBarService.showError(LocServ.inst.t('trip_window_end_while_live'));
+    } on TripWindowInvertedException {
+      // The end moved earlier, or the trip ended, while the dialog was open.
+      SnackBarService.showError(LocServ.inst.t('trip_window_inverted'));
     } catch (e, st) {
       log.warning('saving the trip window failed', e, st);
       SnackBarService.showError(LocServ.inst.t('trip_window_save_failed'));
