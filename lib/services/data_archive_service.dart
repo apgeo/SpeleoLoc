@@ -4,13 +4,13 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Variable;
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
-import 'package:speleoloc/data/source/database/legacy_timestamps.dart';
 import 'package:speleoloc/services/data_export_import_repository.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/services/device_preferences_carry_over.dart';
 import 'package:speleoloc/services/database_restore_helper.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
+import 'package:speleoloc/services/storage/database_file_export_service.dart';
 
 import 'package:speleoloc/services/archive/archive_extraction.dart';
 import 'package:speleoloc/services/archive/archive_models.dart';
@@ -43,6 +43,7 @@ class DataArchiveService {
   final DataExportImportRepository _repo;
   final Clock _clock;
   final LiveDatabaseSwap _databaseSwap;
+  final DatabaseFileExportService _snapshots;
   final _log = AppLogger.of('DataArchiveService');
 
   /// Pass the app's [databaseSwap] (from its provider) wherever a replace
@@ -51,8 +52,10 @@ class DataArchiveService {
     this._repo, {
     Clock clock = const SystemClock(),
     LiveDatabaseSwap? databaseSwap,
+    DatabaseFileExportService snapshots = const DatabaseFileExportService(),
   }) : _clock = clock,
-       _databaseSwap = databaseSwap ?? LiveDatabaseSwap();
+       _databaseSwap = databaseSwap ?? LiveDatabaseSwap(),
+       _snapshots = snapshots;
 
   // ---------------------------------------------------------------------------
   //  EXPORT
@@ -83,15 +86,12 @@ class DataArchiveService {
     final entries = <ZipEntrySource>[];
     final workDir = await Directory.systemTemp.createTemp('speleo_loc_export_');
     try {
-      // 1. Flush the WAL and snapshot the database file at once, so writes
-      // made while the zip is built do not tear the copy.
-      await appDatabase.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
-      final dbFile = File('${docsDir.path}/$databaseFileName');
-      if (await dbFile.exists()) {
-        final snapshot = await dbFile.copy('${workDir.path}/$databaseFileName');
-        await dropLegacyTimestampsMarkerFrom(appDatabase, snapshot.path);
-        entries.add(ZipEntrySource.file(databaseFileName, snapshot.path));
-      }
+      // 1. Snapshot the database through its connection: drift writes from
+      // its own isolate, and a plain copy of the file can catch a commit
+      // half-way.
+      final snapshot = File('${workDir.path}/$databaseFileName');
+      await _snapshots.writeSnapshot(appDatabase, snapshot);
+      entries.add(ZipEntrySource.file(databaseFileName, snapshot.path));
 
       final path = await _writeExport(
         settings: settings,
