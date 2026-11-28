@@ -184,8 +184,19 @@ class FtpSyncController extends ChangeNotifier {
 
   /// Requests cancellation of the in-flight run. Transfers abort as soon as
   /// they observe the token; the run resolves on the [FtpSyncPhase.cancelled]
-  /// terminal state.
+  /// terminal state. A paused run, which holds no connection, simply becomes
+  /// cancelled.
   void cancel() {
+    if (_progress.isPaused) {
+      _appendLog(FtpSyncLogLevel.warning, 'Sync cancelled');
+      _emit(
+        (s) => s.copyWith(
+          phase: FtpSyncPhase.cancelled,
+          statusMessage: 'ftp_phase_cancelled',
+        ),
+      );
+      return;
+    }
     final token = _cancelToken;
     if (token == null) return;
     _pauseRequested = false;

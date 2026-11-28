@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -49,4 +50,27 @@ void main() {
     expect((await peer.sync()).phase, FtpSyncPhase.completed);
     expect(folder.archives, hasLength(1));
   });
+
+  test(
+    'stop on a paused run cancels it, which brings back the start button',
+    () async {
+      final listing = Completer<void>();
+      folder.hold = (step, _) =>
+          step == FtpFolderStep.list ? listing.future : null;
+      final run = peer.controller.startDefault();
+      while (peer.controller.progress.phase != FtpSyncPhase.listing) {
+        await tick();
+      }
+      peer.controller.pause();
+      listing.complete();
+      await run;
+      expect(peer.controller.progress.phase, FtpSyncPhase.paused);
+
+      peer.controller.cancel();
+
+      expect(peer.controller.progress.phase, FtpSyncPhase.cancelled);
+      folder.hold = null;
+      expect((await peer.sync()).phase, FtpSyncPhase.completed);
+    },
+  );
 }
