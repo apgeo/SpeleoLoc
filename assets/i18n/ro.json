@@ -1030,6 +1030,7 @@
   "trip_export_map": "Exportă harta",
   "trip_zoom_extent": "Încadrează traseul",
   "trip_map_exported": "Harta traseului exportată",
+  "trip_map_export_failed": "Nu s-a putut exporta harta traseului.",
   "no_raster_maps": "Nu există hărți",
   "delete_selected_confirm_one": "Ștergeți {count} element selectat?",
   "delete_selected_confirm_few": "Ștergeți {count} elemente selectate?",

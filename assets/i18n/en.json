@@ -1017,6 +1017,7 @@
   "trip_export_map": "Export map",
   "trip_zoom_extent": "Fit trip",
   "trip_map_exported": "Trip map exported",
+  "trip_map_export_failed": "Could not export the trip map.",
   "no_raster_maps": "No raster maps available",
   "delete_selected_confirm_one": "Delete the {count} selected item?",
   "delete_selected_confirm_other": "Delete the {count} selected items?",
