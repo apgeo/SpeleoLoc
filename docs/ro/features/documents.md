@@ -268,7 +268,9 @@ Deschiderea unui document audio în reportofon nu pornește de la zero. Redați
 înregistrarea existentă, trageți de forma de undă până în punctul dorit,
 apoi apăsați înregistrare: tot ce urmează după acel punct este înlocuit de
 noua preluare, iar tot ce este înainte se păstrează. Nu există funcție de
-tăiere, iar salvarea înlocuiește înregistrarea originală.
+tăiere, iar salvarea înlocuiește înregistrarea originală. Dacă schimbați
+doar titlul, salvarea redenumește înregistrarea și lasă sunetul neatins;
+la ieșirea cu titlul schimbat sunteți întrebat întâi, ca la o preluare nouă.
 
 Doar înregistrările WAV pot fi reînregistrate, adică exact formatul pe care îl
 produce reportofonul. Un fișier MP3, OGG, M4A sau FLAC importat nu are acțiunea

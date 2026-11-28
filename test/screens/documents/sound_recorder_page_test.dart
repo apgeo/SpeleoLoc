@@ -338,6 +338,36 @@ void main() {
       );
     });
 
+    testWidgets('leaving after a title change asks first', (tester) async {
+      final popped = await open(tester, existing: existing);
+      await tester.enterText(find.byType(TextField), 'Invented new title');
+      await settle(tester);
+
+      await tester.pageBack();
+      await settle(tester);
+
+      expect(find.text(LocServ.inst.t('unsaved_changes')), findsOneWidget);
+      expect(popped, isEmpty);
+    });
+
+    testWidgets('saving a title change renames without a new revision', (
+      tester,
+    ) async {
+      final popped = await open(tester, existing: existing);
+      await tester.enterText(find.byType(TextField), 'Invented new title');
+      await settle(tester);
+
+      await tester.tap(find.byIcon(Icons.save));
+      await settle(tester, 20);
+
+      final row = (await stored()).single;
+      expect(row.title, 'Invented new title');
+      expect(row.fileName, existing.fileName, reason: 'the file is kept');
+      expect(row.fileSize, existing.fileSize);
+      expect(popped, [true]);
+      await expectNoScratch(tester);
+    });
+
     testWidgets('re-recording and saving replaces the content and cleans up', (
       tester,
     ) async {

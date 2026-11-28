@@ -10,6 +10,7 @@ import 'package:flutter_sound/flutter_sound.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -123,6 +124,22 @@ class _SoundRecorderPageState extends ConsumerState<SoundRecorderPage>
   Uint8List? _preSpliceWavBytes;
 
   bool get _isEditing => widget.existingDoc != null;
+
+  /// The title to store: what the field holds, or, when it is left empty,
+  /// the edited document's own title or a dated one for a new recording.
+  String get _effectiveTitle {
+    final typed = _titleCtrl.text.trim();
+    if (typed.isNotEmpty) return typed;
+    if (_isEditing) return widget.existingDoc!.title;
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return 'rec_${now.year}${two(now.month)}${two(now.day)}'
+        '_${two(now.hour)}${two(now.minute)}${two(now.second)}';
+  }
+
+  /// Whether an edited document's title was changed in the field.
+  bool get _titleChanged =>
+      _isEditing && _effectiveTitle != widget.existingDoc!.title;
 
   @override
   void initState() {
@@ -507,19 +524,8 @@ class _SoundRecorderPageState extends ConsumerState<SoundRecorderPage>
       if (!mounted) return false;
     }
 
-    String title = _titleCtrl.text.trim();
-    if (title.isEmpty) {
-      final now = DateTime.now();
-      title =
-          'rec_'
-          '${now.year}'
-          '${now.month.toString().padLeft(2, '0')}'
-          '${now.day.toString().padLeft(2, '0')}'
-          '_'
-          '${now.hour.toString().padLeft(2, '0')}'
-          '${now.minute.toString().padLeft(2, '0')}'
-          '${now.second.toString().padLeft(2, '0')}';
-    }
+    final title = _effectiveTitle;
+    if (_isEditing && !_hasUnsavedRecording) return _saveTitleOnly(title);
     if (_recordedPath == null || !File(_recordedPath!).existsSync()) {
       SnackBarService.showWarning(LocServ.inst.t('no_recording'));
       return false;
@@ -568,6 +574,32 @@ class _SoundRecorderPageState extends ConsumerState<SoundRecorderPage>
     }
   }
 
+  /// Stores an edited document's new [title] alone. Saving the unchanged
+  /// recording again would make a new revision of the file, which every peer
+  /// then copies again.
+  Future<bool> _saveTitleOnly(String title) async {
+    final renamed = _titleChanged;
+    try {
+      if (renamed) {
+        await ref
+            .read(documentationRepositoryProvider)
+            .renameDocumentationFile(
+              uuid: widget.existingDoc!.uuid,
+              title: title,
+            );
+      }
+    } catch (e, st) {
+      log.warning('renaming the recording failed', e, st);
+      if (mounted) {
+        SnackBarService.showError(LocServ.inst.t('document_save_failed'));
+      }
+      return false;
+    }
+    if (!mounted) return false;
+    Navigator.pop(context, renamed ? true : null);
+    return true;
+  }
+
   Future<void> _leaveIfConfirmed() async {
     if (!await _confirmLeave() || !mounted) return;
     Navigator.of(context).pop();
@@ -577,7 +609,7 @@ class _SoundRecorderPageState extends ConsumerState<SoundRecorderPage>
   /// page may close now.
   Future<bool> _confirmLeave() async {
     if (_isSaving) return false;
-    if (!_isRecording && !_hasUnsavedRecording) return true;
+    if (!_isRecording && !_hasUnsavedRecording && !_titleChanged) return true;
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -668,6 +700,7 @@ class _SoundRecorderPageState extends ConsumerState<SoundRecorderPage>
               TextField(
                 key: tourKeys['title_field'],
                 controller: _titleCtrl,
+                maxLength: IDocumentationRepository.maxTitleLength,
                 decoration: InputDecoration(
                   labelText: LocServ.inst.t('title'),
                   border: const OutlineInputBorder(),

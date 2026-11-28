@@ -258,7 +258,9 @@ Opening an audio document in the recorder does not start from scratch.
 Play the existing recording, drag the waveform to the point you want,
 then press record: everything from that point on is replaced by the new
 take, and everything before it is kept. There is no trim function, and
-saving replaces the original recording.
+saving replaces the original recording. If you only change the title,
+saving renames the recording and leaves the sound as it is; leaving
+with a changed title asks first, as with a new take.
 
 Only WAV recordings can be re-recorded, which is what the recorder
 itself produces. An imported MP3, OGG, M4A or FLAC file has no **Edit**
