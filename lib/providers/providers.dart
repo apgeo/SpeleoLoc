@@ -135,6 +135,7 @@ final caveRepositoryProvider = Provider<ICaveRepository>(
     ref.watch(appDatabaseProvider),
     ref.watch(currentUserServiceProvider),
     ref.watch(changeLoggerProvider),
+    pictures: ref.watch(rasterMapPictureFilesProvider),
     clock: ref.watch(clockProvider),
   ),
 );
