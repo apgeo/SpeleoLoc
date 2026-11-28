@@ -11,6 +11,7 @@ import 'package:speleoloc/services/trip_log_method.dart';
 import 'package:speleoloc/services/trip_log_update.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 
 import '../support/invented_beacons.dart';
 import '../support/layout_harness.dart';
@@ -215,6 +216,38 @@ void main() {
       expect(editorText(tester), newLog);
       expect(find.text('Typed by hand.'), findsNothing);
     });
+  });
+
+  testWidgets('a read that fails says so and retries', (tester) async {
+    final trip = await endedTrip(tester);
+    final log = (await storedLog(tester, trip))!;
+    readsFail = true;
+
+    await open(tester, trip);
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(LoadErrorView), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(
+      tester
+          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.save))
+          .onPressed,
+      isNull,
+      reason: 'saving now would store an empty log over the real one',
+    );
+
+    readsFail = false;
+    await tester.tap(find.text(LocServ.inst.t('retry')));
+    await settleWithRealTime(tester);
+
+    expect(find.byType(LoadErrorView), findsNothing);
+    expect(editorText(tester), log);
+    expect(
+      tester
+          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.save))
+          .onPressed,
+      isNotNull,
+    );
   });
 }
 
