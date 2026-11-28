@@ -6,9 +6,11 @@
                    `labelText:`, `hintText:`, `title:` or `content:` given a
                    literal with letters in it. Each one is a string that
                    stays English — or Romanian — whatever language is set.
-  untitled_icon    an `IconButton(` with no `tooltip:` — no label for a
-                   screen reader, and nothing to explain an icon on a long
-                   press.
+  untitled_icon    an `IconButton(` or icon-only `FloatingActionButton(`
+                   (`.small`, `.large`) with no `tooltip:`, and a
+                   `FloatingActionButton.extended(` with neither `label:`
+                   nor `tooltip:` — no label for a screen reader, and
+                   nothing to explain an icon on a long press.
 
 Both counts are compared with tool/ui_lint_baseline.json: a change may not
 add to either, and lowering one is a matter of running with
@@ -96,25 +98,38 @@ def hardcoded_text(path: Path, source: str):
                 yield line, text
 
 
+# Button constructors that are only an icon, and the named argument that
+# gives each of them a spoken name. An extended FAB carries its text in
+# `label:`; a tooltip names it just as well.
+LABELLED_BUTTONS = [
+    (re.compile(r"\bIconButton(?:\.\w+)?\("), re.compile(r"\btooltip\s*:"), "IconButton"),
+    (re.compile(r"\bFloatingActionButton(?!\.extended)(?:\.\w+)?\("),
+     re.compile(r"\btooltip\s*:"), "FloatingActionButton"),
+    (re.compile(r"\bFloatingActionButton\.extended\("),
+     re.compile(r"\b(?:tooltip|label)\s*:"), "FloatingActionButton.extended"),
+]
+
+
 def untitled_icon(path: Path, source: str):
-    for match in re.finditer(r"\bIconButton(?:\.\w+)?\(", source):
-        depth, i = 1, match.end()
-        while depth and i < len(source):
-            if source[i] == "(":
-                depth += 1
-            elif source[i] == ")":
-                depth -= 1
-            i += 1
-        # Only the button's own arguments, not those of widgets nested in it.
-        own, nested, level = [], 0, 0
-        for ch in source[match.end():i - 1]:
-            if ch in "([{":
-                level += 1
-            elif ch in ")]}":
-                level -= 1
-            own.append(ch if level == 0 else " ")
-        if not re.search(r"\btooltip\s*:", "".join(own)):
-            yield source.count("\n", 0, match.start()) + 1, "IconButton"
+    for opener, naming_arg, what in LABELLED_BUTTONS:
+        for match in opener.finditer(source):
+            depth, i = 1, match.end()
+            while depth and i < len(source):
+                if source[i] == "(":
+                    depth += 1
+                elif source[i] == ")":
+                    depth -= 1
+                i += 1
+            # Only the button's own arguments, not those of widgets nested in it.
+            own, level = [], 0
+            for ch in source[match.end():i - 1]:
+                if ch in "([{":
+                    level += 1
+                elif ch in ")]}":
+                    level -= 1
+                own.append(ch if level == 0 else " ")
+            if not naming_arg.search("".join(own)):
+                yield source.count("\n", 0, match.start()) + 1, what
 
 
 CHECKS = {"hardcoded_text": hardcoded_text, "untitled_icon": untitled_icon}
