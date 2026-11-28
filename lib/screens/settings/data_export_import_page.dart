@@ -31,7 +31,14 @@ import 'package:speleoloc/widgets/sync_conflict_dialog.dart';
 /// a zip archive.  Import: replace everything, or merge with conflict
 /// resolution.
 class DataExportImportPage extends ConsumerStatefulWidget {
-  const DataExportImportPage({super.key});
+  /// URL or asset path of the sample-data archive; empty hides the download
+  /// button. Defaults to the build's configured archive.
+  final String testArchiveSource;
+
+  const DataExportImportPage({
+    super.key,
+    this.testArchiveSource = testArchiveUrl,
+  });
 
   @override
   ConsumerState<DataExportImportPage> createState() =>
@@ -131,7 +138,8 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
 
           // -- Test data section -- builds with sample data enabled, and
           // only actionable when an archive URL is configured.
-          if (BuildConfig.sampleDataEnabled && testArchiveUrl.isNotEmpty) ...[
+          if (BuildConfig.sampleDataEnabled &&
+              widget.testArchiveSource.isNotEmpty) ...[
             const Divider(height: 32),
             Text(
               LocServ.inst.t('test_data_section'),
@@ -288,8 +296,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     if (!context.mounted) return;
 
     // Determine import mode.
-    final repo = ref.read(dataExportImportRepositoryProvider);
-    final hasData = await repo.hasData();
+    final hasData = await _hasDataForImport();
     if (!context.mounted) return;
 
     ImportMode mode;
@@ -486,7 +493,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
 
     try {
       await TestArchiveImportService.importFrom(
-        urlOrPath: testArchiveUrl,
+        urlOrPath: widget.testArchiveSource,
         silexgisTokens: ref.read(silexgisTokenStoreProvider),
         databaseSwap: ref.read(liveDatabaseSwapProvider),
         silexgisSignIns: ref.read(silexgisAuthRegistryProvider),
@@ -507,16 +514,34 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     }
   }
 
+  /// Whether the import must offer merge as well as replace.
+  Future<bool> _hasDataForImport() async {
+    try {
+      return await ref.read(dataExportImportRepositoryProvider).hasData();
+    } catch (e, st) {
+      // An unanswerable check must not skip the replace-or-merge question,
+      // which is what protects the data already here.
+      AppLogger.of(
+        'DataExportImportPage',
+      ).warning('hasData query failed; asking as if data exists', e, st);
+      return true;
+    }
+  }
+
   /// `true` when there are any caves, raster maps, or documentation files.
   Future<bool> _hasAnyData() async {
     try {
       return await ref.read(dataExportImportRepositoryProvider).hasAnyData();
     } catch (e, st) {
-      AppLogger.of(
-        'DataExportImportPage',
-      ).warning('hasAnyData count query failed', e, st);
+      // Failing open would let the replace-import wipe the data without the
+      // warning, so an unanswerable check counts as "has data".
+      AppLogger.of('DataExportImportPage').warning(
+        'hasAnyData count query failed; warning as if data exists',
+        e,
+        st,
+      );
+      return true;
     }
-    return false;
   }
 
   // ---------------------------------------------------------------------------
