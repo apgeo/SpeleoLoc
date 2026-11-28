@@ -12,6 +12,7 @@ import 'package:speleoloc/services/scanner_torch_memory.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/untrusted_text.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/manual_qr_code_dialog.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
@@ -194,7 +195,8 @@ class _ScannerPageState extends State<ScannerPage>
     if (code.isEmpty) {
       setState(
         () => _retry = ScanRetry(
-          '${LocServ.inst.t('invalid_qr_code_detail')}: \'$raw\'',
+          '${LocServ.inst.t('invalid_qr_code_detail')}: '
+          '\'${UntrustedText.forDisplay(raw)}\'',
         ),
       );
       return;

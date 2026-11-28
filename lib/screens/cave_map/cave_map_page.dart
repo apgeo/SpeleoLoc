@@ -482,6 +482,9 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
             SnackBarService.showWarning(
               LocServ.inst.t('gps_permission_denied_short'),
             );
+          case GpsAveragingStatus.idle:
+            // Stopped while waiting for readiness: nothing went wrong.
+            break;
           default:
             // The session logged the cause; its text is not for the toast.
             SnackBarService.showError(LocServ.inst.t('gps_error_title'));
@@ -513,10 +516,9 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
     if (samples == 1) _moveTo(mean, minZoom: 16);
   }
 
-  Future<void> _stopAveraging() async {
-    if (!_gpsSession.isRunning) return;
-    await _gpsSession.stop();
-  }
+  /// Also withdraws a start still waiting on the permission prompt, which
+  /// is not running yet.
+  Future<void> _stopAveraging() => _gpsSession.stop();
 
   void _cancelPlacement() {
     unawaited(_stopAveraging());
