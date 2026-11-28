@@ -124,6 +124,25 @@ void main() {
       expect(written, saved.path);
       expect(await saved.readAsBytes(), [3]);
     });
+
+    test('on a phone a document path the dialog returned is never written '
+        'to', () async {
+      // Android's dialog hands back the content URI's path, which names no
+      // file this app can open, extension or not.
+      for (final picked in [
+        '/document/primary:x',
+        '/document/primary:Download/x.docx',
+      ]) {
+        final written = await service.savePickedReport(
+          pickedPath: picked,
+          format: 'docx',
+          bytes: [5],
+          desktop: false,
+        );
+        expect(written, picked);
+      }
+      expect(Directory('/document').existsSync(), isFalse);
+    });
   });
 
   group('a DOCX report', () {

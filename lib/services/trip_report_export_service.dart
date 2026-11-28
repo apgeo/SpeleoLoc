@@ -246,25 +246,24 @@ class TripReportExportService {
   /// [format] extension when the name was typed without it, and returns
   /// the path written.
   ///
-  /// On a phone the system save dialog has already written the bytes to
-  /// what it returned, which may not even be a path this app can write to,
-  /// so the file is written only when nothing is there yet. On a desktop
-  /// the file is always written: a name typed without its extension points
-  /// at a different file than the one the dialog wrote, and an older report
-  /// already there under the full name must be replaced, not kept.
+  /// On a phone the system save dialog has already written the bytes, and
+  /// what it returns is not a file this app can open: Android hands back
+  /// the path part of a content URI (`/document/primary:...`). So nothing
+  /// is touched there and the returned path is passed on as it is. On a
+  /// desktop the file is always written: a name typed without its extension
+  /// points at a different file than the one the dialog wrote, and an older
+  /// report already there under the full name must be replaced, not kept.
   Future<String> savePickedReport({
     required String pickedPath,
     required String format,
     required List<int> bytes,
     bool? desktop,
   }) async {
+    if (!(desktop ?? _isDesktop)) return pickedPath;
     final finalPath = pickedPath.toLowerCase().endsWith('.$format')
         ? pickedPath
         : '$pickedPath.$format';
-    final file = File(finalPath);
-    if ((desktop ?? _isDesktop) || !file.existsSync()) {
-      await file.writeAsBytes(bytes, flush: true);
-    }
+    await File(finalPath).writeAsBytes(bytes, flush: true);
     return finalPath;
   }
 
