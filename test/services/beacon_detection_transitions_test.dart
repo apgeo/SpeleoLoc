@@ -19,6 +19,7 @@ void main() {
   late int nativeStarts;
   late int nativeListeners;
   late int configReads;
+  late bool configEnabled;
   late int ruuviListeners;
   late int mostRuuviListeners;
   late BeaconDetectionService detection;
@@ -29,7 +30,7 @@ void main() {
       loadConfig: () async {
         configReads++;
         return BeaconDetectionConfig(
-          enabled: true,
+          enabled: configEnabled,
           backgroundEnabled: background,
         );
       },
@@ -102,6 +103,7 @@ void main() {
     nativeStarts = 0;
     nativeListeners = 0;
     configReads = 0;
+    configEnabled = true;
     ruuviListeners = 0;
     mostRuuviListeners = 0;
   });
@@ -228,6 +230,58 @@ void main() {
     expect(nativeListeners, 1);
   });
 
+  group('a service left running by an earlier run of the app', () {
+    setUp(() => platform.serviceRunning = true);
+
+    test('is replaced on screen, and leaving the app keeps detection '
+        'running', () async {
+      final d = service(background: true);
+      await d.start();
+      await pumpEventQueue();
+      expect(
+        platform.calls,
+        containsAllInOrder(['serviceStop', 'serviceStart location=true']),
+      );
+
+      leaveApp(d);
+      await pumpEventQueue();
+
+      expect(d.isRunning, isTrue);
+      expect(platform.serviceRunning, isTrue);
+      expect(platform.calls.last, 'scanPeriods 5000/25000');
+    });
+
+    test('is adopted when detection starts off screen', () async {
+      final d = service(background: true);
+      final gate = platform.initializeGate = Completer<void>();
+      unawaited(d.start());
+      await pumpEventQueue();
+      leaveApp(d);
+      gate.complete();
+      await pumpEventQueue();
+
+      expect(d.isRunning, isTrue);
+      expect(platform.serviceRunning, isTrue);
+      expect(platform.calls, isNot(contains('serviceStop')));
+      expect(platform.calls.last, 'scanPeriods 5000/25000');
+    });
+
+    test('is stopped by switching detection off', () async {
+      final d = service();
+      await d.start();
+      await pumpEventQueue();
+      expect(platform.serviceRunning, isTrue);
+
+      configEnabled = false;
+      await d.setEnabled(false);
+      await pumpEventQueue();
+
+      expect(d.isRunning, isFalse);
+      expect(platform.calls, contains('serviceStop'));
+      expect(platform.serviceRunning, isFalse);
+    });
+  });
+
   group('Ruuvi scan', () {
     test('runs on screen and off screen with one subscription, and stops '
         'with detection', () async {
@@ -321,12 +375,23 @@ class _FakePlatform implements BeaconDetectionPlatform {
     await scanPeriodGate?.future;
   }
 
+  /// Like the plugin: the service outlives the Dart side that started it,
+  /// and a second start while it runs is refused.
+  bool serviceRunning = false;
+
+  @override
+  Future<bool> isServiceRunning() async => serviceRunning;
+
   @override
   Future<bool> startForegroundService({required bool withLocation}) async {
     calls.add('serviceStart location=$withLocation');
-    return true;
+    if (serviceRunning) return false;
+    return serviceRunning = true;
   }
 
   @override
-  Future<void> stopForegroundService() async => calls.add('serviceStop');
+  Future<void> stopForegroundService() async {
+    calls.add('serviceStop');
+    serviceRunning = false;
+  }
 }

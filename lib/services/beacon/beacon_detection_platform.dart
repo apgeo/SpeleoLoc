@@ -31,8 +31,14 @@ abstract interface class BeaconDetectionPlatform {
 
   Future<void> setScanPeriods({required int scanMs, required int betweenMs});
 
+  /// Whether the background-scanning foreground service runs, whoever
+  /// started it. It can outlive the Dart side that started it (an app
+  /// backed out of on Android 7–11 leaves it running), so a later run of
+  /// the app finds it running without having started it.
+  Future<bool> isServiceRunning();
+
   /// Starts the background-scanning foreground service; false when the
-  /// platform refused it.
+  /// platform refused it, which it does while one already runs.
   Future<bool> startForegroundService({required bool withLocation});
 
   Future<void> stopForegroundService();
@@ -83,6 +89,9 @@ class PluginBeaconDetectionPlatform implements BeaconDetectionPlatform {
   }
 
   @override
+  Future<bool> isServiceRunning() => FlutterForegroundTask.isRunningService;
+
+  @override
   Future<bool> startForegroundService({required bool withLocation}) async {
     _initForegroundTask();
     final result = await FlutterForegroundTask.startService(
@@ -118,6 +127,11 @@ class PluginBeaconDetectionPlatform implements BeaconDetectionPlatform {
       iosNotificationOptions: const IOSNotificationOptions(
         showNotification: false,
       ),
+      // Stopping with the task is set on the service in the manifest (which
+      // also keeps the plugin from restarting it), not with the stopWithTask
+      // option here: the plugin turns that option into stopping the service
+      // whenever the app leaves the screen, which is when background
+      // detection needs it.
       foregroundTaskOptions: ForegroundTaskOptions(
         eventAction: ForegroundTaskEventAction.nothing(),
         allowWakeLock: true,

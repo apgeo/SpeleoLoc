@@ -229,7 +229,10 @@ Cât timp detectarea rulează cu ea pornită, o notificare permanentă
 afișează **Detectare beaconuri SpeleoLoc — Se scanează beaconurile din
 peșteră…**. Ea apare de îndată ce pornește detectarea, cu aplicația încă
 pe ecran: Android lasă scanarea din fundal să audă tagurile doar dacă
-serviciul a fost pornit cât timp vă uitați la aplicație.
+serviciul a fost pornit cât timp vă uitați la aplicație. Dacă închideți
+SpeleoLoc glisând-o din lista aplicațiilor recente, detectarea se oprește
+și notificarea dispare odată cu ea; redeschideți aplicația ca să o
+reluați.
 
 Pentru că trebuie să reziste ore întregi în subteran, scanarea în fundal
 este intermitentă: o rafală scurtă cam la fiecare **Interval de scanare

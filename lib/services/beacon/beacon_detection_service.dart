@@ -438,6 +438,14 @@ class BeaconDetectionService {
   }
 
   Future<bool> _startForegroundService({required bool withLocation}) async {
+    if (await _serviceRunningOnPlatform()) {
+      // Left running by an earlier run of the app, and the platform
+      // refuses a second one: adopt it. Its type cannot be read back, so
+      // it counts as lacking location, and on screen it is replaced.
+      _serviceRunning = true;
+      _serviceHasLocation = false;
+      return true;
+    }
     _serviceRunning = await _platform.startForegroundService(
       withLocation: withLocation,
     );
@@ -445,8 +453,20 @@ class BeaconDetectionService {
     return _serviceRunning;
   }
 
+  /// Asks the platform rather than trusting [_serviceRunning], which only
+  /// knows what this run of the app started.
+  Future<bool> _serviceRunningOnPlatform() async {
+    if (!_platform.isAndroid) return false;
+    try {
+      return await _platform.isServiceRunning();
+    } catch (e, st) {
+      _log.warning('Foreground service state unavailable', e, st);
+      return false;
+    }
+  }
+
   Future<void> _stopForegroundService() async {
-    if (!_serviceRunning) return;
+    if (!_serviceRunning && !await _serviceRunningOnPlatform()) return;
     _serviceRunning = false;
     _serviceHasLocation = false;
     try {
