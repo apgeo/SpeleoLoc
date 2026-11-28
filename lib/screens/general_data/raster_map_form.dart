@@ -93,7 +93,7 @@ class _RasterMapFormState extends ConsumerState<RasterMapForm>
       _titleController.text = widget.rasterMap!.title;
       _selectedMapType = widget.rasterMap!.mapType;
       _imagePath = widget.rasterMap!.fileName;
-      _setFullImagePath();
+      unawaited(_setFullImagePath());
     } else {
       // Default select 'plane view' when adding a new raster map
       _selectedMapType = 'plane view';
@@ -119,7 +119,15 @@ class _RasterMapFormState extends ConsumerState<RasterMapForm>
 
   Future<void> _setFullImagePath() async {
     if (_imagePath != null) {
-      final directory = await getApplicationDocumentsDirectory();
+      final Directory directory;
+      try {
+        directory = await getApplicationDocumentsDirectory();
+      } catch (e, st) {
+        // Without the folder the preview is missing; the map's stored
+        // fields are untouched.
+        _log.warning('the documents folder was not found', e, st);
+        return;
+      }
       _fullImagePath = '${directory.path}/$_imagePath';
       final file = File(_fullImagePath!);
       if (!await file.exists()) {

@@ -259,7 +259,7 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
     widget.controller?._attach(this);
     _sort.value = _validateSpec(widget.initialSort);
     _recomputeFilter();
-    if (widget.persistKey != null) _loadPersistedSort();
+    if (widget.persistKey != null) unawaited(_loadPersistedSort());
   }
 
   @override
@@ -392,7 +392,13 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
 
   Future<void> _loadPersistedSort() async {
     final key = 'filterable_sort_${widget.persistKey}';
-    final json = await SettingsHelper.loadJsonConfig(key, () => const {});
+    final Map<String, dynamic> json;
+    try {
+      json = await SettingsHelper.loadJsonConfig(key, () => const {});
+    } catch (e, st) {
+      log.warning('persisted sort spec not read; using default', e, st);
+      return;
+    }
     if (!mounted) return;
     if (json.isEmpty) return;
     try {
