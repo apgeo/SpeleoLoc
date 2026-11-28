@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/services/range_code_generator.dart';
 import 'package:speleoloc/screens/general_data/surface_area_dialog.dart';
@@ -9,6 +12,7 @@ import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/index_range_dialog.dart';
 import 'package:speleoloc/widgets/place_code_batch_ui.dart';
 import 'package:speleoloc/services/place_code/batch/place_code_batch_runner.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/range_qr_launcher.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -47,6 +51,10 @@ class _SurfaceAreasPageState extends ConsumerState<SurfaceAreasPage>
 
   List<SurfaceArea> _areas = [];
   bool _changed = false;
+  bool _loaded = false;
+  bool _loadFailed = false;
+
+  static final _log = AppLogger.of('SurfaceAreasPage');
   bool _showGenerateIcons = false;
 
   @override
@@ -70,14 +78,29 @@ class _SurfaceAreasPageState extends ConsumerState<SurfaceAreasPage>
   @override
   void initState() {
     super.initState();
-    _loadAreas();
+    unawaited(_loadAreas());
   }
 
-  void _loadAreas() async {
-    final areas = await ref.read(caveRepositoryProvider).getSurfaceAreas();
+  Future<void> _loadAreas() async {
+    final List<SurfaceArea> areas;
+    try {
+      areas = await ref.read(caveRepositoryProvider).getSurfaceAreas();
+    } catch (e, st) {
+      // An empty list would read as "no areas", which a failed read does
+      // not know.
+      _log.warning('reading the surface areas failed', e, st);
+      if (!mounted) return;
+      setState(() {
+        _loadFailed = true;
+        _loaded = true;
+      });
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _areas = areas;
+      _loadFailed = false;
+      _loaded = true;
     });
   }
 
@@ -86,7 +109,7 @@ class _SurfaceAreasPageState extends ConsumerState<SurfaceAreasPage>
 
     if (result == true) {
       _changed = true;
-      _loadAreas();
+      unawaited(_loadAreas());
       if (!mounted) return;
       SnackBarService.showSuccess(LocServ.inst.t('surface_area_saved'));
     }
@@ -119,7 +142,7 @@ class _SurfaceAreasPageState extends ConsumerState<SurfaceAreasPage>
         return;
       }
       _changed = true;
-      _loadAreas();
+      unawaited(_loadAreas());
       if (!mounted) return;
       SnackBarService.showSuccess(LocServ.inst.t('surface_area_deleted'));
     }
@@ -160,66 +183,76 @@ class _SurfaceAreasPageState extends ConsumerState<SurfaceAreasPage>
           actions: [
             IconButton(
               key: tourKeys['add'],
-              onPressed: () => _showAddEditDialog(),
+              onPressed: _loaded && !_loadFailed
+                  ? () => _showAddEditDialog()
+                  : null,
               icon: const Icon(Icons.add),
             ),
             KeyedSubtree(key: tourKeys['menu'], child: buildAppBarMenuButton()),
           ],
         ),
-        body: ListView.separated(
-          key: tourKeys['list'],
-          itemCount: _areas.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
-          itemBuilder: (context, index) {
-            final area = _areas[index];
-            return ListTile(
-              title: Text(area.title),
-              subtitle: area.description != null && area.description!.isNotEmpty
-                  ? Text(
-                      area.description!,
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
-                    )
-                  : null,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_showGenerateIcons)
-                    IconButton(
-                      onPressed: () => PlaceCodeBatchUi.run(
-                        context,
-                        runner: ref.read(placeCodeBatchRunnerProvider),
-                        scope: PerAreaScope(area.uuid),
-                        confirmTitle: LocServ.inst.t('generate_codes'),
-                        confirmBody: LocServ.inst.t(
-                          'generate_codes_confirm_area',
+        body: !_loaded
+            ? const Center(child: CircularProgressIndicator())
+            : _loadFailed
+            ? LoadErrorView(onRetry: () => unawaited(_loadAreas()))
+            : ListView.separated(
+                key: tourKeys['list'],
+                itemCount: _areas.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final area = _areas[index];
+                  return ListTile(
+                    title: Text(area.title),
+                    subtitle:
+                        area.description != null && area.description!.isNotEmpty
+                        ? Text(
+                            area.description!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                            ),
+                          )
+                        : null,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_showGenerateIcons)
+                          IconButton(
+                            onPressed: () => PlaceCodeBatchUi.run(
+                              context,
+                              runner: ref.read(placeCodeBatchRunnerProvider),
+                              scope: PerAreaScope(area.uuid),
+                              confirmTitle: LocServ.inst.t('generate_codes'),
+                              confirmBody: LocServ.inst.t(
+                                'generate_codes_confirm_area',
+                              ),
+                            ),
+                            icon: const Icon(Icons.auto_awesome),
+                            tooltip: LocServ.inst.t('generate_codes'),
+                          ),
+                        // Entrance QR range is always visible — it generates codes
+                        // for not-yet-recorded caves, so it is useful independently
+                        // of the existing-code batch toggle above.
+                        IconButton(
+                          onPressed: () => _generateEntranceQrRange(area),
+                          icon: const Icon(Icons.qr_code_2),
+                          tooltip: LocServ.inst.t('generate_entrance_qr_range'),
                         ),
-                      ),
-                      icon: const Icon(Icons.auto_awesome),
-                      tooltip: LocServ.inst.t('generate_codes'),
+                        IconButton(
+                          onPressed: () => _showAddEditDialog(existing: area),
+                          icon: const Icon(Icons.edit),
+                          tooltip: LocServ.inst.t('edit'),
+                        ),
+                        IconButton(
+                          onPressed: () => _confirmDelete(area),
+                          icon: const Icon(Icons.delete),
+                          tooltip: LocServ.inst.t('delete'),
+                        ),
+                      ],
                     ),
-                  // Entrance QR range is always visible — it generates codes
-                  // for not-yet-recorded caves, so it is useful independently
-                  // of the existing-code batch toggle above.
-                  IconButton(
-                    onPressed: () => _generateEntranceQrRange(area),
-                    icon: const Icon(Icons.qr_code_2),
-                    tooltip: LocServ.inst.t('generate_entrance_qr_range'),
-                  ),
-                  IconButton(
-                    onPressed: () => _showAddEditDialog(existing: area),
-                    icon: const Icon(Icons.edit),
-                    tooltip: LocServ.inst.t('edit'),
-                  ),
-                  IconButton(
-                    onPressed: () => _confirmDelete(area),
-                    icon: const Icon(Icons.delete),
-                    tooltip: LocServ.inst.t('delete'),
-                  ),
-                ],
+                  );
+                },
               ),
-            );
-          },
-        ),
       ),
     );
   }

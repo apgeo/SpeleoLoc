@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/cave_area_title_clash_exception.dart';
 import 'package:speleoloc/screens/general_data/cave_area_dialog.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -45,20 +49,39 @@ class _CaveAreasPageState extends ConsumerState<CaveAreasPage>
 
   List<CaveArea> _areas = [];
   bool _changed = false;
+  bool _loaded = false;
+  bool _loadFailed = false;
+
+  static final _log = AppLogger.of('CaveAreasPage');
 
   @override
   void initState() {
     super.initState();
-    _loadAreas();
+    unawaited(_loadAreas());
   }
 
-  void _loadAreas() async {
-    final areas = await ref
-        .read(caveRepositoryProvider)
-        .getCaveAreas(widget.caveUuid);
+  Future<void> _loadAreas() async {
+    final List<CaveArea> areas;
+    try {
+      areas = await ref
+          .read(caveRepositoryProvider)
+          .getCaveAreas(widget.caveUuid);
+    } catch (e, st) {
+      // An empty list would read as "no areas", which a failed read does
+      // not know.
+      _log.warning('reading the cave areas failed', e, st);
+      if (!mounted) return;
+      setState(() {
+        _loadFailed = true;
+        _loaded = true;
+      });
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _areas = areas;
+      _loadFailed = false;
+      _loaded = true;
     });
   }
 
@@ -71,7 +94,7 @@ class _CaveAreasPageState extends ConsumerState<CaveAreasPage>
 
     if (result == true) {
       _changed = true;
-      _loadAreas();
+      unawaited(_loadAreas());
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -113,7 +136,7 @@ class _CaveAreasPageState extends ConsumerState<CaveAreasPage>
         return;
       }
       _changed = true;
-      _loadAreas();
+      unawaited(_loadAreas());
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
@@ -136,38 +159,44 @@ class _CaveAreasPageState extends ConsumerState<CaveAreasPage>
           actions: [
             IconButton(
               key: tourKeys['add'],
-              onPressed: () => _showAddEditDialog(),
+              onPressed: _loaded && !_loadFailed
+                  ? () => _showAddEditDialog()
+                  : null,
               icon: const Icon(Icons.add),
             ),
             KeyedSubtree(key: tourKeys['menu'], child: buildAppBarMenuButton()),
           ],
         ),
-        body: ListView.separated(
-          key: tourKeys['list'],
-          itemCount: _areas.length,
-          separatorBuilder: (_, __) => const Divider(height: 1),
-          itemBuilder: (context, index) {
-            final area = _areas[index];
-            return ListTile(
-              title: Text(area.title),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    onPressed: () => _showAddEditDialog(existing: area),
-                    icon: const Icon(Icons.edit),
-                    tooltip: LocServ.inst.t('edit'),
-                  ),
-                  IconButton(
-                    onPressed: () => _confirmDelete(area),
-                    icon: const Icon(Icons.delete),
-                    tooltip: LocServ.inst.t('delete'),
-                  ),
-                ],
+        body: !_loaded
+            ? const Center(child: CircularProgressIndicator())
+            : _loadFailed
+            ? LoadErrorView(onRetry: () => unawaited(_loadAreas()))
+            : ListView.separated(
+                key: tourKeys['list'],
+                itemCount: _areas.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final area = _areas[index];
+                  return ListTile(
+                    title: Text(area.title),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          onPressed: () => _showAddEditDialog(existing: area),
+                          icon: const Icon(Icons.edit),
+                          tooltip: LocServ.inst.t('edit'),
+                        ),
+                        IconButton(
+                          onPressed: () => _confirmDelete(area),
+                          icon: const Icon(Icons.delete),
+                          tooltip: LocServ.inst.t('delete'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
-            );
-          },
-        ),
       ),
     );
   }
