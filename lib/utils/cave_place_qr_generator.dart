@@ -308,8 +308,12 @@ class QrImageRenderer {
     CavePlace place, [
     GenerationPreferences? prefs,
   ]) {
-    final raw =
-        place.qrCodeResourceIdentifier ?? place.placeCodeIdentifier ?? '';
+    // An emptied QR code field is stored as '' rather than null; the place
+    // code is still what the plate should carry then.
+    final qcri = place.qrCodeResourceIdentifier?.trim() ?? '';
+    final raw = qcri.isNotEmpty
+        ? qcri
+        : (place.placeCodeIdentifier?.trim() ?? '');
     if (raw.isEmpty) return raw;
     return QrLabelPayload.compose(
       raw,
