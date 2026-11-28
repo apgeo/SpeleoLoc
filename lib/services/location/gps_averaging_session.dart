@@ -81,23 +81,50 @@ class GpsAveragingSession extends ChangeNotifier {
   /// Restarting discards the previous mean so two separate captures never
   /// blend. Returns `true` when the stream was started; on a readiness
   /// failure it returns `false` and reports the reason through [status].
-  Future<bool> start() => _starting ??= _start().whenComplete(() {
-    _starting = null;
-  });
+  /// A start cut short by [stop] or [reset] also returns `false`, leaving
+  /// [status] untouched.
+  Future<bool> start() {
+    final inFlight = _starting;
+    // A start that [stop] already withdrew will not subscribe, so a new
+    // request must queue behind it instead of joining it.
+    if (inFlight != null && _startingGeneration == _generation) {
+      return inFlight;
+    }
+    final generation = _generation;
+    final run = inFlight == null
+        ? _start(generation)
+        : inFlight.then((_) => _start(generation));
+    late final Future<bool> tracked;
+    tracked = run.whenComplete(() {
+      if (identical(_starting, tracked)) _starting = null;
+    });
+    _starting = tracked;
+    _startingGeneration = generation;
+    return tracked;
+  }
 
   Future<bool>? _starting;
+  int _startingGeneration = 0;
 
-  Future<bool> _start() async {
+  /// Bumped by every [stop], so a start still waiting on the platform (a
+  /// permission prompt can hold it for a long time) can tell the caller
+  /// has since asked for the session to end.
+  int _generation = 0;
+
+  Future<bool> _start(int generation) async {
     // A stream that reported an error is still subscribed but delivers
     // nothing useful; starting again must replace it, not keep it.
-    if (_status == GpsAveragingStatus.error) await _dropSubscription();
+    if (_status == GpsAveragingStatus.error) {
+      await _dropSubscription();
+      if (_disposed || generation != _generation) return false;
+    }
     if (isRunning) return true;
     _errorMessage = null;
     _average = GpsRunningAverage();
 
     try {
       final readiness = await _location.ensureReady();
-      if (_disposed) return false;
+      if (_disposed || generation != _generation) return false;
       switch (readiness) {
         case LocationReadiness.serviceDisabled:
           _setStatus(GpsAveragingStatus.serviceDisabled);
@@ -125,7 +152,7 @@ class GpsAveragingSession extends ChangeNotifier {
       return true;
     } catch (e, st) {
       _log.warning('Failed to start GPS averaging', e, st);
-      if (_disposed) return false;
+      if (_disposed || generation != _generation) return false;
       _errorMessage = e.toString();
       _setStatus(GpsAveragingStatus.error);
       return false;
@@ -133,7 +160,12 @@ class GpsAveragingSession extends ChangeNotifier {
   }
 
   /// Stops collecting fixes but keeps the mean accumulated so far.
+  ///
+  /// Also withdraws a [start] that has not subscribed yet, so a stop that
+  /// arrives while the permission prompt is open is not undone when the
+  /// prompt is answered.
   Future<void> stop() async {
+    _generation++;
     if (_sub == null) return;
     await _dropSubscription();
     if (_disposed) return;

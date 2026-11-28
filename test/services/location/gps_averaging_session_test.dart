@@ -36,8 +36,12 @@ class _FakeLocationService implements LocationService {
   int openLocationSettingsCalls = 0;
   int openAppSettingsCalls = 0;
 
+  /// When set, [ensureReady] waits on it: the permission prompt is open.
+  Completer<LocationReadiness>? readyGate;
+
   @override
-  Future<LocationReadiness> ensureReady() async => readiness;
+  Future<LocationReadiness> ensureReady() async =>
+      readyGate == null ? readiness : await readyGate!.future;
 
   @override
   Future<Position?> currentPosition({
@@ -125,6 +129,92 @@ void main() {
     test('a second start does not open a second stream', () async {
       await session.start();
       await session.start();
+      expect(location.streamRequests, 1);
+    });
+  });
+
+  group('stop while start waits for readiness', () {
+    late Completer<LocationReadiness> gate;
+
+    setUp(() {
+      gate = Completer<LocationReadiness>();
+      location.readyGate = gate;
+    });
+
+    test(
+      'stop withdraws the start: nothing subscribes after the prompt',
+      () async {
+        final started = session.start();
+        await Future<void>.delayed(Duration.zero);
+        expect(session.isRunning, isFalse);
+
+        await session.stop();
+        gate.complete(LocationReadiness.ready);
+
+        expect(await started, isFalse);
+        expect(session.isRunning, isFalse);
+        expect(session.status, GpsAveragingStatus.idle);
+        expect(location.streamRequests, 0);
+        expect(location.controller.hasListener, isFalse);
+      },
+    );
+
+    test('reset withdraws the start as well', () async {
+      final started = session.start();
+      await Future<void>.delayed(Duration.zero);
+
+      await session.reset();
+      gate.complete(LocationReadiness.ready);
+
+      expect(await started, isFalse);
+      expect(session.isRunning, isFalse);
+      expect(location.streamRequests, 0);
+    });
+
+    test(
+      'a refusal that arrives after stop does not change the status',
+      () async {
+        final started = session.start();
+        await session.stop();
+        gate.complete(LocationReadiness.permissionDenied);
+
+        expect(await started, isFalse);
+        expect(session.status, GpsAveragingStatus.idle);
+      },
+    );
+
+    test('a failure that arrives after stop is not reported', () async {
+      final started = session.start();
+      await session.stop();
+      gate.completeError(StateError('platform failure'));
+
+      expect(await started, isFalse);
+      expect(session.status, GpsAveragingStatus.idle);
+      expect(session.errorMessage, isNull);
+    });
+
+    test('a start requested after stop is not swallowed by the withdrawn '
+        'one', () async {
+      final first = session.start();
+      await session.stop();
+
+      location.readyGate = null;
+      final second = session.start();
+      gate.complete(LocationReadiness.ready);
+
+      expect(await first, isFalse);
+      expect(await second, isTrue);
+      expect(session.isRunning, isTrue);
+      expect(session.status, GpsAveragingStatus.waitingForFix);
+      expect(location.streamRequests, 1);
+    });
+
+    test('without a stop the start still subscribes once answered', () async {
+      final started = session.start();
+      gate.complete(LocationReadiness.ready);
+
+      expect(await started, isTrue);
+      expect(session.isRunning, isTrue);
       expect(location.streamRequests, 1);
     });
   });
