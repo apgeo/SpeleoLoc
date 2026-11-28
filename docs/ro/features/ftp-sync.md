@@ -221,7 +221,11 @@ așteptați, acolo să vă uitați întâi.
   conexiunea, chiar și în mijlocul unui transfer blocat pe o legătură
   căzută. La o rulare în pauză o încheie, iar **Pornește sincronizarea**
   reapare. Ce nu a fost încă importat este pur și simplu preluat data
-  viitoare.
+  viitoare. Pe un server FTP simplu, o descărcare oprită cu **Anulează
+  sincronizarea** sau **Pauză** poate continua să sosească în fundal,
+  consumând date, până când serverul o încheie: biblioteca FTP nu îi dă
+  aplicației nicio cale de a închide ea însăși acel transfer. Aplicația
+  poate fi totuși folosită imediat.
 - **Setări sincronizare FTP** (roată dințată) — deschide lista de
   profiluri, pentru când observați o configurare greșită în mijlocul unei
   rulări.

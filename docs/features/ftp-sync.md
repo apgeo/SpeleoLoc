@@ -208,7 +208,11 @@ there first.
 - **Cancel sync** (stop) — ends the run at once, dropping the connection,
   even in the middle of a transfer stuck on a dead link. On a paused run
   it ends that run, and **Start sync** comes back. Anything not yet
-  imported is simply picked up next time.
+  imported is simply picked up next time. On a plain FTP server, a
+  download stopped by **Cancel sync** or **Pause sync** may go on
+  arriving in the background, using data, until the server ends it: the
+  FTP library gives the app no way to close that transfer itself. The
+  app is free to use at once all the same.
 - **FTP sync settings** (gear) — opens the profile list, for when you
   spot a misconfiguration mid-run.
 

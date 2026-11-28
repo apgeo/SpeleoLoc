@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
@@ -8,8 +9,15 @@ import 'package:speleoloc/utils/app_logger.dart';
 
 final _log = AppLogger.of('SftpFileTransfer');
 
+/// What dartssh2's own download asks for per read; its read defaults are
+/// four times smaller and half as many in flight.
+const int _readChunk = 64 * 1024;
+const int _readsInFlight = 128;
+const int _minReadChunk = 8 * 1024;
+
 /// Reads the whole of [file] into [sink], reporting the bytes read so far to
-/// [onProgress].
+/// [onProgress]. Fails with [FtpTransportException] when fewer bytes arrive
+/// than the server said the file holds.
 ///
 /// Cancelling [cancelToken] stops the read at once and throws
 /// [TransferCancelledException]; dartssh2's own download cannot be stopped
@@ -22,23 +30,74 @@ Future<void> sftpReadInto(
   CancelToken? cancelToken,
 }) => _contained(() {
   final done = Completer<void>();
-  final reading = file
-      .read(
-        onProgress: onProgress,
-        // What dartssh2's own download asks for; its read defaults are four
-        // times smaller and half as many in flight.
-        chunkSize: 64 * 1024,
-        maxPendingRequests: 128,
-      )
-      .listen(
-        sink.add,
-        onError: (Object e, StackTrace st) {
-          if (!done.isCompleted) done.completeError(e, st);
-        },
-        onDone: () {
-          if (!done.isCompleted) done.complete();
-        },
-      );
+  void fail(Object e, StackTrace st) {
+    if (!done.isCompleted) done.completeError(e, st);
+  }
+
+  StreamSubscription<Uint8List>? reading;
+  var received = 0;
+
+  // dartssh2 asks for every chunk at a fixed offset, so a server that
+  // answers a read with less than asked leaves a gap the stream closes up
+  // without a word. A short answer restarts the read where the bytes
+  // stopped, asking no more per read than the server gave.
+  void readFrom(int size, int chunkSize) {
+    var askedUpTo = received;
+    reading = file
+        .read(
+          offset: received,
+          length: size - received,
+          chunkSize: chunkSize,
+          maxPendingRequests: _readsInFlight,
+        )
+        .listen(
+          (chunk) {
+            if (done.isCompleted) return;
+            final asked = (size - askedUpTo).clamp(0, chunkSize);
+            askedUpTo += asked;
+            sink.add(chunk);
+            received += chunk.length;
+            onProgress?.call(received);
+            if (chunk.length < asked) {
+              unawaited(reading?.cancel());
+              // A server may answer short once for its own reasons; the
+              // floor keeps that from slowing the rest of the file to a
+              // crawl.
+              readFrom(size, max(chunk.length, _minReadChunk));
+            }
+          },
+          onError: fail,
+          onDone: () {
+            if (done.isCompleted) return;
+            if (received < size) {
+              fail(
+                FtpTransportException(
+                  'Incomplete download: received $received of $size bytes',
+                ),
+                StackTrace.current,
+              );
+            } else {
+              done.complete();
+            }
+          },
+        );
+  }
+
+  unawaited(
+    file
+        .stat()
+        .then((attrs) {
+          if (done.isCompleted) return;
+          final size = attrs.size;
+          if (size == null) {
+            throw const FtpTransportException(
+              'The server did not say how large the file is',
+            );
+          }
+          readFrom(size, _readChunk);
+        })
+        .catchError(fail),
+  );
   if (cancelToken != null) {
     unawaited(
       cancelToken.whenCancelled.then((_) {
@@ -51,7 +110,7 @@ Future<void> sftpReadInto(
   // Stops reading without waiting for it: that completes only once the
   // read in flight is answered, which on a dead link it never is.
   return done.future.catchError((Object e, StackTrace st) {
-    unawaited(reading.cancel());
+    unawaited(reading?.cancel());
     Error.throwWithStackTrace(e, st);
   });
 });

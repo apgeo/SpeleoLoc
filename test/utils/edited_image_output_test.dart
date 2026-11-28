@@ -14,6 +14,20 @@ void main() {
     return img.encodeJpg(image);
   }
 
+  /// The marker bytes of [jpeg]'s segments up to the start of the scan:
+  /// 0xD8 for the start of the image, 0xE0 for APP0 (JFIF), 0xE1 for APP1.
+  List<int> markersOf(Uint8List jpeg) {
+    final markers = [jpeg[1]];
+    var at = 2;
+    while (at + 4 <= jpeg.length && jpeg[at] == 0xFF) {
+      final marker = jpeg[at + 1];
+      markers.add(marker);
+      if (marker == 0xDA) break;
+      at += 2 + (jpeg[at + 2] << 8 | jpeg[at + 3]);
+    }
+    return markers;
+  }
+
   group('EditedImageFormat.of', () {
     test('a JPEG stays a JPEG', () {
       expect(EditedImageFormat.of(jpegWith()), EditedImageFormat.jpeg);
@@ -60,6 +74,36 @@ void main() {
       expect(exif.gpsIfd[0x0001]?.toString(), 'S');
       expect(exif.imageIfd.orientation, 1);
       // Still a picture a decoder reads, at the edited size.
+      expect(img.decodeJpg(result)?.width, 6);
+    });
+
+    test('goes right after the JFIF header, which must come first', () {
+      final source = jpegWith(gpsRef: 'S');
+      final edited = jpegWith(width: 6);
+      expect(markersOf(edited).take(2), [0xD8, 0xE0]);
+
+      final result = withSourceExif(source: source, edited: edited);
+
+      expect(markersOf(result).take(3), [0xD8, 0xE0, 0xE1]);
+      expect(img.decodeJpgExif(result)!.gpsIfd[0x0001]?.toString(), 'S');
+      expect(img.decodeJpg(result)?.width, 6);
+    });
+
+    test('goes right after the start of the image when there is no JFIF '
+        'header', () {
+      final source = jpegWith(gpsRef: 'S');
+      final withJfif = jpegWith(width: 6);
+      final app0End = 4 + (withJfif[4] << 8 | withJfif[5]);
+      final edited = Uint8List.fromList([
+        ...withJfif.sublist(0, 2),
+        ...withJfif.sublist(app0End),
+      ]);
+      expect(markersOf(edited).take(2), isNot(contains(0xE0)));
+
+      final result = withSourceExif(source: source, edited: edited);
+
+      expect(markersOf(result).take(2), [0xD8, 0xE1]);
+      expect(img.decodeJpgExif(result)!.gpsIfd[0x0001]?.toString(), 'S');
       expect(img.decodeJpg(result)?.width, 6);
     });
 

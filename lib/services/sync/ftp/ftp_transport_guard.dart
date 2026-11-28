@@ -15,8 +15,9 @@ import 'package:speleoloc/utils/app_logger.dart';
 ///   never seen;
 /// - a step during which nothing comes from the server for [silenceLimit]
 ///   drops the connection and fails with [FtpConnectionLostException].
-///   Each progress report of a transfer counts as a sign of life; any other
-///   step gets [silenceLimit] in all.
+///   Each progress report of a transfer, and each part of a listing that
+///   arrives, counts as a sign of life; any other step gets [silenceLimit]
+///   in all, and a plain FTP listing, which shows none, a few times that.
 ///
 /// [connect] is only made cancellable: the transports bound it themselves,
 /// with the clock stopped while the user reads a new host key.
@@ -39,6 +40,11 @@ class FtpTransportGuard implements IFtpTransport {
   /// A polite goodbye is not worth waiting for on a dead link: FTP waits up
   /// to its 30 s reply timeout for the answer to QUIT.
   static const Duration _disconnectGrace = Duration(seconds: 5);
+
+  /// A plain FTP listing shows no sign of life until all of it has arrived,
+  /// and a folder of thousands of archives over a weak mobile link takes
+  /// minutes; [silenceLimit] alone would call that a lost connection.
+  static const int _unseenListingFactor = 5;
 
   final IFtpTransport _inner;
   final CancelToken? _cancelToken;
@@ -64,8 +70,18 @@ class FtpTransportGuard implements IFtpTransport {
       _guard((_) => _inner.verifyReadWriteAccess());
 
   @override
-  Future<List<RemoteFileEntry>> listFolder() =>
-      _guard((_) => _inner.listFolder());
+  Future<List<RemoteFileEntry>> listFolder({void Function()? onAlive}) =>
+      _guard(
+        (alive) => _inner.listFolder(
+          onAlive: () {
+            alive();
+            onAlive?.call();
+          },
+        ),
+        limit: profile.protocol == FtpProtocol.ftp
+            ? silenceLimit * _unseenListingFactor
+            : silenceLimit,
+      );
 
   @override
   Future<void> uploadFile(
@@ -114,20 +130,22 @@ class FtpTransportGuard implements IFtpTransport {
   Future<T> _guard<T>(
     Future<T> Function(void Function() alive) step, {
     bool timed = true,
+    Duration? limit,
   }) {
     final token = _cancelToken;
     if (token != null && token.cancelled) {
       return Future<T>.error(const TransferCancelledException());
     }
-    final silence = timed ? FtpSilenceWatch(silenceLimit) : null;
+    final silent = limit ?? silenceLimit;
+    final silence = timed ? FtpSilenceWatch(silent) : null;
     final work = Future<T>.sync(() => step(() => silence?.beat()));
     return Future.any<T>([
       work,
       if (silence != null)
         silence.expired.then<T>((_) {
-          _log.warning('nothing from the server for $silenceLimit');
+          _log.warning('nothing from the server for $silent');
           _drop();
-          throw FtpConnectionLostException(silenceLimit);
+          throw FtpConnectionLostException(silent);
         }),
       if (token != null)
         token.whenCancelled.then<T>(

@@ -7,6 +7,7 @@ import 'package:speleoloc/services/sync/ftp/ftp_host_key_store.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport_factory.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_transport_guard.dart';
 
 /// FTPS is refused before a socket is opened: ftpconnect cannot check the
 /// server's certificate, so the password must never be sent over it.
@@ -134,6 +135,46 @@ void main() {
       await transport.disconnect();
     });
   });
+
+  group('a connect', () {
+    late _FakeFtpServer ftp;
+
+    setUp(() async => ftp = await _FakeFtpServer.start());
+    tearDown(() => ftp.close());
+
+    // The guard gives the caller back at once; the login it gave up on
+    // still finishes later, on a transport nobody holds any more.
+    test('cancelled while the server is still signing in closes the session '
+        'once the sign-in completes', () async {
+      final login = ftp.holdLogin = Completer<void>();
+      final token = CancelToken();
+      final transport = FtpTransportGuard(
+        ftpTransportBuilder(hostKeys: FtpHostKeyStore())(
+          FtpProfile(
+            profileUuid: 'ftp-uuid',
+            displayName: 'Invented FTP',
+            protocol: FtpProtocol.ftp,
+            host: InternetAddress.loopbackIPv4.address,
+            port: ftp.port,
+            username: 'caver',
+            remoteFolder: '/',
+          ),
+        ),
+        cancelToken: token,
+      );
+
+      final connecting = transport.connect(password: 'invented');
+      await ftp.loginAsked.future.timeout(const Duration(seconds: 10));
+      token.cancel();
+      await expectLater(
+        connecting.timeout(const Duration(seconds: 2)),
+        throwsA(isA<TransferCancelledException>()),
+      );
+
+      login.complete();
+      await ftp.sessionGone.future.timeout(const Duration(seconds: 10));
+    });
+  });
 }
 
 /// Just enough of an FTP server on the loopback interface to sign in and
@@ -155,6 +196,13 @@ class _FakeFtpServer {
   Socket? _data;
   bool _controlGone = false;
   bool quitReceived = false;
+
+  /// When set, the answer to the password waits for it.
+  Completer<void>? holdLogin;
+  final Completer<void> loginAsked = Completer<void>();
+
+  /// Completes when a client's control connection closes.
+  final Completer<void> sessionGone = Completer<void>();
 
   static const int chunkSize = 4096;
   static const int chunkCount = 16;
@@ -179,6 +227,7 @@ class _FakeFtpServer {
 
   void _gone(Socket control) {
     _controlGone = true;
+    if (!sessionGone.isCompleted) sessionGone.complete();
     _data?.destroy();
     control.destroy();
   }
@@ -188,6 +237,8 @@ class _FakeFtpServer {
       case 'USER':
         control.write('331 Password required\r\n');
       case 'PASS':
+        if (!loginAsked.isCompleted) loginAsked.complete();
+        await holdLogin?.future;
         control.write('230 Logged in\r\n');
       case 'TYPE':
         control.write('200 Type set\r\n');

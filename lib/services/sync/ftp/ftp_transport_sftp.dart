@@ -28,6 +28,16 @@ class FtpTransportSftp implements IFtpTransport {
   SSHClient? _ssh;
   SftpClient? _sftp;
 
+  /// The connection [connect] is still setting up, so [disconnect] can end
+  /// it too.
+  SSHClient? _connecting;
+
+  /// Moves on at every [disconnect]. A connect that finds it moved was
+  /// given up on: nobody holds this transport for it any more, and a
+  /// connection it kept would stay open, held by dartssh2's keep-alive,
+  /// until the app ends.
+  int _generation = 0;
+
   /// How long the server may stay silent between the socket opening and
   /// SFTP being ready: handshake, login, subsystem start and the folder
   /// check. dartssh2 sets no limit on any of them, and its own handshake
@@ -50,6 +60,7 @@ class FtpTransportSftp implements IFtpTransport {
         'FtpTransportSftp requires an SFTP profile',
       );
     }
+    final generation = _generation;
     SSHClient? client;
     try {
       final socket = await SSHSocket.connect(
@@ -57,8 +68,12 @@ class FtpTransportSftp implements IFtpTransport {
         profile.effectivePort,
         timeout: const Duration(seconds: 30),
       );
+      if (generation != _generation) {
+        socket.destroy();
+        throw const TransferCancelledException();
+      }
       final silence = FtpSilenceWatch(connectTimeout);
-      final ssh = client = SSHClient(
+      final ssh = client = _connecting = SSHClient(
         socket,
         username: profile.username,
         onPasswordRequest: () => password,
@@ -67,18 +82,21 @@ class FtpTransportSftp implements IFtpTransport {
         ),
       );
       final sftp = await silence.race(_openSftp(ssh));
+      if (generation != _generation) throw const TransferCancelledException();
       _ssh = ssh;
       _sftp = sftp;
-    } on FtpConnectionLostException {
-      _closeQuietly(client);
-      rethrow;
-    } on SSHAuthFailError catch (e) {
-      throw FtpAuthException(e.toString());
     } catch (e) {
       _closeQuietly(client);
+      // Closed under the handshake by [disconnect]: whatever dartssh2 made
+      // of that, the caller gave up.
+      if (generation != _generation) throw const TransferCancelledException();
+      if (e is FtpConnectionLostException) rethrow;
+      if (e is SSHAuthFailError) throw FtpAuthException(e.toString());
       final rejection = hostKeyVerifier.rejection;
       if (rejection != null) throw rejection;
       throw FtpTransportException('SFTP connect failed', e);
+    } finally {
+      if (identical(_connecting, client)) _connecting = null;
     }
   }
 
@@ -102,12 +120,16 @@ class FtpTransportSftp implements IFtpTransport {
     try {
       client?.close();
     } catch (e, st) {
-      _log.fine('best-effort ssh.close after a failed connect failed', e, st);
+      _log.fine('best-effort ssh.close of an unfinished connect failed', e, st);
     }
   }
 
   @override
   Future<void> disconnect() async {
+    _generation++;
+    final connecting = _connecting;
+    _connecting = null;
+    _closeQuietly(connecting);
     final sftp = _sftp;
     final ssh = _ssh;
     _sftp = null;
@@ -150,10 +172,14 @@ class FtpTransportSftp implements IFtpTransport {
   }
 
   @override
-  Future<List<RemoteFileEntry>> listFolder() async {
+  Future<List<RemoteFileEntry>> listFolder({void Function()? onAlive}) async {
     final sftp = _requireConnected();
     try {
-      final names = await sftp.listdir(profile.remoteFolder);
+      final names = <SftpName>[];
+      await for (final batch in sftp.readdir(profile.remoteFolder)) {
+        names.addAll(batch);
+        onAlive?.call();
+      }
       return names
           .where((n) => n.filename != '.' && n.filename != '..')
           // Exclude directories when attrs expose the type (size-only is fine

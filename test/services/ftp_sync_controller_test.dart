@@ -64,7 +64,7 @@ class _FakeTransport implements IFtpTransport {
   Future<void> verifyReadWriteAccess() async {}
 
   @override
-  Future<List<RemoteFileEntry>> listFolder() async {
+  Future<List<RemoteFileEntry>> listFolder({void Function()? onAlive}) async {
     return [
       for (final e in store.entries)
         RemoteFileEntry(name: e.key, size: e.value.length),
@@ -188,7 +188,8 @@ class _OrderTrackingTransport implements IFtpTransport {
   Future<void> verifyReadWriteAccess() => _inner.verifyReadWriteAccess();
 
   @override
-  Future<List<RemoteFileEntry>> listFolder() => _inner.listFolder();
+  Future<List<RemoteFileEntry>> listFolder({void Function()? onAlive}) =>
+      _inner.listFolder(onAlive: onAlive);
 
   @override
   Future<void> uploadFile(
@@ -253,7 +254,8 @@ class _BlockingTransport implements IFtpTransport {
   Future<void> verifyReadWriteAccess() => _inner.verifyReadWriteAccess();
 
   @override
-  Future<List<RemoteFileEntry>> listFolder() => _inner.listFolder();
+  Future<List<RemoteFileEntry>> listFolder({void Function()? onAlive}) =>
+      _inner.listFolder(onAlive: onAlive);
 
   @override
   Future<void> uploadFile(
