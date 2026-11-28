@@ -25,6 +25,20 @@ int compareNames(String a, String b) {
   return ka.compareTo(kb);
 }
 
+/// The header a name is listed under when a list is grouped by its first
+/// letter: upper case, ş and ţ as ș and ț, and every other accented letter
+/// as its base letter, so a header holds exactly the names [compareNames]
+/// places side by side. The Romanian ă â î ș ț keep their own headers. An
+/// empty name has the empty key.
+String nameGroupKey(String name) {
+  final key = nameMatchKey(name.trim());
+  if (key.isEmpty) return '';
+  final first = key.runes.first;
+  if (first == 0xDF) return 'S';
+  final base = _folded[first] ?? first;
+  return String.fromCharCode(base).toUpperCase();
+}
+
 const int _letterBase = 1000;
 const int _letterStep = 10;
 const int _otherBase = 100000;
