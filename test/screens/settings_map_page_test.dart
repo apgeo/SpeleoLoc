@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,8 @@ import 'package:speleoloc/services/map/tile_disk_cache.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:sqlite3/sqlite3.dart';
+
+import '../support/fake_file_picker.dart';
 
 /// Deleting an imported map file cannot be undone from the phone, so the
 /// page asks first and only a confirmed answer reaches the service.
@@ -113,6 +116,93 @@ void main() {
     expect(deletion.deleted, ['area.mbtiles']);
   });
 
+  group('importing a file', () {
+    late _CountingPicker picker;
+    late Directory picked;
+
+    setUp(() {
+      picker = _CountingPicker();
+      FilePicker.platform = picker;
+      picked = Directory.systemTemp.createTempSync('settings_map_picked');
+    });
+    tearDown(() => picked.deleteSync(recursive: true));
+
+    /// An invented MBTiles file named [name] where the picker leaves it.
+    void pick(String name) {
+      final path = p.join(picked.path, name);
+      final raw = sqlite3.open(path);
+      raw.execute('CREATE TABLE metadata (name TEXT, value TEXT)');
+      raw.execute(
+        'CREATE TABLE tiles (zoom_level INTEGER, tile_column INTEGER, '
+        'tile_row INTEGER, tile_data BLOB)',
+      );
+      raw.close();
+      picker.filePath = path;
+    }
+
+    /// Lets the copy, which is real file work, run to its end.
+    Future<void> settleCopy(WidgetTester tester) async {
+      for (var i = 0; i < 20; i++) {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+      }
+      // Not settled: the import spinner turns behind an open question.
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> tapImport(WidgetTester tester) async {
+      await tester.tap(find.byTooltip(LocServ.inst.t('map_mbtiles_import')));
+      await settleCopy(tester);
+    }
+
+    testWidgets('drops the picker\'s copy once the file is in', (tester) async {
+      pick('cave_region.mbtiles');
+      await openPage(tester);
+
+      await tapImport(tester);
+
+      expect(
+        File(p.join(dir.path, 'cave_region.mbtiles')).existsSync(),
+        isTrue,
+      );
+      expect(picker.clearCalls, 1);
+    });
+
+    testWidgets('keeps the picker\'s copy while asked whether to overwrite, '
+        'and drops it after', (tester) async {
+      pick('area.mbtiles');
+      await openPage(tester);
+
+      await tapImport(tester);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(picker.clearCalls, 0);
+
+      await tester.tap(
+        find.text(LocServ.inst.t('map_mbtiles_import_overwrite')),
+      );
+      await settleCopy(tester);
+
+      expect(picker.clearCalls, 1);
+    });
+
+    testWidgets('drops the picker\'s copy when the overwrite is declined', (
+      tester,
+    ) async {
+      pick('area.mbtiles');
+      await openPage(tester);
+
+      await tapImport(tester);
+      await tester.tap(find.text(LocServ.inst.t('cancel')));
+      await settleCopy(tester);
+
+      expect(picker.clearCalls, 1);
+    });
+  });
+
   testWidgets('a failed first load shows the error with a retry', (
     tester,
   ) async {
@@ -150,6 +240,16 @@ void main() {
 
     expect(find.byType(LoadErrorView), findsNothing);
   });
+}
+
+class _CountingPicker extends FakeFilePicker {
+  int clearCalls = 0;
+
+  @override
+  Future<bool?> clearTemporaryFiles() async {
+    clearCalls++;
+    return true;
+  }
 }
 
 class _RecordingDeletion implements MbTilesDeletionService {

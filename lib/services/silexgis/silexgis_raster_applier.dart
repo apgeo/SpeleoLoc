@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
+import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/silexgis/model/sync_download_page.dart';
 import 'package:speleoloc/services/silexgis/model/sync_rasters.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
@@ -101,6 +102,7 @@ class SilexgisRasterApplier {
     required SilexgisDocumentCatalogueRepository catalogue,
     required String profileUuid,
     SilexgisMissingItemRule mergeRule = const SilexgisMissingItemRule(),
+    RasterMapPictureFiles? pictures,
     Clock clock = const SystemClock(),
   }) : _db = db,
        _logger = logger,
@@ -110,6 +112,7 @@ class SilexgisRasterApplier {
        _catalogue = catalogue,
        _profileUuid = profileUuid,
        _mergeRule = mergeRule,
+       _pictures = pictures,
        _clock = clock;
 
   final AppDatabase _db;
@@ -120,6 +123,10 @@ class SilexgisRasterApplier {
   final SilexgisDocumentCatalogueRepository _catalogue;
   final String _profileUuid;
   final SilexgisMissingItemRule _mergeRule;
+
+  /// Removes the picture of a removed map once no map names it; null leaves
+  /// the files alone.
+  final RasterMapPictureFiles? _pictures;
   final Clock _clock;
   final _log = AppLogger.of('SilexgisRasterApplier');
 
@@ -149,21 +156,27 @@ class SilexgisRasterApplier {
   Future<SilexgisRastersApplied> applyPage(
     SyncRastersPage page, {
     Future<void> Function()? afterwards,
-  }) => _suspendedTransaction(() async {
-    var applied = const SilexgisRastersApplied();
-    final namesRemovedPins = page.pinTombstones != null;
-    for (final map in page.maps) {
+  }) async {
+    final released = <String>[];
+    final applied = await _suspendedTransaction(() async {
+      var applied = const SilexgisRastersApplied();
+      final namesRemovedPins = page.pinTombstones != null;
+      for (final map in page.maps) {
+        applied = applied.plus(
+          await _map(map, namesRemovedPins: namesRemovedPins),
+        );
+      }
+      applied = applied.plus(await _tombstones(page.tombstones, released));
       applied = applied.plus(
-        await _map(map, namesRemovedPins: namesRemovedPins),
+        await _pinTombstones(page.pinTombstones ?? const []),
       );
-    }
-    applied = applied.plus(await _tombstones(page.tombstones));
-    applied = applied.plus(
-      await _pinTombstones(page.pinTombstones ?? const []),
-    );
-    await afterwards?.call();
+      await afterwards?.call();
+      return applied;
+    });
+    // After the commit: a page that rolled back still names these pictures.
+    await _pictures?.removeUnnamed(released);
     return applied;
-  });
+  }
 
   /// Writes one pin of [map] that did not come on a page — the server's own
   /// version, handed back with a reviewer's decision — exactly as a page's
@@ -443,10 +456,12 @@ class SilexgisRasterApplier {
   // --------------------------------------------------------------- tombstones
 
   /// A removed map goes, with its pins — unless the caver has an edit of it
-  /// not yet sent, which is theirs and is answered when it goes up. Its
-  /// picture file stays, as it does when the caver removes a map.
+  /// not yet sent, which is theirs and is answered when it goes up. The file
+  /// name of each removed map goes into [released], for its picture to be
+  /// removed once the page is stored, as it is when the caver removes a map.
   Future<SilexgisRastersApplied> _tombstones(
     List<SyncTombstone> tombstones,
+    List<String> released,
   ) async {
     var removed = 0;
     var heldBack = 0;
@@ -471,6 +486,7 @@ class SilexgisRasterApplier {
         _db.rasterMaps,
       )..where((t) => t.uuid.equalsValue(id))).go();
       await _forget(<Uuid>[id, for (final pin in pins) pin.uuid]);
+      released.add(local.fileName);
       removed++;
     }
     return SilexgisRastersApplied(mapsRemoved: removed, heldBack: heldBack);

@@ -1,5 +1,6 @@
-import 'dart:io';
+import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
@@ -28,6 +29,7 @@ import 'package:speleoloc/services/location/last_located_place.dart';
 import 'package:speleoloc/services/location/location_service.dart';
 import 'package:speleoloc/services/map/mbtiles_deletion_service.dart';
 import 'package:speleoloc/services/map/mbtiles_registry.dart';
+import 'package:speleoloc/services/map/tile_cache_location.dart';
 import 'package:speleoloc/services/map/tile_disk_cache.dart';
 import 'package:speleoloc/services/network/connectivity_network_kind_probe.dart';
 import 'package:speleoloc/services/network/network_kind_probe.dart';
@@ -36,6 +38,7 @@ import 'package:speleoloc/services/place_code/batch/place_code_batch_runner.dart
 import 'package:speleoloc/services/place_code/place_code_service.dart';
 import 'package:speleoloc/services/qr_code_lookup_service.dart';
 import 'package:speleoloc/services/range_code_generator.dart';
+import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/raster_map_repository.dart';
 import 'package:speleoloc/services/raw_sql_runner.dart';
 import 'package:speleoloc/services/scanner_torch_memory.dart';
@@ -689,7 +692,16 @@ final rasterMapRepositoryProvider = Provider<IRasterMapRepository>(
     ref.watch(appDatabaseProvider),
     ref.watch(currentUserServiceProvider),
     ref.watch(changeLoggerProvider),
+    pictures: ref.watch(rasterMapPictureFilesProvider),
     clock: ref.watch(clockProvider),
+  ),
+);
+
+/// Removes raster map pictures no record names any more.
+final rasterMapPictureFilesProvider = Provider<RasterMapPictureFiles>(
+  (ref) => RasterMapPictureFiles(
+    ref.watch(appDatabaseProvider),
+    baseDir: getApplicationDocumentsDirectory,
   ),
 );
 
@@ -887,13 +899,19 @@ final rawSqlRunnerProvider = Provider<RawSqlRunner>(
   (ref) => RawSqlRunner(ref.watch(appDatabaseProvider)),
 );
 
-/// Disk cache for online base-map tiles, under the app-support directory
-/// (not documents — it is disposable data the user never browses).
+/// Disk cache for online base-map tiles, outside documents — it is
+/// disposable data the user never browses — and trimmed to its size cap
+/// once opened.
 final tileDiskCacheProvider = FutureProvider<TileDiskCache>((ref) async {
-  final support = await getApplicationSupportDirectory();
-  return TileDiskCache(
-    Directory('${support.path}${Platform.pathSeparator}tile_cache'),
+  final cache = TileDiskCache(
+    await tileCacheRoot(
+      platform: defaultTargetPlatform,
+      supportDir: getApplicationSupportDirectory,
+      cachesDir: getApplicationCacheDirectory,
+    ),
   );
+  unawaited(cache.trim());
+  return cache;
 });
 
 /// Generic device-location access (permission + position stream/one-shot)

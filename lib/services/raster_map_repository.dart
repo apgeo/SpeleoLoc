@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/current_user_service.dart';
+import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -12,14 +13,20 @@ class RasterMapRepository implements IRasterMapRepository {
   final CurrentUserService _currentUser;
   final ChangeLogger _logger;
   final Clock _clock;
+
+  /// Removes a picture once no map names it any more; null leaves the files
+  /// alone.
+  final RasterMapPictureFiles? _pictures;
   final _log = AppLogger.of('RasterMapRepository');
 
   RasterMapRepository(
     this._database,
     this._currentUser,
     this._logger, {
+    RasterMapPictureFiles? pictures,
     Clock clock = const SystemClock(),
-  }) : _clock = clock;
+  }) : _pictures = pictures,
+       _clock = clock;
 
   @override
   Future<List<RasterMap>> getRasterMaps(Uuid caveUuid) async {
@@ -117,6 +124,10 @@ class RasterMapRepository implements IRasterMapRepository {
             'cave_area_uuid': rasterMap.caveAreaUuid,
           },
         );
+        // The picture the map showed before, once the row names another.
+        if (old.fileName != rasterMap.fileName) {
+          await _pictures?.removeUnnamed(<String>[old.fileName]);
+        }
       }
     } catch (e, st) {
       _log.severe('Failed to update raster map', e, st);
@@ -128,7 +139,6 @@ class RasterMapRepository implements IRasterMapRepository {
     }
   }
 
-  @override
   @override
   Future<void> deleteRasterMap(Uuid id) async {
     try {
@@ -151,6 +161,9 @@ class RasterMapRepository implements IRasterMapRepository {
             'cave_uuid': old.caveUuid,
           },
         );
+        // Only reached once the row is gone; a map of another type may still
+        // show the same picture, which the check keeps.
+        await _pictures?.removeUnnamed(<String>[old.fileName]);
       }
     } catch (e, st) {
       _log.severe('Failed to delete raster map', e, st);

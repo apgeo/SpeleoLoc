@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/network/network_kind_probe.dart';
+import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_auth_registry.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
@@ -521,6 +522,7 @@ class SilexgisSyncController extends ChangeNotifier {
             rasters: _rasters,
             catalogue: _catalogue,
             profileUuid: profile.profileUuid,
+            pictures: RasterMapPictureFiles(_db, baseDir: _documentsDir),
           ),
           // Map pictures are files, and wait for a network the profile's
           // "only over Wi-Fi" allows; a later run fetches what still lacks
