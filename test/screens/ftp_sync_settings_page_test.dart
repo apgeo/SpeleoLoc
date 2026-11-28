@@ -349,6 +349,86 @@ void main() {
     expect(find.text('ftp_edit_profile'), findsNothing);
   });
 
+  testWidgets('a password field typed in and emptied again keeps the stored '
+      'password', (tester) async {
+    await openEditor(tester, sftp, password: 'pw');
+
+    final field = find.widgetWithText(TextFormField, 'ftp_password');
+    await tester.enterText(field, 'x');
+    await tester.enterText(field, '');
+    await tester.tap(find.byIcon(Icons.save).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('ftp_edit_profile'), findsNothing);
+    final repository = FtpProfileRepository(db, hostKeys: hostKeys);
+    expect(await repository.readPassword('sftp-1'), 'pw');
+  });
+
+  testWidgets('a retyped password replaces the stored one', (tester) async {
+    await openEditor(tester, sftp, password: 'pw');
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'ftp_password'),
+      'new-pw',
+    );
+    await tester.tap(find.byIcon(Icons.save).first);
+    await tester.pumpAndSettle();
+
+    final repository = FtpProfileRepository(db, hostKeys: hostKeys);
+    expect(await repository.readPassword('sftp-1'), 'new-pw');
+  });
+
+  testWidgets('a new profile is not saved without a password', (tester) async {
+    final container = ProviderContainer(
+      overrides: <Override>[
+        appDatabaseProvider.overrideWithValue(db),
+        ftpHostKeyStoreProvider.overrideWithValue(hostKeys),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: const FtpSyncSettingsPage(),
+          builder: (context, child) => Stack(
+            children: [
+              SizedBox.expand(child: child),
+              const AppToastHost(),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'ftp_display_name'),
+      'Club',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'ftp_host'),
+      'ftp.example.test',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'ftp_username'),
+      'caver',
+    );
+    final password = find.widgetWithText(TextFormField, 'ftp_password');
+    await tester.enterText(password, 'x');
+    await tester.enterText(password, '');
+    await tester.tap(find.byIcon(Icons.save).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('ftp_password_required'), findsOneWidget);
+    expect(find.text('ftp_add_profile'), findsOneWidget);
+    expect(await FtpProfileRepository(db, hostKeys: hostKeys).list(), isEmpty);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a password that cannot be read stops the spinner and says so', (
     tester,
   ) async {
