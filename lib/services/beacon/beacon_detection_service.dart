@@ -133,7 +133,8 @@ class BeaconDetectionService {
   /// stopping and starting again: without background mode every lock of
   /// the screen or trip to the camera app stops it, and the caver is still
   /// at the tag when it starts again. A start replaces only the config;
-  /// the registration watch drops the state of tags that went.
+  /// the registration watch drops the state of tags that went, and a
+  /// restart forgets it all.
   final BeaconMatchEngine _engine = BeaconMatchEngine(
     const BeaconDetectionConfig(),
   );
@@ -231,6 +232,14 @@ class BeaconDetectionService {
   Future<void> _applyTarget() async {
     final restarting = _restartPending;
     _restartPending = false;
+    // Cooldowns are kept as end times, so one started under a longer
+    // setting would outlast a shorter one just saved, and those of a
+    // database just replaced would hold back the tags of the new one. The
+    // registrations go too, until the new watch reports its own. A plain
+    // stop and start (the app leaving the screen) keeps them all.
+    if (restarting && _target != _Target.stopped) {
+      _engine.updateRegistrations(const {});
+    }
     switch (_target) {
       case _Target.stopped:
         await _stop();
@@ -411,12 +420,22 @@ class BeaconDetectionService {
   /// App lifecycle hook. With background detection enabled the scan
   /// survives app pause inside a foreground service (duty-cycled);
   /// otherwise scanning is foreground-only.
+  ///
+  /// Detached stops detection and its service: the app holds no engine
+  /// beyond its activity and gives the service no Dart of its own, so once
+  /// the engine goes nothing would scan behind the service's notification
+  /// and wake lock. On Android the engine is usually destroyed before this
+  /// reaches the plugin, so the activity also stops the service itself.
   void onLifecycle(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      unawaited(_request(_Target.foreground));
-    } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      unawaited(_request(_Target.background));
+    switch (state) {
+      case AppLifecycleState.resumed:
+        unawaited(_request(_Target.foreground));
+      case AppLifecycleState.paused:
+        unawaited(_request(_Target.background));
+      case AppLifecycleState.detached:
+        unawaited(_request(_Target.stopped));
+      case AppLifecycleState.inactive || AppLifecycleState.hidden:
+        break;
     }
   }
 

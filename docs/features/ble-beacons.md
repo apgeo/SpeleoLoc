@@ -219,7 +219,9 @@ reads **SpeleoLoc beacon detection — Scanning for cave beacons…**. It
 appears as soon as detection starts, with the app still on screen:
 Android lets the background scan hear tags only when that service was
 started while you were looking at the app. Swiping SpeleoLoc away from
-the recent apps ends detection, and the notification goes with it; open
+the recent apps ends detection, and the notification goes with it; so
+does leaving the app with Back from its home screen on Android 11 and
+earlier, which closes it rather than sending it to the background. Open
 the app again to resume.
 
 Because it has to survive hours underground, background scanning is

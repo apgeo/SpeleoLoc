@@ -31,6 +31,7 @@ void main() {
   late int nativeListeners;
   late int configReads;
   late bool configEnabled;
+  late int cooldownSec;
   late int ruuviListeners;
   late int mostRuuviListeners;
   late BeaconDetectionService detection;
@@ -43,6 +44,7 @@ void main() {
         return BeaconDetectionConfig(
           enabled: configEnabled,
           backgroundEnabled: background,
+          cooldownSec: cooldownSec,
           // The in-app sound needs an audio plugin a test does not have.
           soundEnabled: false,
         );
@@ -177,6 +179,7 @@ void main() {
     nativeListeners = 0;
     configReads = 0;
     configEnabled = true;
+    cooldownSec = 300;
     ruuviListeners = 0;
     mostRuuviListeners = 0;
   });
@@ -275,6 +278,52 @@ void main() {
       'scanPeriods 5000/25000',
       'scanPeriods 1100/0',
     ]);
+  });
+
+  group('the engine detaching', () {
+    test('after background mode stops detection and its service', () async {
+      final d = service(background: true);
+      await d.start();
+      leaveApp(d);
+      await pumpEventQueue();
+      expect(platform.serviceRunning, isTrue);
+
+      platform.lifecycleState = AppLifecycleState.detached;
+      d.onLifecycle(AppLifecycleState.detached);
+      await pumpEventQueue();
+
+      expectStoppedWithNothingSubscribed();
+      expect(platform.calls.last, 'serviceStop');
+      expect(platform.serviceRunning, isFalse);
+    });
+
+    test('while on screen stops detection and its service', () async {
+      final d = service(background: true);
+      await d.start();
+      await pumpEventQueue();
+
+      d.onLifecycle(AppLifecycleState.detached);
+      await pumpEventQueue();
+
+      expectStoppedWithNothingSubscribed();
+      expect(platform.serviceRunning, isFalse);
+    });
+  });
+
+  test('inactive and hidden leave background detection as it is', () async {
+    final d = service(background: true);
+    await d.start();
+    leaveApp(d);
+    await pumpEventQueue();
+    final callsBefore = List.of(platform.calls);
+
+    d.onLifecycle(AppLifecycleState.inactive);
+    d.onLifecycle(AppLifecycleState.hidden);
+    await pumpEventQueue();
+
+    expect(d.isRunning, isTrue);
+    expect(platform.serviceRunning, isTrue);
+    expect(platform.calls, callsBefore);
   });
 
   test('a repeated start is idempotent', () async {
@@ -438,6 +487,78 @@ void main() {
 
       expect(host.placesDetected, 1);
       expect(await pointCount(trip), 1);
+    });
+
+    test('is heard again at once after the cooldown is shortened in '
+        'settings', () async {
+      final d = service();
+      await registerIBeaconWithTrip();
+      await d.start();
+      await pumpEventQueue();
+      await nearTag();
+      expect(host.placesDetected, 1);
+
+      cooldownSec = 10;
+      await d.restart();
+      await pumpEventQueue();
+      await nearTag();
+
+      expect(host.placesDetected, 2);
+    });
+
+    test('is heard again at once on a database restored with the same '
+        'tag', () async {
+      final d = service();
+      await registerIBeaconWithTrip();
+      await d.start();
+      await pumpEventQueue();
+      await nearTag();
+      expect(host.placesDetected, 1);
+
+      final restored = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(restored.close);
+      await restored.customStatement('PRAGMA foreign_keys = OFF');
+      await restored
+          .into(restored.cavePlaceBeacons)
+          .insert(
+            CavePlaceBeaconsCompanion.insert(
+              uuid: Uuid.v7(),
+              cavePlaceUuid: Uuid.v7(),
+              caveUuid: Uuid.v7(),
+              proximityUuid: const Value(tagUuid),
+              major: const Value(1),
+              minor: const Value(2),
+            ),
+          );
+      replaceAppDatabase(restored);
+      await pumpEventQueue();
+      await nearTag();
+
+      expect(host.placesDetected, 2);
+    });
+
+    test('registered only on a replaced database is not matched before the '
+        'new database reports its tags', () async {
+      final d = service();
+      await registerIBeaconWithTrip();
+      await d.start();
+      await pumpEventQueue();
+
+      final restored = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(restored.close);
+      // Statements outside an open transaction wait for it, so the new
+      // registration watch has not reported yet.
+      final watchHeld = Completer<void>();
+      final held = restored.transaction(() => watchHeld.future);
+      await pumpEventQueue();
+      replaceAppDatabase(restored);
+      await pumpEventQueue();
+      expect(d.isRunning, isTrue);
+      await nearTag();
+
+      expect(host.placesDetected, 0);
+      watchHeld.complete();
+      await held;
     });
 
     test('still being identified when the app leaves the screen records its '

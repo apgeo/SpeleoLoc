@@ -232,8 +232,9 @@ peșteră…**. Ea apare de îndată ce pornește detectarea, cu aplicația înc
 pe ecran: Android lasă scanarea din fundal să audă tagurile doar dacă
 serviciul a fost pornit cât timp vă uitați la aplicație. Dacă închideți
 SpeleoLoc glisând-o din lista aplicațiilor recente, detectarea se oprește
-și notificarea dispare odată cu ea; redeschideți aplicația ca să o
-reluați.
+și notificarea dispare odată cu ea; la fel și când ieșiți cu Înapoi din
+ecranul principal pe Android 11 și mai vechi, care închide aplicația în
+loc să o trimită în fundal. Redeschideți aplicația ca să o reluați.
 
 Pentru că trebuie să reziste ore întregi în subteran, scanarea în fundal
 este intermitentă: o rafală scurtă cam la fiecare **Interval de scanare

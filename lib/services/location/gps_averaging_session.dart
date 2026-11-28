@@ -31,6 +31,22 @@ enum GpsAveragingStatus {
   error,
 }
 
+/// How a [GpsAveragingSession.start] ended.
+enum GpsAveragingStart {
+  /// Fixes are being collected.
+  started,
+
+  /// Location was not ready or the stream could not start; the reason is
+  /// in [GpsAveragingSession.status].
+  failed,
+
+  /// [GpsAveragingSession.stop] or [GpsAveragingSession.reset] withdrew the
+  /// start before it subscribed. Nothing went wrong, and
+  /// [GpsAveragingSession.status] is whatever it was before, so it says
+  /// nothing about this start.
+  withdrawn,
+}
+
 /// A precision point-recording session: streams GPS fixes and folds them
 /// into a [GpsRunningAverage], so a stationary capture converges far tighter
 /// than any single fix.
@@ -79,11 +95,10 @@ class GpsAveragingSession extends ChangeNotifier {
   /// Checks readiness, then starts folding fixes into a **fresh** mean.
   ///
   /// Restarting discards the previous mean so two separate captures never
-  /// blend. Returns `true` when the stream was started; on a readiness
-  /// failure it returns `false` and reports the reason through [status].
-  /// A start cut short by [stop] or [reset] also returns `false`, leaving
-  /// [status] untouched.
-  Future<bool> start() {
+  /// blend. On a readiness failure the reason is reported through
+  /// [status]; a start cut short by [stop] or [reset] leaves [status]
+  /// untouched.
+  Future<GpsAveragingStart> start() {
     final inFlight = _starting;
     // A start that [stop] already withdrew will not subscribe, so a new
     // request must queue behind it instead of joining it.
@@ -94,7 +109,7 @@ class GpsAveragingSession extends ChangeNotifier {
     final run = inFlight == null
         ? _start(generation)
         : inFlight.then((_) => _start(generation));
-    late final Future<bool> tracked;
+    late final Future<GpsAveragingStart> tracked;
     tracked = run.whenComplete(() {
       if (identical(_starting, tracked)) _starting = null;
     });
@@ -103,7 +118,7 @@ class GpsAveragingSession extends ChangeNotifier {
     return tracked;
   }
 
-  Future<bool>? _starting;
+  Future<GpsAveragingStart>? _starting;
   int _startingGeneration = 0;
 
   /// Bumped by every [stop], so a start still waiting on the platform (a
@@ -111,28 +126,32 @@ class GpsAveragingSession extends ChangeNotifier {
   /// has since asked for the session to end.
   int _generation = 0;
 
-  Future<bool> _start(int generation) async {
+  Future<GpsAveragingStart> _start(int generation) async {
     // A stream that reported an error is still subscribed but delivers
     // nothing useful; starting again must replace it, not keep it.
     if (_status == GpsAveragingStatus.error) {
       await _dropSubscription();
-      if (_disposed || generation != _generation) return false;
+      if (_disposed || generation != _generation) {
+        return GpsAveragingStart.withdrawn;
+      }
     }
-    if (isRunning) return true;
+    if (isRunning) return GpsAveragingStart.started;
     _errorMessage = null;
     _average = GpsRunningAverage();
 
     try {
       final readiness = await _location.ensureReady();
-      if (_disposed || generation != _generation) return false;
+      if (_disposed || generation != _generation) {
+        return GpsAveragingStart.withdrawn;
+      }
       switch (readiness) {
         case LocationReadiness.serviceDisabled:
           _setStatus(GpsAveragingStatus.serviceDisabled);
-          return false;
+          return GpsAveragingStart.failed;
         case LocationReadiness.permissionDenied:
         case LocationReadiness.permissionDeniedForever:
           _setStatus(GpsAveragingStatus.permissionDenied);
-          return false;
+          return GpsAveragingStart.failed;
         case LocationReadiness.ready:
           break;
       }
@@ -149,13 +168,15 @@ class GpsAveragingSession extends ChangeNotifier {
         },
       );
       _setStatus(GpsAveragingStatus.waitingForFix);
-      return true;
+      return GpsAveragingStart.started;
     } catch (e, st) {
       _log.warning('Failed to start GPS averaging', e, st);
-      if (_disposed || generation != _generation) return false;
+      if (_disposed || generation != _generation) {
+        return GpsAveragingStart.withdrawn;
+      }
       _errorMessage = e.toString();
       _setStatus(GpsAveragingStatus.error);
-      return false;
+      return GpsAveragingStart.failed;
     }
   }
 

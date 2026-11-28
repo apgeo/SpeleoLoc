@@ -27,7 +27,7 @@ class RasterMapPictureFiles {
 
   final AppDatabase _db;
   final Future<Directory> Function() _baseDir;
-  final _log = AppLogger.of('RasterMapPictureFiles');
+  static final _log = AppLogger.of('RasterMapPictureFiles');
 
   // Keyed on the zone rather than on an instance: the repositories that ask
   // for removals inside someone else's transaction hold instances of their
@@ -44,8 +44,13 @@ class RasterMapPictureFiles {
       return await runZoned(action, zoneValues: {_deferredKey: deferred});
     } finally {
       // Back in the caller's zone: an enclosing scope takes them over.
+      // A removal only tidies up after [action], so whatever one throws
+      // (an Error too, from a database closed meanwhile) must neither
+      // replace the outcome of [action] nor keep the others from running.
       for (final removal in deferred) {
-        await _afterCommit(removal);
+        await _afterCommit(removal).catchError((Object e, StackTrace st) {
+          _log.warning('a held-back file removal failed', e, st);
+        });
       }
     }
   }

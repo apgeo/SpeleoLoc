@@ -468,11 +468,14 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
       _appliedSamples = 0;
     });
     try {
-      final started = await _gpsSession.start();
+      final outcome = await _gpsSession.start();
       if (!mounted) return;
-      if (!started) {
-        // Readiness failed; surface the reason the same way the rest of
-        // the map's location actions do.
+      // A withdrawn start (stopped while waiting for readiness) is silent:
+      // nothing went wrong, and the status still describes an earlier
+      // capture.
+      if (outcome == GpsAveragingStart.failed) {
+        // Surface the reason the same way the rest of the map's location
+        // actions do.
         switch (_gpsSession.status) {
           case GpsAveragingStatus.serviceDisabled:
             SnackBarService.showWarning(
@@ -482,9 +485,6 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
             SnackBarService.showWarning(
               LocServ.inst.t('gps_permission_denied_short'),
             );
-          case GpsAveragingStatus.idle:
-            // Stopped while waiting for readiness: nothing went wrong.
-            break;
           default:
             // The session logged the cause; its text is not for the toast.
             SnackBarService.showError(LocServ.inst.t('gps_error_title'));
