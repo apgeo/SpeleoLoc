@@ -35,6 +35,7 @@ class _RecordingRepository extends DataExportImportRepository {
   int rasterMapQueries = 0;
   bool failExport = false;
   bool failHasData = false;
+  bool failImportHasData = false;
 
   @override
   Future<List<String>> getDocumentationFilePaths({
@@ -59,6 +60,12 @@ class _RecordingRepository extends DataExportImportRepository {
       caveIds: caveIds,
       afterTimestamp: afterTimestamp,
     );
+  }
+
+  @override
+  Future<bool> hasData() async {
+    if (failImportHasData) throw StateError('invented check failure');
+    return super.hasData();
   }
 
   @override
@@ -334,6 +341,23 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.byType(SimpleDialog), findsNothing);
+      expect(find.byType(ArchiveProgressDialog), findsNothing);
+    });
+
+    testWidgets('a failing data check still asks replace or merge', (
+      tester,
+    ) async {
+      repository.failImportHasData = true;
+      picker.filePath = hollowArchive();
+      await open(tester);
+
+      await tapLabel(tester, 'import_archive');
+
+      expect(tester.takeException(), isNull);
+      expect(find.text(LocServ.inst.t('import_mode_title')), findsOneWidget);
+      Navigator.of(tester.element(find.byType(SimpleDialog))).pop();
+      await settleWithRealTime(tester, rounds: 3);
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(ArchiveProgressDialog), findsNothing);
     });
 

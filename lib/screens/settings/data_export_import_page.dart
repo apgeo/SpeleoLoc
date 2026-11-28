@@ -296,8 +296,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     if (!context.mounted) return;
 
     // Determine import mode.
-    final repo = ref.read(dataExportImportRepositoryProvider);
-    final hasData = await repo.hasData();
+    final hasData = await _hasDataForImport();
     if (!context.mounted) return;
 
     ImportMode mode;
@@ -512,6 +511,20 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       }
     } finally {
       messageNotifier.dispose();
+    }
+  }
+
+  /// Whether the import must offer merge as well as replace.
+  Future<bool> _hasDataForImport() async {
+    try {
+      return await ref.read(dataExportImportRepositoryProvider).hasData();
+    } catch (e, st) {
+      // An unanswerable check must not skip the replace-or-merge question,
+      // which is what protects the data already here.
+      AppLogger.of(
+        'DataExportImportPage',
+      ).warning('hasData query failed; asking as if data exists', e, st);
+      return true;
     }
   }
 
