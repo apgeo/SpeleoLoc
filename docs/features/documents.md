@@ -124,6 +124,13 @@ refused — the screen stays open on that page so you can still pick from
 the gallery; when the permission has been refused for good, it also
 offers **Open Settings**, where you can allow the camera again.
 
+On Android, a phone short of memory may close SpeleoLoc while the camera
+app is in front. The photo is not lost: the next time you open **Take
+photo**, the screen shows it first, with a note above it, instead of the
+camera. Saving attaches it where you were taking it for, even if you now
+opened the camera from somewhere else; if that can no longer be told, it
+is saved in the documents list without a cave or place.
+
 A photo saved directly gets an automatic title such as
 `Photo 2026-09-01T14:32:05`; one saved through the image editor is named
 `image_` plus a timestamp. There is no chance to type your own title

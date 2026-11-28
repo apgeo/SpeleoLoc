@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,8 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/documents/editors/image_editor_page.dart';
+import 'package:speleoloc/screens/documents/editors/recovered_photo_note.dart';
+import 'package:speleoloc/services/pending_capture_memory.dart';
 import 'package:speleoloc/services/saved_file_info.dart';
 import 'package:speleoloc/services/trip_readiness/camera_permission_gate.dart';
 import 'package:speleoloc/services/trip_readiness/trip_readiness.dart';
@@ -88,20 +91,98 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
   /// can grant it now, so the waiting view offers them.
   bool _cameraBlocked = false;
 
+  late final PendingCaptureMemory _pending;
+
+  /// Set while the photo shown is one recovered from a run Android stopped:
+  /// it is saved where that run was taking it for, not where this screen
+  /// was opened from.
+  PendingCapture? _recoveredFor;
+
+  Uuid? get _cavePlaceUuid => _recoveredFor != null
+      ? _recoveredFor!.cavePlaceUuid
+      : widget.cavePlaceUuid;
+  Uuid? get _caveUuid =>
+      _recoveredFor != null ? _recoveredFor!.caveUuid : widget.caveUuid;
+  Uuid? get _caveAreaUuid =>
+      _recoveredFor != null ? _recoveredFor!.caveAreaUuid : widget.caveAreaUuid;
+
   @override
   void initState() {
     super.initState();
-    // Launch camera immediately.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _takePhoto());
+    _pending = ref.read(pendingCaptureMemoryProvider);
+    // Launch camera immediately, unless a photo from a stopped run is
+    // waiting to be saved.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (await _recoverLostPhoto() || !mounted) return;
+      await _takePhoto();
+    });
+  }
+
+  // Only Android stops the app behind the camera and keeps the result.
+  bool get _canLoseCaptures => defaultTargetPlatform == TargetPlatform.android;
+
+  /// Shows the photo a stopped run was waiting for, if there is one.
+  ///
+  /// Only a photo this screen asked for is taken up: without its marker the
+  /// lost result belongs to another screen's picker.
+  Future<bool> _recoverLostPhoto() async {
+    if (!_canLoseCaptures) return false;
+    try {
+      final pending = await _pending.read();
+      if (pending == null) return false;
+      final lost = await _picker.retrieveLostData();
+      await _pending.clear();
+      final path = lost.file?.path;
+      if (lost.isEmpty || path == null || !await File(path).exists()) {
+        return false;
+      }
+      if (!mounted) return false;
+      setState(() {
+        _capturedFile = File(path);
+        _recoveredFor = pending;
+      });
+      return true;
+    } catch (e, st) {
+      log.warning('recovering a photo from a stopped run failed', e, st);
+      return false;
+    }
+  }
+
+  // A marker that cannot be written only costs the recovery; the camera
+  // still opens.
+  Future<void> _rememberCapture() async {
+    if (!_canLoseCaptures) return;
+    try {
+      await _pending.remember(
+        PendingCapture(
+          caveUuid: widget.caveUuid,
+          cavePlaceUuid: widget.cavePlaceUuid,
+          caveAreaUuid: widget.caveAreaUuid,
+        ),
+      );
+    } catch (e, st) {
+      log.warning('writing the capture marker failed', e, st);
+    }
+  }
+
+  Future<void> _forgetCapture() async {
+    if (!_canLoseCaptures) return;
+    try {
+      await _pending.clear();
+    } catch (e, st) {
+      log.warning('clearing the capture marker failed', e, st);
+    }
   }
 
   Future<void> _takePhoto() async {
     if (_cameraProblem != null) setState(() => _cameraProblem = null);
     try {
+      await _rememberCapture();
       final xFile = await _picker.pickImage(
         source: ImageSource.camera,
         imageQuality: 90,
       );
+      await _forgetCapture();
       if (!mounted) return;
       if (xFile == null) {
         // Cancelling the first shot leaves; cancelling a retake keeps the
@@ -111,9 +192,11 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       }
       setState(() {
         _capturedFile = File(xFile.path);
+        _recoveredFor = null;
         _cameraBlocked = false;
       });
     } on PlatformException catch (e, st) {
+      await _forgetCapture();
       log.warning('Camera error', e, st);
       if (!mounted) return;
       if (e.code == 'camera_access_denied') {
@@ -122,6 +205,7 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
         _showCameraProblem('camera_error');
       }
     } catch (e, st) {
+      await _forgetCapture();
       log.warning('Camera error', e, st);
       if (mounted) _showCameraProblem('camera_error');
     }
@@ -174,10 +258,16 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
 
   Future<void> _pickFromGallery() async {
     try {
+      await _rememberCapture();
       final xFile = await _picker.pickImage(source: ImageSource.gallery);
+      await _forgetCapture();
       if (xFile == null || !mounted) return;
-      setState(() => _capturedFile = File(xFile.path));
+      setState(() {
+        _capturedFile = File(xFile.path);
+        _recoveredFor = null;
+      });
     } catch (e, st) {
+      await _forgetCapture();
       log.warning('picking a picture failed', e, st);
       if (mounted) {
         SnackBarService.showError(LocServ.inst.t('photo_pick_failed'));
@@ -205,9 +295,9 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       final parentLink = await ref
           .read(documentationRepositoryProvider)
           .getDocumentationParentLink(
-            cavePlaceUuid: widget.cavePlaceUuid,
-            caveUuid: widget.caveUuid,
-            caveAreaUuid: widget.caveAreaUuid,
+            cavePlaceUuid: _cavePlaceUuid,
+            caveUuid: _caveUuid,
+            caveAreaUuid: _caveAreaUuid,
           );
       await files.insertRecord(
         title: LocServ.inst.t('photo_default_title', {
@@ -235,9 +325,9 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
       context,
       MaterialPageRoute(
         builder: (_) => ImageEditorPage(
-          cavePlaceUuid: widget.cavePlaceUuid,
-          caveUuid: widget.caveUuid,
-          caveAreaUuid: widget.caveAreaUuid,
+          cavePlaceUuid: _cavePlaceUuid,
+          caveUuid: _caveUuid,
+          caveAreaUuid: _caveAreaUuid,
           initialFile: _capturedFile,
         ),
       ),
@@ -320,6 +410,8 @@ class _CameraCapturePageState extends ConsumerState<CameraCapturePage>
             )
           : Column(
               children: [
+                if (_recoveredFor != null)
+                  RecoveredPhotoNote(contextLost: _recoveredFor!.contextLost),
                 Expanded(
                   key: tourKeys['preview'],
                   child: InteractiveViewer(

@@ -738,6 +738,8 @@
   "text_content_hint": "Scrieți sau lipiți textul aici...",
   "camera_error": "Nu s-a putut deschide camera",
   "waiting_for_camera": "Se deschide camera...",
+  "camera_photo_recovered": "Fotografia asta a fost făcută chiar înainte să se închidă aplicația. Salveaz-o ca s-o păstrezi; e atașată acolo de unde ai deschis camera.",
+  "camera_photo_recovered_unlinked": "Fotografia asta a fost făcută chiar înainte să se închidă aplicația, iar locul pentru care era nu se mai știe. Dacă o salvezi, ajunge în lista de documente, neatașată de nimic.",
   "take_photo": "Fă o fotografie",
   "pick_from_gallery": "Alege din galerie",
   "retake": "Refă",
