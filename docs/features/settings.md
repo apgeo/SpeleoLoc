@@ -274,8 +274,9 @@ backed up somewhere else, which is why **Restore database from file** and
 **Reinitialize database** are outlined in red.
 
 - **Export database** — saves a copy of the database file through your
-  device's save dialog, offered as `speleo_loc_export.sqlite` (on iOS,
-  into a folder you choose). This is the quick snapshot to take before
+  device's save dialog, offered as
+  `speleo_loc_export_<date>_<time>.sqlite` (on iOS, into a folder you
+  choose). This is the quick snapshot to take before
   anything risky, and it is exactly what **Restore database from file**
   expects back. It contains the database only: photos, documents and
   raster map images are not in it, so for a complete backup use Data

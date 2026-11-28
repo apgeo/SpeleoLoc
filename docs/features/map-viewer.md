@@ -337,8 +337,9 @@ places were visited. Three more buttons appear while the map is showing:
   goes. The button turns into a red stop button while it runs.
 - **Fit trip** — zooms so that all the places visited on the trip fit on
   screen.
-- **Export map** — saves what you see, route included, as a PNG in the
-  app's own storage; the message that follows gives the file name. It is a
+- **Export map** — saves what you see, route included, as a PNG where
+  you choose in your device's save dialog; the message that follows says
+  where it went. It is a
   standalone picture. Exporting a **trip report** is a separate action and
   does not pick this image up — see [Trip reports](trip-reports.md).
 

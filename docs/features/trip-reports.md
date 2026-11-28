@@ -207,8 +207,9 @@ running or ended** — you do not have to stop the trip first.
    add one first.
 4. Your device's save dialog opens, titled **Export report**, with the
    file name already filled in as `trip_report_<trip title>.odt` (or
-   `.docx`); spaces and punctuation in the trip title become
-   underscores. Change the name or the destination if you want, then
+   `.docx`); letters with diacritics in the trip title are written
+   plain (Peștera becomes Pestera), and spaces and the characters a
+   file name cannot hold become underscores. Change the name or the destination if you want, then
    confirm. Choosing a file that already exists replaces it.
 5. SpeleoLoc writes the document and shows **Report exported
    successfully**. On a computer it then opens the report in the
@@ -228,10 +229,11 @@ separate export that you insert by hand afterwards.
 The trip's map view has its own **Export map** button, which appears
 only while you are in map view and only when the cave has at least one
 raster map. It saves a PNG of the map exactly as shown — route line,
-direction arrows and numbered stops included — into the app's own
-documents folder, named `trip_map_<trip title>_<timestamp>.png`, and
-shows the full path in a **Trip map exported** message. There is no
-save dialog and no folder choice.
+direction arrows and numbered stops included. Your device's save
+dialog opens with the name `trip_map_<trip title>_<timestamp>.png`
+filled in; choose where it goes, and a **Trip map exported** message
+shows where it went. If the picture cannot be saved you get **Could not
+export the trip map.**
 
 To get that picture into your report: export the map, export the
 report, then open the report in your word processor and insert the

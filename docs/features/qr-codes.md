@@ -185,7 +185,8 @@ withdrawn meanwhile with **Open Settings**.
 4. Tap **Export** at the bottom right and choose where to put the
    file. A PDF is offered as `cave_places_qr.pdf`; images always
    arrive as a single `qr_codes.zip` holding one PNG per label, each
-   named after its place.
+   named after its place, with diacritics written plain
+   (`Pestera_Mica.png` for Peștera Mică).
 
 > 📷 [Previewing generated QR labels](../screenshots/04-places-and-qr-codes.md#qr-labels-pdf-preview) — Preview of the generated QR label sheet before exporting it.
 

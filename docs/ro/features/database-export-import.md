@@ -102,6 +102,11 @@ Două consecințe îi prind pe oameni pe picior greșit:
   diferențial este tot măsurat față de același export complet, nu față de
   cel diferențial pe care tocmai l-ați făcut.
 
+Un export complet devine reper abia după ce a fost salvat unde l-ați ales:
+dacă anulați dialogul de salvare sau salvarea eșuează, reperul rămâne unde
+era. Reperul este momentul în care exportul a *început*, așa că un fișier
+adăugat cât timp rula un export lung intră în următorul diferențial.
+
 Așadar un export diferențial este o comoditate pentru a-i completa datele
 unui coleg care are deja arhiva completă de luna trecută. Nu este o copie
 de siguranță.
@@ -125,9 +130,12 @@ cărora le-ați încredința propriile date de autentificare la server.
 ### O copie brută a bazei de date
 
 **Setări → Baza de date → Exportă baza de date**. Scrie o copie a bazei de
-date ca `speleo_loc_export.sqlite` — pe Android și pe desktop se deschide
-dialogul de salvare al dispozitivului cu acel nume deja completat și
-alegeți unde ajunge; pe iOS alegeți dosarul.
+date cu data și ora în nume, de exemplu
+`speleo_loc_export_2026-11-28_09-05-07.sqlite` — pe Android și pe desktop
+se deschide dialogul de salvare al dispozitivului cu acel nume deja
+completat și alegeți unde ajunge; pe iOS alegeți dosarul. Fiecare export
+primește un nume propriu, așa că o copie mai veche din același dosar se
+păstrează.
 
 Este mică și rapidă, dar nu conține **niciun** fișier de documentație și
 **nicio** imagine de hartă. Restaurarea ei pe un dispozitiv care nu are

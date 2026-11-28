@@ -29,6 +29,14 @@ Already in the app's source, not yet in a published APK:
 - **Sorting by name**: cave, place, area and map names now sort in
   Romanian alphabet order, so Ă, Â, Î, Ș and Ț fall beside A, I, S and T
   instead of after Z.
+- **Exports**: a trip report saved on Android is no longer reported as
+  failed. **Export map** on a trip asks where to save the picture instead
+  of hiding it in the app's own folder. File names keep a title readable
+  (Peștera becomes Pestera, not Pe_tera). A data export's database is a
+  consistent copy even while the app writes, and a cancelled save no
+  longer moves the "changes only" baseline. **Export database** names
+  each copy with its time, so on iOS it no longer replaces the last one.
+  See [Database export, import and backup](features/database-export-import.md).
 - **Trips**: a trip can no longer be started while another one is
   recording on this phone.
 - **Sync and archives**: an archive entry that cannot be extracted is
