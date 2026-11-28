@@ -160,6 +160,20 @@ class _SettingsPdfOutputPageState extends State<SettingsPdfOutputPage>
     );
   }
 
+  /// Puts the stored value in the field once the edit is over: a number
+  /// outside the range is stored clamped, and an emptied field keeps what
+  /// was stored, so the field never shows a value the grid is not using.
+  void _showStored(
+    TextEditingController controller,
+    String configKey,
+    Map<String, dynamic> cfg,
+  ) {
+    final stored = cfg[configKey];
+    if (stored is! num) return;
+    final text = stored.toInt().toString();
+    if (controller.text != text) controller.text = text;
+  }
+
   Widget _buildStepperField({
     required TextEditingController controller,
     required String label,
@@ -188,19 +202,27 @@ class _SettingsPdfOutputPageState extends State<SettingsPdfOutputPage>
             ),
             SizedBox(
               width: 40,
-              child: TextFormField(
-                controller: controller,
-                textAlign: TextAlign.center,
-                keyboardType: TextInputType.number,
-                onChanged: (v) {
-                  // An emptied field is the caver about to type a number,
-                  // not a choice of the smallest grid.
-                  final typed = int.tryParse(v);
-                  if (typed == null) return;
-                  final val = typed.clamp(min, max);
-                  cfg[configKey] = val;
-                  _saveConfig(cfg);
+              // Focus leaving the field ends the edit, as submitting does.
+              child: Focus(
+                onFocusChange: (hasFocus) {
+                  if (!hasFocus) _showStored(controller, configKey, cfg);
                 },
+                child: TextFormField(
+                  controller: controller,
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  onChanged: (v) {
+                    // An emptied field is the caver about to type a number,
+                    // not a choice of the smallest grid.
+                    final typed = int.tryParse(v);
+                    if (typed == null) return;
+                    final val = typed.clamp(min, max);
+                    cfg[configKey] = val;
+                    _saveConfig(cfg);
+                  },
+                  onFieldSubmitted: (_) =>
+                      _showStored(controller, configKey, cfg),
+                ),
               ),
             ),
             IconButton(

@@ -146,6 +146,51 @@ void main() {
     expect((await stored(tester))['gridColumns'], 3);
   });
 
+  testWidgets('a number past the limit is shown as the limit it is stored '
+      'as, once the edit is submitted', (tester) async {
+    await open(tester);
+
+    await tester.enterText(field('pdf_grid_columns'), '25');
+    await afterSave(tester);
+    expect((await stored(tester))['gridColumns'], 10);
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+
+    expect(shown(tester, 'pdf_grid_columns'), '10');
+  });
+
+  testWidgets('moving to the other field shows the stored value too', (
+    tester,
+  ) async {
+    await store(tester, 3, 7);
+    await open(tester);
+
+    await tester.enterText(field('pdf_grid_rows'), '99');
+    await afterSave(tester);
+    expect(shown(tester, 'pdf_grid_rows'), '99');
+    expect((await stored(tester))['gridRows'], 20);
+
+    await tester.tap(field('pdf_grid_columns'));
+    await tester.pump();
+
+    expect(shown(tester, 'pdf_grid_rows'), '20');
+    expect(shown(tester, 'pdf_grid_columns'), '3');
+  });
+
+  testWidgets('a field left empty shows the stored value again', (
+    tester,
+  ) async {
+    await store(tester, 3, 7);
+    await open(tester);
+
+    await tester.enterText(field('pdf_grid_columns'), '');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+
+    expect(shown(tester, 'pdf_grid_columns'), '3');
+  });
+
   testWidgets('a read that fails offers a retry instead of a spinner', (
     tester,
   ) async {
