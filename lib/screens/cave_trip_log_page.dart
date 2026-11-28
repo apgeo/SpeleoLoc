@@ -9,6 +9,7 @@ import 'package:speleoloc/services/trip_log_method.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -42,6 +43,7 @@ class _CaveTripLogPageState extends ConsumerState<CaveTripLogPage>
   ];
   final TextEditingController _controller = TextEditingController();
   bool _loading = true;
+  bool _loadFailed = false;
   bool _saving = false;
   TripLogMethod _activeMethod = TripLogMethod.classic;
 
@@ -64,24 +66,45 @@ class _CaveTripLogPageState extends ConsumerState<CaveTripLogPage>
   }
 
   Future<void> _load() async {
-    final trip = await ref
-        .read(caveTripRepositoryProvider)
-        .findById(widget.tripUuid);
-    final method = await ref
-        .read(currentUserServiceProvider)
-        .getTripLogMethod();
-    final regenerates = await ref
-        .read(caveTripServiceProvider)
-        .regeneratesLogOnEdit();
+    final CaveTrip? trip;
+    final TripLogMethod method;
+    final bool regenerates;
+    try {
+      trip = await ref
+          .read(caveTripRepositoryProvider)
+          .findById(widget.tripUuid);
+      method = await ref.read(currentUserServiceProvider).getTripLogMethod();
+      regenerates = await ref
+          .read(caveTripServiceProvider)
+          .regeneratesLogOnEdit();
+    } catch (e, st) {
+      AppLogger.of('CaveTripLog').warning('trip log not loaded', e, st);
+      if (mounted) {
+        setState(() {
+          _loadFailed = true;
+          _loading = false;
+        });
+      }
+      return;
+    }
     if (mounted) {
       setState(() {
         _trip = trip;
         _controller.text = trip?.log ?? '';
         _activeMethod = method;
         _regeneratesOnEdit = regenerates;
+        _loadFailed = false;
         _loading = false;
       });
     }
+  }
+
+  void _retry() {
+    setState(() {
+      _loadFailed = false;
+      _loading = true;
+    });
+    unawaited(_load());
   }
 
   /// Re-reads the trip and the setting without touching the text, which may
@@ -248,12 +271,15 @@ class _CaveTripLogPageState extends ConsumerState<CaveTripLogPage>
               key: tourKeys['save'],
               icon: const Icon(Icons.save),
               tooltip: LocServ.inst.t('save'),
-              onPressed: _save,
+              // Saving before the log is read would store an empty one over it.
+              onPressed: _loading || _loadFailed ? null : _save,
             ),
         ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: _retry)
           : Column(
               children: [
                 _buildModeStrip(),

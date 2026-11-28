@@ -3,7 +3,7 @@ import 'package:image/image.dart' as img;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/utils/cave_place_qr_generator.dart';
 
-/// Guards finding 4.2: the PNG image path must render the configured label
+/// The PNG image path must render the configured label
 /// template (like the PDF path does), not just the place title.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

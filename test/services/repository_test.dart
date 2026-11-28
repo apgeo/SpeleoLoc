@@ -23,8 +23,8 @@ Future<List<Uuid>> _deletedUuids(AppDatabase db, String table) async {
   return rows.map((r) => r.entityUuid).toList();
 }
 
-/// Phase 1.5 initial repository tests — verify interface wiring and the
-/// core CRUD paths against an in-memory Drift database.
+/// Repository tests: they verify interface wiring and the core CRUD paths
+/// against an in-memory Drift database.
 void main() {
   late AppDatabase db;
   late CurrentUserService currentUser;
