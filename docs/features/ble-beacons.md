@@ -186,7 +186,8 @@ On a detection, with the app on screen:
 - if **Open place on detection** is on, the app opens the place on the
   most relevant raster map of that cave, falling back to the plain place
   form when the place is not pinned on any map;
-- that tag then stays quiet for the **re-trigger cooldown**.
+- that tag then stays quiet for the **re-trigger cooldown**, even if you
+  switch to another app and back meanwhile.
 
 ### What detection deliberately does not do
 

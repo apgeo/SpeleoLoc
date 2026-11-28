@@ -128,7 +128,15 @@ class BeaconDetectionService {
   StreamSubscription<List<CavePlaceBeacon>>? _registrationsSub;
   StreamSubscription<BluetoothState>? _btStateSub;
   Timer? _startRetryTimer;
-  BeaconMatchEngine? _engine;
+
+  /// One for the service's lifetime, so a tag's cooldown outlasts detection
+  /// stopping and starting again: without background mode every lock of
+  /// the screen or trip to the camera app stops it, and the caver is still
+  /// at the tag when it starts again. A start replaces only the config;
+  /// the registration watch drops the state of tags that went.
+  final BeaconMatchEngine _engine = BeaconMatchEngine(
+    const BeaconDetectionConfig(),
+  );
   bool _running = false;
   bool get isRunning => _running;
 
@@ -236,7 +244,7 @@ class BeaconDetectionService {
           await _stop();
           await _start();
         }
-        if (_running && (_engine?.config.backgroundEnabled ?? false)) {
+        if (_running && _engine.config.backgroundEnabled) {
           await _enterBackgroundMode();
         } else {
           await _stop();
@@ -282,7 +290,7 @@ class BeaconDetectionService {
       final regionUuids = await _platform.loadRegionUuids();
       if (!_startStillWanted(config)) return;
 
-      _engine = BeaconMatchEngine(config);
+      _engine.config = config;
       _watchRegistrations();
       _watchBluetoothState();
 
@@ -324,7 +332,6 @@ class BeaconDetectionService {
     _registeredIdentities = const {};
     _registeredProximityUuids = const {};
     _ruuviNeeded = false;
-    _engine = null;
     _inBackground = false;
     await _stopForegroundService();
     if (wasRunning) _log.info('Beacon detection stopped');
@@ -477,10 +484,9 @@ class BeaconDetectionService {
   }
 
   Future<void> _enterBackgroundMode() async {
-    if (_inBackground || !_platform.isAndroid) return;
+    if (_inBackground || !_platform.isAndroid || !_running) return;
     try {
-      final config = _engine?.config;
-      if (config == null) return;
+      final config = _engine.config;
       // Normally running since detection started. If it is not (detection
       // started while the app was off screen), it can only be started
       // without the location type now, and Android may give its scans no
@@ -501,7 +507,7 @@ class BeaconDetectionService {
         scanMs: _backgroundScanBurstMs,
         betweenMs: between,
       );
-      _engine?.config = config.copyWith(debounceCount: 1);
+      _engine.config = config.copyWith(debounceCount: 1);
       _inBackground = true;
       await _syncRuuviScan();
       _log.info(
@@ -533,7 +539,7 @@ class BeaconDetectionService {
     // isn't silently ignored.
     try {
       final config = await _loadConfig();
-      _engine?.config = config;
+      _engine.config = config;
     } catch (e, st) {
       _log.warning(
         'Loading beacon detection config failed; '
@@ -544,7 +550,7 @@ class BeaconDetectionService {
     }
     if (!_running) {
       await _start();
-    } else if (_engine?.config.backgroundEnabled ?? false) {
+    } else if (_engine.config.backgroundEnabled) {
       await _startServiceWhileVisible();
     }
   }
@@ -614,7 +620,7 @@ class BeaconDetectionService {
             _registeredIdentities = {
               for (final r in rows) ?BeaconRepository.identityOf(r),
             };
-            _engine?.updateRegistrations(_registeredIdentities);
+            _engine.updateRegistrations(_registeredIdentities);
             _ruuviNeeded = rows.any((r) => r.beaconType == BeaconTypes.ruuvi);
             unawaited(_syncRuuviScan());
             final proximityUuids = {
@@ -648,8 +654,8 @@ class BeaconDetectionService {
   /// shared scan only runs while a registered Ruuvi tag exists, throughout
   /// on screen and in bursts off screen, beside AltBeacon's duty cycle.
   Future<void> _syncRuuviScan() {
-    final config = _engine?.config;
-    if (!_running || !_ruuviNeeded || config == null) return _ruuviScan.off();
+    if (!_running || !_ruuviNeeded) return _ruuviScan.off();
+    final config = _engine.config;
     if (!_inBackground) return _ruuviScan.continuous();
     return _ruuviScan.bursts(
       every: Duration(seconds: config.backgroundScanIntervalSec),
@@ -658,9 +664,8 @@ class BeaconDetectionService {
   }
 
   void _onRuuviSighting(RuuviSighting s) {
-    final engine = _engine;
-    if (engine == null) return;
-    if (engine.observe(s.identity, s.rssi, DateTime.now())) {
+    if (!_running) return;
+    if (_engine.observe(s.identity, s.rssi, DateTime.now())) {
       // Queued, not awaited: the scan callback returns at once.
       unawaited(_triggers.add(() => _handleRuuviTrigger(s)));
     } else if (_registeredIdentities.contains(s.identity)) {
@@ -698,12 +703,11 @@ class BeaconDetectionService {
       );
 
   void _onRangingResult(RangingResult result) {
-    final engine = _engine;
-    if (engine == null) return;
+    if (!_running) return;
     final now = DateTime.now();
     for (final b in result.beacons) {
       final identity = '${b.proximityUUID.toUpperCase()}/${b.major}/${b.minor}';
-      if (engine.observe(identity, b.rssi, now)) {
+      if (_engine.observe(identity, b.rssi, now)) {
         // Queued, not awaited: the ranging callback returns at once.
         unawaited(_triggers.add(() => _handleTrigger(b)));
       }
@@ -760,7 +764,7 @@ class BeaconDetectionService {
         ? await caveTripService.recordPoint(place.uuid, placeTitle: place.title)
         : null;
 
-    final soundEnabled = _engine?.config.soundEnabled ?? true;
+    final soundEnabled = _engine.config.soundEnabled;
     if (_inBackground) {
       // App not on screen: loud notification instead of a toast.
       await _alerts.showDetection(
@@ -773,7 +777,7 @@ class BeaconDetectionService {
     } else {
       if (soundEnabled) unawaited(BeaconAlertSound.instance.play());
       _host?.placeDetected(place, tripOutcome);
-      if ((_engine?.config.autoOpenPlace ?? false)) {
+      if (_engine.config.autoOpenPlace) {
         await _host?.openPlace(place);
       }
     }

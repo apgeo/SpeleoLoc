@@ -197,7 +197,8 @@ La o detectare, cu aplicația pe ecran:
   locul pe cea mai potrivită hartă a acelei peșteri, revenind la
   formularul simplu al locului atunci când locul nu este marcat pe nicio
   hartă;
-- apoi tagul acela tace pe durata **pauzei între redeclanșări**.
+- apoi tagul acela tace pe durata **pauzei între redeclanșări**, chiar
+  dacă între timp treceți în altă aplicație și reveniți.
 
 ### Ce nu face detectarea, în mod deliberat
 

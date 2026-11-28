@@ -4,18 +4,27 @@ import 'package:dchs_flutter_beacon/dchs_flutter_beacon.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/services/beacon/beacon_detection_host.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_platform.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/beacon/beacon_match_engine.dart';
 import 'package:speleoloc/services/beacon/beacon_repository.dart';
+import 'package:speleoloc/services/beacon/beacon_enabled_notice.dart';
 import 'package:speleoloc/services/beacon/shared_beacon_ranging.dart';
 import 'package:speleoloc/services/ruuvi/ruuvi_scan_service.dart';
+import 'package:speleoloc/services/service_locator.dart';
+import 'package:speleoloc/services/trip_record_outcome.dart';
 
 void main() {
   late AppDatabase db;
+  late ProviderContainer container;
   late _FakePlatform platform;
+  late _RecordingHost host;
+  StreamController<RangingResult>? rangingSource;
   late int nativeStarts;
   late int nativeListeners;
   late int configReads;
@@ -32,12 +41,15 @@ void main() {
         return BeaconDetectionConfig(
           enabled: configEnabled,
           backgroundEnabled: background,
+          // The in-app sound needs an audio plugin a test does not have.
+          soundEnabled: false,
         );
       },
+      host: host,
       platform: platform,
       ranging: SharedBeaconRanging(
         startRanging: (_) {
-          final native = StreamController<RangingResult>(
+          final native = rangingSource = StreamController<RangingResult>(
             onListen: () {
               nativeStarts++;
               nativeListeners++;
@@ -79,6 +91,59 @@ void main() {
     await pumpEventQueue();
   }
 
+  const tagUuid = 'FDA50693-A4E2-4FB1-AFCF-C6EB07647825';
+
+  /// An invented cave with one place carrying an iBeacon, and a trip
+  /// recording in that cave; returns the trip.
+  Future<Uuid> registerIBeaconWithTrip() async {
+    await container.read(currentUserServiceProvider).initialize();
+    final cave = await container
+        .read(caveRepositoryProvider)
+        .addCave('Invented Cave');
+    final places = container.read(cavePlaceRepositoryProvider);
+    await places.addCavePlace(cave, 'Invented Gallery');
+    final place = (await places.getCavePlaces(cave)).single.uuid;
+    await container
+        .read(beaconRepositoryProvider)
+        .registerBeacon(
+          cavePlaceUuid: place,
+          caveUuid: cave,
+          proximityUuid: tagUuid,
+          major: 1,
+          minor: 2,
+        );
+    final trip = await container
+        .read(caveTripServiceProvider)
+        .startTrip(cave, 'Invented trip');
+    await pumpEventQueue();
+    return trip;
+  }
+
+  /// Two strong sightings in a row: enough for the default debounce.
+  Future<void> nearTag() async {
+    for (var i = 0; i < 2; i++) {
+      rangingSource!.add(
+        RangingResult.from({
+          'region': {'identifier': 'invented'},
+          'beacons': [
+            {
+              'proximityUUID': tagUuid,
+              'major': 1,
+              'minor': 2,
+              'rssi': -50,
+              'accuracy': 0.5,
+            },
+          ],
+        }),
+      );
+    }
+    await pumpEventQueue();
+  }
+
+  Future<int> pointCount(Uuid trip) async =>
+      (await container.read(caveTripRepositoryProvider).getTripPoints(trip))
+          .length;
+
   void leaveApp(BeaconDetectionService d) {
     platform.lifecycleState = AppLifecycleState.paused;
     d.onLifecycle(AppLifecycleState.paused);
@@ -99,7 +164,13 @@ void main() {
   setUp(() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     appDatabase = db;
+    container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    initRootContainer(container);
     platform = _FakePlatform();
+    host = _RecordingHost();
+    rangingSource = null;
     nativeStarts = 0;
     nativeListeners = 0;
     configReads = 0;
@@ -111,6 +182,7 @@ void main() {
   tearDown(() async {
     await detection.stop();
     await pumpEventQueue();
+    container.dispose();
     await db.close();
   });
 
@@ -282,6 +354,30 @@ void main() {
     });
   });
 
+  group('a detection', () {
+    test('stays in its cooldown when the app leaves the screen and comes '
+        'back', () async {
+      final d = service();
+      final trip = await registerIBeaconWithTrip();
+      await d.start();
+      await pumpEventQueue();
+      await nearTag();
+      expect(host.placesDetected, 1);
+
+      // A photo taken through the camera app, say.
+      leaveApp(d);
+      await pumpEventQueue();
+      expect(d.isRunning, isFalse);
+      returnToApp(d);
+      await pumpEventQueue();
+      expect(d.isRunning, isTrue);
+      await nearTag();
+
+      expect(host.placesDetected, 1);
+      expect(await pointCount(trip), 1);
+    });
+  });
+
   group('Ruuvi scan', () {
     test('runs on screen and off screen with one subscription, and stops '
         'with detection', () async {
@@ -394,4 +490,25 @@ class _FakePlatform implements BeaconDetectionPlatform {
     calls.add('serviceStop');
     serviceRunning = false;
   }
+}
+
+class _RecordingHost implements BeaconDetectionHost {
+  int placesDetected = 0;
+  int placesOpened = 0;
+
+  @override
+  void permissionsMissing() {}
+
+  @override
+  void scanningRefused(String reason) {}
+
+  @override
+  void switchedOn(BeaconEnabledNotice notice) {}
+
+  @override
+  void placeDetected(CavePlace place, TripRecordOutcome? tripOutcome) =>
+      placesDetected++;
+
+  @override
+  Future<void> openPlace(CavePlace place) async => placesOpened++;
 }
