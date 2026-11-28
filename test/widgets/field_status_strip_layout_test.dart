@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/utils/clock.dart';
+import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/field_status/detection_status_strip.dart';
 import 'package:speleoloc/widgets/field_status/trip_status_strip.dart';
 
@@ -104,5 +105,30 @@ void main() {
     );
     expect(word, isNotEmpty);
     expect(word.last.right, lessThanOrEqualTo(line.size.width));
+  });
+
+  testWidgets('the detection strip is a 48 dp target that says what it opens', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(useMaterial3: true, fontFamily: 'Roboto'),
+        home: Scaffold(body: DetectionStatusStrip(onOpen: () {})),
+      ),
+    );
+
+    final strip = find.ancestor(
+      of: find.text(LocServ.inst.t('detection_status_on')),
+      matching: find.byType(InkWell),
+    );
+    expect(tester.getSize(strip).height, greaterThanOrEqualTo(48));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    final node = tester.getSemantics(strip);
+    expect(node.hint, LocServ.inst.t('detection_status_open_hint'));
+    expect(node.label, contains(LocServ.inst.t('detection_status_on')));
+    handle.dispose();
   });
 }

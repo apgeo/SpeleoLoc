@@ -872,6 +872,7 @@
   "trip_status_duration_hours": "{h} h {m} min",
   "trip_status_duration_minutes": "{m} min",
   "detection_status_on": "Detection on",
+  "detection_status_open_hint": "Opens the detection settings",
   "trip_started": "Started",
   "trip_ended": "Ended",
   "trip_duration": "Duration",

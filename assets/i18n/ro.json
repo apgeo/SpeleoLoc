@@ -884,6 +884,7 @@
   "trip_status_duration_hours": "{h} h {m} min",
   "trip_status_duration_minutes": "{m} min",
   "detection_status_on": "Detecție pornită",
+  "detection_status_open_hint": "Deschide setările detecției",
   "trip_started": "Început",
   "trip_ended": "Terminat",
   "trip_duration": "Durată",
