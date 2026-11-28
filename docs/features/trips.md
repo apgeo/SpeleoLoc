@@ -153,7 +153,9 @@ Below it, every point is listed in visit order with a numbered badge
 matching the number on the map, the time it was recorded, and the
 place's depth in the cave on the right when that is known. Tap a row
 to open that cave place. Before the first point the list reads
-*"No points recorded yet"*.
+*"No points recorded yet"*. Points logged while the trip screen is open
+— from the status strip, a beacon or a scanned link — appear in the
+list and on the map straight away.
 
 Two more controls sit at the right of a row:
 

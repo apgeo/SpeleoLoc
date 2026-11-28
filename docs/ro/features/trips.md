@@ -157,7 +157,9 @@ Sub el, fiecare punct este listat în ordinea vizitării, cu un număr care
 corespunde numărului de pe hartă, ora la care a fost înregistrat și, în
 dreapta, adâncimea locului în peșteră atunci când se cunoaște. Apăsați
 un rând ca să deschideți acel loc din peșteră. Înainte de primul punct,
-lista arată *„Niciun punct înregistrat”*.
+lista arată *„Niciun punct înregistrat”*. Punctele înregistrate cât timp
+ecranul turei este deschis — din bara de stare, de un beacon sau dintr-un
+link scanat — apar imediat în listă și pe hartă.
 
 În dreapta unui rând mai stau două controale:
 

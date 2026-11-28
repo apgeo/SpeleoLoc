@@ -26,6 +26,7 @@ import 'package:speleoloc/state/raster_map_reselection.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
+import 'package:speleoloc/utils/coalescing_runner.dart';
 import 'package:speleoloc/utils/file_name_text.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -241,6 +242,16 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   // dispose runs, `ref` can no longer be used, and the read there threw —
   // leaving this page's listener attached to the long-lived service.
   late final CaveTripService _tripService;
+  StreamSubscription<void>? _tripChangesSub;
+
+  /// Reloads run one at a time: a burst of writes (a sync, points logged in
+  /// quick succession) would otherwise start overlapping reads that can
+  /// finish out of order and show the older one.
+  late final CoalescingRunner _reloads = CoalescingRunner(_reload);
+
+  /// Set once the page is on its way out because its trip is gone, so a
+  /// reload that finds it missing does not pop the route beneath as well.
+  bool _leaving = false;
 
   @override
   void initState() {
@@ -251,10 +262,17 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
     _tripService = ref.read(caveTripServiceProvider);
     _tripService.activeTripIdNotifier.addListener(_onTripStateChanged);
     _tripService.isPausedNotifier.addListener(_onTripStateChanged);
+    // Points arrive from outside this page too — the status strip, a
+    // beacon, a deep link, a sync — so follow every trip write.
+    _tripChangesSub = ref
+        .read(caveTripRepositoryProvider)
+        .watchTripChanges()
+        .listen((_) => _onTripStateChanged());
   }
 
   @override
   void dispose() {
+    _tripChangesSub?.cancel();
     _tripService.activeTripIdNotifier.removeListener(_onTripStateChanged);
     _tripService.isPausedNotifier.removeListener(_onTripStateChanged);
     _playbackController?.dispose();
@@ -264,10 +282,13 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   }
 
   void _onTripStateChanged() {
-    if (mounted) _load();
+    if (mounted) unawaited(_load());
   }
 
-  Future<void> _load() async {
+  Future<void> _load() => _reloads.request();
+
+  Future<void> _reload() async {
+    if (!mounted || _leaving) return;
     try {
       await _readAndShow();
     } catch (e, st) {
@@ -283,7 +304,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
         .read(caveTripRepositoryProvider)
         .findById(widget.tripUuid);
     if (trip == null) {
-      if (mounted) Navigator.pop(context);
+      _leaveDeletedTrip();
       return;
     }
     final cave = await ref.read(caveRepositoryProvider).findById(trip.caveUuid);
@@ -344,6 +365,19 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
         }
       });
       if (selectionMoved && selected != null) await _loadRasterMapData();
+    }
+  }
+
+  /// The trip went — deleted by a sync while the page was open. A dialog
+  /// may sit over the page, and popping would close that instead.
+  void _leaveDeletedTrip() {
+    if (!mounted || _leaving) return;
+    _leaving = true;
+    final route = ModalRoute.of(context);
+    if (route == null || route.isCurrent) {
+      Navigator.pop(context);
+    } else if (route.isActive) {
+      Navigator.of(context).removeRoute(route);
     }
   }
 
@@ -686,9 +720,15 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
     );
     if (confirmed == true) {
       if (_isActive) await _tripService.stopTrip(widget.tripUuid);
-      await ref
-          .read(caveTripRepositoryProvider)
-          .deleteCaveTrip(widget.tripUuid);
+      _leaving = true;
+      try {
+        await ref
+            .read(caveTripRepositoryProvider)
+            .deleteCaveTrip(widget.tripUuid);
+      } catch (_) {
+        _leaving = false;
+        rethrow;
+      }
       if (mounted) {
         SnackBarService.showSuccess(LocServ.inst.t('trip_deleted'));
         Navigator.pop(context, true);
