@@ -520,11 +520,15 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     try {
       return await ref.read(dataExportImportRepositoryProvider).hasAnyData();
     } catch (e, st) {
-      AppLogger.of(
-        'DataExportImportPage',
-      ).warning('hasAnyData count query failed', e, st);
+      // Failing open would let the replace-import wipe the data without the
+      // warning, so an unanswerable check counts as "has data".
+      AppLogger.of('DataExportImportPage').warning(
+        'hasAnyData count query failed; warning as if data exists',
+        e,
+        st,
+      );
+      return true;
     }
-    return false;
   }
 
   // ---------------------------------------------------------------------------

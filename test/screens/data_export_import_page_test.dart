@@ -487,5 +487,22 @@ void main() {
         findsNothing,
       );
     });
+
+    testWidgets('warns when the check for existing data fails', (tester) async {
+      repository.failHasData = true;
+      await open(tester, testArchiveSource: source);
+
+      await tapLabel(tester, 'load_test_data_from_url');
+
+      expect(
+        find.text(LocServ.inst.t('confirm_load_test_data_overwrite')),
+        findsOneWidget,
+      );
+      await tapLabel(tester, 'cancel');
+      expect(
+        find.text(LocServ.inst.t('downloading_test_archive')),
+        findsNothing,
+      );
+    });
   });
 }
