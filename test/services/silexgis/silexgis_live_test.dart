@@ -289,7 +289,7 @@ void main() {
 
   group('rows this application composes', () {
     // A set bound to the caving group, because a set with none refuses every
-    // create with `access.create_forbidden` — see found-defects.md.
+    // create with `access.create_forbidden`.
     const mapper = SilexgisFeatureMapper();
     late SyncSet set;
     late Uuid areaUuid;
@@ -859,10 +859,10 @@ void main() {
 }
 
 /// What `member@dev.local` is handed for a set rooted at all six demonstration
-/// caves, as `docs/integrations/silexgis/07-dev-server.md` §3 tabulates it.
+/// caves.
 ///
 /// Every count in this file is derived from here, so a change to the seed data
-/// is one edit against that table rather than a hunt for magic numbers.
+/// is one edit here rather than a hunt for magic numbers.
 abstract final class _MemberView {
   /// Every cave but `Avenul Demo Protejat`, whose exact position is protected
   /// and which is therefore absent from the sync channel entirely.

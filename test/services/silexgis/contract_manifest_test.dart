@@ -14,8 +14,7 @@ import 'contract_fixtures.dart';
 /// hand, has to fail here — otherwise it fails in whichever fixture test
 /// happens to reach the changed bytes first, which says nothing about the
 /// copy. Currency against the server repository is a different question and no
-/// test here can answer it; `docs/integrations/silexgis/00-this-copy.md` says
-/// how that one is asked.
+/// test here can answer it.
 void main() {
   group('recorded contract copy', () {
     late Map<String, Object?> manifest;

@@ -82,7 +82,7 @@ void main() {
 
     test('trailing slash is trimmed, yielding the last segment', () {
       // A trailing delimiter used to leave the whole URL unstripped; now it is
-      // trimmed so the real last segment is returned (finding 4.4).
+      // trimmed so the real last segment is returned.
       final r = service.process('https://example.com/cave/CAVE001/');
       expect(r.qcri, 'CAVE001');
       expect(r.hadUrlStrip, true);

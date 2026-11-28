@@ -37,7 +37,7 @@ void main() {
   });
 
   test('extending length is a prefix-stable view of the hash', () {
-    // §5.2: collision retry uses length+1. The longer string should
+    // Collision retry uses length+1. The longer string should
     // start with the shorter string (true for raw base36 truncation).
     final short = hasher.hash('pci-x', length: 8);
     final longer = hasher.hash('pci-x', length: 10);
