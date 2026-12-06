@@ -189,6 +189,6 @@ flutter:
     # dankez's LochViewer as the SilexGIS fork releases it for hosts (MIT),
     # vendored unchanged by tool/refresh_lochviewer.sh — one release at a time.
     - assets/lochviewer/host/
-    - assets/lochviewer/v2.5.15-slx.4/
-    - assets/lochviewer/v2.5.15-slx.4/assets/
-    - assets/lochviewer/v2.5.15-slx.4/licenses/
+    - assets/lochviewer/v2.5.15-slx.5/
+    - assets/lochviewer/v2.5.15-slx.5/assets/
+    - assets/lochviewer/v2.5.15-slx.5/licenses/
