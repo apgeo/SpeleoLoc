@@ -173,12 +173,16 @@ async function start() {
   viewer.on('loaded', (event) => {
     post({ type: 'loaded', stations: event.stations });
   });
-  viewer.on('station', (event) => {
+  // A press on an entrance's marker is the viewer's `entrance`, not
+  // `station`; to the caver it is the entrance station, and opens its sheet.
+  const tapped = (event) => {
     // A format without full station names reports the tap with no name a
     // place could be mapped to; the app has nothing to do with it.
     if (event.ref === null) return;
     post({ type: 'stationTapped', station: event.ref, x: event.x, y: event.y, z: event.z });
-  });
+  };
+  viewer.on('station', tapped);
+  viewer.on('entrance', tapped);
 
   let info;
   try {

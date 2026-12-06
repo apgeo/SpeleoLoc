@@ -247,6 +247,28 @@ async function run(which) {
         done++;
       }
       console.log(`${which}: commands for a station the model has: ${done} carried out`);
+
+      // A station the app centred and highlighted, pressed again, opens its
+      // sheet: the highlight must not take the press. The fixture's first
+      // station is its entrance, whose marker is pressed as well.
+      if (can.has('focusStation') && can.has('highlight')) {
+        step = 'pressing a centred station';
+        const area = await page.locator('#model').boundingBox();
+        let reported = 0;
+        const tried = listed.names.slice(0, 2);
+        for (const name of tried) {
+          await send({ type: 'focusStation', station: name, span: 20 });
+          await send({ type: 'highlight', station: name });
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          const from = messages.length;
+          await page.mouse.click(area.x + area.width / 2, area.y + area.height / 2);
+          const pressed = await waitFor((m) => m.type === 'stationTapped', 3000, from);
+          if (pressed?.station === name) reported++;
+        }
+        console.log(`${which}: presses on a centred station: ${reported} of ${tried.length} reported it`);
+        if (reported !== tried.length) fail('a press on a centred, highlighted station was not reported');
+        await send({ type: 'highlight', station: null });
+      }
     }
 
     // A station pressed. The page has no way yet to say where a station is
