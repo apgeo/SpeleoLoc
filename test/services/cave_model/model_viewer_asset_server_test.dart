@@ -5,7 +5,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/services/cave_model/caveview_assets.dart';
+import 'package:speleoloc/services/cave_model/lochviewer_assets.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_asset_server.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_engine.dart';
 import 'package:speleoloc/services/cave_model/survey_model_format.dart';
 
 void main() {
@@ -20,19 +22,25 @@ void main() {
     '${CaveViewAssets.hostDir}/index.html': '<html></html>',
     '${CaveViewAssets.hostDir}/bridge.js': '// bridge',
     '${CaveViewAssets.buildDir}/js/CaveView2.min.js': '// viewer',
+    '${LochViewerAssets.hostDir}/index.html': '<html>second</html>',
+    '${LochViewerAssets.libraryDir}/lochviewer.js': '// library',
+    '${LochViewerAssets.libraryDir}/assets/Inter-x.woff2': 'font',
+    '${LochViewerAssets.libraryDir}/assets/wall.png': 'png',
   };
+
+  Future<ByteData?> loadAsset(String key) async {
+    final text = assets[key];
+    return text == null
+        ? null
+        : ByteData.sublistView(Uint8List.fromList(utf8.encode(text)));
+  }
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('model_server_test');
     model = File('${dir.path}/doc_1_survey')
       ..writeAsBytesSync(List.generate(5000, (i) => i % 251));
     server = ModelViewerAssetServer(
-      loadAsset: (key) async {
-        final text = assets[key];
-        return text == null
-            ? null
-            : ByteData.sublistView(Uint8List.fromList(utf8.encode(text)));
-      },
+      loadAsset: loadAsset,
       modelFile: model,
       format: SurveyModelFormat.lox,
       random: Random(7),
@@ -125,4 +133,51 @@ void main() {
     await server.stop();
     await expectLater(get(page), throwsA(isA<SocketException>()));
   });
+
+  test(
+    'serves the second viewer\'s page and library, and only those',
+    () async {
+      final second = ModelViewerAssetServer(
+        loadAsset: loadAsset,
+        modelFile: model,
+        format: SurveyModelFormat.lox,
+        engine: ModelViewerEngine.lochviewer,
+        random: Random(8),
+      );
+      final secondPage = await second.start(language: 'en');
+      try {
+        final t = secondPage.pathSegments.first;
+        Uri on(String path) => secondPage.replace(path: path, query: '');
+        final (status, body, _) = await get(secondPage);
+        expect(status, 200);
+        expect(utf8.decode(body), '<html>second</html>');
+
+        // Module scripts, workers and fonts are refused under any other type.
+        expect(
+          (await get(on('/$t/lochviewer/lochviewer.js'))).$3,
+          'text/javascript',
+        );
+        expect(
+          (await get(on('/$t/lochviewer/assets/Inter-x.woff2'))).$3,
+          'font/woff2',
+        );
+        expect(
+          (await get(on('/$t/lochviewer/assets/wall.png'))).$3,
+          'image/png',
+        );
+        expect((await get(on('/$t/model/model.lox'))).$1, 200);
+
+        expect((await get(on('/$t/caveview/js/CaveView2.min.js'))).$1, 404);
+      } finally {
+        await second.stop();
+      }
+    },
+  );
+
+  test(
+    'the first viewer\'s server does not serve the second library',
+    () async {
+      expect((await get(at('/$token/lochviewer/lochviewer.js'))).$1, 404);
+    },
+  );
 }

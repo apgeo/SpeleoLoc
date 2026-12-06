@@ -131,10 +131,11 @@ void main() {
               ),
             modelViewerBuilderProvider.overrideWithValue(viewer.build),
             modelViewerAssetServerFactoryProvider.overrideWithValue(
-              (file, format) => ModelViewerAssetServer(
+              (file, format, engine) => ModelViewerAssetServer(
                 loadAsset: (_) async => null,
                 modelFile: file,
                 format: format,
+                engine: engine,
               ),
             ),
           ],

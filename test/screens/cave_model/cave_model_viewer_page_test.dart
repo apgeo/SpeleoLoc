@@ -6,12 +6,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_viewer_page.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_asset_server.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_command.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_engine.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_event.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_settings.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_controller.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_host.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_unavailable.dart';
@@ -49,6 +52,7 @@ class _FakeViewer implements ModelViewerHost {
 void main() {
   late _FakeViewer viewer;
   late AppDatabase db;
+  ModelViewerEngine? servedEngine;
 
   setUp(() {
     viewer = _FakeViewer();
@@ -76,13 +80,19 @@ void main() {
             modelViewerBuilderProvider.overrideWithValue(
               supported ? viewer.build : null,
             ),
-            modelViewerAssetServerFactoryProvider.overrideWithValue(
-              (file, format) => ModelViewerAssetServer(
+            modelViewerAssetServerFactoryProvider.overrideWithValue((
+              file,
+              format,
+              engine,
+            ) {
+              servedEngine = engine;
+              return ModelViewerAssetServer(
                 loadAsset: (_) async => null,
                 modelFile: file,
                 format: format,
-              ),
-            ),
+                engine: engine,
+              );
+            }),
           ],
           child: MaterialApp(
             home: CaveModelViewerPage(
@@ -117,6 +127,24 @@ void main() {
     await tester.pump();
     expect(find.text('model_viewer_loading'), findsNothing);
     expect(find.byTooltip('model_viewer_views'), findsOneWidget);
+  });
+
+  testWidgets('draws with the viewer the settings chose', (tester) async {
+    await open(tester, 'test_data/cave_models/test_cave.lox');
+    expect(servedEngine, ModelViewerEngine.caveview);
+
+    await tester.pumpWidget(const SizedBox());
+    viewer = _FakeViewer();
+    await tester.runAsync(
+      () => ConfigurationRepository(db).writeJson(
+        ModelViewerSettings.storageKey,
+        const ModelViewerSettings(
+          engine: ModelViewerEngine.lochviewer,
+        ).toJson(),
+      ),
+    );
+    await open(tester, 'test_data/cave_models/test_cave.lox');
+    expect(servedEngine, ModelViewerEngine.lochviewer);
   });
 
   testWidgets('offers only what the page says it can do', (tester) async {

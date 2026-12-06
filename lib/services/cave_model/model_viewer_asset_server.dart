@@ -3,14 +3,14 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:speleoloc/services/cave_model/caveview_assets.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_engine.dart';
 import 'package:speleoloc/services/cave_model/survey_model_format.dart';
 
 /// Reads one bundled asset by its key, or answers null when the app bundles
 /// no asset of that name.
 typedef AssetBytesLoader = Future<ByteData?> Function(String key);
 
-/// Serves the 3D viewer's page, the vendored CaveView build and one survey
+/// Serves the 3D viewer's page, the library it draws with and one survey
 /// file to the WebView, on a loopback port, while the viewer screen is open.
 ///
 /// A page opened from a file URL cannot read the survey: CaveView fetches it
@@ -25,12 +25,15 @@ class ModelViewerAssetServer {
     required AssetBytesLoader loadAsset,
     required File modelFile,
     required SurveyModelFormat format,
+    this.engine = ModelViewerEngine.caveview,
     Random? random,
   }) : _loadAsset = loadAsset,
        _modelFile = modelFile,
        _modelName = 'model.${format.extension}',
        _token = _newToken(random ?? Random.secure());
 
+  /// The viewer whose page and library are served; only that one's.
+  final ModelViewerEngine engine;
   final AssetBytesLoader _loadAsset;
   final File _modelFile;
   final String _modelName;
@@ -85,6 +88,11 @@ class ModelViewerAssetServer {
     'css': 'text/css; charset=utf-8',
     'json': 'application/json',
     'svg': 'image/svg+xml',
+    // Module scripts and workers refuse a script of any other type, and a
+    // font or texture without one is not trusted by every WebView.
+    'mjs': 'text/javascript; charset=utf-8',
+    'woff2': 'font/woff2',
+    'png': 'image/png',
   };
 
   Future<void> _answer(HttpRequest request) async {
@@ -117,9 +125,9 @@ class ModelViewerAssetServer {
     } else if (area == 'media' && _media.containsKey(rest)) {
       await _sendFile(request, _media[rest]!, _imageType(rest));
     } else if (area == 'host') {
-      await _sendAsset(request, '${CaveViewAssets.hostDir}/$rest');
-    } else if (area == 'caveview') {
-      await _sendAsset(request, '${CaveViewAssets.buildDir}/$rest');
+      await _sendAsset(request, '${engine.hostDir}/$rest');
+    } else if (area == engine.libraryArea) {
+      await _sendAsset(request, '${engine.libraryDir}/$rest');
     } else {
       response.statusCode = HttpStatus.notFound;
     }

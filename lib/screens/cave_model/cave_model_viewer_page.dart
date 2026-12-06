@@ -21,6 +21,7 @@ import 'package:speleoloc/services/cave_model/model_mark_colours.dart';
 import 'package:speleoloc/services/cave_model/model_splay_offset.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_asset_server.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_command.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_engine.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_event.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_settings.dart';
 import 'package:speleoloc/services/cave_model/survey_model_format.dart';
@@ -193,9 +194,12 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
       _fail(LocServ.inst.t('model_viewer_not_a_model'));
       return;
     }
+    final engine = await _engine();
+    if (!mounted) return;
     final server = ref.read(modelViewerAssetServerFactoryProvider)(
       widget.file,
       format,
+      engine,
     );
     _server = server;
     final Uri uri;
@@ -227,6 +231,17 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
       _log.warning('viewer did not load in time');
       _fail(LocServ.inst.t('model_viewer_cannot_show'));
     });
+  }
+
+  /// The viewer chosen in the settings, which may not have been read yet
+  /// when the screen opens; the first one when they cannot be read.
+  Future<ModelViewerEngine> _engine() async {
+    try {
+      return (await ref.read(modelViewerSettingsProvider.future)).engine;
+    } on Exception catch (e, st) {
+      _log.warning('the viewer settings could not be read', e, st);
+      return const ModelViewerSettings().engine;
+    }
   }
 
   void _fail(String message) {

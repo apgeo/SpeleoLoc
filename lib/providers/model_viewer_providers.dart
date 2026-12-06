@@ -10,6 +10,7 @@ import 'package:speleoloc/services/cave_model/cave_default_model_repository.dart
 import 'package:speleoloc/services/cave_model/cave_model_locator.dart';
 import 'package:speleoloc/services/cave_model/current_survey_models.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_asset_server.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_engine.dart';
 import 'package:speleoloc/services/cave_model/place_station_mapping_repository.dart';
 import 'package:speleoloc/services/cave_model/survey_model_format.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
@@ -38,7 +39,11 @@ final modelViewerLoadTimeoutProvider = Provider<Duration>(
 );
 
 typedef ModelViewerAssetServerFactory =
-    ModelViewerAssetServer Function(File modelFile, SurveyModelFormat format);
+    ModelViewerAssetServer Function(
+      File modelFile,
+      SurveyModelFormat format,
+      ModelViewerEngine engine,
+    );
 
 final modelViewerAssetServerFactoryProvider =
     Provider<ModelViewerAssetServerFactory>((ref) {
@@ -50,10 +55,11 @@ final modelViewerAssetServerFactoryProvider =
         return rootBundle.load(key);
       }
 
-      return (modelFile, format) => ModelViewerAssetServer(
+      return (modelFile, format, engine) => ModelViewerAssetServer(
         loadAsset: load,
         modelFile: modelFile,
         format: format,
+        engine: engine,
       );
     });
 

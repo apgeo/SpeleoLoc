@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/cave_model/model_mark_colours.dart';
 import 'package:speleoloc/services/cave_model/model_splay_offset.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_engine.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_settings.dart';
 import 'package:speleoloc/services/location/last_located_place.dart';
 
@@ -18,6 +19,22 @@ void main() {
     );
     final junk = ModelViewerSettings.fromJson({'stationMapping': 'no'});
     expect(junk.stationMapping, isTrue);
+  });
+
+  test('the viewer is CaveView unless the second one was chosen', () {
+    const defaults = ModelViewerSettings();
+    expect(defaults.engine, ModelViewerEngine.caveview);
+    final chosen = defaults.copyWith(engine: ModelViewerEngine.lochviewer);
+    expect(
+      ModelViewerSettings.fromJson(chosen.toJson()).engine,
+      ModelViewerEngine.lochviewer,
+    );
+    for (final stored in <Object?>['nextgen', 3, null]) {
+      expect(
+        ModelViewerSettings.fromJson({'engine': stored}).engine,
+        ModelViewerEngine.caveview,
+      );
+    }
   });
 
   test('a fix of where the device is stands for half an hour', () {

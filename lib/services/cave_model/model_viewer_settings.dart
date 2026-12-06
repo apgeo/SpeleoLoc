@@ -1,9 +1,12 @@
+import 'package:speleoloc/services/cave_model/model_viewer_engine.dart';
+
 /// This device's choices for the 3D survey-model viewer.
 class ModelViewerSettings {
   const ModelViewerSettings({
     this.stationMapping = true,
     this.markColourByArea = false,
     this.autoDownloadModels = true,
+    this.engine = ModelViewerEngine.caveview,
   });
 
   /// Configuration key the settings are stored under, as JSON.
@@ -20,14 +23,20 @@ class ModelViewerSettings {
   /// demand.
   final bool autoDownloadModels;
 
+  /// The viewer models are drawn with. The second one is chosen here only
+  /// until it has been tried on phones.
+  final ModelViewerEngine engine;
+
   ModelViewerSettings copyWith({
     bool? stationMapping,
     bool? markColourByArea,
     bool? autoDownloadModels,
+    ModelViewerEngine? engine,
   }) => ModelViewerSettings(
     stationMapping: stationMapping ?? this.stationMapping,
     markColourByArea: markColourByArea ?? this.markColourByArea,
     autoDownloadModels: autoDownloadModels ?? this.autoDownloadModels,
+    engine: engine ?? this.engine,
   );
 
   factory ModelViewerSettings.fromJson(Map<String, dynamic> json) {
@@ -41,6 +50,7 @@ class ModelViewerSettings {
         'autoDownloadModels',
         defaults.autoDownloadModels,
       ),
+      engine: ModelViewerEngine.byName(json['engine']) ?? defaults.engine,
     );
   }
 
@@ -48,5 +58,6 @@ class ModelViewerSettings {
     'stationMapping': stationMapping,
     'markColourByArea': markColourByArea,
     'autoDownloadModels': autoDownloadModels,
+    'engine': engine.name,
   };
 }

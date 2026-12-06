@@ -2018,6 +2018,8 @@
   "model_setting_colour_by_area_desc": "În loc de un portocaliu pentru toate",
   "model_setting_mapping": "Puncte pe modelul 3D",
   "model_setting_mapping_desc": "Arată punctele peșterii asociate cu stații și permite asocierea. Oprit le păstrează, ascunse.",
+  "model_setting_second_viewer": "Al doilea vizualizator (LochViewer, versiune de probă)",
+  "model_setting_second_viewer_desc": "Desenează modelele cu LochViewer în loc de CaveView. E o versiune de probă: vederile, căutarea stațiilor, punctele pe model și redarea turei lipsesc încă.",
   "model_skip": "Sari peste",
   "model_station_not_found": "Modelul nu are stația {station}",
   "model_unmap": "Scoate de la această stație",

@@ -8,7 +8,10 @@ import 'package:integration_test/integration_test.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_viewer_page.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_command.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_engine.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_event.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_settings.dart';
+import 'package:speleoloc/state/model_viewer_settings_notifier.dart';
 import 'package:speleoloc/widgets/model_viewer/caveview_web_view.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_controller.dart';
 
@@ -26,6 +29,17 @@ const _extraModel = String.fromEnvironment('CAVE_MODEL_PATH');
 /// screen that long, for a look at the device.
 const _holdSeconds = int.fromEnvironment('CAVE_MODEL_HOLD_SECONDS');
 
+/// The viewer settings as the test sets them, never read from or written to
+/// the device's database.
+class _FixedSettings extends ModelViewerSettingsNotifier {
+  _FixedSettings(this._settings);
+
+  final ModelViewerSettings _settings;
+
+  @override
+  Future<ModelViewerSettings> build() async => _settings;
+}
+
 class _Seen {
   ModelViewerController? controller;
   final events = <ModelViewerEvent>[];
@@ -41,11 +55,18 @@ void main() {
     return File('${dir.path}/$name')..writeAsBytesSync(base64Decode(base64));
   }
 
-  Future<_Seen> open(WidgetTester tester, File file) async {
+  Future<_Seen> open(
+    WidgetTester tester,
+    File file, {
+    ModelViewerEngine engine = ModelViewerEngine.caveview,
+  }) async {
     final seen = _Seen();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          modelViewerSettingsProvider.overrideWith(
+            () => _FixedSettings(ModelViewerSettings(engine: engine)),
+          ),
           modelViewerBuilderProvider.overrideWithValue(({
             required pageUri,
             required controller,
@@ -130,6 +151,58 @@ void main() {
     expect(await waitUntil(tester, () => settled(seen)), isTrue);
     expect(seen.first<ModelViewerLoaded>()?.stations, 10);
   });
+
+  testWidgets(
+    'the second viewer draws a .lox and answers under its page policy',
+    (tester) async {
+      final file = await fixture('test_cave.lox', testCaveLoxBase64);
+      final started = DateTime.now();
+      final seen = await open(
+        tester,
+        file,
+        engine: ModelViewerEngine.lochviewer,
+      );
+      expect(await waitUntil(tester, () => settled(seen)), isTrue);
+      final ready = seen.first<ModelViewerReady>();
+      expect(ready?.engine, 'dankez');
+      expect(ready?.capabilities, isNotNull);
+      expect(seen.first<ModelViewerLoaded>()?.stations, 11);
+      debugPrint(
+        'second viewer ${ready?.engineVersion}: drawn in '
+        '${DateTime.now().difference(started).inMilliseconds} ms; carries out '
+        '${ready?.capabilities}',
+      );
+      if (_holdSeconds > 0) {
+        await Future<void>.delayed(const Duration(seconds: _holdSeconds));
+      }
+
+      // A command reaches the page through the WebView's own channel, which
+      // the page's script policy must not block: it is either carried out or
+      // refused by name.
+      await seen.controller!.send(const SetModelView(ModelView.plan));
+      expect(
+        await waitUntil(
+          tester,
+          () =>
+              ready!.capabilities!.contains(SetModelView.kind) ||
+              seen.events.any(
+                (e) =>
+                    e is ModelViewerFailed &&
+                    e.code == 'unsupported' &&
+                    e.message == SetModelView.kind,
+              ),
+          timeout: const Duration(seconds: 10),
+        ),
+        isTrue,
+      );
+      expect(
+        seen.events.whereType<ModelViewerFailed>().where(
+          (e) => e.code != 'unsupported',
+        ),
+        isEmpty,
+      );
+    },
+  );
 
   testWidgets('draws a model supplied by hand', (tester) async {
     // `flutter test` installs the app only for the run, so the file can only
