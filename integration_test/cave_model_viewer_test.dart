@@ -218,6 +218,41 @@ void main() {
     },
   );
 
+  // A place is mapped to a station by its name, whichever viewer it was
+  // mapped in, and SilexGIS stores the same names: both viewers must offer
+  // exactly the same stations.
+  for (final (name, base64) in [
+    ('test_cave.lox', testCaveLoxBase64),
+    ('test_cave.3d', testCave3dBase64),
+  ]) {
+    testWidgets('both viewers name the same stations in $name', (tester) async {
+      final file = await fixture(name, base64);
+      final names = <ModelViewerEngine, Set<String>>{};
+      for (final engine in ModelViewerEngine.values) {
+        final seen = await open(tester, file, engine: engine);
+        expect(await waitUntil(tester, () => settled(seen)), isTrue);
+        expect(seen.first<ModelViewerLoaded>(), isNotNull, reason: '$engine');
+        await seen.controller!.send(const ListModelStations());
+        expect(
+          await waitUntil(
+            tester,
+            () => seen.first<ModelStationList>() != null,
+            timeout: const Duration(seconds: 10),
+          ),
+          isTrue,
+          reason: '$engine',
+        );
+        names[engine] = seen.first<ModelStationList>()!.names.toSet();
+        await tester.pumpWidget(const SizedBox());
+      }
+      expect(names[ModelViewerEngine.lochviewer], isNotEmpty);
+      expect(
+        names[ModelViewerEngine.lochviewer],
+        names[ModelViewerEngine.caveview],
+      );
+    });
+  }
+
   testWidgets('draws a model supplied by hand', (tester) async {
     // `flutter test` installs the app only for the run, so the file can only
     // be copied into the app's storage once the run has started.
