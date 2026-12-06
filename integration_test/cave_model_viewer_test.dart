@@ -195,6 +195,20 @@ void main() {
         ),
         isTrue,
       );
+      // A question the page answers comes back over the same channel.
+      if (ready!.capabilities!.contains(ListModelStations.kind)) {
+        await seen.controller!.send(const ListModelStations());
+        expect(
+          await waitUntil(
+            tester,
+            () => seen.events.any(
+              (e) => e is ModelStationList && e.names.length == 11,
+            ),
+            timeout: const Duration(seconds: 10),
+          ),
+          isTrue,
+        );
+      }
       expect(
         seen.events.whereType<ModelViewerFailed>().where(
           (e) => e.code != 'unsupported',

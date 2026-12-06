@@ -2,7 +2,8 @@
 // and WebKit, served the way the app serves it — the page, the vendored
 // library and one survey file from a loopback port — and prints a verdict:
 // what the page reported over its channel, whether it answered every command
-// (or said it cannot), and how many requests left the loopback origin.
+// (or said it cannot), whether a destroyed viewer left anything behind, and
+// how many requests left the loopback origin.
 //
 // It prints counts and protocol messages, never a survey's contents, so it can
 // be pointed at a real model. A screenshot is only written when asked for, and
@@ -59,19 +60,6 @@ function fileUnder(dir, rest) {
   const path = normalize(join(dir, rest));
   return path.startsWith(dir + sep) ? path : null;
 }
-
-// Library faults reported on the component desk and not yet fixed in the
-// vendored release: allowed, with the request that tracks each, so the check
-// still fails on anything else. Remove an entry once its fix is vendored.
-const KNOWN_LIBRARY_FAULTS = [
-  {
-    // The orientation gizmo moves the camera while the controls are briefly
-    // unregistered; a press then throws (Chromium, intermittent).
-    pattern: /Cannot use 'in' operator to search for '(getTarget|minPolarAngle)' in null/,
-    request: '2026-12-06-speleoloc-press-typeerror',
-  },
-];
-const knownFault = (text) => KNOWN_LIBRARY_FAULTS.find((k) => k.pattern.test(text)) ?? null;
 
 // A file of the model's kind that no reader can take.
 const BROKEN = '/t/model/broken' + extname(modelPath).toLowerCase();
@@ -225,6 +213,42 @@ async function run(which) {
     }
     console.log(`${which}: commands: ${counts.carried} carried out, ${counts.unsupported} refused as unsupported`);
 
+    // The same commands for a station the model has, named as the page lists
+    // it. Only counts are printed: the names are the model's.
+    const listed = messages.find((m) => m.type === 'stations');
+    const known = listed?.names?.[0];
+    if (can.has('listStations') && (typeof known !== 'string' || listed.names.length !== settled.stations)) {
+      fail(`listStations: ${listed?.names?.length ?? 'no'} names for ${settled.stations} stations`);
+    }
+    if (typeof known === 'string') {
+      let done = 0;
+      for (const command of [
+        { type: 'getStation', station: known },
+        { type: 'focusStation', station: known, span: 20 },
+        { type: 'highlight', station: known },
+        { type: 'setView', view: 'north' },
+        { type: 'highlight', station: null },
+      ]) {
+        if (!can.has(command.type)) continue;
+        step = `${command.type} (a station it has)`;
+        const from = messages.length;
+        await send(command);
+        if (command.type === 'getStation') {
+          const info = await waitFor((m) => m.type === 'stationInfo' || m.type === 'error', 8000, from);
+          if (info?.type !== 'stationInfo' || info.station !== known
+              || ![info.x, info.y, info.z].every(Number.isFinite) || !Array.isArray(info.splays)) {
+            fail('getStation: no stationInfo for a station the model has');
+          }
+        }
+        // A focus flies for about two thirds of a second.
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        const wrong = messages.slice(from).find((m) => m.type === 'error');
+        if (wrong) fail(`${command.type} (a station it has): error ${wrong.code}`);
+        done++;
+      }
+      console.log(`${which}: commands for a station the model has: ${done} carried out`);
+    }
+
     // A station pressed. The page has no way yet to say where a station is
     // on the screen, so presses sweep the middle of the model until one
     // lands on a station.
@@ -253,6 +277,38 @@ async function run(which) {
     if (screenshot) await page.screenshot({ path: screenshot.replace(/(\.png)?$/, `-${which}.png`) });
   }
 
+  // The app parks the WebView on a blank page when the screen closes: the
+  // viewer leaves nothing behind, and the element takes a new viewer, which
+  // draws the same model.
+  if (settled?.type === 'loaded') {
+    step = 'destroy and mount again';
+    const after = await page.evaluate(async (name) => {
+      window.dispatchEvent(new Event('pagehide'));
+      const element = document.getElementById('model');
+      const left = (root) => (root ? root.childNodes.length : 0);
+      const canvases = () => element.querySelectorAll('canvas').length
+        + (element.shadowRoot ? element.shadowRoot.querySelectorAll('canvas').length : 0);
+      const destroyed = { nodes: left(element.shadowRoot), canvases: canvases() };
+      const lochviewer = await import('../lochviewer/lochviewer.js');
+      const viewer = lochviewer.mount(element, { chrome: 'none' });
+      try {
+        await viewer.whenReady();
+        const bytes = await (await fetch('../model/' + name)).arrayBuffer();
+        await viewer.open({ name, bytes });
+        await viewer.whenDrawn();
+        return { destroyed, drawn: true };
+      } catch (error) {
+        return { destroyed, drawn: false, error: String((error && error.code) || error) };
+      } finally {
+        viewer.destroy();
+      }
+    }, modelName);
+    console.log(`${which}: after destroy: ${after.destroyed.nodes} nodes, ${after.destroyed.canvases} canvases; `
+      + `a second viewer on the element: ${after.drawn ? 'drawn' : `not drawn (${after.error})`}`);
+    if (after.destroyed.nodes > 0 || after.destroyed.canvases > 0) fail('destroy left a viewer behind');
+    if (!after.drawn) fail('a second viewer on the same element did not draw');
+  }
+
   // The page's own record of what it loaded, with the model open.
   const loadedOff = await page.evaluate(() => performance.getEntriesByType('resource')
     .map((e) => e.name)
@@ -276,27 +332,38 @@ async function run(which) {
   if (brokenAnswer?.type !== 'error' || brokenAnswer.code !== 'load') fail('an unreadable file was not reported as load');
   await broken.close();
 
-  // The page forwards an uncaught error as `script`; a known fault arrives
-  // both that way and on the console.
-  const allowed = [];
-  const errors = messages.filter((m) => {
-    if (m.type !== 'error' || m.code === 'unsupported' || m.code === 'notFound') return false;
-    const known = m.code === 'script' ? knownFault(String(m.message)) : null;
-    if (known) allowed.push(known.request);
-    return known === null;
+  // A WebView with no WebGL: the page says it cannot show the model, as a
+  // failure the app reports in its own words.
+  step = 'no WebGL';
+  const blind = await context.newPage();
+  const blindMessages = [];
+  await blind.exposeFunction('__report', (text) => blindMessages.push(JSON.parse(text)));
+  await blind.addInitScript(() => {
+    window.SpeleoLocViewer = { postMessage: (text) => window.__report(text) };
+    for (const kind of [window.HTMLCanvasElement, window.OffscreenCanvas]) {
+      if (!kind) continue;
+      const getContext = kind.prototype.getContext;
+      kind.prototype.getContext = function (type, ...rest) {
+        return /webgl/.test(type) ? null : getContext.call(this, type, ...rest);
+      };
+    }
   });
-  const unexpectedConsole = consoleErrors.filter((text) => {
-    const known = knownFault(text);
-    if (known) allowed.push(known.request);
-    return known === null;
-  });
-  if (allowed.length > 0) {
-    console.log(`${which}: known library faults allowed: ${allowed.length} (${[...new Set(allowed)].join(', ')})`);
+  await blind.goto(`${origin}/t/host/index.html?model=${modelName}&lang=${lang}`);
+  const blindUntil = Date.now() + 30000;
+  while (Date.now() < blindUntil && !blindMessages.some((m) => m.type === 'loaded' || m.type === 'error')) {
+    await new Promise((done) => setTimeout(done, 100));
   }
-  console.log(`${which}: errors reported: ${errors.length}; console errors: ${unexpectedConsole.length}; `
+  const blindAnswer = blindMessages.find((m) => m.type === 'loaded' || m.type === 'error');
+  console.log(`${which}: no WebGL: ${blindAnswer ? `${blindAnswer.type} ${blindAnswer.code ?? ''}` : 'no answer'}`);
+  if (blindAnswer?.type !== 'error' || blindAnswer.code !== 'script') fail('no WebGL was not reported as a failure to show');
+  await blind.close();
+
+  // The page forwards an uncaught error as `script`.
+  const errors = messages.filter((m) => m.type === 'error' && m.code !== 'unsupported' && m.code !== 'notFound');
+  console.log(`${which}: errors reported: ${errors.length}; console errors: ${consoleErrors.length}; `
     + `requests off the origin: ${offOrigin.length} refused, ${loadedOff} in the page's record`);
   if (errors.length > 0) fail(`errors reported: ${errors.map((e) => e.code).join(', ')}`);
-  for (const e of unexpectedConsole) fail(`console: ${e.slice(0, 200)}`);
+  for (const e of consoleErrors) fail(`console: ${e.slice(0, 200)}`);
   if (offOrigin.length > 0 || loadedOff > 0) fail('a request left the origin');
 
   await browser.close();
