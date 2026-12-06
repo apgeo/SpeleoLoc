@@ -43,6 +43,10 @@ sealed class ModelViewerEvent {
         'ready' => ModelViewerReady(
           engine: _string(json['engine']),
           engineVersion: _string(json['engineVersion']),
+          capabilities: switch (json['capabilities']) {
+            final List<Object?> names => names.whereType<String>().toSet(),
+            _ => null,
+          },
         ),
         'loaded' => ModelViewerLoaded(stations: _int(json['stations']) ?? 0),
         'error' => ModelViewerFailed(
@@ -115,10 +119,19 @@ sealed class ModelViewerEvent {
 
 /// The page is up and the viewer exists; the survey may still be loading.
 final class ModelViewerReady extends ModelViewerEvent {
-  const ModelViewerReady({required this.engine, required this.engineVersion});
+  const ModelViewerReady({
+    required this.engine,
+    required this.engineVersion,
+    this.capabilities,
+  });
 
   final String engine;
   final String engineVersion;
+
+  /// The commands the page carries out, by their `type`; any other is
+  /// answered with an `unsupported` error. Null from a page that does not
+  /// say, which carries out every command.
+  final Set<String>? capabilities;
 }
 
 /// The survey is drawn.
@@ -129,7 +142,9 @@ final class ModelViewerLoaded extends ModelViewerEvent {
 }
 
 /// Something failed: `load` (the file could not be read), `notFound` (a
-/// command named a station the model does not have) or `script`.
+/// command named a station the model does not have), `unsupported` (the
+/// page's viewer has no counterpart for the command named in [message]) or
+/// `script`.
 final class ModelViewerFailed extends ModelViewerEvent {
   const ModelViewerFailed({required this.code, required this.message});
 

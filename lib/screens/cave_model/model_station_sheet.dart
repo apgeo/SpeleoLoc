@@ -7,7 +7,7 @@ import 'package:speleoloc/utils/localization.dart';
 /// [ModelStationSheet]. Null actions are not offered.
 class ModelStationActions {
   const ModelStationActions({
-    required this.onCentre,
+    this.onCentre,
     this.onMapPlace,
     this.onMapSplay,
     this.onCreatePlace,
@@ -17,7 +17,7 @@ class ModelStationActions {
     this.onDistance,
   });
 
-  final VoidCallback onCentre;
+  final VoidCallback? onCentre;
   final VoidCallback? onMapPlace;
   final VoidCallback? onMapSplay;
   final VoidCallback? onCreatePlace;
@@ -106,11 +106,12 @@ class ModelStationSheet extends StatelessWidget {
                     icon: const Icon(Icons.add),
                     label: Text(LocServ.inst.t('model_new_place_here')),
                   ),
-                FilledButton.tonalIcon(
-                  onPressed: () => _run(context, actions.onCentre),
-                  icon: const Icon(Icons.center_focus_strong),
-                  label: Text(LocServ.inst.t('model_station_centre')),
-                ),
+                if (actions.onCentre case final centre?)
+                  FilledButton.tonalIcon(
+                    onPressed: () => _run(context, centre),
+                    icon: const Icon(Icons.center_focus_strong),
+                    label: Text(LocServ.inst.t('model_station_centre')),
+                  ),
               ],
             ),
           ],

@@ -119,6 +119,34 @@ void main() {
     expect(find.byTooltip('model_viewer_views'), findsOneWidget);
   });
 
+  testWidgets('offers only what the page says it can do', (tester) async {
+    await open(tester, 'test_data/cave_models/test_cave.lox');
+    viewer.report!(
+      const ModelViewerReady(
+        engine: 'dankez',
+        engineVersion: '2.5.15',
+        capabilities: {},
+      ),
+    );
+    viewer.report!(const ModelViewerLoaded(stations: 11));
+    await tester.pump();
+    expect(find.byTooltip('model_viewer_views'), findsNothing);
+
+    viewer.report!(const ModelViewerStationTapped(station: 'test_cave.main.3'));
+    await tester.pumpAndSettle();
+    expect(find.text('test_cave.main.3'), findsOneWidget);
+    expect(find.text('model_station_centre'), findsNothing);
+    // Nothing the page cannot carry out is sent to it.
+    expect(viewer.sent, isEmpty);
+
+    // A command refused anyway is no failure of the model.
+    viewer.report!(
+      const ModelViewerFailed(code: 'unsupported', message: 'setView'),
+    );
+    await tester.pump();
+    expect(find.text('model_viewer_failed'), findsNothing);
+  });
+
   testWidgets('names a .3d by its format whatever the file is called', (
     tester,
   ) async {

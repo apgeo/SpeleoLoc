@@ -13,21 +13,28 @@ sealed class ModelViewerCommand {
 
   Map<String, Object?> get _fields;
 
+  /// The message's `type`, the name a page lists among its capabilities.
+  String get type => _fields['type']! as String;
+
   String encode() => jsonEncode({'v': ModelViewerEvent.protocol, ..._fields});
 }
 
 final class SetModelView extends ModelViewerCommand {
+  static const kind = 'setView';
+
   const SetModelView(this.view);
 
   final ModelView view;
 
   @override
-  Map<String, Object?> get _fields => {'type': 'setView', 'view': view.name};
+  Map<String, Object?> get _fields => {'type': kind, 'view': view.name};
 }
 
 /// Centres the camera on [station]; [spanMetres] narrows the view to about
 /// that width of survey around it.
 final class FocusModelStation extends ModelViewerCommand {
+  static const kind = 'focusStation';
+
   const FocusModelStation(this.station, {this.spanMetres});
 
   final String station;
@@ -35,7 +42,7 @@ final class FocusModelStation extends ModelViewerCommand {
 
   @override
   Map<String, Object?> get _fields => {
-    'type': 'focusStation',
+    'type': kind,
     'station': station,
     if (spanMetres != null) 'span': spanMetres,
   };
@@ -70,72 +77,80 @@ class ModelMark {
 /// Replaces every mark of the app's with [marks]; answered by
 /// [ModelMarksResolved].
 final class SetModelMarks extends ModelViewerCommand {
+  static const kind = 'setMarks';
+
   const SetModelMarks(this.marks);
 
   final List<ModelMark> marks;
 
   @override
   Map<String, Object?> get _fields => {
-    'type': 'setMarks',
+    'type': kind,
     'marks': [for (final m in marks) m.toJson()],
   };
 }
 
 /// Highlights [station], or clears the highlight when null.
 final class HighlightModelStation extends ModelViewerCommand {
+  static const kind = 'highlight';
+
   const HighlightModelStation(this.station);
 
   final String? station;
 
   @override
-  Map<String, Object?> get _fields => {'type': 'highlight', 'station': station};
+  Map<String, Object?> get _fields => {'type': kind, 'station': station};
 }
 
 /// Asks for a station's position and splays; answered by [ModelStationInfo].
 final class GetModelStation extends ModelViewerCommand {
+  static const kind = 'getStation';
+
   const GetModelStation(this.station);
 
   final String station;
 
   @override
-  Map<String, Object?> get _fields => {
-    'type': 'getStation',
-    'station': station,
-  };
+  Map<String, Object?> get _fields => {'type': kind, 'station': station};
 }
 
 /// Asks for every station's name; answered by [ModelStationList].
 final class ListModelStations extends ModelViewerCommand {
+  static const kind = 'listStations';
+
   const ListModelStations();
 
   @override
-  Map<String, Object?> get _fields => {'type': 'listStations'};
+  Map<String, Object?> get _fields => {'type': kind};
 }
 
 /// Shows the far end of each splay of [station] as a tappable dot; answered
 /// by [ModelSplayPicked] or [ModelSplayPickerEmpty].
 final class ShowSplayPicker extends ModelViewerCommand {
+  static const kind = 'showSplayPicker';
+
   const ShowSplayPicker(this.station);
 
   final String station;
 
   @override
-  Map<String, Object?> get _fields => {
-    'type': 'showSplayPicker',
-    'station': station,
-  };
+  Map<String, Object?> get _fields => {'type': kind, 'station': station};
 }
 
 final class HideSplayPicker extends ModelViewerCommand {
+  static const kind = 'hideSplayPicker';
+
   const HideSplayPicker();
 
   @override
-  Map<String, Object?> get _fields => {'type': 'hideSplayPicker'};
+  Map<String, Object?> get _fields => {'type': kind};
 }
 
 /// Places, or moves over [durationMs], a labelled marker for someone: "you
 /// are here", or a caver on a replayed trip.
 final class SetModelPerson extends ModelViewerCommand {
+  static const kind = 'setPerson';
+
   const SetModelPerson({
     required this.id,
     required this.station,
@@ -152,7 +167,7 @@ final class SetModelPerson extends ModelViewerCommand {
 
   @override
   Map<String, Object?> get _fields => {
-    'type': 'setPerson',
+    'type': kind,
     'id': id,
     'station': station,
     'label': label,
@@ -162,17 +177,21 @@ final class SetModelPerson extends ModelViewerCommand {
 }
 
 final class RemoveModelPerson extends ModelViewerCommand {
+  static const kind = 'removePerson';
+
   const RemoveModelPerson(this.id);
 
   final String id;
 
   @override
-  Map<String, Object?> get _fields => {'type': 'removePerson', 'id': id};
+  Map<String, Object?> get _fields => {'type': kind, 'id': id};
 }
 
 /// Draws a route along the survey's legs through [stations], up to
 /// [progress] of its length; answered by [ModelTrailInfo].
 final class SetModelTrail extends ModelViewerCommand {
+  static const kind = 'setTrail';
+
   const SetModelTrail({
     required this.id,
     required this.stations,
@@ -187,7 +206,7 @@ final class SetModelTrail extends ModelViewerCommand {
 
   @override
   Map<String, Object?> get _fields => {
-    'type': 'setTrail',
+    'type': kind,
     'id': id,
     'stations': stations,
     'color': color,
@@ -196,6 +215,8 @@ final class SetModelTrail extends ModelViewerCommand {
 }
 
 final class SetModelTrailProgress extends ModelViewerCommand {
+  static const kind = 'setTrailProgress';
+
   const SetModelTrailProgress(this.id, this.progress);
 
   final String id;
@@ -203,19 +224,21 @@ final class SetModelTrailProgress extends ModelViewerCommand {
 
   @override
   Map<String, Object?> get _fields => {
-    'type': 'setTrailProgress',
+    'type': kind,
     'id': id,
     'progress': progress,
   };
 }
 
 final class RemoveModelTrail extends ModelViewerCommand {
+  static const kind = 'removeTrail';
+
   const RemoveModelTrail(this.id);
 
   final String id;
 
   @override
-  Map<String, Object?> get _fields => {'type': 'removeTrail', 'id': id};
+  Map<String, Object?> get _fields => {'type': kind, 'id': id};
 }
 
 /// A photo shown on a station: [url] as `ModelViewerAssetServer.serveMedia`
@@ -230,13 +253,15 @@ class ModelStationPhoto {
 /// Shows each station's photos when it is tapped, with a camera marker on
 /// every station that has some. An empty map takes them all away.
 final class SetModelStationMedia extends ModelViewerCommand {
+  static const kind = 'setStationMedia';
+
   const SetModelStationMedia(this.media);
 
   final Map<String, List<ModelStationPhoto>> media;
 
   @override
   Map<String, Object?> get _fields => {
-    'type': 'setStationMedia',
+    'type': kind,
     'media': {
       for (final e in media.entries)
         e.key: [

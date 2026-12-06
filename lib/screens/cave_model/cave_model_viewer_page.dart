@@ -252,7 +252,14 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
 
   void _send(ModelViewerCommand command) => unawaited(_sendNow(command));
 
+  /// What the viewer page said it can do; null until it says, and from a
+  /// page that does not say, which can do everything.
+  Set<String>? _capabilities;
+
+  bool _can(String commandType) => _capabilities?.contains(commandType) ?? true;
+
   Future<void> _sendNow(ModelViewerCommand command) async {
+    if (!_can(command.type)) return;
     try {
       await _controller.send(command);
     } on Exception catch (e, st) {
@@ -268,6 +275,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     switch (event) {
       case ModelViewerReady():
         _log.info('viewer ${event.engine} ${event.engineVersion} ready');
+        _capabilities = event.capabilities;
         _loadTimer?.cancel();
       case ModelViewerLoaded():
         _log.info('model drawn, ${event.stations} stations');
@@ -284,6 +292,10 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
                 : 'model_viewer_cannot_show',
           ),
         );
+      case ModelViewerFailed(code: 'unsupported'):
+        // A viewer that has no counterpart for a command says so; the
+        // command was an extra the screen can do without.
+        _log.fine('the viewer cannot do "${event.message}"');
       case ModelViewerFailed(code: 'notFound'):
         SnackBarService.showWarning(
           LocServ.inst.t('model_station_not_found', {'station': event.message}),
@@ -606,17 +618,25 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
           for (final p in here)
             if (mapping!.mappingOf(p.uuid)?.needsReview == 1) p.uuid,
         },
+        // What the viewer has no counterpart for is not offered.
         actions: ModelStationActions(
-          onCentre: () => _send(
-            FocusModelStation(station.station, spanMetres: _focusSpanMetres),
-          ),
+          onCentre: _can(FocusModelStation.kind)
+              ? () => _send(
+                  FocusModelStation(
+                    station.station,
+                    spanMetres: _focusSpanMetres,
+                  ),
+                )
+              : null,
           onMapPlace: on ? () => _mapPlaceHere(station.station) : null,
-          onMapSplay: on ? () => _startSplayPick(station.station) : null,
+          onMapSplay: on && _can(ShowSplayPicker.kind)
+              ? () => _startSplayPick(station.station)
+              : null,
           onCreatePlace: on ? () => _createPlaceAt(station) : null,
           onOpenPlace: on ? _openPlace : null,
           onOpenOnMap: on ? _openOnMap : null,
           onUnmap: on ? _unmap : null,
-          onDistance: on ? _measureFrom : null,
+          onDistance: on && _can(SetModelTrail.kind) ? _measureFrom : null,
         ),
       ),
     );
@@ -845,7 +865,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
               tooltip: LocServ.inst.t('model_mapped_places'),
               onPressed: _showMappedPlaces,
             ),
-          if (shown)
+          if (shown && _can(SetModelView.kind))
             ModelViewMenuButton(
               onSelected: (view) => _send(SetModelView(view)),
             ),
@@ -974,10 +994,11 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
           ),
         if (_models.length > 1 || canMakeDefault || serverModels > 0)
           const PopupMenuDivider(),
-        PopupMenuItem(
-          value: () => _send(const ListModelStations()),
-          child: Text(LocServ.inst.t('model_search_station')),
-        ),
+        if (_can(ListModelStations.kind))
+          PopupMenuItem(
+            value: () => _send(const ListModelStations()),
+            child: Text(LocServ.inst.t('model_search_station')),
+          ),
         if (_hasContext)
           CheckedPopupMenuItem(
             checked: settings.stationMapping,
