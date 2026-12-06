@@ -741,6 +741,10 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   Future<void> _startReplay(Uuid trip) async {
     final mapping = _mapping;
     if (mapping == null) return;
+    if (!_can(SetModelTrail.kind)) {
+      SnackBarService.showInfo(LocServ.inst.t('model_replay_not_in_viewer'));
+      return;
+    }
     final points = await ref
         .read(caveTripRepositoryProvider)
         .getTripPoints(trip);
