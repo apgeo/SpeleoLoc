@@ -43,9 +43,10 @@ function appCode(code) {
   return 'script';
 }
 
-// A newer request replaced this one, or the caver moved the model meanwhile:
-// nothing failed, and the viewer raises no event for either.
-const OVERTAKEN = new Set(['superseded', 'cancelled']);
+// A newer request replaced this one, the caver moved the model meanwhile, or
+// the model it was meant for is gone: nothing failed, and the viewer raises no
+// event for any of them.
+const OVERTAKEN = new Set(['superseded', 'cancelled', 'no_model']);
 
 // Each command the page carries out, and the capability the viewer has to
 // list for it. The marks, the splay picker, people, trails and station
@@ -144,28 +145,22 @@ async function openModel() {
 }
 
 function mountViewer(lochviewer, element) {
-  const options = {
+  return lochviewer.mount(element, {
     // The viewer's own small strip of controls; the app bar holds the rest.
     chrome: 'compact',
     language: params.get('lang') || 'en',
+    // Coloured by height, as the first viewer draws a cave: the viewer alone
+    // would start in one colour.
+    view: { shading: 'height' },
     // At a phone's ratio of 3 the viewer would draw nine times the pixels of
     // a ratio of 1; past 2 a cave's lines get no sharper under a finger,
     // only slower.
-    pixelRatioCap: Number(params.get('dpr')) || 2,
+    pixelRatioCap: Math.min(Math.max(Number(params.get('dpr')) || 2, 0.5), 4),
     // The app shows its own sheet for a tapped station.
     stationPopup: false,
     fullscreen: 'off',
     fileControls: false,
-  };
-  try {
-    return lochviewer.mount(element, options);
-  } catch (error) {
-    // A viewer without the compact strip yet shows the model alone.
-    if (error && error.code === 'unsupported') {
-      return lochviewer.mount(element, { ...options, chrome: 'none' });
-    }
-    throw error;
-  }
+  });
 }
 
 async function start() {
