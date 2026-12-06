@@ -60,6 +60,19 @@ function fileUnder(dir, rest) {
   return path.startsWith(dir + sep) ? path : null;
 }
 
+// Library faults reported on the component desk and not yet fixed in the
+// vendored release: allowed, with the request that tracks each, so the check
+// still fails on anything else. Remove an entry once its fix is vendored.
+const KNOWN_LIBRARY_FAULTS = [
+  {
+    // The orientation gizmo moves the camera while the controls are briefly
+    // unregistered; a press then throws (Chromium, intermittent).
+    pattern: /Cannot use 'in' operator to search for '(getTarget|minPolarAngle)' in null/,
+    request: '2026-12-06-speleoloc-press-typeerror',
+  },
+];
+const knownFault = (text) => KNOWN_LIBRARY_FAULTS.find((k) => k.pattern.test(text)) ?? null;
+
 // A file of the model's kind that no reader can take.
 const BROKEN = '/t/model/broken' + extname(modelPath).toLowerCase();
 
@@ -227,6 +240,12 @@ async function run(which) {
       }
     }
     if (!tapped) tapped = await waitFor((m) => m.type === 'stationTapped', 1000, from);
+    // Presses at a finger's pace around the middle, as a caver turning and
+    // tapping the model makes them.
+    for (const [dx, dy] of [[0, 0], [-20, 0], [20, 0], [0, -20], [0, 20], [-40, -40], [40, 40], [-40, 40], [40, -40]]) {
+      await page.mouse.click(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy);
+      await new Promise((done) => setTimeout(done, 700));
+    }
     console.log(`${which}: a press on the model: ${tapped ? 'reported a station' : 'no station under the presses'}`);
     if (tapped && (typeof tapped.station !== 'string' || typeof tapped.x !== 'number')) {
       fail('stationTapped without a station name and coordinates');
@@ -257,11 +276,27 @@ async function run(which) {
   if (brokenAnswer?.type !== 'error' || brokenAnswer.code !== 'load') fail('an unreadable file was not reported as load');
   await broken.close();
 
-  const errors = messages.filter((m) => m.type === 'error' && m.code !== 'unsupported' && m.code !== 'notFound');
-  console.log(`${which}: errors reported: ${errors.length}; console errors: ${consoleErrors.length}; `
+  // The page forwards an uncaught error as `script`; a known fault arrives
+  // both that way and on the console.
+  const allowed = [];
+  const errors = messages.filter((m) => {
+    if (m.type !== 'error' || m.code === 'unsupported' || m.code === 'notFound') return false;
+    const known = m.code === 'script' ? knownFault(String(m.message)) : null;
+    if (known) allowed.push(known.request);
+    return known === null;
+  });
+  const unexpectedConsole = consoleErrors.filter((text) => {
+    const known = knownFault(text);
+    if (known) allowed.push(known.request);
+    return known === null;
+  });
+  if (allowed.length > 0) {
+    console.log(`${which}: known library faults allowed: ${allowed.length} (${[...new Set(allowed)].join(', ')})`);
+  }
+  console.log(`${which}: errors reported: ${errors.length}; console errors: ${unexpectedConsole.length}; `
     + `requests off the origin: ${offOrigin.length} refused, ${loadedOff} in the page's record`);
   if (errors.length > 0) fail(`errors reported: ${errors.map((e) => e.code).join(', ')}`);
-  for (const e of consoleErrors) fail(`console: ${e.slice(0, 200)}`);
+  for (const e of unexpectedConsole) fail(`console: ${e.slice(0, 200)}`);
   if (offOrigin.length > 0 || loadedOff > 0) fail('a request left the origin');
 
   await browser.close();
