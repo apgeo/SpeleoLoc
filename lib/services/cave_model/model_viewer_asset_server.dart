@@ -46,8 +46,12 @@ class ModelViewerAssetServer {
     (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
   ).join();
 
-  /// Starts serving and returns the address of the host page.
-  Future<Uri> start({required String language}) async {
+  /// Starts serving and returns the address of the host page: [page] among
+  /// the viewer's own (`full.html` is the second viewer's whole interface).
+  Future<Uri> start({
+    required String language,
+    String page = 'index.html',
+  }) async {
     final server = _server ??= await HttpServer.bind(
       InternetAddress.loopbackIPv4,
       0,
@@ -57,7 +61,7 @@ class ModelViewerAssetServer {
       scheme: 'http',
       host: server.address.address,
       port: server.port,
-      path: '/$_token/host/index.html',
+      path: '/$_token/host/$page',
       queryParameters: {'model': _modelName, 'lang': language},
     );
   }

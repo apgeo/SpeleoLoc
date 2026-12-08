@@ -9,6 +9,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_mapping_controller.dart';
+import 'package:speleoloc/screens/cave_model/full_model_viewer.dart';
 import 'package:speleoloc/screens/cave_model/mapped_places_sheet.dart';
 import 'package:speleoloc/screens/cave_model/model_mode_banner.dart';
 import 'package:speleoloc/screens/cave_model/model_place_picker_sheet.dart';
@@ -40,6 +41,9 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 /// With [caveUuid] and [model] it also shows where the cave's places are in
 /// the model and lets the caver map them; [focusPlaceUuid] opens on that
 /// place (or asks for its station), [replayTripUuid] replays that trip.
+/// With [fullViewer] it shows the second viewer's whole interface instead of
+/// its compact strip, continuing from where the caver was; a tapped station
+/// does what it does on the usual screen.
 class CaveModelViewerPage extends ConsumerStatefulWidget {
   const CaveModelViewerPage({
     super.key,
@@ -49,6 +53,7 @@ class CaveModelViewerPage extends ConsumerStatefulWidget {
     this.caveUuid,
     this.focusPlaceUuid,
     this.replayTripUuid,
+    this.fullViewer,
   });
 
   final File file;
@@ -57,6 +62,7 @@ class CaveModelViewerPage extends ConsumerStatefulWidget {
   final Uuid? caveUuid;
   final Uuid? focusPlaceUuid;
   final Uuid? replayTripUuid;
+  final FullModelViewer? fullViewer;
 
   @override
   ConsumerState<CaveModelViewerPage> createState() =>
@@ -206,6 +212,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     try {
       uri = await server.start(
         language: LocServ.inst.locale == 'ro' ? 'ro' : 'en',
+        page: widget.fullViewer == null ? 'index.html' : FullModelViewer.page,
       );
     } on IOException catch (e) {
       _log.warning('viewer server did not start: $e');
@@ -236,6 +243,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   /// The viewer chosen in the settings, which may not have been read yet
   /// when the screen opens; the first one when they cannot be read.
   Future<ModelViewerEngine> _engine() async {
+    if (widget.fullViewer != null) return FullModelViewer.engine;
     try {
       return (await ref.read(modelViewerSettingsProvider.future)).engine;
     } on Exception catch (e, st) {
@@ -292,6 +300,11 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
         _log.info('viewer ${event.engine} ${event.engineVersion} ready');
         _capabilities = event.capabilities;
         _loadTimer?.cancel();
+        // The full page opens the model only once it has where to continue
+        // from.
+        if (widget.fullViewer case final full?) {
+          _send(ResumeModelView(full.state));
+        }
       case ModelViewerLoaded():
         _log.info('model drawn, ${event.stations} stations');
         _loadTimer?.cancel();
@@ -334,6 +347,8 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
         SnackBarService.showInfo(LocServ.inst.t('model_no_splays'));
       case ModelTrailInfo():
         _onTrail(event);
+      case ModelViewerOpenFull():
+        unawaited(_openFullViewer(event.state));
     }
   }
 
@@ -814,6 +829,31 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   }
 
   // ------------------------------------------------------------- the model
+
+  /// The full viewer is open, or opening: a second press on the strip while
+  /// the route is pushed must not stack another.
+  bool _fullViewerOpen = false;
+
+  Future<void> _openFullViewer(Map<String, Object?> state) async {
+    if (widget.fullViewer != null || _fullViewerOpen) return;
+    _fullViewerOpen = true;
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => CaveModelViewerPage(
+            file: widget.file,
+            title: widget.title,
+            model: widget.model,
+            caveUuid: widget.caveUuid,
+            fullViewer: FullModelViewer(state),
+          ),
+        ),
+      );
+    } finally {
+      _fullViewerOpen = false;
+    }
+  }
 
   Future<void> _switchModel(DocumentationFile model) async {
     final file = await getDocumentsFile(model.fileName);

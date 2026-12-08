@@ -21,10 +21,12 @@ import 'package:speleoloc/widgets/model_viewer/model_viewer_unavailable.dart';
 
 /// The screen around the viewer, with the WebView replaced by a stand-in that
 /// records what it is asked and reports what the test says the page reported.
-class _FakeViewer implements ModelViewerHost {
+/// Each page built (the full viewer is a second one) is kept in [pages].
+class _FakeViewer {
   Uri? pageUri;
   ValueChanged<ModelViewerEvent>? report;
   final sent = <ModelViewerCommand>[];
+  final pages = <_FakePage>[];
 
   Widget build({
     required Uri pageUri,
@@ -33,17 +35,33 @@ class _FakeViewer implements ModelViewerHost {
   }) {
     this.pageUri = pageUri;
     report = onEvent;
-    controller.attach(this);
-    return const SizedBox.expand(key: Key('fake-viewer'));
+    final page = pages.where((p) => p.controller == controller).firstOrNull;
+    if (page == null) {
+      final added = _FakePage(this, pageUri, controller, onEvent);
+      pages.add(added);
+      controller.attach(added);
+    }
+    return SizedBox.expand(key: Key('fake-viewer-${pages.length}'));
   }
 
   /// Makes [send] fail as `runJavaScript` does while the page navigates.
   bool failSends = false;
+}
+
+class _FakePage implements ModelViewerHost {
+  _FakePage(this.viewer, this.uri, this.controller, this.report);
+
+  final _FakeViewer viewer;
+  final Uri uri;
+  final ModelViewerController controller;
+  final ValueChanged<ModelViewerEvent> report;
+  final sent = <ModelViewerCommand>[];
 
   @override
   Future<void> send(ModelViewerCommand command) async {
     sent.add(command);
-    if (failSends) {
+    viewer.sent.add(command);
+    if (viewer.failSends) {
       throw PlatformException(code: 'invented', message: 'page navigating');
     }
   }
@@ -53,8 +71,10 @@ void main() {
   late _FakeViewer viewer;
   late AppDatabase db;
   ModelViewerEngine? servedEngine;
+  final servedEngines = <ModelViewerEngine>[];
 
   setUp(() {
+    servedEngines.clear();
     viewer = _FakeViewer();
     db = AppDatabase.forTesting(NativeDatabase.memory());
   });
@@ -86,6 +106,7 @@ void main() {
               engine,
             ) {
               servedEngine = engine;
+              servedEngines.add(engine);
               return ModelViewerAssetServer(
                 loadAsset: (_) async => null,
                 modelFile: file,
@@ -120,7 +141,7 @@ void main() {
   ) async {
     await open(tester, 'test_data/cave_models/test_cave.lox');
     expect(viewer.pageUri?.queryParameters['model'], 'model.lox');
-    expect(find.byKey(const Key('fake-viewer')), findsOneWidget);
+    expect(find.byKey(const Key('fake-viewer-1')), findsOneWidget);
     expect(find.text('model_viewer_loading'), findsOneWidget);
 
     viewer.report!(const ModelViewerLoaded(stations: 11));
@@ -244,7 +265,7 @@ void main() {
     // The viewer's own words are English and technical: the log keeps them.
     expect(find.text('model_viewer_cannot_read'), findsOneWidget);
     expect(find.text('unsupported version'), findsNothing);
-    expect(find.byKey(const Key('fake-viewer')), findsNothing);
+    expect(find.byKey(const Key('fake-viewer-1')), findsNothing);
   });
 
   testWidgets('a file that is no survey model never reaches the viewer', (
@@ -259,6 +280,136 @@ void main() {
     await open(tester, 'test_data/cave_models/test_cave.lox', supported: false);
     expect(find.byType(ModelViewerUnavailable), findsOneWidget);
     expect(viewer.pageUri, isNull);
+  });
+
+  group('the full viewer', () {
+    const state = {
+      'camera': {'azimuth': 1.5, 'polar': 0.4, 'zoom': 2.0},
+      'mark': 'test_cave.main.3',
+      'options': {'stations': false},
+      'shading': 'height',
+    };
+
+    /// Reports the strip's request and waits for the second page's server.
+    Future<_FakePage?> openFull(WidgetTester tester) async {
+      viewer.report!(const ModelViewerOpenFull(state: state));
+      await tester.runAsync(() async {
+        for (var i = 0; i < 40 && viewer.pages.length < 2; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+          await tester.pump();
+        }
+      });
+      // The new screen's spinner turns until its page reports the model
+      // drawn, so the route's entrance is waited for, not settled.
+      await tester.pump(const Duration(seconds: 1));
+      return viewer.pages.length < 2 ? null : viewer.pages[1];
+    }
+
+    testWidgets('opens on a screen of its own with the second viewer\'s '
+        'whole interface', (tester) async {
+      await open(tester, 'test_data/cave_models/test_cave.lox');
+      viewer.report!(const ModelViewerLoaded(stations: 11));
+      await tester.pump();
+
+      final full = await openFull(tester);
+      expect(full, isNotNull);
+      expect(full!.uri.pathSegments.last, 'full.html');
+      expect(full.uri.queryParameters['model'], 'model.lox');
+      expect(servedEngines.last, ModelViewerEngine.lochviewer);
+      expect(find.text('model_viewer_loading'), findsOneWidget);
+    });
+
+    testWidgets('hands the page the state once it is ready, then shows it', (
+      tester,
+    ) async {
+      await open(tester, 'test_data/cave_models/test_cave.lox');
+      viewer.report!(const ModelViewerLoaded(stations: 11));
+      await tester.pump();
+      final full = (await openFull(tester))!;
+      expect(full.sent, isEmpty);
+
+      full.report(
+        const ModelViewerReady(
+          engine: 'dankez',
+          engineVersion: '2.5.15',
+          capabilities: {'resumeView', 'focusStation', 'highlight'},
+        ),
+      );
+      await tester.pump();
+      expect(full.sent.whereType<ResumeModelView>().single.state, state);
+      expect(viewer.pages.first.sent.whereType<ResumeModelView>(), isEmpty);
+
+      full.report(const ModelViewerLoaded(stations: 11));
+      await tester.pump();
+      expect(find.text('model_viewer_loading'), findsNothing);
+    });
+
+    testWidgets('a station tapped there opens the same sheet', (tester) async {
+      await open(tester, 'test_data/cave_models/test_cave.lox');
+      viewer.report!(const ModelViewerLoaded(stations: 11));
+      await tester.pump();
+      final full = (await openFull(tester))!;
+      full.report(
+        const ModelViewerReady(
+          engine: 'dankez',
+          engineVersion: '2.5.15',
+          capabilities: {'resumeView', 'focusStation'},
+        ),
+      );
+      full.report(const ModelViewerLoaded(stations: 11));
+      full.report(const ModelViewerStationTapped(station: 'test_cave.main.3'));
+      await tester.pumpAndSettle();
+      expect(find.text('test_cave.main.3'), findsOneWidget);
+
+      await tester.tap(find.text('model_station_centre'));
+      await tester.pumpAndSettle();
+      expect(
+        full.sent.whereType<FocusModelStation>().single.station,
+        'test_cave.main.3',
+      );
+      expect(viewer.pages.first.sent.whereType<FocusModelStation>(), isEmpty);
+    });
+
+    testWidgets('a second press while it opens opens it once', (tester) async {
+      await open(tester, 'test_data/cave_models/test_cave.lox');
+      viewer.report!(const ModelViewerLoaded(stations: 11));
+      await tester.pump();
+      final compact = viewer.report!;
+      compact(const ModelViewerOpenFull(state: state));
+      compact(const ModelViewerOpenFull(state: state));
+      await tester.runAsync(() async {
+        for (var i = 0; i < 20; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+          await tester.pump();
+        }
+      });
+      await tester.pump(const Duration(seconds: 1));
+      expect(viewer.pages, hasLength(2));
+    });
+
+    testWidgets('closing it goes back to the model as it was', (tester) async {
+      await open(tester, 'test_data/cave_models/test_cave.lox');
+      viewer.report!(const ModelViewerLoaded(stations: 11));
+      await tester.pump();
+      await openFull(tester);
+
+      await tester.tap(find.byType(CloseButton));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.byType(CaveModelViewerPage), findsOneWidget);
+      expect(find.byKey(const Key('fake-viewer-1')), findsOneWidget);
+      expect(find.text('model_viewer_loading'), findsNothing);
+      // And it can be opened again.
+      viewer.pages.first.report(const ModelViewerOpenFull(state: state));
+      await tester.runAsync(() async {
+        for (var i = 0; i < 40 && viewer.pages.length < 3; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+          await tester.pump();
+        }
+      });
+      expect(viewer.pages, hasLength(3));
+    });
   });
 
   group('when the page does not come up', () {
@@ -284,7 +435,7 @@ void main() {
       expect(find.text('model_viewer_cannot_show'), findsOneWidget);
       expect(find.text('retry'), findsOneWidget);
       expect(find.text('back'), findsOneWidget);
-      expect(find.byKey(const Key('fake-viewer')), findsNothing);
+      expect(find.byKey(const Key('fake-viewer-1')), findsNothing);
     });
 
     testWidgets('a page the WebView could not open ends the spinner', (
@@ -331,7 +482,7 @@ void main() {
 
       expect(find.text('model_viewer_cannot_show'), findsNothing);
       expect(find.text('model_viewer_loading'), findsOneWidget);
-      expect(find.byKey(const Key('fake-viewer')), findsOneWidget);
+      expect(find.byKey(const Key('fake-viewer-1')), findsOneWidget);
       viewer.report!(const ModelViewerLoaded(stations: 11));
       await tester.pump();
       expect(find.byTooltip('model_viewer_views'), findsOneWidget);
@@ -364,7 +515,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('model_viewer_failed'), findsNothing);
-      expect(find.byKey(const Key('fake-viewer')), findsOneWidget);
+      expect(find.byKey(const Key('fake-viewer-1')), findsOneWidget);
     });
 
     testWidgets('retry opens a fresh page', (tester) async {

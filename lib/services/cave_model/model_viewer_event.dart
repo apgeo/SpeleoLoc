@@ -80,6 +80,10 @@ sealed class ModelViewerEvent {
           _ => null,
         },
         'stations' => ModelStationList(names: _strings(json['names'])),
+        'openFullViewer' => switch (json['state']) {
+          final Map<String, dynamic> state => ModelViewerOpenFull(state: state),
+          _ => null,
+        },
         'splayPicked' => switch ((
           json['station'],
           ModelSplayOffset.fromList(json['offset']),
@@ -236,4 +240,14 @@ final class ModelTrailInfo extends ModelViewerEvent {
   final double lengthMetres;
   final int gaps;
   final List<double?> atLength;
+}
+
+/// The caver asked the viewer's small strip to open its whole interface on a
+/// screen of its own. [state] is where they were — camera, marked station,
+/// options — as the viewer gave it; the app does not read it, only hands it
+/// to the page it opens ([ResumeModelView]).
+final class ModelViewerOpenFull extends ModelViewerEvent {
+  const ModelViewerOpenFull({required this.state});
+
+  final Map<String, Object?> state;
 }

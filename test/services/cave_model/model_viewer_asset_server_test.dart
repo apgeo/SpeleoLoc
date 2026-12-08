@@ -23,6 +23,7 @@ void main() {
     '${CaveViewAssets.hostDir}/bridge.js': '// bridge',
     '${CaveViewAssets.buildDir}/js/CaveView2.min.js': '// viewer',
     '${LochViewerAssets.hostDir}/index.html': '<html>second</html>',
+    '${LochViewerAssets.hostDir}/full.html': '<html>full</html>',
     '${LochViewerAssets.libraryDir}/lochviewer.js': '// library',
     '${LochViewerAssets.libraryDir}/assets/Inter-x.woff2': 'font',
     '${LochViewerAssets.libraryDir}/assets/wall.png': 'png',
@@ -173,6 +174,34 @@ void main() {
       }
     },
   );
+
+  test('opens the full viewer\'s page when asked for it', () async {
+    final full = ModelViewerAssetServer(
+      loadAsset: loadAsset,
+      modelFile: model,
+      format: SurveyModelFormat.lox,
+      engine: ModelViewerEngine.lochviewer,
+      random: Random(9),
+    );
+    final fullPage = await full.start(language: 'ro', page: 'full.html');
+    try {
+      final t = fullPage.pathSegments.first;
+      expect(fullPage.path, '/$t/host/full.html');
+      expect(fullPage.queryParameters, {'model': 'model.lox', 'lang': 'ro'});
+      final (status, body, _) = await get(fullPage);
+      expect(status, 200);
+      expect(utf8.decode(body), '<html>full</html>');
+      // The same file as the screen it was opened from.
+      expect(
+        (await get(
+          fullPage.replace(path: '/$t/model/model.lox', query: ''),
+        )).$2,
+        model.readAsBytesSync(),
+      );
+    } finally {
+      await full.stop();
+    }
+  });
 
   test(
     'the first viewer\'s server does not serve the second library',

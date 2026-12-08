@@ -270,3 +270,17 @@ final class SetModelStationMedia extends ModelViewerCommand {
     },
   };
 }
+
+/// Hands the full viewer's page the [state] of the viewer it was opened from
+/// ([ModelViewerOpenFull]); the page opens the model only then, and reports
+/// it drawn once it shows the same view.
+final class ResumeModelView extends ModelViewerCommand {
+  static const kind = 'resumeView';
+
+  const ResumeModelView(this.state);
+
+  final Map<String, Object?> state;
+
+  @override
+  Map<String, Object?> get _fields => {'type': kind, 'state': state};
+}
