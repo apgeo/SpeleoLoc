@@ -67,6 +67,15 @@ export interface MountOptions {
      */
     fullInterface?: 'host' | 'off';
     /**
+     * Controls of the full interface a host leaves out, because its page cannot serve them (a phone's
+     * web view that hands a download or a file chooser to no one, say). Each group left out or true
+     * is offered; false takes its controls out of the toolbar, the side panel and their menus. A key
+     * that is no group, or a value that is not true or false, fails `mount` with `invalid_argument`.
+     * Read at every chrome level and acted on in 'full' only, so it holds after `setChrome('full')`.
+     * A build that takes it lists the capability `fullControls`.
+     */
+    fullControls?: FullControls;
+    /**
      * Whether a click on a station also shows the viewer's own small station card. Default true for
      * 'full' and 'compact', false for 'none'.
      */
@@ -88,6 +97,14 @@ export type Theme = 'dark' | 'light' | {
      */
     colors?: Partial<Record<'background' | 'legs' | 'splays' | 'stations' | 'stationLabels' | 'scraps' | 'box', string>>;
 };
+export interface FullControls {
+    /** Everything that saves a file through a download: the PNG screenshot, the WebM recording, a saved plan map. */
+    export?: boolean;
+    /** Adding an image or a terrain file to the surface, and every other file chooser of the full interface but the model's own (`fileControls`). */
+    surfaceImage?: boolean;
+    /** The interface language buttons of the toolbar and of the side panel; the host's `language` and `setLanguage` still apply. */
+    languages?: boolean;
+}
 export type CompactControl = 'stations' | 'stationLabels' | 'splays' | 'walls' | 'scraps' | 'entrances' | 'viewPlan' | 'viewNorth' | 'viewEast' | 'viewSouth' | 'viewWest' | 'projection' | 'shading' | 'fullscreen' | 'fullInterface';
 /** Level views are named by the way the camera faces: 'north' looks north. */
 export type ViewName = 'plan' | 'north' | 'east' | 'south' | 'west' | 'below' | 'iso';
