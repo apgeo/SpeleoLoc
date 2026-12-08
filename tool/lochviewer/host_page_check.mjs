@@ -78,6 +78,10 @@ function fileUnder(dir, rest) {
 // app passes.
 const OPEN_FULL = { en: 'Open the full viewer', ro: 'Deschide vizualizatorul complet' };
 
+// The full interface's language buttons, each titled in its own language
+// (their text is the two-letter code).
+const LANGUAGE_BUTTONS = ['Slovenčina', 'English', 'Deutsch', 'Français', 'Română'];
+
 // A file of the model's kind that no reader can take.
 const BROKEN = '/t/model/broken' + extname(modelPath).toLowerCase();
 
@@ -510,6 +514,16 @@ async function checkFullViewer(context, page, messages, waitFor, send, consoleEr
   const again = await full.locator('#model').getByRole('button', { name: OPEN_FULL[lang] ?? OPEN_FULL.en }).count();
   if (again !== 0) fail('the full page offers to open the full viewer again');
   const buttons = await full.locator('#model').getByRole('button').count();
+  // Controls a phone's WebView cannot serve — a download, a file chooser —
+  // and the language switch the app makes itself are left out.
+  const unserved = [];
+  for (const name of lang === 'en' ? ['Export PNG screenshot', 'Add image to surface'] : []) {
+    if (await full.locator('#model').getByRole('button', { name, exact: true }).count() > 0) unserved.push(name);
+  }
+  for (const name of LANGUAGE_BUTTONS) {
+    if (await full.locator('#model').getByTitle(name, { exact: true }).count() > 0) unserved.push(name);
+  }
+  if (unserved.length > 0) fail(`the full page offers what it cannot serve: ${unserved.join(', ')}`);
 
   // A station pressed there reaches the app as on the compact page.
   const box = await full.locator('#model').boundingBox();

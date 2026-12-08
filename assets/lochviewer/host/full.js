@@ -11,4 +11,8 @@ startBridge({
   // (WebChromeClient.onShowCustomView), and an iPhone's WKWebView not at all,
   // so the viewer's own control would do nothing or blank the view.
   fullscreen: 'off',
+  // Saving a picture or a recording is a download, and adding an image a
+  // file chooser: a WebView hands neither to anyone unless the app does, so
+  // those controls would do nothing. The app sets the language itself.
+  fullControls: { export: false, surfaceImage: false, languages: false },
 }, { resumes: true });
