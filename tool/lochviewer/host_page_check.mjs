@@ -2,8 +2,9 @@
 // and WebKit, served the way the app serves it — the page, the vendored
 // library and one survey file from a loopback port — and prints a verdict:
 // what the page reported over its channel, whether it answered every command
-// (or said it cannot), whether a destroyed viewer left anything behind, and
-// how many requests left the loopback origin.
+// (or said it cannot), whether the strip's "open the full viewer" hands over
+// a state the full page (full.html) continues from, whether a destroyed viewer
+// left anything behind, and how many requests left the loopback origin.
 //
 // It prints counts and protocol messages, never a survey's contents, so it can
 // be pointed at a real model. A screenshot is only written when asked for, and
@@ -12,8 +13,8 @@
 // Usage:
 //   node tool/lochviewer/host_page_check.mjs [--model <file>] [--browser chromium|webkit]
 //                                            [--lang ro] [--screenshot <png>]
-// Without --browser both run. Playwright is taken from PLAYWRIGHT_NODE_MODULES
-// (default: the SilexGIS client's node_modules), as the CaveView page check does.
+// Without --browser both run. Playwright is taken from PLAYWRIGHT_NODE_MODULES,
+// else from the first of a few checkouts on this machine that has it.
 // Exit codes: 0 pass, 1 fail, 2 could not run.
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -32,13 +33,25 @@ const lang = option('--lang', 'en');
 const screenshot = option('--screenshot', null);
 const browsers = option('--browser', null) ? [option('--browser', null)] : ['chromium', 'webkit'];
 
-const modules = process.env.PLAYWRIGHT_NODE_MODULES
-  ?? '/home/devuser1/projects/silexgis/silexgis/client/node_modules';
+// Checkouts come and go; the browsers Playwright downloads are shared, and an
+// older Playwright may not start the WebKit a newer one installed, so the
+// newest-looking candidates come first.
+const candidates = process.env.PLAYWRIGHT_NODE_MODULES
+  ? [process.env.PLAYWRIGHT_NODE_MODULES]
+  : ['/home/devuser1/projects/silexgis/silexgis/client/node_modules',
+    '/home/devuser1/projects/thide-dankez-full/tests/lochviewer-page/node_modules',
+    '/home/devuser1/projects/dankez-caveview/node_modules'];
 let playwright;
-try {
-  playwright = createRequire(join(modules, 'noop.js'))('playwright');
-} catch (error) {
-  console.log(`could not load Playwright from ${modules}: ${error.message}`);
+for (const modules of candidates) {
+  try {
+    playwright = createRequire(join(modules, 'noop.js'))('playwright');
+    break;
+  } catch {
+    // The next one.
+  }
+}
+if (!playwright) {
+  console.log(`could not load Playwright from ${candidates.join(', ')}`);
   process.exit(2);
 }
 
@@ -60,6 +73,10 @@ function fileUnder(dir, rest) {
   const path = normalize(join(dir, rest));
   return path.startsWith(dir + sep) ? path : null;
 }
+
+// The strip's control, by the name the viewer gives it in each language the
+// app passes.
+const OPEN_FULL = { en: 'Open the full viewer', ro: 'Deschide vizualizatorul complet' };
 
 // A file of the model's kind that no reader can take.
 const BROKEN = '/t/model/broken' + extname(modelPath).toLowerCase();
@@ -299,6 +316,14 @@ async function run(which) {
     if (screenshot) await page.screenshot({ path: screenshot.replace(/(\.png)?$/, `-${which}.png`) });
   }
 
+  // The strip's "open the full viewer": the page hands the app the reader's
+  // state, and the full page, given it, opens the model where the reader was.
+  if (settled?.type === 'loaded') {
+    step = 'open the full viewer';
+    const full = await checkFullViewer(context, page, messages, waitFor, send, consoleErrors, fail, which);
+    if (full) console.log(`${which}: full viewer: ${full}`);
+  }
+
   // The app parks the WebView on a blank page when the screen closes: the
   // viewer leaves nothing behind, and the element takes a new viewer, which
   // draws the same model.
@@ -391,6 +416,122 @@ async function run(which) {
   await browser.close();
   for (const f of failures) console.log(`${which}: FAIL ${f}`);
   return failures.length === 0;
+}
+
+// Presses the compact strip's control and plays the app's part: opens
+// full.html in a page of its own and hands it the state with `resumeView`.
+// Returns a one-line summary; failures go to [fail].
+async function checkFullViewer(context, page, messages, waitFor, send, consoleErrors, fail, which) {
+  const listed = messages.find((m) => m.type === 'stations');
+  const known = listed?.names?.[listed.names.length - 1];
+  // A view of the reader's own, and a station the app marked, to carry over.
+  await send({ type: 'setView', view: 'east' });
+  if (typeof known === 'string') await send({ type: 'highlight', station: known });
+  await new Promise((done) => setTimeout(done, 1500));
+  const button = page.locator('#model').getByRole('button', { name: OPEN_FULL[lang] ?? OPEN_FULL.en });
+  if (await button.count() !== 1) {
+    fail(`the strip has ${await button.count()} "open the full viewer" controls`);
+    return null;
+  }
+  const from = messages.length;
+  await button.click();
+  const asked = await waitFor((m) => m.type === 'openFullViewer', 3000, from);
+  if (!asked) {
+    fail('the strip\'s control raised no openFullViewer');
+    return null;
+  }
+  const state = asked.state ?? {};
+  if (!state.camera || !Number.isFinite(state.camera.zoom)) fail('openFullViewer carries no camera');
+  if (typeof known === 'string' && state.mark !== known) fail('openFullViewer does not carry the marked station');
+  if (!state.options || typeof state.options !== 'object') fail('openFullViewer carries no options');
+
+  const full = await context.newPage();
+  const fullMessages = [];
+  full.on('console', (m) => {
+    if (m.type() === 'error' || /Content Security Policy|Refused to/.test(m.text())) {
+      consoleErrors.push(`full viewer: ${m.text()}`);
+    }
+  });
+  full.on('pageerror', (e) => consoleErrors.push(`full viewer: ${e}`));
+  await full.exposeFunction('__report', (text) => fullMessages.push(JSON.parse(text)));
+  await full.addInitScript(() => {
+    window.SpeleoLocViewer = { postMessage: (text) => window.__report(text) };
+  });
+  const fullWait = async (predicate, ms) => {
+    const until = Date.now() + ms;
+    while (Date.now() < until) {
+      const found = fullMessages.find(predicate);
+      if (found) return found;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+    return null;
+  };
+  await full.goto(`${origin}/t/host/full.html?model=${modelName}&lang=${lang}`);
+  const ready = await fullWait((m) => m.type === 'ready' || m.type === 'error', 60000);
+  if (ready?.type !== 'ready' || !ready.capabilities?.includes('resumeView')) {
+    fail(`full page: ${ready ? `${ready.type} without resumeView` : 'never ready'}`);
+    await full.close();
+    return null;
+  }
+  // Without the state the page opens nothing: the reader is not shown the
+  // model framed afresh first.
+  await new Promise((done) => setTimeout(done, 1500));
+  if (fullMessages.some((m) => m.type === 'loaded')) fail('full page opened the model before it was handed the state');
+  await full.evaluate((text) => window.speleolocViewer.receive(text),
+    JSON.stringify({ v: 1, type: 'resumeView', state }));
+  const loaded = await fullWait((m) => m.type === 'loaded' || m.type === 'error', 120000);
+  if (loaded?.type !== 'loaded') {
+    fail(`full page: ${loaded ? `error ${loaded.code}` : 'never loaded'}`);
+    await full.close();
+    return null;
+  }
+  const camera = await full.evaluate(() => window.speleolocViewer.camera());
+  const before = state.camera;
+  const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const off = camera && before ? {
+    azimuth: turn(camera.azimuth, before.azimuth),
+    polar: Math.abs(camera.polar - before.polar),
+    zoom: Math.abs(camera.zoom / before.zoom - 1),
+    target: Math.hypot(camera.target.x - before.target.x, camera.target.y - before.target.y,
+      camera.target.z - before.target.z),
+  } : null;
+  if (!off || off.azimuth > 0.01 || off.polar > 0.01 || off.zoom > 0.02 || off.target > 0.05
+      || camera.projection !== before.projection) {
+    fail('the full page did not continue from the same camera');
+  }
+  // The whole interface, not the strip: no control to open it again.
+  const again = await full.locator('#model').getByRole('button', { name: OPEN_FULL[lang] ?? OPEN_FULL.en }).count();
+  if (again !== 0) fail('the full page offers to open the full viewer again');
+  const buttons = await full.locator('#model').getByRole('button').count();
+
+  // A station pressed there reaches the app as on the compact page.
+  const box = await full.locator('#model').boundingBox();
+  if (typeof known === 'string') {
+    await full.evaluate((text) => window.speleolocViewer.receive(text),
+      JSON.stringify({ v: 1, type: 'focusStation', station: known, span: 20 }));
+  }
+  await new Promise((done) => setTimeout(done, 1500));
+  const pressedFrom = fullMessages.length;
+  let tapped = null;
+  sweep: for (let dy = -0.1; dy <= 0.1; dy += 0.01) {
+    for (let dx = -0.15; dx <= 0.15; dx += 0.01) {
+      await full.mouse.click(box.x + box.width * (0.5 + dx), box.y + box.height * (0.5 + dy));
+      tapped = fullMessages.slice(pressedFrom).find((m) => m.type === 'stationTapped');
+      if (tapped) break sweep;
+    }
+  }
+  if (!tapped) fail('a press on the full page reported no station');
+  const errors = fullMessages.filter((m) => m.type === 'error' && m.code !== 'unsupported' && m.code !== 'notFound');
+  if (errors.length > 0) fail(`full page reported errors: ${errors.map((e) => e.code).join(', ')}`);
+  const offRecord = await full.evaluate(() => performance.getEntriesByType('resource')
+    .map((e) => e.name)
+    .filter((n) => !n.startsWith(location.origin) && !n.startsWith('blob:') && !n.startsWith('data:')).length);
+  if (offRecord > 0) fail('the full page loaded something off its origin');
+  if (screenshot) await full.screenshot({ path: screenshot.replace(/(\.png)?$/, `-full-${which}.png`) });
+  await full.close();
+  return `${loaded.stations} stations, ${buttons} controls, camera within `
+    + `${off.azimuth.toFixed(4)} rad / ${(off.zoom * 100).toFixed(2)} % zoom / ${(off.target * 100).toFixed(1)} cm, `
+    + `a press ${tapped ? 'reported a station' : 'reported none'}`;
 }
 
 const results = [];
