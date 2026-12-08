@@ -4,4 +4,11 @@
 // ready, and the model is opened only then.
 import { startBridge } from './bridge.js';
 
-startBridge({ chrome: 'full', fullscreen: 'self' }, { resumes: true });
+startBridge({
+  chrome: 'full',
+  // The screen already fills the phone below a slim app bar. An Android
+  // WebView goes fullscreen only for an app that shows the element itself
+  // (WebChromeClient.onShowCustomView), and an iPhone's WKWebView not at all,
+  // so the viewer's own control would do nothing or blank the view.
+  fullscreen: 'off',
+}, { resumes: true });
