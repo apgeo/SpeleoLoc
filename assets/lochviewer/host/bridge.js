@@ -72,13 +72,20 @@ let capabilities = new Set();
 let resuming = null;
 let resumed = false;
 
+// The station the app marked, which the viewer does not say back.
+let marked = null;
+
 const COMMANDS = {
   setView: (command) => viewer.setView(command.view),
   focusStation: (command) =>
     viewer.focusStation(command.station, command.span ? { span: command.span } : {}),
   highlight: (command) => {
-    if (command.station) viewer.markStation(command.station);
-    else viewer.clearMark();
+    if (command.station) {
+      if (viewer.markStation(command.station)) marked = command.station;
+    } else {
+      viewer.clearMark();
+      marked = null;
+    }
   },
   getStation: (command) => {
     const station = viewer.getStation(command.station);
@@ -151,8 +158,9 @@ window.speleolocViewer = {
   },
   // Read by tool/lochviewer/host_page_check.mjs, to compare a resumed view
   // with the one it was opened from; the app never asks.
-  camera() {
-    return viewer === null ? null : viewer.getCamera();
+  view() {
+    if (viewer === null) return null;
+    return { camera: viewer.getCamera(), options: viewer.getOptions(), mark: marked };
   },
 };
 
@@ -197,7 +205,7 @@ function applyResumedState(state) {
     // Left at the viewer's own.
   }
   try {
-    if (typeof state.mark === 'string') viewer.markStation(state.mark);
+    if (typeof state.mark === 'string' && viewer.markStation(state.mark)) marked = state.mark;
   } catch {
     // No mark.
   }

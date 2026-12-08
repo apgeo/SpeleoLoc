@@ -485,7 +485,8 @@ async function checkFullViewer(context, page, messages, waitFor, send, consoleEr
     await full.close();
     return null;
   }
-  const camera = await full.evaluate(() => window.speleolocViewer.camera());
+  const view = await full.evaluate(() => window.speleolocViewer.view());
+  const camera = view?.camera;
   const before = state.camera;
   const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
   const off = camera && before ? {
@@ -495,10 +496,16 @@ async function checkFullViewer(context, page, messages, waitFor, send, consoleEr
     target: Math.hypot(camera.target.x - before.target.x, camera.target.y - before.target.y,
       camera.target.z - before.target.z),
   } : null;
-  if (!off || off.azimuth > 0.01 || off.polar > 0.01 || off.zoom > 0.02 || off.target > 0.05
+  // The desk's acceptance for the full viewer's window: 0.001 rad, 1 % of
+  // zoom, 1 cm of target; the mark and the layer options come across.
+  if (!off || off.azimuth > 0.001 || off.polar > 0.001 || off.zoom > 0.01 || off.target > 0.01
       || camera.projection !== before.projection) {
     fail('the full page did not continue from the same camera');
   }
+  if (view?.mark !== (state.mark ?? null)) fail('the full page did not take the marked station');
+  const changedOptions = Object.keys(state.options ?? {})
+    .filter((key) => JSON.stringify(view?.options?.[key]) !== JSON.stringify(state.options[key]));
+  if (changedOptions.length > 0) fail(`the full page changed options: ${changedOptions.join(', ')}`);
   // The whole interface, not the strip: no control to open it again.
   const again = await full.locator('#model').getByRole('button', { name: OPEN_FULL[lang] ?? OPEN_FULL.en }).count();
   if (again !== 0) fail('the full page offers to open the full viewer again');
@@ -529,8 +536,9 @@ async function checkFullViewer(context, page, messages, waitFor, send, consoleEr
   if (offRecord > 0) fail('the full page loaded something off its origin');
   if (screenshot) await full.screenshot({ path: screenshot.replace(/(\.png)?$/, `-full-${which}.png`) });
   await full.close();
-  return `${loaded.stations} stations, ${buttons} controls, camera within `
-    + `${off.azimuth.toFixed(4)} rad / ${(off.zoom * 100).toFixed(2)} % zoom / ${(off.target * 100).toFixed(1)} cm, `
+  return `${loaded.stations} stations, ${buttons} controls, mark and `
+    + `${Object.keys(state.options ?? {}).length} options carried over, camera within `
+    + `${off.azimuth.toFixed(5)} rad / ${(off.zoom * 100).toFixed(2)} % zoom / ${(off.target * 100).toFixed(1)} cm, `
     + `a press ${tapped ? 'reported a station' : 'reported none'}`;
 }
 
