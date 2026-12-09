@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/providers/document_format_providers.dart';
 import 'package:speleoloc/screens/documents/document_format_registry.dart';
 import 'package:speleoloc/screens/documents/viewers/documentation_file_viewer.dart';
 import 'package:speleoloc/screens/documents/viewers/image_gallery_viewer_page.dart';
@@ -18,7 +20,7 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 ///
 /// Read-only on purpose: the same files are attached to the cave place too,
 /// and that is where they are edited, renamed or removed.
-class TripPointPicturesSheet extends StatelessWidget {
+class TripPointPicturesSheet extends ConsumerWidget {
   const TripPointPicturesSheet({
     super.key,
     required this.title,
@@ -45,14 +47,20 @@ class TripPointPicturesSheet extends StatelessWidget {
     );
   }
 
-  static bool _isImage(DocumentationFile doc) =>
-      DocumentFormatRegistry.instance.handlerForDoc(doc)?.formatId == 'image';
+  static bool _isImage(DocumentFormatHandler? handler) =>
+      handler?.formatId == 'image';
 
-  Future<void> _open(BuildContext context, DocumentationFile doc) async {
+  Future<void> _open(
+    BuildContext context,
+    DocumentFormatRegistry formats,
+    DocumentationFile doc,
+  ) async {
     final navigator = Navigator.of(context);
-    if (_isImage(doc)) {
+    if (_isImage(formats.handlerForDoc(doc))) {
       // Swipes through this point's pictures only, in the order shown.
-      final images = docs.where(_isImage).toList();
+      final images = docs
+          .where((d) => _isImage(formats.handlerForDoc(d)))
+          .toList();
       final dir = await getApplicationDocumentsDirectory();
       await navigator.push<void>(
         MaterialPageRoute(
@@ -71,13 +79,14 @@ class TripPointPicturesSheet extends StatelessWidget {
       return;
     }
     final page =
-        DocumentFormatRegistry.instance.buildBestOpener(file: file, doc: doc) ??
+        formats.buildBestOpener(file: file, doc: doc) ??
         DocumentationFileViewer(file: file, doc: doc);
     await navigator.push<void>(MaterialPageRoute(builder: (_) => page));
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final formats = ref.watch(documentFormatRegistryProvider);
     final height = MediaQuery.sizeOf(context).height;
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: height * 0.7),
@@ -99,11 +108,14 @@ class TripPointPicturesSheet extends StatelessWidget {
                 crossAxisSpacing: 8,
               ),
               itemCount: docs.length,
-              itemBuilder: (context, i) => _Tile(
-                doc: docs[i],
-                isImage: _isImage(docs[i]),
-                onTap: () => unawaited(_open(context, docs[i])),
-              ),
+              itemBuilder: (context, i) {
+                final handler = formats.handlerForDoc(docs[i]);
+                return _Tile(
+                  doc: docs[i],
+                  handler: handler,
+                  onTap: () => unawaited(_open(context, formats, docs[i])),
+                );
+              },
             ),
           ),
         ],
@@ -113,10 +125,10 @@ class TripPointPicturesSheet extends StatelessWidget {
 }
 
 class _Tile extends StatefulWidget {
-  const _Tile({required this.doc, required this.isImage, required this.onTap});
+  const _Tile({required this.doc, required this.handler, required this.onTap});
 
   final DocumentationFile doc;
-  final bool isImage;
+  final DocumentFormatHandler? handler;
   final VoidCallback onTap;
 
   @override
@@ -138,7 +150,7 @@ class _TileState extends State<_Tile> {
   @override
   Widget build(BuildContext context) {
     final doc = widget.doc;
-    final handler = DocumentFormatRegistry.instance.handlerForDoc(doc);
+    final handler = widget.handler;
     final icon = DocumentThumbnailWidgets.iconTile(
       context: context,
       icon: handler?.icon ?? Icons.insert_drive_file_outlined,
@@ -152,7 +164,7 @@ class _TileState extends State<_Tile> {
         borderRadius: BorderRadius.circular(8),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: widget.isImage
+          child: TripPointPicturesSheet._isImage(handler)
               ? FutureBuilder<File?>(
                   future: _file,
                   builder: (context, snap) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
@@ -9,7 +11,9 @@ import 'package:speleoloc/services/ruuvi/ruuvi_advertisement_parser.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// Maintenance view: every tag registered in one cave (iBeacon or Ruuvi)
 /// with its place, identity, last-seen time, battery and last readings.
@@ -26,6 +30,7 @@ class CaveBeaconsPage extends ConsumerStatefulWidget {
 class _CaveBeaconsPageState extends ConsumerState<CaveBeaconsPage> {
   List<BeaconWithPlace> _beacons = [];
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -34,13 +39,26 @@ class _CaveBeaconsPageState extends ConsumerState<CaveBeaconsPage> {
   }
 
   Future<void> _load() async {
-    final beacons = await ref
-        .read(beaconRepositoryProvider)
-        .getBeaconsForCave(widget.caveUuid);
+    final List<BeaconWithPlace> beacons;
+    try {
+      beacons = await ref
+          .read(beaconRepositoryProvider)
+          .getBeaconsForCave(widget.caveUuid);
+    } catch (e, st) {
+      log.warning('loading the cave beacons failed', e, st);
+      if (mounted) {
+        setState(() {
+          _loadFailed = true;
+          _loading = false;
+        });
+      }
+      return;
+    }
     if (!mounted) return;
-    beacons.sort((a, b) => a.cavePlace.title.compareTo(b.cavePlace.title));
+    beacons.sort((a, b) => compareNames(a.cavePlace.title, b.cavePlace.title));
     setState(() {
       _beacons = beacons;
+      _loadFailed = false;
       _loading = false;
     });
   }
@@ -82,12 +100,22 @@ class _CaveBeaconsPageState extends ConsumerState<CaveBeaconsPage> {
     }
   }
 
+  void _retry() {
+    setState(() {
+      _loadFailed = false;
+      _loading = true;
+    });
+    unawaited(_load());
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(LocServ.inst.t('cave_beacons_title'))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: _retry)
           : _beacons.isEmpty
           ? Center(child: Text(LocServ.inst.t('cave_beacons_empty')))
           : ListView.separated(

@@ -8,6 +8,7 @@ import 'package:speleoloc/widgets/filterable_list/filterable_list_models.dart';
 import 'package:speleoloc/widgets/filterable_list/filterable_list_sort_picker.dart';
 import 'package:speleoloc/widgets/filterable_list/filterable_list_widgets.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 // Re-export the models (extracted to filterable_list/) so existing callers
 // importing them from this file keep working without changes.
@@ -258,7 +259,7 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
     widget.controller?._attach(this);
     _sort.value = _validateSpec(widget.initialSort);
     _recomputeFilter();
-    if (widget.persistKey != null) _loadPersistedSort();
+    if (widget.persistKey != null) unawaited(_loadPersistedSort());
   }
 
   @override
@@ -391,7 +392,13 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
 
   Future<void> _loadPersistedSort() async {
     final key = 'filterable_sort_${widget.persistKey}';
-    final json = await SettingsHelper.loadJsonConfig(key, () => const {});
+    final Map<String, dynamic> json;
+    try {
+      json = await SettingsHelper.loadJsonConfig(key, () => const {});
+    } catch (e, st) {
+      log.warning('persisted sort spec not read; using default', e, st);
+      return;
+    }
     if (!mounted) return;
     if (json.isEmpty) return;
     try {
@@ -546,9 +553,9 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
   Future<bool?> _askBulkDelete(int count) {
     final loc = LocServ.inst;
     final title = widget.bulkDeleteConfirmTitle ?? loc.t('confirm');
-    final messageTpl =
-        widget.bulkDeleteConfirmMessage ?? loc.t('delete_selected_confirm');
-    final message = messageTpl.replaceAll('{count}', '$count');
+    final message =
+        widget.bulkDeleteConfirmMessage?.replaceAll('{count}', '$count') ??
+        loc.plural('delete_selected_confirm', count, {'count': '$count'});
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -573,7 +580,7 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme ?? const FilterableListTheme();
-    final dividerColor = theme.dividerColor ?? Colors.grey[300];
+    final dividerColor = theme.dividerColor ?? AppColors.of(context).hairline;
 
     final listBody = _filtered.isEmpty && widget.emptyPlaceholder != null
         ? widget.emptyPlaceholder!
@@ -644,8 +651,9 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
       final custom = primary?.groupHeaderBuilder?.call(context, groupKey);
       if (custom != null) return custom;
     }
+    final colors = AppColors.of(context);
     return Container(
-      color: Colors.grey[200],
+      color: colors.subtleFill,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       width: double.infinity,
       child: Text(
@@ -653,7 +661,7 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: Colors.grey[700],
+          color: colors.secondaryText,
         ),
       ),
     );
@@ -663,7 +671,7 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
     final loc = LocServ.inst;
     final labelStyle =
         theme.headerLabelStyle ??
-        TextStyle(fontSize: 14, color: Colors.grey[600]);
+        TextStyle(fontSize: 14, color: AppColors.of(context).mutedText);
     final destructiveColor = theme.bulkActionDestructiveColor ?? Colors.red;
 
     // Item count suffix appended to the header label:
@@ -679,7 +687,7 @@ class _FilterableListState<T> extends State<FilterableList<T>> {
       fontSize: (labelStyle.fontSize ?? 14.0) * 0.9,
       color: isFiltering
           ? Theme.of(context).colorScheme.primary
-          : Colors.grey[500],
+          : AppColors.of(context).legible(Colors.grey[500]!),
     );
 
     final Widget? baseLabel =

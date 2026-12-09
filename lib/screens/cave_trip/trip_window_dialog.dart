@@ -148,9 +148,11 @@ class _TripWindowDialogState extends State<TripWindowDialog> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      LocServ.inst.t('trip_window_points_outside', {
-                        'n': '$outside',
-                      }),
+                      LocServ.inst.plural(
+                        'trip_window_points_outside',
+                        outside,
+                        {'n': '$outside'},
+                      ),
                       style: const TextStyle(
                         fontSize: 12,
                         color: Colors.orange,

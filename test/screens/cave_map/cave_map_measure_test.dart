@@ -52,6 +52,8 @@ void main() {
       expect(MeasurePath.formatMeters(853.4), '853 m');
       expect(MeasurePath.formatMeters(999.4), '999 m');
       expect(MeasurePath.formatMeters(1250), '1.25 km');
+      // 999.6 m rounds to 1000 m, which is shown as kilometers, not "1000 m".
+      expect(MeasurePath.formatMeters(999.6), '1.00 km');
     });
   });
 }

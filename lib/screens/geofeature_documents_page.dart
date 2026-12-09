@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:speleoloc/providers/document_format_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/documents/editors/camera_capture_page.dart';
@@ -13,9 +14,11 @@ import 'package:speleoloc/screens/documents/editors/sound_recorder_page.dart';
 import 'package:speleoloc/screens/documents/viewers/documentation_file_viewer.dart';
 import 'package:speleoloc/screens/documents/editors/text_document_editor_page.dart';
 import 'package:speleoloc/screens/documents/document_format_registry.dart';
+import 'package:speleoloc/screens/documents/document_renamer.dart';
 import 'package:speleoloc/screens/documents/viewers/image_gallery_viewer_page.dart';
 import 'package:speleoloc/services/documents_controller.dart';
 import 'package:speleoloc/services/cave_document_import_service.dart';
+import 'package:speleoloc/services/storage/picked_file_cache.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -28,6 +31,7 @@ import 'package:speleoloc/widgets/silexgis_server_documents_section.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/utils/build_config.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 // ---------------------------------------------------------------------------
 //  Enums
@@ -101,6 +105,7 @@ class _GeofeatureDocumentsPageState
 
   // Data
   late final DocumentsController _controller;
+  late final DocumentFormatRegistry _formats;
   List<DocumentationFile> _filteredDocs = [];
   bool _isLoading = true;
   String? _docsDir;
@@ -144,6 +149,7 @@ class _GeofeatureDocumentsPageState
       widget.source,
       ref.read(documentationRepositoryProvider),
     );
+    _formats = ref.read(documentFormatRegistryProvider);
     _searchCtrl.addListener(_applyFilter);
     _init();
   }
@@ -218,6 +224,11 @@ class _GeofeatureDocumentsPageState
     ),
   );
 
+  /// The stored name carries its directory ("documentation_files/..."), which
+  /// every document shares, so a short query would match all of them.
+  static String _baseName(String storedName) =>
+      storedName.substring(storedName.lastIndexOf(RegExp(r'[/\\]')) + 1);
+
   void _applyFilter() {
     final query = _searchCtrl.text.toLowerCase().trim();
     final allDocs = _controller.documents;
@@ -228,7 +239,7 @@ class _GeofeatureDocumentsPageState
               .where(
                 (d) =>
                     d.title.toLowerCase().contains(query) ||
-                    d.fileName.toLowerCase().contains(query) ||
+                    _baseName(d.fileName).toLowerCase().contains(query) ||
                     (d.description?.toLowerCase().contains(query) ?? false),
               )
               .toList();
@@ -236,9 +247,7 @@ class _GeofeatureDocumentsPageState
     // Sort
     docs.sort((a, b) {
       final int cmp = switch (_sortField) {
-        DocSortField.title => a.title.toLowerCase().compareTo(
-          b.title.toLowerCase(),
-        ),
+        DocSortField.title => compareNames(a.title, b.title),
         DocSortField.type => a.fileType.compareTo(b.fileType),
         DocSortField.size => a.fileSize.compareTo(b.fileSize),
         DocSortField.date => (a.createdAt ?? 0).compareTo(b.createdAt ?? 0),
@@ -302,7 +311,7 @@ class _GeofeatureDocumentsPageState
   // -----------------------------------------------------------------------
 
   bool _isImageDoc(DocumentationFile doc) =>
-      DocumentFormatRegistry.instance.handlerForDoc(doc)?.formatId == 'image';
+      _formats.handlerForDoc(doc)?.formatId == 'image';
 
   /// Opens [tapped] in the swipeable image gallery, positioned at its place
   /// among the other images currently shown (same filter/sort order).
@@ -319,6 +328,7 @@ class _GeofeatureDocumentsPageState
           images: images,
           initialIndex: start,
           docsDir: dir,
+          onRename: _renameDocument,
         ),
       ),
     );
@@ -343,8 +353,7 @@ class _GeofeatureDocumentsPageState
     }
     if (!mounted) return;
 
-    final registry = DocumentFormatRegistry.instance;
-    final page = registry.buildBestOpener(
+    final page = _formats.buildBestOpener(
       file: file,
       doc: doc,
       link: widget.source.geofeatureLink,
@@ -369,9 +378,8 @@ class _GeofeatureDocumentsPageState
 
   /// Small (48×48) thumbnail used in list / category modes.
   Widget _buildSmallThumbnail(DocumentationFile doc) {
-    final registry = DocumentFormatRegistry.instance;
     final file = _resolveDocFile(doc);
-    return registry.buildThumbnail(
+    return _formats.buildThumbnail(
       context: context,
       doc: doc,
       resolvedFile: file,
@@ -386,9 +394,8 @@ class _GeofeatureDocumentsPageState
 
   /// Expanding thumbnail used in grid mode (fills available space).
   Widget _buildLargeThumbnail(DocumentationFile doc) {
-    final registry = DocumentFormatRegistry.instance;
     final file = _resolveDocFile(doc);
-    return registry.buildThumbnail(
+    return _formats.buildThumbnail(
       context: context,
       doc: doc,
       resolvedFile: file,
@@ -531,15 +538,6 @@ class _GeofeatureDocumentsPageState
           ),
         );
         break;
-      // case 'image_edit':
-      //   _navigateAndRefresh(
-      //     ImageEditorPage(
-      //       cavePlaceUuid: cavePlaceUuid,
-      //       caveUuid: caveUuid,
-      //       caveAreaUuid: caveAreaUuid,
-      //     ),
-      //   );
-      //   break;
       case 'camera':
         _navigateAndRefresh(
           CameraCapturePage(
@@ -606,10 +604,7 @@ class _GeofeatureDocumentsPageState
       ),
     );
 
-    final service = CaveDocumentImportService(
-      ref.read(documentationRepositoryProvider),
-      ref.read(changeLoggerProvider),
-    );
+    final service = ref.read(caveDocumentImportServiceProvider);
     CaveDirImportOutcome? outcome;
     var failed = false;
     try {
@@ -625,6 +620,7 @@ class _GeofeatureDocumentsPageState
     } finally {
       if (mounted) Navigator.of(context).pop(); // dismiss progress dialog
       progress.dispose();
+      await clearPickedFileCopies();
     }
 
     if (!mounted) return;
@@ -647,7 +643,7 @@ class _GeofeatureDocumentsPageState
     final file = await getDocumentsFile(doc.fileName);
     if (file == null || !mounted) return;
 
-    final handler = DocumentFormatRegistry.instance.handlerForDoc(doc);
+    final handler = _formats.handlerForDoc(doc);
     final page =
         handler?.buildEditableViewer(
           file: file,
@@ -661,7 +657,7 @@ class _GeofeatureDocumentsPageState
   /// Open a document explicitly in editor mode.
   Future<void> _openDocumentForEditing(DocumentationFile doc) async {
     if (doc.fileName.isEmpty) return;
-    final handler = DocumentFormatRegistry.instance.handlerForDoc(doc);
+    final handler = _formats.handlerForDoc(doc);
     if (handler == null || !handler.canEdit(doc)) return;
     final editor = handler.buildEditorForLink(
       link: widget.source.geofeatureLink,
@@ -671,21 +667,32 @@ class _GeofeatureDocumentsPageState
     unawaited(_navigateAndRefresh(editor, editedDoc: doc));
   }
 
-  /// Shows a context menu for the given document with View / Edit options.
+  /// Asks for [doc]'s new title and saves it, refreshing the list once it
+  /// changed. [context] is the one the dialog opens over — the gallery's,
+  /// when the rename comes from there.
+  Future<String?> _renameDocument(
+    BuildContext context,
+    DocumentationFile doc,
+  ) async {
+    final title = await renameDocumentInteractively(
+      context,
+      ref.read(documentationRepositoryProvider),
+      doc,
+    );
+    if (title != null && mounted) await _loadDocuments();
+    return title;
+  }
+
+  /// Shows a context menu for the given document with View / Edit / Rename
+  /// options.
   void _showDocumentContextMenu(
     BuildContext context,
     Offset position,
     DocumentationFile doc,
   ) {
-    final handler = DocumentFormatRegistry.instance.handlerForDoc(doc);
+    final handler = _formats.handlerForDoc(doc);
     final hasViewer = handler?.hasViewer ?? false;
     final hasEditor = handler?.canEdit(doc) ?? false;
-
-    if (!hasViewer && !hasEditor) {
-      // No actions available — just open as usual.
-      _openDocument(doc);
-      return;
-    }
 
     final items = <PopupMenuEntry<String>>[
       if (hasViewer)
@@ -710,6 +717,16 @@ class _GeofeatureDocumentsPageState
             ],
           ),
         ),
+      PopupMenuItem(
+        value: 'rename',
+        child: Row(
+          children: [
+            const Icon(Icons.drive_file_rename_outline, size: 20),
+            const SizedBox(width: 10),
+            Text(LocServ.inst.t('rename_document')),
+          ],
+        ),
+      ),
     ];
 
     showMenu<String>(
@@ -726,6 +743,8 @@ class _GeofeatureDocumentsPageState
         _openDocumentForViewing(doc);
       } else if (value == 'edit') {
         _openDocumentForEditing(doc);
+      } else if (value == 'rename' && mounted) {
+        unawaited(_renameDocument(this.context, doc));
       }
     });
   }
@@ -1020,10 +1039,6 @@ class _GeofeatureDocumentsPageState
                     LocServ.inst.t('new_rich_text'),
                   ),
                 ),
-                // PopupMenuItem(
-                //   value: 'image_edit',
-                //   child: _menuItem(Icons.image, LocServ.inst.t('new_image_edit')),
-                // ),
                 PopupMenuItem(
                   value: 'camera',
                   child: _menuItem(

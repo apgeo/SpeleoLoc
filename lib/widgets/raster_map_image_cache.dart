@@ -110,7 +110,7 @@ Future<RawImageData?> decodeImageToRawCached(String path) {
 /// Drops the cached decode for a single [path]. Call this whenever the file
 /// at [path] is rewritten with different content, so a later
 /// [decodeImageToRawCached] re-decodes it instead of serving stale pixels
-/// (finding 4.8). A no-op when [path] isn't cached.
+/// A no-op when [path] isn't cached.
 void invalidateDecodedImage(String path) {
   decodedImageCache.remove(path);
   _cacheInsertionOrder.remove(path);

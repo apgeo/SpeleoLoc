@@ -11,6 +11,7 @@ import 'package:barcode/barcode.dart' show BarcodeQRCorrectionLevel;
 
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/utils/constants.dart';
+import 'package:speleoloc/utils/file_name_text.dart';
 import 'package:speleoloc/utils/qr_generation_defaults.dart';
 import 'package:speleoloc/utils/qr_label_payload.dart';
 import 'package:speleoloc/utils/qr_label_template_engine.dart';
@@ -161,7 +162,15 @@ class GenerationResult {
   final List<GeneratedFile> files;
   final Uint8List? zipBytes;
 
-  GenerationResult({required this.files, this.zipBytes});
+  /// Places left out because they have neither a QR code resource
+  /// identifier nor a place code identifier to encode.
+  final int skippedWithoutCode;
+
+  GenerationResult({
+    required this.files,
+    this.zipBytes,
+    this.skippedWithoutCode = 0,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -222,7 +231,10 @@ class QrImageRenderer {
         text: TextSpan(
           text: labelText,
           style: TextStyle(
-            color: const Color(0xFF000000),
+            // The label sits on the image background, not on the QR's own.
+            color: ui.Color(prefs.backgroundColor).computeLuminance() > 0.5
+                ? const Color(0xFF000000)
+                : const Color(0xFFFFFFFF),
             fontSize: prefs.labelFontSize,
             fontWeight: FontWeight.w600,
           ),
@@ -245,6 +257,16 @@ class QrImageRenderer {
     // Background
     final bgPaint = Paint()..color = ui.Color(prefs.backgroundColor);
     canvas.drawRect(ui.Rect.fromLTWH(0, 0, imgWidth, imgHeight), bgPaint);
+
+    // The QR's light modules and its quiet zone are left unpainted by the
+    // painter, so they need their own colour, as the preview shows them; a
+    // dark background behind them makes the printed square unscannable.
+    final qrTileHeight =
+        padding + qrSize + (titlePainter != null ? titleGap : padding);
+    canvas.drawRect(
+      ui.Rect.fromLTWH(0, 0, imgWidth, qrTileHeight),
+      Paint()..color = ui.Color(prefs.qrBgColor),
+    );
 
     // QR code (drawn inside padded area)
     canvas.save();
@@ -286,8 +308,12 @@ class QrImageRenderer {
     CavePlace place, [
     GenerationPreferences? prefs,
   ]) {
-    final raw =
-        place.qrCodeResourceIdentifier ?? place.placeCodeIdentifier ?? '';
+    // An emptied QR code field is stored as '' rather than null; the place
+    // code is still what the plate should carry then.
+    final qcri = place.qrCodeResourceIdentifier?.trim() ?? '';
+    final raw = qcri.isNotEmpty
+        ? qcri
+        : (place.placeCodeIdentifier?.trim() ?? '');
     if (raw.isEmpty) return raw;
     return QrLabelPayload.compose(
       raw,
@@ -306,17 +332,32 @@ class QrImageRenderer {
 /// Depending on [GenerationPreferences.asPdf]:
 /// - **PDF**: produces a single PDF with one QR per page.
 /// - **Images**: produces one PNG per cave place, optionally zipped.
+///
+/// A place with no code to encode is left out and counted in
+/// [GenerationResult.skippedWithoutCode]: its square would encode nothing,
+/// and a printed square nobody can resolve is worse than none.
 class CavePlaceQRCodePDFGenerator {
   Future<GenerationResult> generate(
     List<CavePlace> places,
     GenerationPreferences prefs, {
     bool returnZip = false,
   }) async {
-    if (prefs.asPdf) {
-      return _generatePdf(places, prefs);
-    } else {
-      return _generateImages(places, prefs, returnZip: returnZip);
+    final printable = [
+      for (final p in places)
+        if (QrImageRenderer._qrDataForPlace(p, prefs).isNotEmpty) p,
+    ];
+    final skipped = places.length - printable.length;
+    if (printable.isEmpty) {
+      return GenerationResult(files: const [], skippedWithoutCode: skipped);
     }
+    final result = prefs.asPdf
+        ? await _generatePdf(printable, prefs)
+        : await _generateImages(printable, prefs, returnZip: returnZip);
+    return GenerationResult(
+      files: result.files,
+      zipBytes: result.zipBytes,
+      skippedWithoutCode: skipped,
+    );
   }
 
   // ---- PDF generation ----
@@ -397,7 +438,7 @@ class CavePlaceQRCodePDFGenerator {
                       }
                       final place = pagePlaces[idx];
                       // Single source of truth for the encoded payload,
-                      // shared with the image path (finding 4.5).
+                      // shared with the image path.
                       final data = QrImageRenderer._qrDataForPlace(
                         place,
                         prefs,
@@ -430,6 +471,9 @@ class CavePlaceQRCodePDFGenerator {
                                   ),
                                   data: data,
                                   color: PdfColor.fromInt(prefs.qrFgColor),
+                                  backgroundColor: PdfColor.fromInt(
+                                    prefs.qrBgColor,
+                                  ),
                                   textStyle: pw.TextStyle(
                                     font: font,
                                     fontBold: fontBold,
@@ -556,5 +600,5 @@ class CavePlaceQRCodePDFGenerator {
   }
 
   String _sanitizeFilename(String inName) =>
-      inName.replaceAll(RegExp(r'[^a-zA-Z0-9_\-\.]'), '_');
+      fileNameText(inName, fallback: 'place');
 }

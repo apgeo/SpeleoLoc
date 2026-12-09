@@ -94,6 +94,11 @@ Two consequences bite people:
 - A diff export does not move the baseline. Your next diff is still
   measured from the same full export, not from the diff you just made.
 
+A full export becomes the baseline only once it is saved where you chose:
+cancel the save dialog, or let the save fail, and the baseline stays where
+it was. The baseline is the moment the export *started*, so a file added
+while a long export was running goes into the next diff.
+
 So a diff is a convenience for topping up a team-mate who already has last
 month's full archive. It is not a backup.
 
@@ -114,9 +119,11 @@ would trust with your own server login.
 ### A raw database copy
 
 **Settings → Database → Export database**. Writes a copy of the database
-as `speleo_loc_export.sqlite` — on Android and desktop your device's save
-dialog opens with that name filled in and you choose where it goes; on iOS
-you pick the folder.
+named with the date and time, such as
+`speleo_loc_export_2026-11-28_09-05-07.sqlite` — on Android and desktop
+your device's save dialog opens with that name filled in and you choose
+where it goes; on iOS you pick the folder. Each export gets a name of its
+own, so an earlier copy in the same folder is kept.
 
 It is small and fast, but it contains **no** documentation files and **no**
 raster map images. Restoring it on a device that does not already hold
@@ -261,8 +268,12 @@ A merge copies a photo, sketch or map image out of the archive only when
 no file of that name already exists on your device. An incoming file that
 shares a name with one you have is skipped — so if someone re-shot a photo
 or re-exported a map image under the same name, you keep the old picture
-and the **Files copied** count comes out lower than you expected. Only
-**Replace all data** overwrites media. A document edited in the app's
+and the **Files copied** count comes out lower than you expected. The one
+exception is a file on your device that is shorter than the archive's
+copy when the photo's or map's record, once merged, gives exactly the
+size of the archive's copy: that is what an import interrupted in an
+earlier version of the app left half-copied, and the merge replaces it
+with the whole one. Otherwise only **Replace all data** overwrites media. A document edited in the app's
 text, rich-text, audio or image editor is saved under a new file name,
 so its new content does arrive.
 
@@ -349,8 +360,8 @@ test data**, which wipes everything and loads the bundled sample dataset.
 Each asks twice: a first confirmation, then a bluntly worded second one
 warning that all data will be erased. Both have an **Export a copy first**
 button that saves a database snapshot and returns to the question. After
-that the app restarts. Nothing is backed up unless you use that button. The app language and your FTP server profiles
-are kept. In a developer build that was not given the sample dataset, the
+that the app restarts. Nothing is backed up unless you use that button. The app language, the app theme and your FTP
+server profiles are kept. In a developer build that was not given the sample dataset, the
 test-data button says so and leaves your data alone; a reinitialize that
 fails part-way puts your previous database back.
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/data/source/database/legacy_timestamps.dart';
 import 'package:speleoloc/services/database_swap/database_file_validator.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -55,6 +56,7 @@ class LiveDatabaseSwap {
     AppDatabase Function()? openLiveDatabase,
     AppDatabase Function()? currentDatabase,
     void Function(AppDatabase database)? install,
+    void Function(AppDatabase database)? installBeforeStart,
     bool Function()? isSyncRunning,
     Future<void> Function()? onSettled,
   }) : _documentsDirectory =
@@ -62,6 +64,8 @@ class LiveDatabaseSwap {
        _openLiveDatabase = openLiveDatabase ?? AppDatabase.new,
        _currentDatabase = currentDatabase ?? (() => appDatabase),
        _install = install ?? replaceAppDatabase,
+       _installBeforeStart =
+           installBeforeStart ?? installAppDatabaseBeforeStart,
        _isSyncRunning = isSyncRunning ?? (() => false),
        _onSettled = onSettled;
 
@@ -69,6 +73,10 @@ class LiveDatabaseSwap {
   final AppDatabase Function() _openLiveDatabase;
   final AppDatabase Function() _currentDatabase;
   final void Function(AppDatabase database) _install;
+
+  /// Installs a database for an app that has not started — after a failed
+  /// start — without restarting what [_install] restarts on a swap.
+  final void Function(AppDatabase database) _installBeforeStart;
   final bool Function() _isSyncRunning;
 
   /// Runs once the app is on its final database after a swap or a rollback,
@@ -150,6 +158,10 @@ class LiveDatabaseSwap {
       // The first query opens the file and runs any upgrade, so a file that
       // passed the checks but cannot be brought up to date fails here.
       await opened.customSelect('SELECT 1').get();
+      // A file's record that its timestamps were converted was made on
+      // whichever device wrote it, perhaps before rows came into it there,
+      // so a replacing file is converted here whatever it records.
+      if (candidate != null) await renormalizeLegacyTimestamps(opened);
       if (beforeInstall != null) await beforeInstall(opened);
       _install(opened);
       if (afterOpen != null) await afterOpen(opened);
@@ -191,7 +203,8 @@ class LiveDatabaseSwap {
   }
 
   /// Deletes the live database, then installs a new empty one. Only for a
-  /// caver who has chosen to start over.
+  /// caver who has chosen to start over, from the failure screen of a start
+  /// that did not finish.
   ///
   /// A backup a cut-short swap left is moved aside rather than deleted: the
   /// caver chose to lose the database they could see, which after a failed
@@ -203,7 +216,7 @@ class LiveDatabaseSwap {
     await _deleteWithSidecars(live);
     await _moveAside(File('${live.path}$backupSuffix'), live: live);
     await _deleteWithSidecars(File('${live.path}$incomingSuffix'));
-    _install(_openLiveDatabase());
+    _installBeforeStart(_openLiveDatabase());
   }
 
   /// The file to save when the app could not start: the backup a cut-short
@@ -219,7 +232,7 @@ class LiveDatabaseSwap {
   /// failed keeps failing, so a retry after a failed start needs a new one.
   Future<void> reopenLiveDatabase() async {
     await _closeQuietly(_currentDatabase());
-    _install(_openLiveDatabase());
+    _installBeforeStart(_openLiveDatabase());
   }
 
   /// The live database file. It may not exist yet.

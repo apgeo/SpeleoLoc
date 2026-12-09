@@ -11,6 +11,7 @@ import 'package:speleoloc/services/qr_code_lookup_service.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/services/trip_record_outcome.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/untrusted_text.dart';
 import 'package:speleoloc/widgets/end_trip_dialog.dart';
 import 'package:speleoloc/widgets/qr_scanner_launcher.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -78,7 +79,8 @@ class LogPointsScanner {
     final found = await _lookup.lookup(code, currentCaveId: caveUuid);
     if (found.isEmpty) {
       return ScanVerdict.retry(
-        '${LocServ.inst.t('cave_place_not_found')}: \'$code\'',
+        '${LocServ.inst.t('cave_place_not_found')}: '
+        '\'${UntrustedText.forDisplay(code)}\'',
       );
     }
     final place = found.first.cavePlace;

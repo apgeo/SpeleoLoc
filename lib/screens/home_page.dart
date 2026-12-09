@@ -17,6 +17,7 @@ import 'package:speleoloc/screens/generated_qr_code_viewer.dart';
 import 'package:speleoloc/services/test_archive_import_service.dart';
 import 'package:speleoloc/utils/app_start_counter.dart';
 import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/utils/cave_place_flags.dart';
@@ -31,6 +32,8 @@ import 'package:speleoloc/screens/csv_caves_import_page.dart';
 import 'package:speleoloc/screens/cave_document_import_page.dart';
 import 'package:speleoloc/screens/place_transfer/place_transfer_flows.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/app_colors.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key, required this.title});
@@ -56,28 +59,28 @@ class _HomePageState extends ConsumerState<HomePage>
   ]);
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'scan_qr',
       titleLocKey: 'tour_home_scan_qr_title',
       bodyLocKey: 'tour_home_scan_qr_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'add_cave',
       titleLocKey: 'tour_home_add_cave_title',
       bodyLocKey: 'tour_home_add_cave_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'docs',
       titleLocKey: 'tour_home_docs_title',
       bodyLocKey: 'tour_home_docs_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'cave_list',
       titleLocKey: 'tour_home_cave_list_title',
       bodyLocKey: 'tour_home_cave_list_body',
       align: ContentAlign.top,
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_home_menu_title',
       bodyLocKey: 'tour_home_menu_body',
@@ -172,6 +175,7 @@ class _HomePageState extends ConsumerState<HomePage>
   }
 
   List<Cave> _caves = [];
+  bool _cavesFailed = false;
   final FilterableListController<Cave> _caveListController =
       FilterableListController<Cave>();
   Map<Uuid, int> _cavePlaceCounts = {};
@@ -234,7 +238,7 @@ class _HomePageState extends ConsumerState<HomePage>
   void initState() {
     super.initState();
     homePageRefreshNotifier.addListener(_onHomePageRefreshRequested);
-    _loadUiSettings();
+    unawaited(_loadUiSettings());
     _cavesSub = ref.read(caveRepositoryProvider).watchCaves().listen((_) {
       if (!mounted) return;
       _loadCaves();
@@ -261,14 +265,22 @@ class _HomePageState extends ConsumerState<HomePage>
   }
 
   Future<void> _loadUiSettings() async {
-    final showToolbar = await SettingsHelper.loadStringConfig(
-      showHomeToolbarKey,
-      showHomeToolbarDefault,
-    );
-    final allowBulkDeletes = await SettingsHelper.loadStringConfig(
-      allowMainObjectBulkDeletesKey,
-      allowMainObjectBulkDeletesDefault,
-    );
+    final String showToolbar;
+    final String allowBulkDeletes;
+    try {
+      showToolbar = await SettingsHelper.loadStringConfig(
+        showHomeToolbarKey,
+        showHomeToolbarDefault,
+      );
+      allowBulkDeletes = await SettingsHelper.loadStringConfig(
+        allowMainObjectBulkDeletesKey,
+        allowMainObjectBulkDeletesDefault,
+      );
+    } catch (e, st) {
+      // Display preferences: the defaults serve until the next refresh.
+      log.warning('reading the home page settings failed', e, st);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _showMainToolbar = showToolbar == 'true';
@@ -305,7 +317,7 @@ class _HomePageState extends ConsumerState<HomePage>
       _surfaceAreaTitles = {for (var a in areas) a.uuid: a.title};
 
       if (!mounted) return;
-      setState(() {});
+      setState(() => _cavesFailed = false);
 
       if (!_startupPromptsStarted) {
         _startupPromptsStarted = true;
@@ -324,10 +336,11 @@ class _HomePageState extends ConsumerState<HomePage>
         );
       }
     } catch (e, st) {
+      // The list says so itself: an empty one would read as "no caves",
+      // and the sample-data offer below depends on that being true.
       log.warning('loading the caves failed', e, st);
       if (!mounted) return;
-      SnackBarService.showError(LocServ.inst.t('error_loading_caves'));
-      rethrow;
+      setState(() => _cavesFailed = true);
     }
   }
 
@@ -450,16 +463,18 @@ class _HomePageState extends ConsumerState<HomePage>
     try {
       if (await ref.read(rasterMapRepositoryProvider).hasAnyRasterMaps())
         return true;
-      return ref
+      return await ref
           .read(documentationRepositoryProvider)
           .hasAnyDocumentationFiles();
     } catch (e, st) {
+      // Failing open would let a replace-import wipe maps and documents
+      // without the warning, so an unanswerable check counts as "has data".
       log.warning(
-        '_hasResidualUserData query failed; treating as empty',
+        '_hasResidualUserData query failed; warning as if data exists',
         e,
         st,
       );
-      return false;
+      return true;
     }
   }
 
@@ -604,14 +619,18 @@ class _HomePageState extends ConsumerState<HomePage>
         title: Text(loc.t('confirm')),
         content: Text(
           <String>[
-            loc
-                .t('delete_selected_caves_confirm')
-                .replaceAll('{count}', '$count'),
+            loc.plural('delete_selected_caves_confirm', count, {
+              'count': '$count',
+            }),
             if (held != null)
-              loc.t('silexgis_delete_travels_some', <String, String>{
-                'server': held.installation,
-                'count': '${held.count}',
-              }),
+              loc.plural(
+                'silexgis_delete_travels_some',
+                held.count,
+                <String, String>{
+                  'server': held.installation,
+                  'count': '${held.count}',
+                },
+              ),
           ].join('\n\n'),
         ),
         actions: [
@@ -634,9 +653,9 @@ class _HomePageState extends ConsumerState<HomePage>
       builder: (ctx) => AlertDialog(
         title: Text(loc.t('confirm')),
         content: Text(
-          loc
-              .t('delete_selected_caves_confirm2')
-              .replaceAll('{count}', '$count'),
+          loc.plural('delete_selected_caves_confirm2', count, {
+            'count': '$count',
+          }),
         ),
         actions: [
           TextButton(
@@ -737,7 +756,7 @@ class _HomePageState extends ConsumerState<HomePage>
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    child: _buildCaveList(),
+                    child: _buildCaveListOrError(),
                   ),
                 ),
               ],
@@ -753,7 +772,7 @@ class _HomePageState extends ConsumerState<HomePage>
                       height: 600,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                        child: _buildCaveList(),
+                        child: _buildCaveListOrError(),
                       ),
                     ),
                   ],
@@ -1022,6 +1041,16 @@ class _HomePageState extends ConsumerState<HomePage>
     );
   }
 
+  Widget _buildCaveListOrError() => _cavesFailed
+      ? LoadErrorView(
+          message: LocServ.inst.t('error_loading_caves'),
+          onRetry: () {
+            setState(() => _cavesFailed = false);
+            unawaited(_loadCaves());
+          },
+        )
+      : _buildCaveList();
+
   Widget _buildCaveList() {
     return FilterableList<Cave>(
       headerKey: tourKeys['cave_list'],
@@ -1062,12 +1091,8 @@ class _HomePageState extends ConsumerState<HomePage>
         FilterableListSortField<Cave>(
           id: 'title',
           label: LocServ.inst.t('title'),
-          compare: (a, b) =>
-              a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-          groupKeyOf: (cave) {
-            final t = cave.title.trim();
-            return t.isEmpty ? '' : t[0].toUpperCase();
-          },
+          compare: (a, b) => compareNames(a.title, b.title),
+          groupKeyOf: (cave) => nameGroupKey(cave.title),
         ),
         FilterableListSortField<Cave>(
           id: 'surface_area',
@@ -1079,7 +1104,7 @@ class _HomePageState extends ConsumerState<HomePage>
             final bt = b.surfaceAreaUuid != null
                 ? (_surfaceAreaTitles[b.surfaceAreaUuid] ?? '')
                 : '';
-            return at.toLowerCase().compareTo(bt.toLowerCase());
+            return compareNames(at, bt);
           },
           groupKeyOf: (cave) => cave.surfaceAreaUuid != null
               ? (_surfaceAreaTitles[cave.surfaceAreaUuid] ?? '')
@@ -1117,18 +1142,25 @@ class _HomePageState extends ConsumerState<HomePage>
                       _surfaceAreaTitles[cave.surfaceAreaUuid] != null)
                     Text(
                       _surfaceAreaTitles[cave.surfaceAreaUuid]!,
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.of(context).mutedText,
+                      ),
                     ),
                 ],
               ),
             ),
-            Icon(Icons.location_on, size: 16, color: Colors.grey[600]),
+            Icon(
+              Icons.location_on,
+              size: 16,
+              color: AppColors.of(context).mutedText,
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4.0),
               child: Text('${_cavePlaceCounts[cave.uuid] ?? 0}'),
             ),
             const SizedBox(width: 8),
-            Icon(Icons.map, size: 16, color: Colors.grey[600]),
+            Icon(Icons.map, size: 16, color: AppColors.of(context).mutedText),
             Padding(
               padding: const EdgeInsets.only(left: 4.0, right: 8.0),
               child: Text('${_caveRasterMapCounts[cave.uuid] ?? 0}'),

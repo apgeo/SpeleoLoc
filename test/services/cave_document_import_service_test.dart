@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:drift/native.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
@@ -12,7 +11,10 @@ import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/documentation_repository.dart';
 import 'package:speleoloc/services/user_repository.dart';
-import 'package:speleoloc/utils/documentation_file_helper.dart';
+import 'package:speleoloc/services/documentation_file_service.dart';
+import 'package:speleoloc/services/storage/document_import_source.dart';
+
+import '../support/documentation_file_service_fixture.dart';
 
 /// A bulk import copies each picked file into app storage before recording
 /// it; a file the database then refuses must not leave its copy behind.
@@ -21,16 +23,12 @@ void main() {
 
   late Directory dir;
   late AppDatabase db;
+  late DocumentationFileService files;
   late CaveDocumentImportService service;
   late DocumentationGeofeatureLink link;
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('cave_doc_import_');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('plugins.flutter.io/path_provider'),
-          (call) async => p.join(dir.path, 'docs'),
-        );
     db = AppDatabase.forTesting(NativeDatabase.memory());
     late ChangeLogger loggerRef;
     final users = UserRepository(db, () => loggerRef);
@@ -41,9 +39,14 @@ void main() {
     );
     await currentUser.initialize();
     loggerRef = ChangeLogger(db, currentUser);
+    files = await documentationFileServiceFor(
+      db,
+      Directory(p.join(dir.path, 'docs')),
+    );
     service = CaveDocumentImportService(
       DocumentationRepository(db, loggerRef, currentUser),
       loggerRef,
+      files,
     );
     final cave = await CaveRepository(
       db,
@@ -62,7 +65,7 @@ void main() {
   });
 
   Future<List<String>> stored() async {
-    final folder = await DocumentationFileHelper.getStorageFolder();
+    final folder = await files.getStorageFolder();
     return [for (final f in folder.listSync()) p.basename(f.path)];
   }
 
@@ -100,4 +103,106 @@ void main() {
     expect(outcome.imported, 1);
     expect(await stored(), hasLength(1));
   });
+
+  group('sources materialized into a temp folder', () {
+    test('holds one temporary copy at a time and removes each', () async {
+      final tempDir = await Directory(p.join(dir.path, 'tmp')).create();
+      final seenBeforeCopy = <List<String>>[];
+      final sources = [
+        for (final name in ['a.txt', 'b.txt', 'c.txt'])
+          _CopyingSource(name, 'invented $name', tempDir, seenBeforeCopy),
+      ];
+
+      final outcome = await service.importSourcesToGeofeature(
+        link: link,
+        sources: sources,
+        tempDir: tempDir,
+        compressImages: false,
+      );
+
+      expect(outcome.imported, 3);
+      expect(seenBeforeCopy, everyElement(isEmpty));
+      expect(tempDir.listSync(), isEmpty);
+      expect(await stored(), hasLength(3));
+    });
+
+    test('a source that cannot be read counts as failed', () async {
+      final tempDir = await Directory(p.join(dir.path, 'tmp')).create();
+      var done = 0;
+
+      final outcome = await service.importSourcesToGeofeature(
+        link: link,
+        sources: [
+          _FailingSource('broken.txt'),
+          _CopyingSource('ok.txt', 'invented', tempDir, []),
+        ],
+        tempDir: tempDir,
+        compressImages: false,
+        onFileDone: () => done++,
+      );
+
+      expect(outcome.failed, 1);
+      expect(outcome.imported, 1);
+      expect(outcome.files.first.sourcePath, 'broken.txt');
+      expect(done, 2);
+    });
+
+    test('a source that is already local is never removed', () async {
+      final tempDir = await Directory(p.join(dir.path, 'tmp')).create();
+      final original = await File(
+        p.join(dir.path, 'original.txt'),
+      ).writeAsString('an invented field note');
+
+      await service.importSourcesToGeofeature(
+        link: link,
+        sources: [_InPlaceSource(original)],
+        tempDir: tempDir,
+        compressImages: false,
+      );
+
+      expect(await original.exists(), isTrue);
+    });
+  });
+}
+
+/// Stands in for a SAF document: copies itself into the temp folder, and
+/// records what that folder already held at the moment it was asked to.
+class _CopyingSource implements ImportableFile {
+  _CopyingSource(this.name, this._content, this._tempDir, this._seen);
+
+  @override
+  final String name;
+  final String _content;
+  final Directory _tempDir;
+  final List<List<String>> _seen;
+
+  @override
+  Future<File> materialize(Directory tempDir) async {
+    expect(tempDir.path, _tempDir.path);
+    _seen.add([for (final f in tempDir.listSync()) p.basename(f.path)]);
+    return File(p.join(tempDir.path, name)).writeAsString(_content);
+  }
+}
+
+class _FailingSource implements ImportableFile {
+  _FailingSource(this.name);
+
+  @override
+  final String name;
+
+  @override
+  Future<File> materialize(Directory tempDir) =>
+      Future.error(const FileSystemException('invented read failure'));
+}
+
+class _InPlaceSource implements ImportableFile {
+  _InPlaceSource(this._file);
+
+  final File _file;
+
+  @override
+  String get name => p.basename(_file.path);
+
+  @override
+  Future<File> materialize(Directory tempDir) async => _file;
 }

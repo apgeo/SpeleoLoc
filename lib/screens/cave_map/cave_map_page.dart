@@ -35,7 +35,9 @@ import 'package:speleoloc/state/coordinate_format_notifier.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/coordinate_formats.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// Full-screen geographic map of cave places (no AppBar; a compact
 /// toolbar sits on top of the map) that doubles as a GPS/geodata point
@@ -82,6 +84,7 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
   late final CaveMapLayersController _layers;
 
   bool _loaded = false;
+  bool _loadFailed = false;
   CaveMapPanel _panel = CaveMapPanel.none;
 
   // Point placement (create/move/pick). Null when just browsing.
@@ -130,6 +133,7 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
     _layers = CaveMapLayersController(
       configRepository: ref.read(configurationRepositoryProvider),
       scanMbTiles: ref.read(mbTilesRegistryProvider).scan,
+      mbTilesChanges: ref.read(mbTilesRegistryProvider).changes,
     );
     _map.addListener(_onControllersChanged);
     _layers.addListener(_onControllersChanged);
@@ -154,7 +158,9 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
 
   @override
   void dispose() {
-    unawaited(_layers.savePrefs());
+    // Before the preferences were read, saving would put the defaults over
+    // what the caver had chosen.
+    if (_loaded) unawaited(_layers.savePrefs());
     unawaited(_positionSub?.cancel());
     _gpsSession.removeListener(_onAveragingChanged);
     _gpsSession.dispose();
@@ -181,12 +187,15 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
       final prefs = await _layers.load();
       await _map.loadItems();
       _computeInitialCamera(prefs);
-      if (mounted) setState(() => _loaded = true);
+      if (mounted) {
+        setState(() {
+          _loadFailed = false;
+          _loaded = true;
+        });
+      }
     } catch (e, st) {
       _log.severe('Failed to load surface map data', e, st);
-      if (mounted) {
-        SnackBarService.showError(LocServ.inst.t('map_load_failed'));
-      }
+      if (mounted) setState(() => _loadFailed = true);
     }
   }
 
@@ -459,11 +468,14 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
       _appliedSamples = 0;
     });
     try {
-      final started = await _gpsSession.start();
+      final outcome = await _gpsSession.start();
       if (!mounted) return;
-      if (!started) {
-        // Readiness failed; surface the reason the same way the rest of
-        // the map's location actions do.
+      // A withdrawn start (stopped while waiting for readiness) is silent:
+      // nothing went wrong, and the status still describes an earlier
+      // capture.
+      if (outcome == GpsAveragingStart.failed) {
+        // Surface the reason the same way the rest of the map's location
+        // actions do.
         switch (_gpsSession.status) {
           case GpsAveragingStatus.serviceDisabled:
             SnackBarService.showWarning(
@@ -504,10 +516,9 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
     if (samples == 1) _moveTo(mean, minZoom: 16);
   }
 
-  Future<void> _stopAveraging() async {
-    if (!_gpsSession.isRunning) return;
-    await _gpsSession.stop();
-  }
+  /// Also withdraws a start still waiting on the permission prompt, which
+  /// is not running yet.
+  Future<void> _stopAveraging() => _gpsSession.stop();
 
   void _cancelPlacement() {
     unawaited(_stopAveraging());
@@ -556,9 +567,7 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
           SnackBarService.showSuccess(loc.t('map_place_moved'));
         case PlacementKind.newEntrance:
           final caves = await ref.read(caveRepositoryProvider).getCaves()
-            ..sort(
-              (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-            );
+            ..sort((a, b) => compareNames(a.title, b.title));
           if (!mounted) return;
           if (caves.isEmpty) {
             SnackBarService.showWarning(loc.t('map_no_caves_for_entrance'));
@@ -628,7 +637,15 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
       body: Stack(
         children: [
           Positioned.fill(
-            child: !_loaded
+            child: _loadFailed
+                ? LoadErrorView(
+                    message: LocServ.inst.t('map_load_failed'),
+                    onRetry: () {
+                      setState(() => _loadFailed = false);
+                      unawaited(_load());
+                    },
+                  )
+                : !_loaded
                 ? const Center(child: CircularProgressIndicator())
                 : FlutterMap(
                     mapController: _mapController,

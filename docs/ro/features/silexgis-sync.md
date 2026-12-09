@@ -650,7 +650,8 @@ Aceasta este partea distructivă, în ambele sensuri.
   locurile și zonele lui, legăturile cu hărțile, punctele de tură,
   legăturile către documente și înregistrările beaconurilor. Nu ajunge
   într-un coș; a dispărut. Turele, hărțile și punctele șterse pe server
-  pleacă la fel; fișierul imagine al unei hărți șterse rămâne.
+  pleacă la fel; fișierul imagine al unei hărți șterse pleacă și el, afară
+  de cazul în care altă hartă de aici arată aceeași imagine.
 - În afară de cazul în care conține muncă de-a dumneavoastră pe care
   serverul nu a avut-o niciodată: o modificare încă netrimisă sau care
   așteaptă un verificator, un loc ridicat aici și netrimis, o tură sau o

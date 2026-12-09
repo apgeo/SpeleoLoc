@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart' as fbp;
+import 'package:speleoloc/screens/settings/beacon_region_uuid_dialog.dart';
 import 'package:speleoloc/services/beacon/beacon_scan_helper.dart';
 import 'package:speleoloc/services/beacon/shared_beacon_ranging.dart';
 import 'package:speleoloc/services/beacon/bp1003_advertisement_parser.dart';
@@ -30,8 +31,7 @@ import 'package:speleoloc/widgets/location_services_prompt.dart';
 ///    visible there.
 ///
 /// Everything observed can be exported as a JSON-lines file for offline
-/// analysis of field tests (see `.claude/plans/ble-beacon-support-plan.md`,
-/// Phase 0 checklist).
+/// analysis of field tests.
 class BeaconLabPage extends StatefulWidget {
   const BeaconLabPage({super.key});
 
@@ -135,7 +135,9 @@ class _BeaconLabPageState extends State<BeaconLabPage>
         }
       }
       SnackBarService.showSuccess(
-        LocServ.inst.t('beacon_lab_log_exported', {'n': '${_logLines.length}'}),
+        LocServ.inst.plural('beacon_lab_log_exported', _logLines.length, {
+          'n': '${_logLines.length}',
+        }),
       );
     } catch (e, st) {
       _log.warning('Log export failed', e, st);
@@ -228,32 +230,7 @@ class _BeaconLabPageState extends State<BeaconLabPage>
   }
 
   Future<void> _addRegionUuid() async {
-    final controller = TextEditingController();
-    final value = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('beacon_lab_add_uuid')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'FDA50693-A4E2-4FB1-AFCF-C6EB07647825',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: Text(LocServ.inst.t('ok')),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
+    final value = await showBeaconRegionUuidDialog(context);
     if (value == null || value.isEmpty || !mounted) return;
     final normalized = value.toUpperCase();
     final uuidPattern = RegExp(

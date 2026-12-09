@@ -8,13 +8,16 @@ import 'package:speleoloc/providers/providers.dart';
 // fix import as bellow
 // import 'package:speleoloc/screens/general_data/raster_map_form.dart';
 import 'raster_map_form.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/icon_action_button.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/full_screen_image_viewer.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/raster_map/raster_map_thumbnail.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 class RasterMapsPage extends ConsumerStatefulWidget {
   const RasterMapsPage({super.key, required this.caveUuid});
@@ -33,22 +36,24 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'add',
       titleLocKey: 'tour_raster_maps_add_title',
       bodyLocKey: 'tour_raster_maps_add_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'list',
       titleLocKey: 'tour_raster_maps_list_title',
       bodyLocKey: 'tour_raster_maps_list_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_raster_maps_menu_title',
       bodyLocKey: 'tour_raster_maps_menu_body',
     ),
   ];
+
+  static final _log = AppLogger.of('RasterMapsPage');
 
   List<RasterMap> _rasterMaps = [];
 
@@ -57,40 +62,73 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
 
   bool _changed = false;
   bool _reorderMode = false;
+  bool _loadFailed = false;
 
   @override
   void initState() {
     super.initState();
-    _loadRasterMaps();
+    unawaited(_loadRasterMaps());
   }
 
-  void _loadRasterMaps() async {
-    _rasterMaps = await ref
-        .read(rasterMapRepositoryProvider)
-        .getRasterMaps(widget.caveUuid);
-    _picturesDir ??= (await getApplicationDocumentsDirectory()).path;
-    if (mounted) setState(() {});
+  Future<void> _loadRasterMaps() async {
+    final List<RasterMap> maps;
+    try {
+      maps = await ref
+          .read(rasterMapRepositoryProvider)
+          .getRasterMaps(widget.caveUuid);
+      _picturesDir ??= (await getApplicationDocumentsDirectory()).path;
+    } catch (e, st) {
+      // An empty list would read as "no maps", which a failed read does
+      // not know.
+      _log.warning('reading the raster maps failed', e, st);
+      if (mounted) setState(() => _loadFailed = true);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _rasterMaps = maps;
+      _loadFailed = false;
+    });
   }
 
-  void _deleteRasterMap(Uuid id) async {
-    await ref.read(rasterMapRepositoryProvider).deleteRasterMap(id);
+  Future<void> _deleteRasterMap(Uuid id) async {
+    try {
+      await ref.read(rasterMapRepositoryProvider).deleteRasterMap(id);
+    } catch (e, st) {
+      await _deleteFailed(e, st);
+      return;
+    }
     _changed = true;
-    _loadRasterMaps();
+    unawaited(_loadRasterMaps());
     if (mounted) {
       SnackBarService.showSuccess(LocServ.inst.t('raster_map_deleted'));
     }
   }
 
   Future<void> _forceDeleteRasterMap(Uuid id) async {
-    await ref
-        .read(definitionRepositoryProvider)
-        .deleteAllDefinitionsForRasterMap(id);
-    await ref.read(rasterMapRepositoryProvider).deleteRasterMap(id);
+    try {
+      await ref
+          .read(definitionRepositoryProvider)
+          .deleteAllDefinitionsForRasterMap(id);
+      await ref.read(rasterMapRepositoryProvider).deleteRasterMap(id);
+    } catch (e, st) {
+      await _deleteFailed(e, st);
+      return;
+    }
     _changed = true;
-    _loadRasterMaps();
+    unawaited(_loadRasterMaps());
     if (mounted) {
       SnackBarService.showSuccess(LocServ.inst.t('raster_map_deleted'));
     }
+  }
+
+  /// The pins may already be gone when the map itself could not be deleted,
+  /// so the list is read again rather than trusted.
+  Future<void> _deleteFailed(Object e, StackTrace st) async {
+    _log.warning('deleting the raster map failed', e, st);
+    SnackBarService.showError(LocServ.inst.t('raster_map_delete_failed'));
+    _changed = true;
+    await _loadRasterMaps();
   }
 
   Future<void> _confirmDeleteRasterMap(Uuid id) async {
@@ -111,9 +149,9 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
         builder: (context) => AlertDialog(
           title: Text(loc.t('confirm')),
           content: Text(
-            loc
-                    .t('raster_map_has_definitions')
-                    .replaceAll('{count}', '$count') +
+            loc.plural('raster_map_has_definitions', count, {
+                  'count': '$count',
+                }) +
                 travels,
           ),
           actions: [
@@ -151,7 +189,7 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
         ),
       );
       if (confirmed == true) {
-        _deleteRasterMap(id);
+        unawaited(_deleteRasterMap(id));
       }
     }
   }
@@ -184,7 +222,7 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
     );
     if (result == true) {
       _changed = true;
-      _loadRasterMaps();
+      unawaited(_loadRasterMaps());
     }
   }
 
@@ -217,7 +255,7 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
                       );
                       if (result == true) {
                         _changed = true;
-                        _loadRasterMaps();
+                        unawaited(_loadRasterMaps());
                       }
                     },
             ),
@@ -260,7 +298,9 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
             ),
             // ── List ─────────────────────────────────────────────────────
             Expanded(
-              child: _reorderMode
+              child: _loadFailed
+                  ? LoadErrorView(onRetry: () => unawaited(_loadRasterMaps()))
+                  : _reorderMode
                   ? _buildReorderableList()
                   : _buildNormalList(),
             ),
@@ -284,7 +324,7 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
               leading: SizedBox(width: 50, height: 50, child: _thumbnail(rm)),
               title: Text(rm.title),
               onTap: () => _viewImage(rm),
-              hoverColor: Colors.grey[200],
+              hoverColor: AppColors.of(context).subtleFill,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -302,7 +342,7 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
                 ],
               ),
             ),
-            Divider(height: 1, color: Colors.grey[300]),
+            Divider(height: 1, color: AppColors.of(context).hairline),
           ],
         );
       },
@@ -315,16 +355,22 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
       padding: const EdgeInsets.symmetric(vertical: 8),
       itemCount: _rasterMaps.length,
       buildDefaultDragHandles: false,
-      onReorder: (oldIndex, newIndex) async {
-        if (newIndex > oldIndex) newIndex--;
+      onReorderItem: (oldIndex, newIndex) async {
         setState(() {
           final item = _rasterMaps.removeAt(oldIndex);
           _rasterMaps.insert(newIndex, item);
         });
         _changed = true;
-        await ref
-            .read(rasterMapRepositoryProvider)
-            .updateRasterMapOrder(_rasterMaps.map((rm) => rm.uuid).toList());
+        try {
+          await ref
+              .read(rasterMapRepositoryProvider)
+              .updateRasterMapOrder(_rasterMaps.map((rm) => rm.uuid).toList());
+        } catch (e, st) {
+          // The screen must not keep an order that was not stored.
+          _log.warning('saving the raster map order failed', e, st);
+          SnackBarService.showError(LocServ.inst.t('raster_map_order_failed'));
+          await _loadRasterMaps();
+        }
       },
       itemBuilder: (context, index) {
         final rm = _rasterMaps[index];
@@ -336,15 +382,15 @@ class _RasterMapsPageState extends ConsumerState<RasterMapsPage>
               ListTile(
                 leading: SizedBox(width: 50, height: 50, child: _thumbnail(rm)),
                 title: Text(rm.title),
-                trailing: Row(
+                trailing: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     // Drag handle
-                    const Icon(Icons.drag_handle, color: Colors.grey),
+                    Icon(Icons.drag_handle, color: Colors.grey),
                   ],
                 ),
               ),
-              Divider(height: 1, color: Colors.grey[300]),
+              Divider(height: 1, color: AppColors.of(context).hairline),
             ],
           ),
         );

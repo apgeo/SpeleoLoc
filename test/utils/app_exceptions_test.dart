@@ -14,8 +14,8 @@ void main() {
     });
 
     test('message and cause are exposed', () {
-      final cause = FormatException('boom');
-      final e = DbException('insert failed', cause: cause);
+      const cause = FormatException('boom');
+      const e = DbException('insert failed', cause: cause);
       expect(e.message, 'insert failed');
       expect(e.cause, same(cause));
     });
@@ -26,8 +26,8 @@ void main() {
     });
 
     test('toString with cause appends the cause text', () {
-      final cause = FormatException('bad json');
-      final e = DbException('parse failed', cause: cause);
+      const cause = FormatException('bad json');
+      const e = DbException('parse failed', cause: cause);
       expect(e.toString(), contains('DbException: parse failed'));
       expect(e.toString(), contains('(cause: '));
       expect(e.toString(), contains('bad json'));

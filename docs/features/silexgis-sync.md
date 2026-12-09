@@ -595,7 +595,7 @@ This is the destructive part, in both directions.
   device — its places and areas, map bindings, trip points, document links
   and beacon registrations. It is not put in a bin; it is gone. Trips, maps
   and points deleted on the server go the same way; a deleted map's picture
-  file stays.
+  file goes with it, unless another map here shows the same picture.
 - Unless it holds work of yours the server never had: an edit not yet sent
   or still waiting for a reviewer, a place surveyed here and never sent, a
   trip or map never uploaded, a beacon registration. Then nothing is deleted.

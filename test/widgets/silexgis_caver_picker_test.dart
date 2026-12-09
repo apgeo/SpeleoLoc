@@ -10,13 +10,16 @@ import 'package:speleoloc/widgets/silexgis_caver_picker.dart';
 class _FailingPeople extends Fake implements SilexgisPeopleService {
   @override
   Future<SilexgisCaverChoice?> choiceFor(Uuid userUuid) async =>
+      // Every read must be a new object, as the real service's is: the picker
+      // keys its field on the choice's identity, so a canonical const instance
+      // would never rebuild it. List.of keeps the call from being const.
       SilexgisCaverChoice(
         installation: 'Invented Club',
         caverId: 'c-1',
-        cavers: const [
+        cavers: List.of(const [
           SilexgisCaver(caverId: 'c-1', fullName: 'Ana Invented'),
           SilexgisCaver(caverId: 'c-2', fullName: 'Ion Invented'),
-        ],
+        ]),
       );
 
   @override

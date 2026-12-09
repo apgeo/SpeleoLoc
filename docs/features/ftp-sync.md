@@ -21,7 +21,10 @@ e-mail), see [Manual sync and the change log](sync-and-change-log.md).
    checksum, and merges it into your database.
 3. If — and only if — you have made changes on this device since your
    last upload, builds a fresh snapshot of your whole database and
-   uploads it, along with a small checksum file beside it.
+   uploads it, along with a small checksum file beside it. Changing a
+   [place-code or QR code setting](place-code-identifiers.md) counts as a
+   change, since those travel with your data; settings that stay on this
+   phone, such as the server profiles, do not.
 
 Every archive is a **complete snapshot** of the device that made it, not
 a list of recent changes. The receiving device works out what is new
@@ -202,8 +205,14 @@ there first.
 - **Start sync** (play) — shown when no run is under way or paused;
   starts a fresh run with the default profile.
 - **Pause sync** / **Resume sync**.
-- **Cancel sync** (stop) — aborts the transfer in progress as soon as it
-  notices. Anything not yet imported is simply picked up next time.
+- **Cancel sync** (stop) — ends the run at once, dropping the connection,
+  even in the middle of a transfer stuck on a dead link. On a paused run
+  it ends that run, and **Start sync** comes back. Anything not yet
+  imported is simply picked up next time. On a plain FTP server, a
+  download stopped by **Cancel sync** or **Pause sync** may go on
+  arriving in the background, using data, until the server ends it: the
+  FTP library gives the app no way to close that transfer itself. The
+  app is free to use at once all the same.
 - **FTP sync settings** (gear) — opens the profile list, for when you
   spot a misconfiguration mid-run.
 
@@ -473,6 +482,14 @@ already handled — the most recent 500 — so it does not fetch them twice.
   key (reinstalled, moved to a new machine). Ask its administrator; only
   when they confirm the new key, open the profile and press **Forget host
   key**, then **Test connection** to record the new one.
+- **The connection to the server was lost** — nothing came from the
+  server for 60 seconds during a step (30 seconds to set up an SFTP
+  connection), so the run gave up instead of waiting for ever. It is
+  usually a weak or dropped mobile signal: sync again once the network is
+  back. Archives imported before the loss stay imported and are not
+  downloaded again. If it happens on every try, check the server address
+  and port in the profile. **Test connection** gives up the same way, with
+  **The server stopped answering**.
 - **FTPS is no longer supported** — the profile was saved with FTPS by an
   earlier version. Nothing was sent to the server. Open it and switch it
   to SFTP, as in [Moving an FTPS profile to

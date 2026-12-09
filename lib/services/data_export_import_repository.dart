@@ -52,14 +52,39 @@ class DataExportImportRepository {
     final args = <Variable<Object>>[];
 
     if (afterTimestamp != null) {
-      conditions.add('(created_at > ? OR created_at IS NULL)');
-      args.add(Variable.withInt(afterTimestamp));
+      // A replaced map image bumps updated_at, so an edited map belongs in
+      // the diff as well; a row never edited has no updated_at and is
+      // judged by created_at alone.
+      conditions.add(
+        '(created_at > ? OR updated_at > ? OR created_at IS NULL)',
+      );
+      args
+        ..add(Variable.withInt(afterTimestamp))
+        ..add(Variable.withInt(afterTimestamp));
     }
 
     final query =
         'SELECT DISTINCT file_name FROM raster_maps WHERE ${conditions.join(' AND ')}';
     final rows = await _db.customSelect(query, variables: args).get();
     return rows.map((r) => r.read<String>('file_name')).toList();
+  }
+
+  /// Whether a documentation file or raster map record names [fileName]
+  /// with [size] as its file's size. Deleted records count too: a record
+  /// naming the exact name and size describes that file whether or not it
+  /// is still in use.
+  Future<bool> recordsFileOfSize(String fileName, int size) async {
+    final rows = await _db
+        .customSelect(
+          'SELECT 1 FROM documentation_files '
+          'WHERE file_name = ?1 AND file_size = ?2 '
+          'UNION ALL SELECT 1 FROM raster_maps '
+          'WHERE file_name = ?1 AND file_size = ?2 '
+          'LIMIT 1',
+          variables: [Variable.withString(fileName), Variable.withInt(size)],
+        )
+        .get();
+    return rows.isNotEmpty;
   }
 
   // ---------------------------------------------------------------------------

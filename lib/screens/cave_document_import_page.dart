@@ -11,6 +11,8 @@ import 'package:speleoloc/services/storage/document_import_source.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/app_colors.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// One reviewable row: a subdirectory of the chosen import folder and the cave
 /// it will be attached to (auto-matched, user-overridable).
@@ -67,12 +69,9 @@ class _CaveDocumentImportPageState
   @override
   void initState() {
     super.initState();
-    _service = CaveDocumentImportService(
-      ref.read(documentationRepositoryProvider),
-      ref.read(changeLoggerProvider),
-    );
+    _service = ref.read(caveDocumentImportServiceProvider);
     _sortedCaves = [...widget.caves]
-      ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+      ..sort((a, b) => compareNames(a.title, b.title));
     WidgetsBinding.instance.addPostFrameCallback((_) => _pickAndScan());
   }
 
@@ -172,8 +171,9 @@ class _CaveDocumentImportPageState
   //  Import
   // -----------------------------------------------------------------------
 
-  List<_DirRow> get _selectableRows =>
-      _rows.where((r) => r.selectedCaveUuid != null && r.fileCount > 0).toList();
+  List<_DirRow> get _selectableRows => _rows
+      .where((r) => r.selectedCaveUuid != null && r.fileCount > 0)
+      .toList();
 
   /// Subdirectories were found but none of them shows any file — on Android
   /// this is the storage-permission symptom, so the page offers remedies
@@ -213,34 +213,29 @@ class _CaveDocumentImportPageState
     var failed = 0;
     var cavesTouched = 0;
 
-    // SAF sources materialize into per-row temp directories, removed after
-    // the run so the copies never outlive the import.
-    final tempRoot = Directory(
-      '${(await getTemporaryDirectory()).path}'
-      '${Platform.pathSeparator}bulk_import',
-    );
+    // SAF sources materialize into per-row temp directories one file at a
+    // time (the service removes each copy once stored); the folders go after
+    // each row, and the root after the run, so nothing outlives the import.
+    // Resolved inside the guarded block: a failing lookup must release
+    // _importing like any other failure.
+    Directory? tempRoot;
     try {
+      tempRoot = Directory(
+        '${(await getTemporaryDirectory()).path}'
+        '${Platform.pathSeparator}bulk_import',
+      );
       for (final (index, w) in work.indexed) {
         final rowTempDir = Directory(
           '${tempRoot.path}${Platform.pathSeparator}$index',
         );
         await rowTempDir.create(recursive: true);
-        final files = <File>[];
-        for (final f in w.files) {
-          try {
-            files.add(await f.materialize(rowTempDir));
-          } catch (e, st) {
-            _log.warning('Could not read ${f.name}', e, st);
-            failed++;
-            if (mounted) _progress.value++;
-          }
-        }
-        final outcome = await _service.importFilesToGeofeature(
+        final outcome = await _service.importSourcesToGeofeature(
           link: DocumentationGeofeatureLink(
             type: GeofeatureType.cave,
             geofeatureUuid: w.row.selectedCaveUuid!,
           ),
-          files: files,
+          sources: w.files,
+          tempDir: rowTempDir,
           compressImages: true,
           // The progress callback fires from an async loop; never touch the
           // notifier once the route (and _progress) has been disposed.
@@ -252,6 +247,7 @@ class _CaveDocumentImportPageState
         skipped += outcome.skippedDuplicates;
         failed += outcome.failed;
         if (outcome.imported > 0) cavesTouched++;
+        await _deleteQuietly(rowTempDir);
       }
     } catch (e, st) {
       // An unexpected failure must release _importing — PopScope would
@@ -263,11 +259,7 @@ class _CaveDocumentImportPageState
       }
       return;
     } finally {
-      try {
-        if (await tempRoot.exists()) await tempRoot.delete(recursive: true);
-      } catch (e, st) {
-        _log.fine('Could not remove bulk-import temp dir', e, st);
-      }
+      if (tempRoot != null) await _deleteQuietly(tempRoot);
     }
 
     if (!mounted) return;
@@ -279,6 +271,14 @@ class _CaveDocumentImportPageState
       cavesTouched: cavesTouched,
     );
     if (mounted) Navigator.pop(context, imported > 0);
+  }
+
+  Future<void> _deleteQuietly(Directory dir) async {
+    try {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } catch (e, st) {
+      _log.fine('Could not remove bulk-import temp dir', e, st);
+    }
   }
 
   Future<void> _showSummary({
@@ -450,11 +450,11 @@ class _CaveDocumentImportPageState
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                LinearProgressIndicator(
-                  value: total > 0 ? done / total : null,
-                ),
+                LinearProgressIndicator(value: total > 0 ? done / total : null),
                 const SizedBox(height: 16),
-                Text('${LocServ.inst.t('import_docs_importing')} $done / $total'),
+                Text(
+                  '${LocServ.inst.t('import_docs_importing')} $done / $total',
+                ),
               ],
             );
           },
@@ -486,15 +486,15 @@ class _CaveDocumentImportPageState
             ),
             const SizedBox(height: 2),
             Text(
-              LocServ.inst
-                  .t('import_docs_files_count')
-                  .replaceAll('{count}', '${row.fileCount}'),
+              LocServ.inst.plural('import_docs_files_count', row.fileCount, {
+                'count': '${row.fileCount}',
+              }),
               style: TextStyle(
                 fontSize: 12,
                 // 0 files disables the row — make the reason visible.
                 color: row.fileCount == 0
                     ? Colors.orange[800]
-                    : Colors.grey[600],
+                    : AppColors.of(context).mutedText,
               ),
             ),
             const SizedBox(height: 4),
@@ -558,10 +558,18 @@ class _CaveDocumentImportPageState
           children: [
             Expanded(
               child: Text(
-                LocServ.inst
-                    .t('import_docs_summary_pending')
-                    .replaceAll('{files}', '$fileTotal')
-                    .replaceAll('{caves}', '${selectable.length}'),
+                LocServ.inst.t('import_docs_summary_pending', {
+                  'files': LocServ.inst.plural(
+                    'import_docs_pending_files',
+                    fileTotal,
+                    {'n': '$fileTotal'},
+                  ),
+                  'caves': LocServ.inst.plural(
+                    'import_docs_pending_caves',
+                    selectable.length,
+                    {'n': '${selectable.length}'},
+                  ),
+                }),
                 style: const TextStyle(fontSize: 13),
               ),
             ),
@@ -576,7 +584,6 @@ class _CaveDocumentImportPageState
       ),
     );
   }
-
 }
 
 /// Small badge showing how a directory was matched to its cave.
@@ -613,7 +620,11 @@ class _MethodChip extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w500),
+        style: TextStyle(
+          fontSize: 11,
+          color: color,
+          fontWeight: FontWeight.w500,
+        ),
       ),
     );
   }

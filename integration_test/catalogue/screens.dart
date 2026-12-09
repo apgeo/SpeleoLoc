@@ -30,6 +30,7 @@ import 'package:speleoloc/screens/documents/editors/sound_recorder_page.dart';
 import 'package:speleoloc/screens/documents/editors/text_document_editor_page.dart';
 import 'package:speleoloc/screens/documents/viewers/documentation_file_viewer.dart';
 import 'package:speleoloc/screens/documents/viewers/image_gallery_viewer_page.dart';
+import 'package:speleoloc/screens/documents/viewers/sound_file_viewer.dart';
 import 'package:speleoloc/screens/general_data/cave_areas_page.dart';
 import 'package:speleoloc/screens/general_data/documentation_files_page.dart';
 import 'package:speleoloc/screens/general_data/raster_map_form.dart';
@@ -407,6 +408,15 @@ final List<ScreenEntry> screenCatalogue = [
             file: fx.fileOf(fx.textDoc!),
             doc: fx.textDoc!,
           ),
+  ),
+  // The fixture holds no recording: the player shows its page with the
+  // "cannot be played" message, which is the layout the sweep checks.
+  ScreenEntry(
+    'document_viewer_audio',
+    'documents',
+    (fx) => fx.textDoc == null
+        ? null
+        : SoundFileViewer(file: fx.fileOf(fx.textDoc!), doc: fx.textDoc!),
   ),
   ScreenEntry(
     'image_gallery',

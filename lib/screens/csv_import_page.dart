@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:convert';
+import 'package:speleoloc/services/csv_text_decoder.dart';
 import 'package:speleoloc/services/csv_text_parser.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -8,6 +8,7 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Definition of a single CSV column that can be mapped by the user.
 class CSVColumnDefinition {
@@ -97,22 +98,22 @@ class _CSVImportPageState extends State<CSVImportPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'file_picker',
       titleLocKey: 'tour_csv_import_file_picker_title',
       bodyLocKey: 'tour_csv_import_file_picker_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'column_mapping',
       titleLocKey: 'tour_csv_import_column_mapping_title',
       bodyLocKey: 'tour_csv_import_column_mapping_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'preview',
       titleLocKey: 'tour_csv_import_preview_title',
       bodyLocKey: 'tour_csv_import_preview_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_csv_import_menu_title',
       bodyLocKey: 'tour_csv_import_menu_body',
@@ -131,6 +132,9 @@ class _CSVImportPageState extends State<CSVImportPage>
   bool _isLoading = false;
   String? _errorMessage;
 
+  // Set when the file was not UTF-8, so the user can check the letters.
+  String? _encodingNote;
+
   Future<void> _pickFile() async {
     try {
       final result = await FilePicker.platform.pickFiles(
@@ -145,12 +149,12 @@ class _CSVImportPageState extends State<CSVImportPage>
       setState(() {
         _isLoading = true;
         _errorMessage = null;
+        _encodingNote = null;
       });
 
-      final file = File(path);
-      final content = await file.readAsString(encoding: utf8);
+      final decoded = decodeCsvBytes(await File(path).readAsBytes());
       if (!mounted) return;
-      final csvData = parseCsvText(content);
+      final csvData = parseCsvText(decoded.text);
 
       if (csvData.isEmpty) {
         setState(() {
@@ -167,6 +171,7 @@ class _CSVImportPageState extends State<CSVImportPage>
         _csvData = csvData;
         _headers = headers;
         _columnMappings.clear();
+        _encodingNote = _encodingNoteFor(decoded.encoding);
         _isLoading = false;
       });
     } catch (e, st) {
@@ -177,6 +182,18 @@ class _CSVImportPageState extends State<CSVImportPage>
         _errorMessage = LocServ.inst.t('csv_file_unreadable');
       });
     }
+  }
+
+  String? _encodingNoteFor(CsvTextEncoding encoding) {
+    return switch (encoding) {
+      CsvTextEncoding.utf8 => null,
+      CsvTextEncoding.windows1250 => LocServ.inst.t('csv_file_encoding_note', {
+        'encoding': 'Windows-1250',
+      }),
+      CsvTextEncoding.latin1 => LocServ.inst.t('csv_file_encoding_note', {
+        'encoding': 'Latin-1',
+      }),
+    };
   }
 
   List<String> _getHeaders(List<List<dynamic>> csvData) {
@@ -190,7 +207,9 @@ class _CSVImportPageState extends State<CSVImportPage>
     // Validate required columns
     for (final def in widget.columnDefinitions) {
       if (def.required && _columnMappings[def.key] == null) {
-        _showMessage('${def.label} ${LocServ.inst.t('csv_column_required')}');
+        _showMessage(
+          LocServ.inst.t('csv_column_required', {'column': def.label}),
+        );
         return;
       }
     }
@@ -261,7 +280,9 @@ class _CSVImportPageState extends State<CSVImportPage>
       scrollDirection: Axis.horizontal,
       child: DataTable(
         columnSpacing: 16,
-        headingRowColor: WidgetStateProperty.all(Colors.grey[200]),
+        headingRowColor: WidgetStateProperty.all(
+          AppColors.of(context).subtleFill,
+        ),
         columns: _headers
             .map(
               (h) => DataColumn(
@@ -311,7 +332,10 @@ class _CSVImportPageState extends State<CSVImportPage>
                   // File selection section
                   Text(
                     LocServ.inst.t('csv_file_requirements'),
-                    style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.of(context).mutedText,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -343,6 +367,17 @@ class _CSVImportPageState extends State<CSVImportPage>
                     ),
                   ],
 
+                  if (_encodingNote != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _encodingNote!,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.of(context).mutedText,
+                      ),
+                    ),
+                  ],
+
                   // Column mappings section (visible after file is loaded)
                   if (_csvData != null && _headers.isNotEmpty) ...[
                     const SizedBox(height: 20),
@@ -358,7 +393,10 @@ class _CSVImportPageState extends State<CSVImportPage>
                     ),
                     Text(
                       '${LocServ.inst.t('csv_rows_found')}: ${_csvData!.length - 1}',
-                      style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.of(context).mutedText,
+                      ),
                     ),
                     const SizedBox(height: 12),
 

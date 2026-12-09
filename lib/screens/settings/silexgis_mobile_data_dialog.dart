@@ -58,10 +58,14 @@ class _SilexgisMobileDataDialogState extends State<SilexgisMobileDataDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          LocServ.inst.t('silexgis_mobile_data_body', <String, String>{
-            'count': '${widget.files}',
-            'size': formatByteSize(widget.bytes),
-          }),
+          LocServ.inst.plural(
+            'silexgis_mobile_data_body',
+            widget.files,
+            <String, String>{
+              'count': '${widget.files}',
+              'size': formatByteSize(widget.bytes),
+            },
+          ),
         ),
         const SizedBox(height: 8),
         CheckboxListTile(

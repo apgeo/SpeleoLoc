@@ -102,6 +102,11 @@ Două consecințe îi prind pe oameni pe picior greșit:
   diferențial este tot măsurat față de același export complet, nu față de
   cel diferențial pe care tocmai l-ați făcut.
 
+Un export complet devine reper abia după ce a fost salvat unde l-ați ales:
+dacă anulați dialogul de salvare sau salvarea eșuează, reperul rămâne unde
+era. Reperul este momentul în care exportul a *început*, așa că un fișier
+adăugat cât timp rula un export lung intră în următorul diferențial.
+
 Așadar un export diferențial este o comoditate pentru a-i completa datele
 unui coleg care are deja arhiva completă de luna trecută. Nu este o copie
 de siguranță.
@@ -125,9 +130,12 @@ cărora le-ați încredința propriile date de autentificare la server.
 ### O copie brută a bazei de date
 
 **Setări → Baza de date → Exportă baza de date**. Scrie o copie a bazei de
-date ca `speleo_loc_export.sqlite` — pe Android și pe desktop se deschide
-dialogul de salvare al dispozitivului cu acel nume deja completat și
-alegeți unde ajunge; pe iOS alegeți dosarul.
+date cu data și ora în nume, de exemplu
+`speleo_loc_export_2026-11-28_09-05-07.sqlite` — pe Android și pe desktop
+se deschide dialogul de salvare al dispozitivului cu acel nume deja
+completat și alegeți unde ajunge; pe iOS alegeți dosarul. Fiecare export
+primește un nume propriu, așa că o copie mai veche din același dosar se
+păstrează.
 
 Este mică și rapidă, dar nu conține **niciun** fișier de documentație și
 **nicio** imagine de hartă. Restaurarea ei pe un dispozitiv care nu are
@@ -285,8 +293,13 @@ arhivă doar când pe dispozitivul dumneavoastră nu există deja un fișier cu
 acel nume. Un fișier primit care are același nume cu unul de-al
 dumneavoastră este omis — așa că, dacă cineva a refotografiat o poză sau a
 reexportat o imagine de hartă sub același nume, păstrați poza veche, iar
-numărul de la **Fișiere copiate** iese mai mic decât vă așteptați. Doar
-**Înlocuire totală** suprascrie fișierele media. Un document modificat în
+numărul de la **Fișiere copiate** iese mai mic decât vă așteptați.
+Singura excepție este un fișier de pe dispozitivul dumneavoastră mai scurt
+decât copia din arhivă, atunci când înregistrarea fotografiei sau a
+hărții, după îmbinare, indică exact mărimea copiei din arhivă: așa rămâne
+un fișier copiat pe jumătate de un import întrerupt într-o versiune mai
+veche a aplicației, iar îmbinarea îl înlocuiește cu cel întreg. În rest, doar **Înlocuire totală** suprascrie
+fișierele media. Un document modificat în
 editorul de text, de text formatat, audio sau de imagini al aplicației
 este salvat sub un nume de fișier nou, așa că noul conținut ajunge.
 
@@ -386,7 +399,7 @@ menajamente, care avertizează că toate datele vor fi șterse. Ambele au un but
 mai întâi o copie**, care salvează un instantaneu al bazei de date și vă
 readuce la întrebare. După aceea aplicația repornește. Nimic nu este
 salvat în locul dumneavoastră, în afara acestui buton. Limba
-aplicației și profilurile de server FTP se păstrează. Într-o versiune de
+aplicației, tema ei și profilurile de server FTP se păstrează. Într-o versiune de
 dezvoltare care nu a primit setul de date exemplu, butonul pentru date de
 test spune asta și nu vă atinge datele; o reinițializare care eșuează pe
 parcurs pune la loc baza de date anterioară.

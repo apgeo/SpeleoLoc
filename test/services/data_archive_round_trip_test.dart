@@ -15,6 +15,7 @@ import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/utils/contained_path.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import '../support/populated_cave.dart';
 import '../support/sync_assertions.dart';
@@ -78,15 +79,16 @@ void main() {
     SyncTestDevice d, {
     bool passwords = false,
     FtpProfileRepository? profiles,
-  }) => DataArchiveService(DataExportImportRepository(d.db)).exportArchive(
-    settings: ExportSettings(
-      includeDocumentationFiles: false,
-      includeRasterMaps: false,
-      includeFtpPasswords: passwords,
-    ),
-    outputDir: out.path,
-    profileRepository: profiles,
-  );
+  }) async =>
+      (await DataArchiveService(DataExportImportRepository(d.db)).exportArchive(
+        settings: ExportSettings(
+          includeDocumentationFiles: false,
+          includeRasterMaps: false,
+          includeFtpPasswords: passwords,
+        ),
+        outputDir: out.path,
+        profileRepository: profiles,
+      )).path;
 
   test('a replace import brings every record back, and keeps this phone\'s '
       'device id', () async {
@@ -116,6 +118,39 @@ void main() {
       here,
     );
     await expectNoOrphans(appDatabase);
+  });
+
+  test('the exported database leaves out the record of this database\'s '
+      'timestamp conversion', () async {
+    final a = await source();
+    expect(
+      await ConfigurationRepository(
+        a.db,
+      ).readString(ConfigKey.legacyTimestampsNormalized),
+      isNotNull,
+    );
+
+    final zip = await export(a);
+
+    final entry = ZipDecoder()
+        .decodeBytes(await File(zip).readAsBytes())
+        .findFile(databaseFileName)!;
+    final copy = File(p.join(tempDir.path, 'exported.sqlite'))
+      ..writeAsBytesSync(entry.content as List<int>);
+    // Read outside drift: opening the copy as the app's database would run
+    // the conversion and write the record into it.
+    final raw = sqlite3.open(copy.path);
+    try {
+      expect(
+        raw.select('SELECT 1 FROM configurations WHERE title = ?', [
+          ConfigKey.legacyTimestampsNormalized,
+        ]),
+        isEmpty,
+      );
+      expect(raw.select('SELECT 1 FROM caves'), isNotEmpty);
+    } finally {
+      raw.close();
+    }
   });
 
   test('a merge into a phone with its own cave brings each record once, and '

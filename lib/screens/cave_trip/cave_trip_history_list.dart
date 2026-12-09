@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_origin_service.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// The ended trips of a cave, with another phone's recordings — read from an
 /// installation — kept out of the way: hidden by default, counted, and shown
@@ -74,10 +75,14 @@ class _CaveTripHistoryListState extends State<CaveTripHistoryList> {
             subtitle: _showReceived
                 ? null
                 : Text(
-                    LocServ.inst.t('trip_installation_hidden', <String, String>{
-                      'count': '$receivedCount',
-                      'installation': received.installation,
-                    }),
+                    LocServ.inst.plural(
+                      'trip_installation_hidden',
+                      receivedCount,
+                      <String, String>{
+                        'count': '$receivedCount',
+                        'installation': received.installation,
+                      },
+                    ),
                   ),
             value: _showReceived,
             onChanged: (value) => setState(() => _showReceived = value),
@@ -87,7 +92,7 @@ class _CaveTripHistoryListState extends State<CaveTripHistoryList> {
               ? Center(
                   child: Text(
                     widget.emptyText,
-                    style: TextStyle(color: Colors.grey[600]),
+                    style: TextStyle(color: AppColors.of(context).mutedText),
                   ),
                 )
               : ListView.separated(
@@ -122,7 +127,7 @@ class _CaveTripHistoryListState extends State<CaveTripHistoryList> {
                               installation: received!.installation,
                             ),
                           Text(
-                            LocServ.inst.t('trip_points_short', {
+                            LocServ.inst.plural('trip_points_short', count, {
                               'count': '$count',
                             }),
                             style: const TextStyle(

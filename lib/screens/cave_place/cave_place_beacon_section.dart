@@ -8,6 +8,7 @@ import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/beacon_picker_dialog.dart';
+import 'package:speleoloc/widgets/inline_load_retry.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// BLE tag registrations (iBeacon + Ruuvi) for one cave place: lists
@@ -37,6 +38,7 @@ class _CavePlaceBeaconSectionState
     extends ConsumerState<CavePlaceBeaconSection> {
   List<CavePlaceBeacon> _beacons = [];
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -45,12 +47,26 @@ class _CavePlaceBeaconSectionState
   }
 
   Future<void> _load() async {
-    final beacons = await ref
-        .read(beaconRepositoryProvider)
-        .getBeaconsForPlace(widget.cavePlaceUuid);
+    final List<CavePlaceBeacon> beacons;
+    try {
+      beacons = await ref
+          .read(beaconRepositoryProvider)
+          .getBeaconsForPlace(widget.cavePlaceUuid);
+    } catch (e, st) {
+      // An empty list would read as "no beacons registered", which is
+      // not what a failed read knows.
+      log.warning('reading the beacons of the place failed', e, st);
+      if (!mounted) return;
+      setState(() {
+        _loadFailed = true;
+        _loading = false;
+      });
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _beacons = beacons;
+      _loadFailed = false;
       _loading = false;
     });
   }
@@ -159,6 +175,11 @@ class _CavePlaceBeaconSectionState
             ),
           ],
         ),
+        if (_loadFailed)
+          InlineLoadRetry(
+            padding: const EdgeInsets.only(left: 28),
+            onRetry: _load,
+          ),
         if (!_loading)
           for (final b in _beacons)
             b.beaconType == BeaconTypes.ruuvi

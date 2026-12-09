@@ -331,7 +331,7 @@ class _SyncPageState extends ConsumerState<SyncPage>
             '+${report.rowsInserted} / ~${report.rowsUpdated} / '
             '-${report.deletesApplied} '
             '(${report.changeLogMerged} ${LocServ.inst.t('change_log')}, '
-            '${report.filesCopied} ${LocServ.inst.t('files')})'
+            '${LocServ.inst.plural('sync_import_files', report.filesCopied, {'count': '${report.filesCopied}'})})'
             '${report.decisionsPending == 0 ? '' : '\n${LocServ.inst.plural('archive_decisions_waiting', report.decisionsPending, {'count': '${report.decisionsPending}'})}'}';
       });
     } on SyncImportCancelledException {

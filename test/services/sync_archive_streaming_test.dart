@@ -215,7 +215,11 @@ void main() {
       await attach(a, 'documentation_files/$name', note.length);
     }
     final zip = await a.sync.exportToZip(root.path, filenameHint: 'a.zip');
-    await docFile(b, 'documentation_files/kept.txt', utf8.encode('mine'));
+    // B's own file of that name, which its record vouches for: shorter than
+    // the archive's copy, it is still no cut-short copy of it.
+    final mine = utf8.encode('mine');
+    await docFile(b, 'documentation_files/kept.txt', mine);
+    await attach(b, 'documentation_files/kept.txt', mine.length);
     // A folder where the file should go: writing it fails on B.
     await Directory(
       p.join(b.docs.path, 'documentation_files', 'blocked.txt'),

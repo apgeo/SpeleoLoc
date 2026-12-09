@@ -57,7 +57,7 @@ void main() {
     expect(find.text('My own trip'), findsOneWidget);
     expect(find.text('Club trip A'), findsNothing);
     expect(find.text('Club trip B'), findsNothing);
-    expect(find.text('2 from Club server hidden'), findsOneWidget);
+    expect(find.text('2 trips from Club server hidden'), findsOneWidget);
     expect(find.byType(Switch), findsOneWidget);
     expect(find.byIcon(Icons.cloud_download_outlined), findsOneWidget);
   });
@@ -70,7 +70,7 @@ void main() {
 
     expect(find.text('Club trip A'), findsOneWidget);
     expect(find.text('Club trip B'), findsOneWidget);
-    expect(find.text('2 from Club server hidden'), findsNothing);
+    expect(find.text('2 trips from Club server hidden'), findsNothing);
     // One on the switch, one badge on each recording from the installation.
     expect(find.byIcon(Icons.cloud_download_outlined), findsNWidgets(3));
     expect(
@@ -153,7 +153,7 @@ void main() {
       );
 
       expect(find.text('Club trip underway'), findsNothing);
-      expect(find.text('2 from Club server hidden'), findsOneWidget);
+      expect(find.text('2 trips from Club server hidden'), findsOneWidget);
 
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();

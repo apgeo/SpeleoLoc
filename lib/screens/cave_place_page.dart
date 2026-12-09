@@ -32,6 +32,7 @@ import 'package:speleoloc/state/coordinate_format_notifier.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/utils/build_config.dart';
@@ -64,33 +65,33 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
   ]);
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'title_field',
       titleLocKey: 'tour_cave_place_title_field_title',
       bodyLocKey: 'tour_cave_place_title_field_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'desc_field',
       titleLocKey: 'tour_cave_place_desc_field_title',
       bodyLocKey: 'tour_cave_place_desc_field_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'depth_field',
       titleLocKey: 'tour_cave_place_depth_field_title',
       bodyLocKey: 'tour_cave_place_depth_field_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'qr_field',
       titleLocKey: 'tour_cave_place_qr_field_title',
       bodyLocKey: 'tour_cave_place_qr_field_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'tabs',
       titleLocKey: 'tour_cave_place_tabs_title',
       bodyLocKey: 'tour_cave_place_tabs_body',
       align: ContentAlign.top,
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_cave_place_menu_title',
       bodyLocKey: 'tour_cave_place_menu_body',
@@ -116,7 +117,6 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
     }
   }
 
-  // Using global appDatabase instance
   CavePlace? _cavePlace;
   Uuid? _currentCavePlaceId;
   Cave? _cave;
@@ -150,6 +150,17 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
 
   /// A save is running; Save is disabled until it ends.
   bool _saving = false;
+
+  /// The initial read failed; the form is replaced by an error view.
+  bool _loadFailed = false;
+
+  /// The read completed. Until it has, the form holds no stored values, so
+  /// Save and the map picker stay disabled: a save would write that empty
+  /// form over the stored place, and a picked position would be replaced
+  /// when the read lands.
+  bool _loaded = false;
+
+  bool get _formReady => _loaded && !_loadFailed;
 
   bool get _coordinatesVisible => shouldShowCoordinates(
     userChoice: _latLngUserChoice,
@@ -200,12 +211,28 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
     super.dispose();
   }
 
-  void _loadData() async {
-    // PR 11: kick off the four independent repository reads in parallel.
-    // Before this change these were 4–5 sequential awaits (cave, cavePlace,
-    // rasterMaps, caveAreas, then mirror-mode), which on cold DB cache
-    // dominated the page-open latency. The mirror-mode check still runs
-    // sequentially because it needs the form text populated from _cavePlace.
+  /// Reads everything the form needs. A failed read leaves the page on an
+  /// error view with a retry instead of an empty form that looks like a new
+  /// place and would save over the stored one.
+  Future<void> _loadData() async {
+    try {
+      await _readData();
+    } catch (e, st) {
+      log.warning('loading the cave place page failed', e, st);
+      if (mounted) setState(() => _loadFailed = true);
+    }
+  }
+
+  void _retryLoad() {
+    setState(() => _loadFailed = false);
+    unawaited(_loadData());
+  }
+
+  Future<void> _readData() async {
+    // The four independent repository reads start together: run one after
+    // another they dominated the page-open latency on a cold database cache.
+    // The mirror-mode check still runs afterwards because it needs the form
+    // text populated from _cavePlace.
     final caveFuture = ref
         .read(caveRepositoryProvider)
         .findById(widget.caveUuid);
@@ -218,6 +245,15 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
     final caveAreasFuture = ref
         .read(caveRepositoryProvider)
         .getCaveAreas(widget.caveUuid);
+
+    // Waits for all four, so one failing read cannot leave another's error
+    // unobserved.
+    await Future.wait<Object?>([
+      caveFuture,
+      cavePlaceFuture,
+      rasterMapsFuture,
+      caveAreasFuture,
+    ]);
 
     _cave = await caveFuture;
     if (_currentCavePlaceId != null) {
@@ -284,6 +320,7 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
       _form.selectedCaveAreaId = resolvedAreaId;
       _tabController = TabController(length: _rasterMaps.length, vsync: this);
       _tabController!.addListener(_onTabChanged);
+      _loaded = true;
     });
   }
 
@@ -299,6 +336,7 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
     // A second Save before a new place's id is known would insert the
     // place a second time.
     if (_saving) return null;
+    if (!_formReady) return null;
     setState(() => _saving = true);
     try {
       return await _runSave(closeAfterSave: closeAfterSave);
@@ -451,6 +489,7 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
   /// the result only fills the form fields — nothing is persisted until
   /// the place is saved.
   Future<void> _openMapPicker() async {
+    if (!_formReady) return;
     final lat = parseCoordinateValue(_form.lat.text);
     final lng = parseCoordinateValue(_form.long.text);
     final hasPosition = lat != null && lng != null;
@@ -556,163 +595,173 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
               tooltip: LocServ.inst.t('map_pick_coordinates'),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              onPressed: _openMapPicker,
+              onPressed: _formReady ? _openMapPicker : null,
             ),
             IconButton(
               icon: const Icon(Icons.save),
               tooltip: LocServ.inst.t('save'),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              onPressed: _saving ? null : () => _save(),
+              onPressed: _saving || !_formReady ? null : () => _save(),
             ),
             KeyedSubtree(key: tourKeys['menu'], child: buildAppBarMenuButton()),
           ],
         ),
-        body: Column(
-          children: [
-            if (_justCreated && _currentCavePlaceId != null)
-              CavePlaceSavedActions(
-                onTakePhoto: () =>
-                    _openCapture((id) => CameraCapturePage(cavePlaceUuid: id)),
-                onRecordAudio: () =>
-                    _openCapture((id) => SoundRecorderPage(cavePlaceUuid: id)),
-                // Through the page's own pop handling, so edits made after the save
-                // still get the discard question.
-                onDone: () => unawaited(Navigator.maybePop(context)),
-              ),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    children: [
-                      CavePlaceTitleSection(
-                        form: _form,
-                        descriptionLines: _descriptionLines,
-                        onExpandDescription: () {
-                          setState(() {
-                            if (_descriptionLines < 5) {
-                              _descriptionLines += 1;
-                            }
-                          });
-                        },
-                        titleFieldKey: tourKeys['title_field'],
-                        descFieldKey: tourKeys['desc_field'],
+        body: _loadFailed
+            ? LoadErrorView(onRetry: _retryLoad)
+            : Column(
+                children: [
+                  if (_justCreated && _currentCavePlaceId != null)
+                    CavePlaceSavedActions(
+                      onTakePhoto: () => _openCapture(
+                        (id) => CameraCapturePage(cavePlaceUuid: id),
                       ),
-                      const SizedBox(height: 8),
-                      // Cave area dropdown, manage-areas button, depth field, and
-                      // optional PCI-row visibility toggle.
-                      CavePlaceAreaRow(
-                        form: _form,
-                        caveAreas: _caveAreas,
-                        depthFieldKey: tourKeys['depth_field'],
-                        pciRowHidden: _pciRowHidden,
-                        onAreaChanged: (v) => setState(() => _form.setArea(v)),
-                        onManageAreas: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  CaveAreasPage(caveUuid: widget.caveUuid),
+                      onRecordAudio: () => _openCapture(
+                        (id) => SoundRecorderPage(cavePlaceUuid: id),
+                      ),
+                      // Through the page's own pop handling, so edits made after the save
+                      // still get the discard question.
+                      onDone: () => unawaited(Navigator.maybePop(context)),
+                    ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Column(
+                          children: [
+                            CavePlaceTitleSection(
+                              form: _form,
+                              descriptionLines: _descriptionLines,
+                              onExpandDescription: () {
+                                setState(() {
+                                  if (_descriptionLines < 5) {
+                                    _descriptionLines += 1;
+                                  }
+                                });
+                              },
+                              titleFieldKey: tourKeys['title_field'],
+                              descFieldKey: tourKeys['desc_field'],
                             ),
-                          );
-                          // Reload areas after returning from CaveAreasPage.
-                          final reloadedAreas = await ref
-                              .read(caveRepositoryProvider)
-                              .getCaveAreas(widget.caveUuid);
-                          // Deduplicate by UUID to prevent DropdownButtonFormField
-                          // assertion errors.
-                          final seen = <dynamic>{};
-                          final deduped = reloadedAreas
-                              .where((a) => seen.add(a.uuid))
-                              .toList();
-                          if (!mounted) return;
-                          setState(() {
-                            _caveAreas = deduped;
-                            // Clear selected area if it was deleted.
-                            if (_form.selectedCaveAreaId != null &&
-                                !_caveAreas.any(
-                                  (a) => a.uuid == _form.selectedCaveAreaId,
-                                )) {
-                              _form.selectedCaveAreaId = null;
-                            }
-                          });
-                        },
-                        onShowPciRow: () =>
-                            setState(() => _pciRowHidden = false),
-                      ),
-                      const SizedBox(height: 8),
-                      // Place code identifier with edit toggle.
-                      // Hidden when QCRI mirrors PCI (mode=mirror) and the
-                      // two values are equal — the user can reveal it with
-                      // the eye-button on the area row above.
-                      CavePlacePciSection(
-                        visible: !_pciRowHidden,
-                        form: _form,
-                        editable: _qrEditable,
-                        onEditableToggled: () =>
-                            setState(() => _qrEditable = !_qrEditable),
-                        onAutoGenerate: _qrController.autoGeneratePci,
-                        rowKey: tourKeys['qr_field'],
-                      ),
-                      const SizedBox(height: 8),
-                      // QR code resource identifier row
-                      CavePlaceQcriSection(
-                        form: _form,
-                        editable: _qcriEditable,
-                        onEditableToggled: () =>
-                            setState(() => _qcriEditable = !_qcriEditable),
-                        onAutoGenerate: _qrController.autoGenerateQcri,
-                        onOpenScanner: _qrController.openScanner,
-                        onScanLongPressStart: _qrController.startLongPress,
-                        onScanLongPressEnd: _qrController.cancelLongPress,
-                        cavePlace: _cavePlace,
-                        currentCavePlaceId: _currentCavePlaceId,
-                      ),
-                      const SizedBox(height: 8),
-                      // BLE beacon registrations (persisted places only).
-                      if (BuildConfig.beaconsEnabled &&
-                          _currentCavePlaceId != null) ...[
-                        CavePlaceBeaconSection(
-                          key: ValueKey('beacons-$_currentCavePlaceId'),
-                          cavePlaceUuid: _currentCavePlaceId!,
-                          caveUuid: widget.caveUuid,
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                      CavePlaceCoordinatesSection(
-                        visible: _coordinatesVisible,
-                        form: _form,
-                        onOpenGpsRecorder: _openGpsRecorder,
-                        onOpenMapPicker: _openMapPicker,
-                        coordinateFormat: watchCoordinateFormat(ref),
-                      ),
+                            const SizedBox(height: 8),
+                            // Cave area dropdown, manage-areas button, depth field, and
+                            // optional PCI-row visibility toggle.
+                            CavePlaceAreaRow(
+                              form: _form,
+                              caveAreas: _caveAreas,
+                              depthFieldKey: tourKeys['depth_field'],
+                              pciRowHidden: _pciRowHidden,
+                              onAreaChanged: (v) =>
+                                  setState(() => _form.setArea(v)),
+                              onManageAreas: () async {
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => CaveAreasPage(
+                                      caveUuid: widget.caveUuid,
+                                    ),
+                                  ),
+                                );
+                                // Reload areas after returning from CaveAreasPage.
+                                final reloadedAreas = await ref
+                                    .read(caveRepositoryProvider)
+                                    .getCaveAreas(widget.caveUuid);
+                                // Deduplicate by UUID to prevent DropdownButtonFormField
+                                // assertion errors.
+                                final seen = <dynamic>{};
+                                final deduped = reloadedAreas
+                                    .where((a) => seen.add(a.uuid))
+                                    .toList();
+                                if (!mounted) return;
+                                setState(() {
+                                  _caveAreas = deduped;
+                                  // Clear selected area if it was deleted.
+                                  if (_form.selectedCaveAreaId != null &&
+                                      !_caveAreas.any(
+                                        (a) =>
+                                            a.uuid == _form.selectedCaveAreaId,
+                                      )) {
+                                    _form.selectedCaveAreaId = null;
+                                  }
+                                });
+                              },
+                              onShowPciRow: () =>
+                                  setState(() => _pciRowHidden = false),
+                            ),
+                            const SizedBox(height: 8),
+                            // Place code identifier with edit toggle.
+                            // Hidden when QCRI mirrors PCI (mode=mirror) and the
+                            // two values are equal — the user can reveal it with
+                            // the eye-button on the area row above.
+                            CavePlacePciSection(
+                              visible: !_pciRowHidden,
+                              form: _form,
+                              editable: _qrEditable,
+                              onEditableToggled: () =>
+                                  setState(() => _qrEditable = !_qrEditable),
+                              onAutoGenerate: _qrController.autoGeneratePci,
+                              rowKey: tourKeys['qr_field'],
+                            ),
+                            const SizedBox(height: 8),
+                            // QR code resource identifier row
+                            CavePlaceQcriSection(
+                              form: _form,
+                              editable: _qcriEditable,
+                              onEditableToggled: () => setState(
+                                () => _qcriEditable = !_qcriEditable,
+                              ),
+                              onAutoGenerate: _qrController.autoGenerateQcri,
+                              onOpenScanner: _qrController.openScanner,
+                              onScanLongPressStart:
+                                  _qrController.startLongPress,
+                              onScanLongPressEnd: _qrController.cancelLongPress,
+                              cavePlace: _cavePlace,
+                              currentCavePlaceId: _currentCavePlaceId,
+                            ),
+                            const SizedBox(height: 8),
+                            // BLE beacon registrations (persisted places only).
+                            if (BuildConfig.beaconsEnabled &&
+                                _currentCavePlaceId != null) ...[
+                              CavePlaceBeaconSection(
+                                key: ValueKey('beacons-$_currentCavePlaceId'),
+                                cavePlaceUuid: _currentCavePlaceId!,
+                                caveUuid: widget.caveUuid,
+                              ),
+                              const SizedBox(height: 8),
+                            ],
+                            CavePlaceCoordinatesSection(
+                              visible: _coordinatesVisible,
+                              form: _form,
+                              onOpenGpsRecorder: _openGpsRecorder,
+                              onOpenMapPicker: _openMapPicker,
+                              coordinateFormat: watchCoordinateFormat(ref),
+                            ),
 
-                      /// Raster maps section
-                      if (_rasterMaps.isNotEmpty) ...[
-                        const SizedBox(height: 20),
-                        CavePlaceRasterMapsSection(
-                          rasterMaps: _rasterMaps,
-                          tabController: _tabController,
-                          currentTabIndex: _currentTabIndex,
-                          buildMapTab: _buildMapTab,
-                          tabsKey: tourKeys['tabs'],
-                        ),
-                      ],
+                            /// Raster maps section
+                            if (_rasterMaps.isNotEmpty) ...[
+                              const SizedBox(height: 20),
+                              CavePlaceRasterMapsSection(
+                                rasterMaps: _rasterMaps,
+                                tabController: _tabController,
+                                currentTabIndex: _currentTabIndex,
+                                buildMapTab: _buildMapTab,
+                                tabsKey: tourKeys['tabs'],
+                              ),
+                            ],
 
-                      const SizedBox(height: 4),
-                      CavePlaceEntranceToggles(
-                        form: _form,
-                        onEntranceChanged: _onEntranceToggleRequested,
-                        onMainEntranceChanged: _onMainEntranceToggleRequested,
+                            const SizedBox(height: 4),
+                            CavePlaceEntranceToggles(
+                              form: _form,
+                              onEntranceChanged: _onEntranceToggleRequested,
+                              onMainEntranceChanged:
+                                  _onMainEntranceToggleRequested,
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }

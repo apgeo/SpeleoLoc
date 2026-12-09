@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/utils/cave_place_qr_generator.dart';
 
-/// Guards finding 4.2: the PNG image path must render the configured label
+/// The PNG image path must render the configured label
 /// template (like the PDF path does), not just the place title.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -68,5 +69,41 @@ void main() {
       ),
     );
     expect(withLabel, isNot(equals(noLabel)));
+  });
+
+  test('the QR background colour is painted under the QR', () async {
+    const qrBg = 0xFFFFEE00;
+    const pageBg = 0xFF202020;
+    final png = await QrImageRenderer.render(
+      place(),
+      const GenerationPreferences(
+        asPdf: false,
+        includeTitle: true,
+        qrSizePx: 120,
+        imagePaddingPx: 8,
+        backgroundColor: pageBg,
+        qrBgColor: qrBg,
+      ),
+    );
+    final image = img.decodePng(png)!;
+
+    int argb(int x, int y) {
+      final p = image.getPixel(x, y);
+      return (p.a.toInt() << 24) |
+          (p.r.toInt() << 16) |
+          (p.g.toInt() << 8) |
+          p.b.toInt();
+    }
+
+    // Inside the quiet zone above the QR's top-left corner.
+    expect(argb(4, 4), qrBg);
+    // The label's strip keeps the image background.
+    expect(argb(1, image.height - 2), pageBg);
+  });
+  test('an image file name keeps a Romanian title readable', () async {
+    final p = place().copyWith(title: 'Peștera Mică');
+    final result = await CavePlaceQRCodePDFGenerator().generate([p], base);
+
+    expect(result.files.single.name, 'Pestera_Mica.png');
   });
 }

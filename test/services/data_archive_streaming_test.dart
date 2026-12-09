@@ -72,10 +72,10 @@ void main() {
     // peak: a peak left high by earlier work would hide any growth that
     // stays below it, and the check would pass whatever the code held.
     var rssBefore = ProcessInfo.currentRss;
-    final zipPath = await service.exportArchive(
+    final zipPath = (await service.exportArchive(
       settings: const ExportSettings(),
       outputDir: outDir.path,
-    );
+    )).path;
     expect(ProcessInfo.maxRss - rssBefore, lessThan(videoSize ~/ 2));
 
     final input = InputFileStream(zipPath);

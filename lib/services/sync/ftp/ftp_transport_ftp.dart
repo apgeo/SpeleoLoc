@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:ftpconnect/ftpconnect.dart';
@@ -20,6 +21,10 @@ class FtpTransportFtp implements IFtpTransport {
 
   final _log = AppLogger.of('FtpTransportFtp');
   FTPConnect? _client;
+
+  /// Moves on at every [disconnect]. A connect that finds it moved was
+  /// given up on and closes what it opened instead of keeping it.
+  int _generation = 0;
 
   FtpTransportFtp(this.profile);
 
@@ -51,17 +56,32 @@ class FtpTransportFtp implements IFtpTransport {
     } else {
       client.transferMode = TransferMode.active;
     }
+    final generation = _generation;
+    // ftpconnect's connect cannot be interrupted, so a [disconnect] while
+    // it runs is seen only between its steps.
+    void stillWanted() {
+      if (generation != _generation) throw const TransferCancelledException();
+    }
+
     try {
       final ok = await client.connect();
+      stillWanted();
       if (!ok) {
         throw const FtpAuthException('FTP server rejected the connection');
       }
-      _client = client;
       await client.setTransferType(TransferType.binary);
+      stillWanted();
       // Navigate to remote folder; create if missing.
       await client.createFolderIfNotExist(profile.remoteFolder);
+      stillWanted();
       await client.changeDirectory(profile.remoteFolder);
+      stillWanted();
+      _client = client;
     } catch (e) {
+      // Nothing holds a connection that did not get this far; left open it
+      // would count against the server's limit until its idle timeout.
+      _closeUnfinished(client);
+      if (generation != _generation) throw const TransferCancelledException();
       // Map known auth-ish phrases.
       final msg = e.toString().toLowerCase();
       if (msg.contains('530') ||
@@ -75,6 +95,7 @@ class FtpTransportFtp implements IFtpTransport {
 
   @override
   Future<void> disconnect() async {
+    _generation++;
     final c = _client;
     _client = null;
     if (c == null) return;
@@ -83,6 +104,18 @@ class FtpTransportFtp implements IFtpTransport {
     } catch (e) {
       _log.warning('FTP disconnect error ignored: $e');
     }
+  }
+
+  /// Closes [client] without waiting: on a dead link the answer to QUIT
+  /// takes the whole reply timeout. ftpconnect closes the socket after it.
+  void _closeUnfinished(FTPConnect client) {
+    unawaited(
+      client.disconnect().then<void>(
+        (_) {},
+        onError: (Object e, StackTrace st) =>
+            _log.fine('closing an unfinished connect failed', e, st),
+      ),
+    );
   }
 
   @override
@@ -120,8 +153,10 @@ class FtpTransportFtp implements IFtpTransport {
     }
   }
 
+  // ftpconnect reads the whole listing before it hands anything back, so
+  // [onAlive] is never called.
   @override
-  Future<List<RemoteFileEntry>> listFolder() async {
+  Future<List<RemoteFileEntry>> listFolder({void Function()? onAlive}) async {
     _requireConnected();
     try {
       final entries = await _client!.listDirectoryContent();
@@ -187,23 +222,36 @@ class FtpTransportFtp implements IFtpTransport {
       _log.fine('best-effort sizeFile failed for $remoteName', e, st);
       total = null;
     }
+    var stopping = false;
     try {
       final ok = await _client!.downloadFile(
         remoteName,
         localFile,
+        // Throwing from here does not stop ftpconnect: the error escapes its
+        // socket listener as an uncaught error, once per chunk, while the
+        // download goes on. Closing the connection is what ends it.
         onProgress: (progressInPercent, totalReceived, fileSize) {
-          cancelToken?.throwIfCancelled();
+          if (cancelToken?.cancelled ?? false) {
+            if (!stopping) {
+              stopping = true;
+              unawaited(disconnect());
+            }
+            return;
+          }
           if (onProgress != null) {
             onProgress(totalReceived, total);
           }
         },
       );
+      cancelToken?.throwIfCancelled();
       if (!ok) {
         throw const FtpTransportException('FTP download returned false');
       }
     } on TransferCancelledException {
       rethrow;
     } catch (e) {
+      // The connection closed under a cancelled download.
+      cancelToken?.throwIfCancelled();
       throw FtpTransportException('FTP download failed', e);
     }
   }

@@ -12,6 +12,7 @@ import 'package:speleoloc/services/scanner_torch_memory.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/untrusted_text.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/manual_qr_code_dialog.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
@@ -69,17 +70,17 @@ class _ScannerPageState extends State<ScannerPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'camera',
       titleLocKey: 'tour_scanner_camera_title',
       bodyLocKey: 'tour_scanner_camera_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'torch',
       titleLocKey: 'tour_scanner_torch_title',
       bodyLocKey: 'tour_scanner_torch_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_scanner_menu_title',
       bodyLocKey: 'tour_scanner_menu_body',
@@ -117,15 +118,26 @@ class _ScannerPageState extends State<ScannerPage>
   @override
   void initState() {
     super.initState();
-    QrScanConfig.load().then((cfg) {
-      if (mounted) setState(() => _scanConfig = cfg);
-    });
+    unawaited(_loadScanConfig());
     final memory = widget.torchMemory;
     if (memory == null) {
       _controller = MobileScannerController();
     } else {
       unawaited(_startWithRememberedTorch(memory));
     }
+  }
+
+  Future<void> _loadScanConfig() async {
+    final QrScanConfig cfg;
+    try {
+      cfg = await QrScanConfig.load();
+    } catch (e, st) {
+      // Scanning must work in the field regardless: the default reading of
+      // a code is kept.
+      log.warning('reading the QR scan settings failed', e, st);
+      return;
+    }
+    if (mounted) setState(() => _scanConfig = cfg);
   }
 
   Future<void> _startWithRememberedTorch(ScannerTorchMemory memory) async {
@@ -183,7 +195,8 @@ class _ScannerPageState extends State<ScannerPage>
     if (code.isEmpty) {
       setState(
         () => _retry = ScanRetry(
-          '${LocServ.inst.t('invalid_qr_code_detail')}: \'$raw\'',
+          '${LocServ.inst.t('invalid_qr_code_detail')}: '
+          '\'${UntrustedText.forDisplay(raw)}\'',
         ),
       );
       return;

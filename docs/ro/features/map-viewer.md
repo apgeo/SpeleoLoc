@@ -170,6 +170,10 @@ hartă* și pe harta turei:
 **Administrare hărți** părăsește harta și deschide ecranul
 [Hărți](raster-maps.md) al peșterii, unde hărțile se adaugă, se editează,
 se reordonează și se șterg.
+Pe *Poziționare locuri pe hartă*, un punct pe care tocmai l-ați atins este
+salvat mai întâi, pe harta pe care l-ați atins, cu aceeași întrebare ca la
+comutarea la alt loc; **Anulează** vă lasă pe hartă, cu punctul încă în
+așteptare.
 
 ## Bara de acțiuni de sub hartă
 
@@ -191,6 +195,10 @@ comutatorul de legendă și cele două scurtături. **Deschide locul** și
 nu puteți pierde o poziționare folosindu-le. Împreună fac din vizualizatorul
 de hărți o cale practică de a parcurge o peșteră: găsiți pinul, citiți
 locul, priviți fotografiile lui, reveniți.
+
+Fiecare buton are o zonă de atingere completă de 48 dp, pentru degete cu
+mănuși. Când nu încap pe un singur rând pe un ecran îngust, bara continuă pe
+al doilea rând; în banda verticală din modul peisaj se derulează.
 
 ## Legenda
 
@@ -368,8 +376,9 @@ harta este afișată apar încă trei butoane:
   înaintează. Butonul devine un buton roșu de oprire cât timp rulează.
 - **Încadrează traseul** — mărește astfel încât toate locurile vizitate în
   tură să încapă pe ecran.
-- **Exportă harta** — salvează ce vedeți, inclusiv ruta, ca PNG în stocarea
-  proprie a aplicației; mesajul care urmează dă numele fișierului. Este o
+- **Exportă harta** — salvează ce vedeți, inclusiv ruta, ca PNG unde
+  alegeți în dialogul de salvare al dispozitivului; mesajul care urmează
+  arată unde a ajuns. Este o
   imagine de sine stătătoare. Exportarea unui **raport de tură** este o
   acțiune separată și nu preia această imagine — vedeți
   [Rapoarte de tură](trip-reports.md).

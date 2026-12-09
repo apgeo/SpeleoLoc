@@ -9,8 +9,13 @@ import 'package:flutter/material.dart';
 abstract final class RasterMapToolbarStyle {
   // ── Sizes ───────────────────────────────────────────────────────────────────
 
-  /// Button cell width & height.  Small size is 32 px.
+  /// Visual width & height of a toolbar button.  Small size is 32 px.
   static const double btnSize = 40.0;
+
+  /// Width & height of the tappable cell around each button.  Gloved fingers
+  /// need at least 48 dp, so the 40 dp visual sits centred in a cell this
+  /// size and neighbouring cells never overlap.
+  static const double hitSize = 48.0;
 
   /// Icon size inside each button cell.  Scaled proportionally from 18 px.
   static const double iconSize = 28.0;
@@ -27,7 +32,7 @@ abstract final class RasterMapToolbarStyle {
   /// Inner padding of the toolbar panel container.
   static const double panelPad = 1.0;
 
-  /// Vertical gap between buttons inside the toolbar panel.
+  /// Vertical gap between the tappable cells inside the toolbar panel.
   static const double btnGap = 2.0;
 
   /// Corner radius for the toolbar / toggle wrapper containers.
@@ -35,6 +40,10 @@ abstract final class RasterMapToolbarStyle {
 
   /// Corner radius for individual button ink-well cells.
   static const double btnRadius = 6.0;
+
+  /// Corner radius of the ink splash over a whole tappable cell: the visual's
+  /// radius plus the margin the cell adds around it.
+  static const double hitRadius = btnRadius + (hitSize - btnSize) / 2;
 
   /// Border width for toolbar containers.
   static const double borderWidth = 1.0;
@@ -62,14 +71,48 @@ abstract final class RasterMapToolbarStyle {
   // ── Derived ───────────────────────────────────────────────────────────────────
 
   /// Top offset of the toolbar panel =
-  ///   sideMargin + (togglePad + btnSize + togglePad) + toggleGap.
+  ///   sideMargin + (togglePad + hitSize + togglePad) + toggleGap.
   static const double toolbarTopOffset =
-      sideMargin + (2 * togglePad + btnSize) + toggleGap;
+      sideMargin + (2 * togglePad + hitSize) + toggleGap;
 }
 
 // ───────────────────────────────────────────────────────────────────────────
 // TOOLBAR WIDGETS
 // ───────────────────────────────────────────────────────────────────────────
+
+/// The [RasterMapToolbarStyle.hitSize] tappable cell with the
+/// [RasterMapToolbarStyle.btnSize] visual (highlight + icon) centred in it.
+class _ToolbarCell extends StatelessWidget {
+  const _ToolbarCell({required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return SizedBox(
+      width: RasterMapToolbarStyle.hitSize,
+      height: RasterMapToolbarStyle.hitSize,
+      child: Center(
+        child: Container(
+          width: RasterMapToolbarStyle.btnSize,
+          height: RasterMapToolbarStyle.btnSize,
+          decoration: BoxDecoration(
+            color: active
+                ? primary.withValues(alpha: RasterMapToolbarStyle.activeBgAlpha)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(
+              RasterMapToolbarStyle.btnRadius,
+            ),
+          ),
+          alignment: Alignment.center,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
 
 /// A plain icon button used inside the side toolbar.
 /// Size and colours are driven entirely by [RasterMapToolbarStyle].
@@ -115,21 +158,8 @@ class OverlayIconButton extends StatelessWidget {
       message: tooltip,
       child: InkWell(
         onTap: enabled ? onPressed : null,
-        borderRadius: BorderRadius.circular(RasterMapToolbarStyle.btnRadius),
-        child: Container(
-          width: RasterMapToolbarStyle.btnSize,
-          height: RasterMapToolbarStyle.btnSize,
-          decoration: BoxDecoration(
-            color: active
-                ? primary.withValues(alpha: RasterMapToolbarStyle.activeBgAlpha)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(
-              RasterMapToolbarStyle.btnRadius,
-            ),
-          ),
-          alignment: Alignment.center,
-          child: iconWidget,
-        ),
+        borderRadius: BorderRadius.circular(RasterMapToolbarStyle.hitRadius),
+        child: _ToolbarCell(active: active, child: iconWidget),
       ),
     );
   }
@@ -165,16 +195,8 @@ class OverlayPopupButton extends StatelessWidget {
       tooltip: tooltip,
       onSelected: onSelected,
       itemBuilder: (_) => items,
-      child: Container(
-        width: RasterMapToolbarStyle.btnSize,
-        height: RasterMapToolbarStyle.btnSize,
-        decoration: BoxDecoration(
-          color: active
-              ? primary.withValues(alpha: RasterMapToolbarStyle.activeBgAlpha)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(RasterMapToolbarStyle.btnRadius),
-        ),
-        alignment: Alignment.center,
+      child: _ToolbarCell(
+        active: active,
         child: Icon(
           icon,
           size: RasterMapToolbarStyle.iconSize,

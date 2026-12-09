@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_host.dart';
@@ -92,7 +94,8 @@ class BeaconDetectionScreenHost implements BeaconDetectionHost {
   }
 
   /// Opens the best raster map with the place pinned, falling back to the
-  /// place page, as the QR flow does.
+  /// place page, as the QR flow does. The push is not awaited: its future
+  /// lasts as long as the page.
   @override
   Future<void> openPlace(CavePlace place) async {
     final context = _navigator.currentContext;
@@ -105,17 +108,21 @@ class BeaconDetectionScreenHost implements BeaconDetectionHost {
     ).bestMapFor(place);
     if (!context.mounted) return;
     if (bestMapUuid != null) {
-      await AppRoutes.pushCavePlaceView(
-        context,
-        cavePlaceUuid: place.uuid,
-        caveUuid: place.caveUuid,
-        initialRasterMapUuid: bestMapUuid,
+      unawaited(
+        AppRoutes.pushCavePlaceView(
+          context,
+          cavePlaceUuid: place.uuid,
+          caveUuid: place.caveUuid,
+          initialRasterMapUuid: bestMapUuid,
+        ),
       );
     } else {
-      await AppRoutes.pushCavePlace(
-        context,
-        caveUuid: place.caveUuid,
-        cavePlaceUuid: place.uuid,
+      unawaited(
+        AppRoutes.pushCavePlace(
+          context,
+          caveUuid: place.caveUuid,
+          cavePlaceUuid: place.uuid,
+        ),
       );
     }
   }

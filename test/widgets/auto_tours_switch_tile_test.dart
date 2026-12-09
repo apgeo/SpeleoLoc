@@ -38,7 +38,8 @@ void main() {
   ) async {
     // pumpScreen turns the tours off, as every screen test does.
     await pumpScreen(tester, container, const SettingsGeneralPage());
-    await tester.ensureVisible(tile());
+    // The list builds lazily, so the tile far down it may not exist yet.
+    await tester.scrollUntilVisible(tile(), 200);
     await tester.pump();
     expect(tester.widget<SwitchListTile>(tile()).value, isFalse);
 

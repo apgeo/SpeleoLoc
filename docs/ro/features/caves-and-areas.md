@@ -135,7 +135,8 @@ activ, ceea ce este cazul implicit.
 > 📷 [Modul selecție în lista de peșteri](../screenshots/01-home-and-caves.md#home-cave-list-selection-mode) — Lista de peșteri de pe ecranul principal în mod selecție, cu două peșteri bifate.
 
 Ștergerea unei peșteri elimină tot ce se află sub ea: locurile din peșteră,
-zonele de peșteră, hărțile și pozițiile locurilor marcate pe ele, turele și
+zonele de peșteră, hărțile împreună cu fișierele lor imagine (eliberând
+spațiul lor) și pozițiile locurilor marcate pe ele, turele și
 punctele de tură înregistrate, precum și asocierile de beaconuri BLE (inclusiv
 cele deja dezasociate). Documentele atașate peșterii, zonelor, locurilor,
 turelor ei sau punctelor acestor ture sunt **dezasociate**, dar fișierele

@@ -9,6 +9,7 @@ import 'package:speleoloc/screens/settings/archive_sync_decisions_page.dart';
 import 'package:speleoloc/services/sync/archive_sync_decision.dart';
 import 'package:speleoloc/services/sync/archive_sync_decisions_service.dart';
 import 'package:speleoloc/services/sync/sync_merge_state.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 
 class _Service implements ArchiveSyncDecisionsService {
   Object? listFailure;
@@ -70,7 +71,9 @@ void main() {
     await open(tester);
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(LoadErrorView), findsOneWidget);
     expect(find.text('archive_decisions_load_failed'), findsOneWidget);
+    expect(find.text('load_failed_message'), findsNothing);
 
     service.listFailure = null;
     await tester.tap(find.text('retry'));

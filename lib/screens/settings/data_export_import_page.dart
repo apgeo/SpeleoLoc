@@ -9,11 +9,10 @@ import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/dialogs/confirm_dialog.dart';
 import 'package:speleoloc/screens/dialogs/confirm_with_export_dialog.dart';
+import 'package:speleoloc/screens/settings/archive_progress_dialog.dart';
 import 'package:speleoloc/screens/settings/database_file_error_text.dart';
 import 'package:speleoloc/services/data_archive_service.dart';
-import 'package:speleoloc/services/data_export_import_repository.dart';
 import 'package:speleoloc/services/storage/saf_storage_service.dart';
-import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/services/test_archive_import_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -32,7 +31,14 @@ import 'package:speleoloc/widgets/sync_conflict_dialog.dart';
 /// a zip archive.  Import: replace everything, or merge with conflict
 /// resolution.
 class DataExportImportPage extends ConsumerStatefulWidget {
-  const DataExportImportPage({super.key});
+  /// URL or asset path of the sample-data archive; empty hides the download
+  /// button. Defaults to the build's configured archive.
+  final String testArchiveSource;
+
+  const DataExportImportPage({
+    super.key,
+    this.testArchiveSource = testArchiveUrl,
+  });
 
   @override
   ConsumerState<DataExportImportPage> createState() =>
@@ -49,12 +55,12 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'list',
       titleLocKey: 'tour_data_export_list_title',
       bodyLocKey: 'tour_data_export_list_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_data_export_menu_title',
       bodyLocKey: 'tour_data_export_menu_body',
@@ -132,7 +138,8 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
 
           // -- Test data section -- builds with sample data enabled, and
           // only actionable when an archive URL is configured.
-          if (BuildConfig.sampleDataEnabled && testArchiveUrl.isNotEmpty) ...[
+          if (BuildConfig.sampleDataEnabled &&
+              widget.testArchiveSource.isNotEmpty) ...[
             const Divider(height: 32),
             Text(
               LocServ.inst.t('test_data_section'),
@@ -197,27 +204,27 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
 
     if (!context.mounted) return;
 
-    final progressKey = GlobalKey<_ProgressDialogState>();
+    final progressKey = GlobalKey<ArchiveProgressDialogState>();
     unawaited(
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (_) => _ProgressDialog(key: progressKey),
+        builder: (_) => ArchiveProgressDialog(key: progressKey),
       ),
     );
 
-    final String outputPath;
+    final service = DataArchiveService(
+      ref.read(dataExportImportRepositoryProvider),
+    );
+    final ExportedArchive exported;
     try {
-      final service = DataArchiveService(
-        DataExportImportRepository(ref.read(appDatabaseProvider)),
-      );
       // Belt-and-suspenders: even if [_includeFtpPasswords] were somehow
       // set to true (e.g. via tooling outside the UI gate), the
       // build-time [exportFtpPasswordsEnabled] flag still hard-disables
       // password serialization in production builds.
       final includePasswords =
           exportFtpPasswordsEnabled && _includeFtpPasswords;
-      outputPath = await service.exportArchive(
+      exported = await service.exportArchive(
         settings: ExportSettings(
           includeDocumentationFiles: _includeDocFiles,
           includeRasterMaps: _includeRasterMaps,
@@ -227,7 +234,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
         outputDir: outputDir,
         onProgress: (msg) => progressKey.currentState?.updateMessage(msg),
         profileRepository: includePasswords
-            ? FtpProfileRepository(ref.read(appDatabaseProvider))
+            ? ref.read(ftpProfileRepositoryProvider)
             : null,
       );
     } catch (e, st) {
@@ -243,25 +250,30 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     Navigator.pop(context); // close progress
 
     if (!Platform.isAndroid) {
+      // Written straight into the folder the caver picked.
+      await _recordDelivered(service, exported);
       SnackBarService.showSuccess(
-        '${LocServ.inst.t('export_success')}: $outputPath',
+        '${LocServ.inst.t('export_success')}: ${exported.path}',
       );
       return;
     }
 
     // Hand the cached archive to its user-chosen destination; a null result
     // means the user cancelled the save dialog.
-    final archive = File(outputPath);
+    final archive = File(exported.path);
     try {
       final saved = await const SafStorageService().saveDocument(
         fileName: archive.uri.pathSegments.last,
         mimeType: 'application/zip',
         sourcePath: archive.path,
       );
-      if (saved != null && context.mounted) {
-        SnackBarService.showSuccess(
-          '${LocServ.inst.t('export_success')}: $saved',
-        );
+      if (saved != null) {
+        await _recordDelivered(service, exported);
+        if (context.mounted) {
+          SnackBarService.showSuccess(
+            '${LocServ.inst.t('export_success')}: $saved',
+          );
+        }
       }
     } catch (e, st) {
       log.warning('saving the export archive failed', e, st);
@@ -270,6 +282,20 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       }
     } finally {
       if (await archive.exists()) await archive.delete();
+    }
+  }
+
+  /// The archive is already where the caver chose, so failing to record
+  /// that is not a failed export: the next "changes only" export just
+  /// carries more than it needs to.
+  Future<void> _recordDelivered(
+    DataArchiveService service,
+    ExportedArchive exported,
+  ) async {
+    try {
+      await service.recordDelivered(exported);
+    } catch (e, st) {
+      log.warning('recording the export baseline failed', e, st);
     }
   }
 
@@ -289,8 +315,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     if (!context.mounted) return;
 
     // Determine import mode.
-    final repo = DataExportImportRepository(ref.read(appDatabaseProvider));
-    final hasData = await repo.hasData();
+    final hasData = await _hasDataForImport();
     if (!context.mounted) return;
 
     ImportMode mode;
@@ -357,18 +382,18 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     );
     if (confirmed != true || !context.mounted) return;
 
-    final progressKey = GlobalKey<_ProgressDialogState>();
+    final progressKey = GlobalKey<ArchiveProgressDialogState>();
     unawaited(
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (_) => _ProgressDialog(key: progressKey),
+        builder: (_) => ArchiveProgressDialog(key: progressKey),
       ),
     );
 
     try {
       final service = DataArchiveService(
-        DataExportImportRepository(ref.read(appDatabaseProvider)),
+        ref.read(dataExportImportRepositoryProvider),
         databaseSwap: ref.read(liveDatabaseSwapProvider),
       );
       await service.importArchiveReplace(
@@ -399,19 +424,22 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
   // ---------------------------------------------------------------------------
 
   Future<void> _importMerge(BuildContext context, String zipPath) async {
-    final progressKey = GlobalKey<_ProgressDialogState>();
+    final progressKey = GlobalKey<ArchiveProgressDialogState>();
     unawaited(
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (_) => _ProgressDialog(key: progressKey),
+        builder: (_) => ArchiveProgressDialog(key: progressKey),
       ),
     );
 
     try {
       final service = DataArchiveService(
-        DataExportImportRepository(ref.read(appDatabaseProvider)),
+        ref.read(dataExportImportRepositoryProvider),
       );
+      // Read before the merge: the trip still needs reconciling when the
+      // page has closed by the time the merge ends, and ref is gone then.
+      final trips = ref.read(caveTripServiceProvider);
       final importResult = await service.importArchiveMerge(
         zipPath: zipPath,
         merger: ref.read(syncArchiveServiceProvider),
@@ -419,7 +447,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
         onProgress: (msg) => progressKey.currentState?.updateMessage(msg),
       );
       // The archive can delete or end the trip running here.
-      await ref.read(caveTripServiceProvider).reconcileActiveTrip();
+      await trips.reconcileActiveTrip();
 
       if (context.mounted) {
         Navigator.pop(context); // close progress
@@ -484,7 +512,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
 
     try {
       await TestArchiveImportService.importFrom(
-        urlOrPath: testArchiveUrl,
+        urlOrPath: widget.testArchiveSource,
         silexgisTokens: ref.read(silexgisTokenStoreProvider),
         databaseSwap: ref.read(liveDatabaseSwapProvider),
         silexgisSignIns: ref.read(silexgisAuthRegistryProvider),
@@ -505,18 +533,34 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     }
   }
 
+  /// Whether the import must offer merge as well as replace.
+  Future<bool> _hasDataForImport() async {
+    try {
+      return await ref.read(dataExportImportRepositoryProvider).hasData();
+    } catch (e, st) {
+      // An unanswerable check must not skip the replace-or-merge question,
+      // which is what protects the data already here.
+      AppLogger.of(
+        'DataExportImportPage',
+      ).warning('hasData query failed; asking as if data exists', e, st);
+      return true;
+    }
+  }
+
   /// `true` when there are any caves, raster maps, or documentation files.
   Future<bool> _hasAnyData() async {
     try {
-      return await DataExportImportRepository(
-        ref.read(appDatabaseProvider),
-      ).hasAnyData();
+      return await ref.read(dataExportImportRepositoryProvider).hasAnyData();
     } catch (e, st) {
-      AppLogger.of(
-        'DataExportImportPage',
-      ).warning('hasAnyData count query failed', e, st);
+      // Failing open would let the replace-import wipe the data without the
+      // warning, so an unanswerable check counts as "has data".
+      AppLogger.of('DataExportImportPage').warning(
+        'hasAnyData count query failed; warning as if data exists',
+        e,
+        st,
+      );
+      return true;
     }
-    return false;
   }
 
   // ---------------------------------------------------------------------------
@@ -600,38 +644,6 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [Text(label), Text(count.toString())],
-      ),
-    );
-  }
-}
-
-// =============================================================================
-//  Progress dialog (stateful – message updated externally via GlobalKey)
-// =============================================================================
-
-class _ProgressDialog extends StatefulWidget {
-  const _ProgressDialog({super.key});
-  @override
-  _ProgressDialogState createState() => _ProgressDialogState();
-}
-
-class _ProgressDialogState extends State<_ProgressDialog> {
-  String _message = '';
-
-  void updateMessage(String message) {
-    if (mounted) setState(() => _message = message);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const CircularProgressIndicator(),
-          const SizedBox(height: 16),
-          Text(_message),
-        ],
       ),
     );
   }

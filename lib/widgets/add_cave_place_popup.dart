@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/cave_place/cave_place_form_utils.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/inline_load_retry.dart';
 import 'package:speleoloc/widgets/qr_scanner_launcher.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -34,6 +37,7 @@ class _AddCavePlacePopupState extends ConsumerState<AddCavePlacePopup> {
   final _qrController = TextEditingController();
   Uuid? _selectedCaveAreaId;
   List<CaveArea> _caveAreas = [];
+  bool _caveAreasFailed = false;
   bool _isSaving = false;
   String? _titleError;
   String? _qrError;
@@ -41,7 +45,7 @@ class _AddCavePlacePopupState extends ConsumerState<AddCavePlacePopup> {
   @override
   void initState() {
     super.initState();
-    _loadCaveAreas();
+    unawaited(_loadCaveAreas());
   }
 
   @override
@@ -53,10 +57,22 @@ class _AddCavePlacePopupState extends ConsumerState<AddCavePlacePopup> {
   }
 
   Future<void> _loadCaveAreas() async {
-    final areas = await ref
-        .read(caveRepositoryProvider)
-        .getCaveAreas(widget.caveUuid);
-    if (mounted) setState(() => _caveAreas = areas);
+    final List<CaveArea> areas;
+    try {
+      areas = await ref
+          .read(caveRepositoryProvider)
+          .getCaveAreas(widget.caveUuid);
+    } catch (e, st) {
+      log.warning('reading the cave areas failed', e, st);
+      if (mounted) setState(() => _caveAreasFailed = true);
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _caveAreas = areas;
+        _caveAreasFailed = false;
+      });
+    }
   }
 
   Future<bool> _validateTitle() async {
@@ -233,25 +249,30 @@ class _AddCavePlacePopupState extends ConsumerState<AddCavePlacePopup> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: DropdownButtonFormField<Uuid?>(
-                    initialValue: _selectedCaveAreaId,
-                    decoration: InputDecoration(
-                      labelText: LocServ.inst.t('cave_area'),
-                    ),
-                    items: [
-                      DropdownMenuItem<Uuid?>(
-                        value: null,
-                        child: Text(LocServ.inst.t('none')),
-                      ),
-                      ..._caveAreas.map(
-                        (a) => DropdownMenuItem<Uuid?>(
-                          value: a.uuid,
-                          child: Text(a.title),
+                  child: _caveAreasFailed
+                      ? InlineLoadRetry(
+                          onRetry: () => unawaited(_loadCaveAreas()),
+                        )
+                      : DropdownButtonFormField<Uuid?>(
+                          initialValue: _selectedCaveAreaId,
+                          decoration: InputDecoration(
+                            labelText: LocServ.inst.t('cave_area'),
+                          ),
+                          items: [
+                            DropdownMenuItem<Uuid?>(
+                              value: null,
+                              child: Text(LocServ.inst.t('none')),
+                            ),
+                            ..._caveAreas.map(
+                              (a) => DropdownMenuItem<Uuid?>(
+                                value: a.uuid,
+                                child: Text(a.title),
+                              ),
+                            ),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _selectedCaveAreaId = v),
                         ),
-                      ),
-                    ],
-                    onChanged: (v) => setState(() => _selectedCaveAreaId = v),
-                  ),
                 ),
               ],
             ),

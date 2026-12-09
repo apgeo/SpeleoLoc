@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/home_page.dart';
 import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
@@ -15,7 +17,9 @@ import 'package:speleoloc/screens/map_viewer_page.dart';
 import 'package:speleoloc/screens/general_data/raster_maps_page.dart';
 import 'package:speleoloc/screens/settings/settings_main_page.dart';
 import 'package:speleoloc/screens/settings/settings_trip_log_page.dart';
+import 'package:speleoloc/state/theme_mode_notifier.dart';
 import 'package:speleoloc/utils/app_routes.dart';
+import 'package:speleoloc/utils/app_theme.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/deep_link_handler.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -32,48 +36,60 @@ import 'package:flutter_quill/flutter_quill.dart'
     show FlutterQuillLocalizations;
 import 'package:speleoloc/utils/build_config.dart';
 
-class SpeleoLocApp extends StatefulWidget {
+class SpeleoLocApp extends ConsumerStatefulWidget {
   const SpeleoLocApp({super.key});
 
   @override
-  State<SpeleoLocApp> createState() => _SpeleoLocAppState();
+  ConsumerState<SpeleoLocApp> createState() => _SpeleoLocAppState();
 }
 
-class _SpeleoLocAppState extends State<SpeleoLocApp>
+class _SpeleoLocAppState extends ConsumerState<SpeleoLocApp>
     with WidgetsBindingObserver {
   final _fieldStatus = FieldStatusNavigator(navigatorKey);
+  final _lightTheme = buildAppTheme(Brightness.light);
+  final _darkTheme = buildAppTheme(Brightness.dark);
+
+  // Read once, in initState: dispose and the lifecycle callbacks must reach
+  // the same app-lifetime instances start-up wired, and a ref is no longer
+  // usable in dispose.
+  late final BeaconDetectionService _detection;
+  late final BeaconAlertNotifier _alerts;
+  late final DeepLinkHandler _deepLinks;
 
   @override
   void initState() {
     super.initState();
+    _detection = ref.read(beaconDetectionServiceProvider);
+    _alerts = ref.read(beaconAlertNotifierProvider);
+    _deepLinks = ref.read(deepLinkHandlerProvider);
     WidgetsBinding.instance.addObserver(this);
-    DeepLinkHandler.instance.init(navigatorKey);
+    _deepLinks.init(navigatorKey);
     // Fire-and-forget: stays off unless enabled in settings AND
     // permissions are already granted; all failures are logged only.
     // A hidden feature must not scan either: a restored archive or an
     // earlier install can carry detection switched on.
-    if (BuildConfig.beaconsEnabled) BeaconDetectionService.instance.start();
+    if (BuildConfig.beaconsEnabled) _detection.start();
     // After the first frame (navigator must exist): if a detection
     // notification or an sp:// link cold-started the app, finish its
     // navigation.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(DeepLinkHandler.instance.handleInitialLink());
-      unawaited(BeaconAlertNotifier.instance.handleLaunchFromNotification());
+      unawaited(_deepLinks.handleInitialLink());
+      unawaited(_alerts.handleLaunchFromNotification());
     });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    BeaconDetectionService.instance.stop();
-    DeepLinkHandler.instance.dispose();
+    _detection.stop();
+    _deepLinks.dispose();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Foreground-only scanning (background detection is a later phase).
-    BeaconDetectionService.instance.onLifecycle(state);
+    _detection.onLifecycle(state);
   }
 
   @override
@@ -82,13 +98,14 @@ class _SpeleoLocAppState extends State<SpeleoLocApp>
     // (back-button label, pickers, Quill toolbar), and a change in settings
     // reaches them without a restart. Every shipped bundle is listed so a
     // language chosen later still resolves.
+    final themeMode = watchThemeMode(ref);
     return ListenableBuilder(
       listenable: LocServ.inst,
-      builder: (context, _) => _buildApp(),
+      builder: (context, _) => _buildApp(themeMode),
     );
   }
 
-  Widget _buildApp() {
+  Widget _buildApp(ThemeMode themeMode) {
     return MaterialApp(
       locale: materialLocaleFor(LocServ.inst.locale),
       localizationsDelegates: const [
@@ -102,13 +119,12 @@ class _SpeleoLocAppState extends State<SpeleoLocApp>
       ),
       title: appName,
       navigatorKey: navigatorKey,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: primaryColor),
-        useMaterial3: true,
-      ),
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
+      themeMode: themeMode,
       initialRoute: homeRoute,
       navigatorObservers: [_fieldStatus],
-      // PR 9 follow-up: use `onGenerateRoute` instead of `routes:` so each
+      // `onGenerateRoute` instead of `routes:` so each
       // route is built as a `MaterialPageRoute<T>` whose `T` matches what
       // the page actually pops. The `routes:` map always produces
       // `MaterialPageRoute<dynamic>`, which makes `Navigator.pushNamed<T>`

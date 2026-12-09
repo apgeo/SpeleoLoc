@@ -60,7 +60,7 @@ class AppLogger {
       //
       // The free-form log message is deliberately NOT sent: messages across
       // the app embed user content (cave/place names, file paths), which must
-      // not be uploaded to a third party without consent (finding 6.5). We
+      // not be uploaded to a third party without consent. We
       // report the structured error object when present, or a content-free
       // placeholder otherwise; see [sentryFingerprintOf] for the grouping.
       if (record.level >= Level.WARNING && !kDebugMode) {
@@ -106,7 +106,7 @@ extension AppLoggerX on Object {
 
 /// Placeholder exception reported to Sentry for a WARNING+ log record that
 /// carried no error object. Holds NO message content, so user data from the
-/// log line is never uploaded (see [AppLogger.init], finding 6.5).
+/// log line is never uploaded (see [AppLogger.init]).
 class _LoggedWarning implements Exception {
   _LoggedWarning(this.loggerName, this.level);
   final String loggerName;

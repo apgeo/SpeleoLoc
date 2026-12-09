@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
@@ -103,6 +104,28 @@ void main() {
 
     expect(find.text(LocServ.inst.t('retry')), findsOneWidget);
     expect(await pointCount(tester, trip), 0);
+    await H.drain(tester);
+  });
+
+  testWidgets('an unknown multi-kilobyte label is echoed cut and without '
+      'bidi overrides or control characters', (tester) async {
+    await h.seed(tester);
+    await tester.runAsync(() => h.trips.startTrip(h.cave, 'Trip'));
+    await h.host(tester);
+
+    await H.tap(tester, find.text('log'));
+    await H.read(tester, 'zz\u202E\u0007${'x' * 4000}');
+
+    final shown = tester
+        .widget<Text>(
+          find.textContaining(LocServ.inst.t('cave_place_not_found')),
+        )
+        .data!;
+    expect(shown.length, lessThan(200));
+    expect(shown, contains('…'));
+    expect(shown, contains('zz��xxx'));
+    expect(shown, isNot(contains('\u202E')));
+    expect(shown, isNot(contains('\u0007')));
     await H.drain(tester);
   });
 

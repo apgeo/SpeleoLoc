@@ -1,6 +1,10 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show DatabaseConnectionUser;
 import 'package:flutter/foundation.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/data/source/database/legacy_timestamps.dart';
 import 'package:speleoloc/services/trip_log_method.dart';
 import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -28,6 +32,13 @@ class ConfigKey {
   /// UUID of the profile selected as default for one-tap sync.
   static const String ftpDefaultProfileUuid = 'ftp_default_profile_uuid';
 
+  /// Set when the caver deleted the profile the build seeds, so it is not
+  /// put back on the next start. Device-local, and never in [synced]: it
+  /// records this device's choice, so a database replace keeps this
+  /// device's value rather than the replacing data's.
+  static const String ftpSeededProfileDismissed =
+      'ftp_seeded_profile_dismissed';
+
   /// JSON map `{ archiveFilename: iso8601Timestamp }` — filenames already
   /// imported from the remote (so future downloads skip them).
   static const String ftpSeenArchives = 'ftp_seen_archives';
@@ -41,14 +52,23 @@ class ConfigKey {
   /// JSON map `{ profileUuid: timestampMs }` — the wall-clock time of the
   /// most recent successful upload to that profile. Used to decide whether
   /// a fresh upload is needed (local has unsynced changes when the latest
-  /// `change_log.changed_at` is newer than this timestamp).
+  /// `change_log.changed_at`, or the `updated_at` of a [synced] setting, is
+  /// newer than this timestamp).
   static const String ftpLastUploadAt = 'ftp_last_upload_at';
 
-  /// `profileUuid=count` per line — how many of this device's changes were
+  /// JSON map `{ profileUuid: count }` — how many of this device's changes were
   /// dated after its clock (made while it ran ahead) at the last upload to
   /// that profile, so a new one triggers an upload but the old ones do not
   /// trigger one on every run.
   static const String ftpUploadedFutureChanges = 'ftp_uploaded_future_changes';
+
+  /// JSON map `{ profileUuid: timestampMs }` — the newest stamp of a synced
+  /// setting in the last archive uploaded to that profile. A setting is due
+  /// for upload when the newest stamp differs from it, not when it is newer
+  /// than the upload: a stamp from a peer whose clock ran ahead would pass
+  /// every upload until this clock caught up. Device-local.
+  static const String ftpUploadedSyncedConfigAt =
+      'ftp_uploaded_synced_config_at';
 
   /// Milliseconds of the last FTP sync that finished without an error,
   /// whether or not it moved anything: what a caver checks before going
@@ -72,6 +92,11 @@ class ConfigKey {
   /// Active trip log generation method id (see [TripLogMethod]).
   static const String tripLogMethod = 'trip_log_method';
   static const String tripLogRegenerateOnEdit = 'trip_log_regenerate_on_edit';
+
+  /// The app's appearance on this device: a `ThemeMode` name (`system`,
+  /// `light` or `dark`). Device-local, and never in [synced]: one caver's
+  /// phone underground and another's tablet at camp want different ones.
+  static const String themeMode = 'theme_mode';
 
   // ----- Place-code identifier (PCI) configuration -----
   /// Selected PCI assignment strategy id (e.g. `global_hierarchical`,
@@ -113,6 +138,13 @@ class ConfigKey {
   /// is preserved across replace-imports.
   static const String archiveSyncImportExportConfig =
       'archive_sync_import_export_config';
+
+  /// Set once this database file has had its legacy timestamps in seconds
+  /// converted. Device-local, and never in [synced]: a copy carrying it
+  /// would make the receiving database skip its own conversion. Defined
+  /// beside the conversion, which the database runs on open.
+  static const String legacyTimestampsNormalized =
+      legacyTimestampsNormalizedKey;
 }
 
 /// Provides the identity used to populate `created_by_user_uuid` and
@@ -134,20 +166,47 @@ class CurrentUserService {
   /// it is never offered as a choice and never kept as an identity.
   static const String systemUsername = 'system';
 
-  // Reserved: a later change will route the remaining direct DB access here
-  // through `_db`. Until then it
-  // is referenced only by the constructor so tests and the production
-  // provider can pass a real DB without further plumbing churn.
-  // ignore: unused_field
   final AppDatabase _db;
   final IUserRepository _users;
   final IConfigurationRepository _configs;
   final _log = AppLogger.of('CurrentUserService');
 
+  /// The committed selection. A change made inside a transaction reaches it
+  /// only after that transaction commits, so a rollback never leaves it
+  /// naming a user or a selection that no longer exists. Code that stamps
+  /// writes reads [selectedUserUuid], which also sees its own transaction's
+  /// change.
   final ValueNotifier<Uuid?> currentUserUuid = ValueNotifier<Uuid?>(null);
   final ValueNotifier<Uuid?> deviceUuid = ValueNotifier<Uuid?>(null);
 
   Future<void>? _initFuture;
+
+  /// The latest selection made inside a transaction and not yet confirmed
+  /// by a committed read. Drift runs one transaction at a time on this
+  /// database, so a caller inside any transaction — the one that made the
+  /// change or a savepoint nested in it, which has an engine of its own — is
+  /// inside the transaction this selection belongs to.
+  _Selection? _uncommitted;
+
+  /// Counts selection changes, so a committed read that a later change
+  /// overtook does not overwrite it.
+  int _selectionChanges = 0;
+
+  // Drift has no commit hook and no public way to tell a caller inside a
+  // transaction from one outside it: inside one, the engine resolved for the
+  // zone is the transaction's own.
+  // ignore: invalid_use_of_internal_member
+  DatabaseConnectionUser get _engine => _db.resolvedEngine;
+
+  /// The selected user as the caller sees it: inside a transaction that
+  /// changed the selection, that change; otherwise [currentUserUuid].
+  Uuid? get selectedUserUuid {
+    final uncommitted = _uncommitted;
+    if (uncommitted == null || identical(_engine, _db)) {
+      return currentUserUuid.value;
+    }
+    return uncommitted.uuid;
+  }
 
   /// Loads `device_uuid` and `current_user_uuid` from `configurations` and
   /// publishes them on the notifiers. Idempotent, and safe to call
@@ -196,7 +255,7 @@ class CurrentUserService {
   /// configured and no default can be created. Most call sites should use
   /// [currentOrSystem] instead.
   Future<Uuid> requireCurrent() async {
-    final id = currentUserUuid.value;
+    final id = selectedUserUuid;
     if (id == null) {
       throw StateError(
         'No current user is configured. Select one in Settings > Users.',
@@ -205,33 +264,69 @@ class CurrentUserService {
     return id;
   }
 
+  /// Whether [username] may not be given to a person: it would pass for the
+  /// automatic user. Compared without case or surrounding blanks, so
+  /// "System" cannot sit beside it looking the same in every list.
+  static bool isReservedUsername(String username) =>
+      username.trim().toLowerCase() == systemUsername;
+
   /// Returns the currently selected user's UUID, or creates and selects a
   /// built-in "system" user if none exists. Used on first-run writes before
   /// the user has opened the Users settings page.
+  ///
+  /// Several writes start together on a first run, so creation is
+  /// idempotent rather than shared: each caller runs its own statements in
+  /// its own zone. Waiting on a lookup started by another caller would hang
+  /// a caller inside a transaction whenever that lookup was queued outside
+  /// it, and would hand out a row that a rolled-back transaction removed.
   Future<Uuid> currentOrSystem() async {
-    final cur = currentUserUuid.value;
+    final cur = selectedUserUuid;
     if (cur != null) return cur;
-    final existing = await _users.findByUsername(systemUsername);
-    final id =
-        existing?.uuid ??
-        await _users.addUser(
-          username: systemUsername,
-          firstName: 'System',
-          details: 'Auto-generated default user.',
-        );
+    final id = await _users.findOrAddSelfAuthored(
+      username: systemUsername,
+      firstName: 'System',
+      details: 'Auto-generated default user.',
+    );
     await setCurrentUser(id);
     return id;
   }
 
   Future<void> setCurrentUser(Uuid uuid) async {
     await _writeConfig(ConfigKey.currentUserUuid, uuid.toString());
-    currentUserUuid.value = uuid;
+    _publishSelection(uuid);
     _log.info('Current user changed to $uuid');
   }
 
   Future<void> clearCurrentUser() async {
     await _deleteConfig(ConfigKey.currentUserUuid);
-    currentUserUuid.value = null;
+    _publishSelection(null);
+  }
+
+  void _publishSelection(Uuid? uuid) {
+    final change = ++_selectionChanges;
+    final engine = _engine;
+    if (identical(engine, _db)) {
+      _uncommitted = null;
+      currentUserUuid.value = uuid;
+      return;
+    }
+    _uncommitted = _Selection(uuid);
+    // Read outside the transaction: the read queues behind it and sees what
+    // its commit or rollback kept. Not awaited, since awaiting from inside
+    // would wait on the transaction's own end.
+    unawaited(Zone.root.run(() => _publishCommittedSelection(change)));
+  }
+
+  Future<void> _publishCommittedSelection(int change) async {
+    try {
+      final committed = await _readCurrentUserUuid();
+      if (change == _selectionChanges) {
+        _uncommitted = null;
+        currentUserUuid.value = committed;
+      }
+    } catch (e, st) {
+      _log.warning('Could not read the committed user selection', e, st);
+    }
   }
 
   /// Reads the active trip log generation method from `configurations`.
@@ -261,4 +356,9 @@ class CurrentUserService {
       _configs.writeString(title, value);
 
   Future<void> _deleteConfig(String title) => _configs.delete(title);
+}
+
+class _Selection {
+  const _Selection(this.uuid);
+  final Uuid? uuid;
 }

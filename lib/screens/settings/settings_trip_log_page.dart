@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 
 /// How a trip's written log follows changes to its recorded points.
 ///
@@ -20,6 +22,7 @@ class SettingsTripLogPage extends ConsumerStatefulWidget {
 
 class _SettingsTripLogPageState extends ConsumerState<SettingsTripLogPage> {
   bool? _regenerateOnEdit;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -28,10 +31,22 @@ class _SettingsTripLogPageState extends ConsumerState<SettingsTripLogPage> {
   }
 
   Future<void> _load() async {
-    final value = await ref
-        .read(currentUserServiceProvider)
-        .getTripLogRegenerateOnEdit();
-    if (mounted) setState(() => _regenerateOnEdit = value);
+    final bool value;
+    try {
+      value = await ref
+          .read(currentUserServiceProvider)
+          .getTripLogRegenerateOnEdit();
+    } catch (e, st) {
+      log.warning('trip log settings not loaded', e, st);
+      if (mounted) setState(() => _loadFailed = true);
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _loadFailed = false;
+        _regenerateOnEdit = value;
+      });
+    }
   }
 
   Future<void> _set(bool value) async {
@@ -47,7 +62,14 @@ class _SettingsTripLogPageState extends ConsumerState<SettingsTripLogPage> {
     return Scaffold(
       appBar: AppBar(title: Text(LocServ.inst.t('trip_log_settings_title'))),
       body: on == null
-          ? const Center(child: CircularProgressIndicator())
+          ? _loadFailed
+                ? LoadErrorView(
+                    onRetry: () {
+                      setState(() => _loadFailed = false);
+                      unawaited(_load());
+                    },
+                  )
+                : const Center(child: CircularProgressIndicator())
           : ListView(
               children: [
                 SwitchListTile(

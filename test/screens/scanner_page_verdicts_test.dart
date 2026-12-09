@@ -171,6 +171,26 @@ void main() {
     );
   });
 
+  testWidgets('a multi-kilobyte label that cannot be read is echoed cut and '
+      'without control characters', (tester) async {
+    await openScanner(tester, onCode: (_, _) async => const ScanVerdict.done());
+
+    // Whitespace-class controls are what trim() leaves empty after the
+    // prefix, so the label still lands in the invalid-code panel.
+    detect(tester, 'sp://${'\t \u0085\n' * 1000}');
+    await tester.pumpAndSettle();
+
+    final shown = tester
+        .widget<Text>(
+          find.textContaining(LocServ.inst.t('invalid_qr_code_detail')),
+        )
+        .data!;
+    expect(shown.length, lessThan(200));
+    expect(shown, contains('…'));
+    expect(shown, isNot(matches(RegExp(r'[\u0000-\u001F\u0085 ]'))));
+    expect(shown, contains('�'));
+  });
+
   testWidgets('a logged point keeps the scanner open, says so for about two '
       'seconds, and the same label still in view is not logged twice', (
     tester,

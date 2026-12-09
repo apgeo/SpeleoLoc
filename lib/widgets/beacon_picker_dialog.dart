@@ -45,9 +45,17 @@ class PickedBeacon {
 ///
 /// Resolves to the tapped tag or null on cancel.
 class BeaconPickerDialog extends StatefulWidget {
-  const BeaconPickerDialog({super.key, this.registeredIdentities = const {}});
+  const BeaconPickerDialog({
+    super.key,
+    this.registeredIdentities = const {},
+    this.ruuviSightings,
+  });
 
   final Set<String> registeredIdentities;
+
+  /// Where the Ruuvi advertisements come from; the shared Ruuvi scan unless a
+  /// test supplies its own.
+  final Stream<RuuviSighting>? ruuviSightings;
 
   static Future<PickedBeacon?> show(
     BuildContext context, {
@@ -147,10 +155,23 @@ class _BeaconPickerDialogState extends State<BeaconPickerDialog> {
             }
           },
         );
-    _ruuviSub = RuuviScanService.instance.sightings.listen((s) {
-      _seen[s.identity] = _Seen.ruuvi(s);
-      _refresh(DateTime.now(), changed: true);
-    });
+    final ruuvi = widget.ruuviSightings ?? RuuviScanService.instance.sightings;
+    _ruuviSub = ruuvi.listen(
+      (s) {
+        _seen[s.identity] = _Seen.ruuvi(s);
+        _refresh(DateTime.now(), changed: true);
+      },
+      // A failing scan (Bluetooth off, adapter gone) would otherwise surface
+      // as an uncaught async error.
+      onError: (Object e, StackTrace st) {
+        _log.warning('Beacon picker Ruuvi scan error', e, st);
+        if (mounted) {
+          setState(
+            () => _error = LocServ.inst.t('beacon_detection_not_running'),
+          );
+        }
+      },
+    );
   }
 
   void _refresh(DateTime now, {required bool changed}) {

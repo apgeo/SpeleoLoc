@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
@@ -101,7 +102,7 @@ void main() {
       final after = await trip(uuid);
       expect(after.log, reworded);
       expect(after.logStaleSince, isNotNull);
-      expect(await db.getTripPoints(uuid), hasLength(2));
+      expect(await CaveTripStore(db).getTripPoints(uuid), hasLength(2));
     });
 
     test('a log reworded by hand is kept when a document is linked', () async {

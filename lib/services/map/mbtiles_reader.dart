@@ -73,7 +73,8 @@ class MbTilesReader {
       final rows = db.select('SELECT name, value FROM metadata');
       final map = <String, String>{
         for (final r in rows)
-          (r['name'] as String).toLowerCase(): (r['value'] as String?) ?? '',
+          // Some tools store minzoom/maxzoom as INTEGER rather than TEXT.
+          (r['name'] as String).toLowerCase(): r['value']?.toString() ?? '',
       };
       db.select('SELECT zoom_level FROM tiles LIMIT 1');
       return MbTilesReader._(db, path, MbTilesMetadata.fromMap(map));

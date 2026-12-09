@@ -131,8 +131,59 @@ void main() {
       ).readAsBytes();
       expect(bytesOnB, second);
       expect(sha256.convert(bytesOnB).toString(), onB.fileHash);
+      // Gone from the phone that edited it, and so from this one: nothing
+      // names it any more.
+      expect(File('${a.assetsDir.path}/$relPath').existsSync(), isFalse);
+      expect(File('${b.assetsDir.path}/$relPath').existsSync(), isFalse);
     });
   }
+
+  test('the earlier version stays on a phone where another document still '
+      'names it', () async {
+    const relPath = 'documentation_files/doc_1_invented_shared.txt';
+    final id = await seed(
+      relPath,
+      utf8.encode('invented first draft'),
+      'text_document',
+    );
+    await send(a, b, 'first');
+    await b.db
+        .into(b.db.documentationFiles)
+        .insert(
+          DocumentationFilesCompanion.insert(
+            uuid: Uuid.v7(),
+            title: 'Invented twin',
+            fileName: relPath,
+            fileSize: 20,
+            fileType: 'text_document',
+          ),
+        );
+
+    await tick();
+    await editorOn(a).save(
+      await row(a, id),
+      Uint8List.fromList(utf8.encode('invented second draft')),
+    );
+    await send(a, b, 'second');
+
+    expect((await row(b, id)).fileName, isNot(relPath));
+    expect(File('${b.assetsDir.path}/$relPath').existsSync(), isTrue);
+  });
+
+  test('a document deleted on another phone leaves its file here', () async {
+    // Whether a deleted document takes its file along is not settled: the
+    // deleting phone may keep the caver's own file.
+    const relPath = 'documentation_files/doc_1_invented_deleted.txt';
+    final id = await seed(relPath, utf8.encode('invented'), 'text_document');
+    await send(a, b, 'first');
+
+    await tick();
+    await a.documents.deleteDocumentationFile(id);
+    await send(a, b, 'second');
+
+    expect(await b.uuidsOf('documentation_files'), isNot(contains(id)));
+    expect(File('${b.assetsDir.path}/$relPath').existsSync(), isTrue);
+  });
 
   test('a document left unchanged is not copied again', () async {
     final kept = await seed(

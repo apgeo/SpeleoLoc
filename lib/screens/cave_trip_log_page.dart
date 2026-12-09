@@ -5,12 +5,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_trip/trip_log_stale_banner.dart';
+import 'package:speleoloc/services/trip_log_edit_merge.dart';
 import 'package:speleoloc/services/trip_log_method.dart';
+import 'package:speleoloc/services/trip_log_update.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
+import 'package:speleoloc/utils/coalescing_runner.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+
+/// How the stored log differs from the one the editor was filled from.
+enum _StoredLogChange { none, appended, rewritten }
 
 class CaveTripLogPage extends ConsumerStatefulWidget {
   const CaveTripLogPage({super.key, required this.tripUuid});
@@ -28,13 +35,13 @@ class _CaveTripLogPageState extends ConsumerState<CaveTripLogPage>
   final tourKeys = TourKeySet(['editor', 'save']);
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'editor',
       titleLocKey: 'tour_cave_trip_log_editor_title',
       bodyLocKey: 'tour_cave_trip_log_editor_body',
       align: ContentAlign.top,
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'save',
       titleLocKey: 'tour_cave_trip_log_save_title',
       bodyLocKey: 'tour_cave_trip_log_save_body',
@@ -42,6 +49,7 @@ class _CaveTripLogPageState extends ConsumerState<CaveTripLogPage>
   ];
   final TextEditingController _controller = TextEditingController();
   bool _loading = true;
+  bool _loadFailed = false;
   bool _saving = false;
   TripLogMethod _activeMethod = TripLogMethod.classic;
 
@@ -51,37 +59,113 @@ class _CaveTripLogPageState extends ConsumerState<CaveTripLogPage>
   /// The user's setting, so the page can say what editing points does here.
   bool _regeneratesOnEdit = false;
 
+  /// The log the editor was filled from. Points logged while the page is
+  /// open are appended to the stored log, and saving compares against this
+  /// so their lines are not overwritten by the older text.
+  String _loadedLog = '';
+
+  _StoredLogChange _storedChange = _StoredLogChange.none;
+
+  StreamSubscription<void>? _tripChangesSub;
+  late final CoalescingRunner _storedLogFollower = CoalescingRunner(
+    _followStoredLog,
+  );
+
   @override
   void initState() {
     super.initState();
     _load();
+    // While a trip is recording, the status strip, a beacon or a deep link
+    // can log a point with this page open.
+    _tripChangesSub = ref
+        .read(caveTripRepositoryProvider)
+        .watchTripChanges()
+        .listen((_) => unawaited(_storedLogFollower.request()));
   }
 
   @override
   void dispose() {
+    _tripChangesSub?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
+  /// Fills the editor from [trip]'s log, dropping whatever was typed.
+  void _showLog(CaveTrip? trip) {
+    _loadedLog = trip?.log ?? '';
+    _controller.text = _loadedLog;
+    _storedChange = _StoredLogChange.none;
+  }
+
+  /// Keeps an untouched editor in step with the stored log, and says so when
+  /// the caver's unsaved edits now sit on an older log.
+  Future<void> _followStoredLog() async {
+    if (!mounted || _loading || _loadFailed || _saving) return;
+    final CaveTrip? trip;
+    try {
+      trip = await ref
+          .read(caveTripRepositoryProvider)
+          .findById(widget.tripUuid);
+    } catch (e, st) {
+      AppLogger.of('CaveTripLog').warning('trip log not re-read', e, st);
+      return;
+    }
+    if (!mounted || trip == null || _saving) return;
+    final stored = trip.log ?? '';
+    setState(() {
+      _trip = trip;
+      if (stored == _loadedLog) {
+        _storedChange = _StoredLogChange.none;
+      } else if (_controller.text == _loadedLog) {
+        _showLog(trip);
+      } else {
+        _storedChange = stored.startsWith(_loadedLog)
+            ? _StoredLogChange.appended
+            : _StoredLogChange.rewritten;
+      }
+    });
+  }
+
   Future<void> _load() async {
-    final trip = await ref
-        .read(caveTripRepositoryProvider)
-        .findById(widget.tripUuid);
-    final method = await ref
-        .read(currentUserServiceProvider)
-        .getTripLogMethod();
-    final regenerates = await ref
-        .read(caveTripServiceProvider)
-        .regeneratesLogOnEdit();
+    final CaveTrip? trip;
+    final TripLogMethod method;
+    final bool regenerates;
+    try {
+      trip = await ref
+          .read(caveTripRepositoryProvider)
+          .findById(widget.tripUuid);
+      method = await ref.read(currentUserServiceProvider).getTripLogMethod();
+      regenerates = await ref
+          .read(caveTripServiceProvider)
+          .regeneratesLogOnEdit();
+    } catch (e, st) {
+      AppLogger.of('CaveTripLog').warning('trip log not loaded', e, st);
+      if (mounted) {
+        setState(() {
+          _loadFailed = true;
+          _loading = false;
+        });
+      }
+      return;
+    }
     if (mounted) {
       setState(() {
         _trip = trip;
-        _controller.text = trip?.log ?? '';
+        _showLog(trip);
         _activeMethod = method;
         _regeneratesOnEdit = regenerates;
+        _loadFailed = false;
         _loading = false;
       });
     }
+  }
+
+  void _retry() {
+    setState(() {
+      _loadFailed = false;
+      _loading = true;
+    });
+    unawaited(_load());
   }
 
   /// Re-reads the trip and the setting without touching the text, which may
@@ -143,11 +227,26 @@ class _CaveTripLogPageState extends ConsumerState<CaveTripLogPage>
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await ref
-          .read(caveTripRepositoryProvider)
-          .updateTripLog(widget.tripUuid, _controller.text);
+      final trips = ref.read(caveTripRepositoryProvider);
+      final stored = (await trips.findById(widget.tripUuid))?.log ?? '';
+      final merge = TripLogEditMerge.of(
+        loaded: _loadedLog,
+        edited: _controller.text,
+        stored: stored,
+      );
+      final text = merge.text;
+      if (text != null) await trips.updateTripLog(widget.tripUuid, text);
+      if (merge.fellBehind) {
+        await ref
+            .read(caveTripServiceProvider)
+            .settleLog(widget.tripUuid, TripLogUpdate.markStale);
+      }
       if (mounted) {
-        SnackBarService.showSuccess(LocServ.inst.t('trip_log_saved'));
+        if (merge.fellBehind) {
+          SnackBarService.showWarning(LocServ.inst.t('trip_log_saved_behind'));
+        } else {
+          SnackBarService.showSuccess(LocServ.inst.t('trip_log_saved'));
+        }
         Navigator.pop(context);
       }
     } catch (e, st) {
@@ -157,6 +256,29 @@ class _CaveTripLogPageState extends ConsumerState<CaveTripLogPage>
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Widget _buildStoredChangeNotice() {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline, size: 18, color: scheme.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              LocServ.inst.t(
+                _storedChange == _StoredLogChange.appended
+                    ? 'trip_log_changed_appended'
+                    : 'trip_log_changed_rewritten',
+              ),
+              style: TextStyle(fontSize: 12, color: scheme.onSurface),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _onMethodSelected(TripLogMethod method) async {
@@ -191,7 +313,7 @@ class _CaveTripLogPageState extends ConsumerState<CaveTripLogPage>
       if (mounted) {
         setState(() {
           _trip = trip;
-          _controller.text = trip?.log ?? '';
+          _showLog(trip);
           _activeMethod = method;
         });
       }
@@ -248,15 +370,20 @@ class _CaveTripLogPageState extends ConsumerState<CaveTripLogPage>
               key: tourKeys['save'],
               icon: const Icon(Icons.save),
               tooltip: LocServ.inst.t('save'),
-              onPressed: _save,
+              // Saving before the log is read would store an empty one over it.
+              onPressed: _loading || _loadFailed ? null : _save,
             ),
         ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: _retry)
           : Column(
               children: [
                 _buildModeStrip(),
+                if (_storedChange != _StoredLogChange.none)
+                  _buildStoredChangeNotice(),
                 if (_trip?.logStaleSince != null)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),

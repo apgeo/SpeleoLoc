@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tutorial_coach_mark/tutorial_coach_mark.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/tour_auto_start_scope.dart';
@@ -167,6 +168,16 @@ mixin ProductTourMixin<T extends StatefulWidget> on State<T> {
   Future<void> _checkAutoStartTour() async {
     if (_tourAutoStartChecked) return;
     _tourAutoStartChecked = true;
+    try {
+      await _startTourIfUnseen();
+    } catch (e, st) {
+      // A tour that cannot tell whether it was seen is not started: the
+      // screen must not be left with an unhandled error for a convenience.
+      AppLogger.of('ProductTour').warning('tour auto-start skipped', e, st);
+    }
+  }
+
+  Future<void> _startTourIfUnseen() async {
     if (inCaveTourIds.contains(tourId) || _inTheField()) return;
     final autoDisabled = await areAutoToursDisabled();
     if (autoDisabled) return;

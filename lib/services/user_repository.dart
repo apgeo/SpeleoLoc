@@ -25,6 +25,16 @@ abstract class IUserRepository {
     String? details,
     Uuid? authorUserUuid,
   });
+
+  /// Returns the user named [username], first adding it as a self-authored,
+  /// unlogged row when there is none. Concurrent callers, each possibly in
+  /// its own transaction, all get the one row: the insert gives way to a row
+  /// that appeared meanwhile instead of colliding on the unique username.
+  Future<Uuid> findOrAddSelfAuthored({
+    required String username,
+    String? firstName,
+    String? details,
+  });
   Future<void> updateUser(
     Uuid uuid, {
     required String username,
@@ -122,6 +132,45 @@ class UserRepository implements IUserRepository {
     } catch (e, st) {
       _log.severe('Failed to add user', e, st);
       throw DbException('Failed to add user', cause: e, stackTrace: st);
+    }
+  }
+
+  @override
+  Future<Uuid> findOrAddSelfAuthored({
+    required String username,
+    String? firstName,
+    String? details,
+  }) async {
+    try {
+      final existing = await findByUsername(username);
+      if (existing != null) return existing.uuid;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final newUuid = Uuid.v7();
+      // Not change-logged, as addUser does not log a self-authored row:
+      // resolving the logger here would close the provider cycle.
+      await _database
+          .into(_database.users)
+          .insert(
+            UsersCompanion.insert(
+              uuid: newUuid,
+              username: username,
+              firstName: Value(firstName),
+              details: Value(details),
+              createdAt: Value(now),
+              updatedAt: Value(now),
+              createdByUserUuid: Value(newUuid),
+              lastModifiedByUserUuid: Value(newUuid),
+            ),
+            onConflict: DoNothing(target: [_database.users.username]),
+          );
+      final row = await findByUsername(username);
+      if (row == null) {
+        throw StateError('No "$username" row after inserting it');
+      }
+      return row.uuid;
+    } catch (e, st) {
+      _log.severe('Failed to find or add user', e, st);
+      throw DbException('Failed to find or add user', cause: e, stackTrace: st);
     }
   }
 

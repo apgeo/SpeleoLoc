@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Whether a place has a QR code, as a glyph (filled vs outlined) with a
 /// spoken and long-press label, so the state does not rest on colour alone.
@@ -17,7 +18,9 @@ class PlaceQrStatusIcon extends StatelessWidget {
       message: label,
       child: Icon(
         hasCode ? Icons.qr_code : Icons.qr_code_outlined,
-        color: hasCode ? Colors.green.shade800 : Colors.grey.shade700,
+        color: AppColors.of(
+          context,
+        ).legible(hasCode ? Colors.green.shade800 : Colors.grey.shade700),
         size: 20,
       ),
     );
@@ -44,22 +47,23 @@ class PlaceMapStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final loc = LocServ.inst;
+    final colors = AppColors.of(context);
     final IconData icon;
     final Color color;
     final String label;
     if (count == 0) {
       icon = Icons.location_off;
-      color = Colors.red.shade800;
+      color = colors.legible(Colors.red.shade800);
       label = loc.t('place_status_maps_none');
     } else if (_onAllMaps) {
       icon = Icons.where_to_vote;
-      color = Colors.green.shade800;
+      color = colors.legible(Colors.green.shade800);
       label = loc.plural('place_status_maps_all', totalMaps, {
         'count': '$totalMaps',
       });
     } else {
       icon = Icons.place;
-      color = Colors.grey.shade700;
+      color = colors.legible(Colors.grey.shade700);
       label = loc.plural('place_status_maps_some', totalMaps, {
         'count': '$count',
         'total': '$totalMaps',

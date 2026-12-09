@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/cave_trip/trip_point_pictures_sheet.dart';
@@ -65,11 +66,13 @@ void main() {
 
   testLaysOutEverywhere(
     'the sheet of a point\'s pictures',
-    () => const Scaffold(
-      body: TripPointPicturesSheet(
-        title: 'Galeria Mare cu Stalactite din Sectorul Nord-Vestic',
-        subtitle: '2026/10/13 11:42',
-        docs: [],
+    () => const ProviderScope(
+      child: Scaffold(
+        body: TripPointPicturesSheet(
+          title: 'Galeria Mare cu Stalactite din Sectorul Nord-Vestic',
+          subtitle: '2026/10/13 11:42',
+          docs: [],
+        ),
       ),
     ),
   );

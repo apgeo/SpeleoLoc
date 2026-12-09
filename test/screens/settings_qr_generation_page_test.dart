@@ -76,4 +76,59 @@ void main() {
     );
     expect((await stored(tester))['qrSizePx'], 800);
   });
+
+  testWidgets('a decimal comma is read as a decimal point', (tester) async {
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: SettingsQrGenerationPage()),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(field('label_font_size'), '10,5');
+    await tester.pumpAndSettle();
+    expect(
+      find.text(LocServ.inst.t('value_between', {'min': '4', 'max': '120'})),
+      findsNothing,
+    );
+    await tester.scrollUntilVisible(
+      field('pdf_qr_padding_h'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(field('pdf_qr_padding_h'), '1,5');
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      field('pdf_qr_padding_v'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(field('pdf_qr_padding_v'), '3,25');
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+
+    final saved = await stored(tester);
+    expect(saved['labelFontSize'], 10.5);
+    expect(saved['pdfQrPaddingH'], 1.5);
+    expect(saved['pdfQrPaddingV'], 3.25);
+
+    await tester.scrollUntilVisible(
+      field('label_font_size'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(field('label_font_size'), '1,5');
+    await tester.pumpAndSettle();
+    expect(
+      find.text(LocServ.inst.t('value_between', {'min': '4', 'max': '120'})),
+      findsOneWidget,
+    );
+    expect((await stored(tester))['labelFontSize'], 10.5);
+  });
 }

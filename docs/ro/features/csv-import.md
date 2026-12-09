@@ -34,9 +34,12 @@ creați-le întâi cu importul de peșteri.
 
 ## Formatul fișierului
 
-- Text simplu salvat ca **UTF-8**, cu extensia `.csv` sau `.txt` —
-  selectorul de fișiere nu oferă altceva, iar un fișier salvat în altă
-  codificare nu se încarcă și dă un mesaj de eroare.
+- Text simplu, cu extensia `.csv` sau `.txt` — selectorul de fișiere nu
+  oferă altceva. Se așteaptă **UTF-8**; un fișier care nu este UTF-8 valid
+  (Excel pe Windows salvează „CSV (separat prin ;)” în Windows-1250) este
+  citit ca Windows-1250, iar dacă nu merge, ca Latin-1, și o notă sub
+  numele fișierului spune care, ca să puteți verifica literele cu
+  diacritice.
 - Primul rând trebuie să fie un **rând de antet** cu numele coloanelor.
   Numele în sine nu contează: alegeți întotdeauna dintr-o listă derulantă
   ce coloană alimentează ce câmp.

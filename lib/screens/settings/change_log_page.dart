@@ -7,8 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/change_logger.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 
 /// Read-only page listing recent change-log entries for debugging and
 /// auditing. Each row shows the entity, operation, timestamp and user;
@@ -177,7 +179,9 @@ class _ChangeLogPageState extends ConsumerState<ChangeLogPage>
           return const Center(child: CircularProgressIndicator());
         }
         if (snap.hasError) {
-          return Center(child: Text('${snap.error}'));
+          // Not the exception text: it can quote the logged values.
+          log.warning('change log not loaded', snap.error, snap.stackTrace);
+          return LoadErrorView(onRetry: () => setState(() {}));
         }
         final rows = snap.data ?? const [];
         if (rows.isEmpty) {

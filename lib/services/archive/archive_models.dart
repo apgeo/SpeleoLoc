@@ -1,7 +1,7 @@
 /// Shared data classes for [DataArchiveService] (export / import).
 ///
-/// Extracted during Phase 2.4 of the refactoring to isolate plain data
-/// structures from the service orchestration logic. Re-exported by
+/// Kept apart from the service orchestration logic so the plain data
+/// structures can be used without it. Re-exported by
 /// `data_archive_service.dart` so existing imports continue to compile
 /// unchanged.
 library;
@@ -21,6 +21,18 @@ class ExportSettings {
     this.caveIds,
     this.includeFtpPasswords = false,
   });
+}
+
+/// An export archive written by [DataArchiveService.exportArchive].
+class ExportedArchive {
+  /// Where the zip was written.
+  final String path;
+
+  /// When the export began, in epoch milliseconds, for a full export; null
+  /// for a "changes only" one, which leaves the baseline where it is.
+  final int? baselineMs;
+
+  const ExportedArchive({required this.path, this.baselineMs});
 }
 
 /// Replace vs Merge when importing into an existing database.

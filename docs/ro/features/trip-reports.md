@@ -228,8 +228,10 @@ trebuie să opriți întâi tura.
    întâi unul.
 4. Se deschide dialogul de salvare al dispozitivului, intitulat
    **Export raport**, cu numele fișierului deja completat ca
-   `trip_report_<trip title>.odt` (sau `.docx`); spațiile și semnele de
-   punctuație din titlul turei devin liniuțe de subliniere. Schimbați
+   `trip_report_<trip title>.odt` (sau `.docx`); literele cu diacritice
+   din titlul turei sunt scrise fără semne (Peștera devine Pestera), iar
+   spațiile și caracterele pe care un nume de fișier nu le poate conține
+   devin liniuțe de subliniere. Schimbați
    numele sau destinația dacă doriți, apoi confirmați. Dacă alegeți un
    fișier care există deja, acesta este înlocuit.
 5. SpeleoLoc scrie documentul și afișează **Raport exportat cu
@@ -251,10 +253,11 @@ Vederea de hartă a turei are propriul buton **Exportă harta**, care
 apare doar cât timp sunteți în vederea de hartă și doar când peștera
 are cel puțin o hartă raster. El salvează un PNG al hărții exact așa
 cum este afișată — cu linia traseului, săgețile de direcție și opririle
-numerotate — în folderul de documente propriu al aplicației, cu numele
-`trip_map_<trip title>_<timestamp>.png`, și arată calea completă
-într-un mesaj **Harta traseului exportată**. Nu există dialog de
-salvare și nici alegere a folderului.
+numerotate. Se deschide dialogul de salvare al dispozitivului cu numele
+`trip_map_<trip title>_<timestamp>.png` deja completat; alegeți unde
+ajunge, iar un mesaj **Harta traseului exportată** arată unde a ajuns.
+Dacă imaginea nu poate fi salvată, primiți **Nu s-a putut exporta harta
+traseului.**
 
 Ca să aduceți acea imagine în raport: exportați harta, exportați
 raportul, apoi deschideți raportul în procesorul de text și inserați

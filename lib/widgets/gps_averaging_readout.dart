@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:speleoloc/services/location/gps_averaging_session.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Compact live readout of a [GpsAveragingSession]: sample count, best
 /// accuracy and a quality bar.
@@ -24,7 +25,7 @@ class GpsAveragingReadout extends StatelessWidget {
       case GpsAveragingStatus.permissionDenied:
         message = loc.t('gps_permission_denied_short');
       case GpsAveragingStatus.error:
-        message = session.errorMessage ?? loc.t('gps_error_title');
+        message = loc.t('gps_error_title');
       case GpsAveragingStatus.waitingForFix:
         message = loc.t('gps_waiting_for_fix');
       case GpsAveragingStatus.idle:
@@ -57,7 +58,9 @@ class GpsAveragingReadout extends StatelessWidget {
             message,
             style: TextStyle(
               fontSize: 12,
-              color: isProblem ? theme.colorScheme.error : Colors.grey[700],
+              color: isProblem
+                  ? theme.colorScheme.error
+                  : AppColors.of(context).secondaryText,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

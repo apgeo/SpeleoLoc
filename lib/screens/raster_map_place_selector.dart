@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
+import 'package:speleoloc/state/raster_map_reselection.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/file_utils.dart';
@@ -15,6 +17,7 @@ import 'package:speleoloc/widgets/raster_map_nav_bar.dart';
 import 'package:speleoloc/widgets/raster_map_place_point_editor.dart';
 import 'package:speleoloc/widgets/raster_map/raster_map_screen_mixin.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -53,17 +56,17 @@ class _RasterMapPlaceSelectorPageState
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'map',
       titleLocKey: 'tour_raster_map_selector_map_title',
       bodyLocKey: 'tour_raster_map_selector_map_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'navbar',
       titleLocKey: 'tour_raster_map_selector_navbar_title',
       bodyLocKey: 'tour_raster_map_selector_navbar_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_raster_map_selector_menu_title',
       bodyLocKey: 'tour_raster_map_selector_menu_body',
@@ -111,6 +114,9 @@ class _RasterMapPlaceSelectorPageState
   // Resolved image file for selected raster map; null while loading or not found.
   File? _imageFile;
   bool _imageLoaded = false;
+  bool _loadFailed = false;
+
+  static final _log = AppLogger.of('RasterMapPlaceSelector');
 
   Map<Uuid, String> _caveAreaTitles = {};
 
@@ -159,15 +165,26 @@ class _RasterMapPlaceSelectorPageState
   }
 
   Future<void> _loadCompactNavState() async {
-    final val = await SettingsHelper.loadStringConfig(
-      compactNavBarKey,
-      'false',
-    );
+    final String val;
+    try {
+      val = await SettingsHelper.loadStringConfig(compactNavBarKey, 'false');
+    } catch (e, st) {
+      // A display preference: the default layout serves.
+      _log.warning('reading the compact nav bar choice failed', e, st);
+      return;
+    }
     if (mounted) setState(() => _compactNavBar = val == 'true');
   }
 
   Future<void> _loadCavePlaceSortOption() async {
-    final option = await CavePlaceSortOption.load();
+    final CavePlaceSortOption option;
+    try {
+      option = await CavePlaceSortOption.load();
+    } catch (e, st) {
+      // A display preference: the default order serves.
+      _log.warning('reading the saved place sort failed', e, st);
+      return;
+    }
     if (mounted) {
       setState(() {
         _cavePlaceSortOption = option;
@@ -187,9 +204,16 @@ class _RasterMapPlaceSelectorPageState
   );
 
   Future<void> _loadCaveAreas() async {
-    final areas = await ref
-        .read(caveRepositoryProvider)
-        .getCaveAreas(widget.rasterMap.caveUuid);
+    final List<CaveArea> areas;
+    try {
+      areas = await ref
+          .read(caveRepositoryProvider)
+          .getCaveAreas(widget.rasterMap.caveUuid);
+    } catch (e, st) {
+      // Only the area names beside the places are missing.
+      _log.warning('reading the cave areas failed', e, st);
+      return;
+    }
     if (mounted) {
       setState(() {
         _caveAreaTitles = {for (final a in areas) a.uuid: a.title};
@@ -200,6 +224,21 @@ class _RasterMapPlaceSelectorPageState
   }
 
   Future<void> _loadRasterMaps() async {
+    try {
+      await _readRasterMaps();
+    } catch (e, st) {
+      // The map being edited is already known; what is missing is the list
+      // to switch to another map.
+      _log.warning("reading the cave's raster maps failed", e, st);
+    }
+  }
+
+  Future<void> _readRasterMaps() async {
+    // The caver's saved order, shared with the other map lists, rather than
+    // the default one.
+    final savedSort = await RasterMapSortOption.load();
+    if (!mounted) return;
+    _editorController.sortOption = savedSort;
     final maps = await ref
         .read(rasterMapRepositoryProvider)
         .getRasterMaps(widget.rasterMap.caveUuid);
@@ -240,13 +279,24 @@ class _RasterMapPlaceSelectorPageState
   }
 
   Future<void> _loadDefinitionsForSelected() async {
-    final defs = await _definitions.getCavePlacesWithDefinitionsForRasterMap(
-      _selectedRasterMap.caveUuid,
-      _selectedRasterMap.uuid,
-    );
-    final file = await getDocumentsFile(_selectedRasterMap.fileName);
+    final List<CavePlaceWithDefinition> defs;
+    final File? file;
+    try {
+      defs = await _definitions.getCavePlacesWithDefinitionsForRasterMap(
+        _selectedRasterMap.caveUuid,
+        _selectedRasterMap.uuid,
+      );
+      file = await getDocumentsFile(_selectedRasterMap.fileName);
+    } catch (e, st) {
+      // The editor would otherwise open on the places the caller passed in,
+      // which may be older than the stored definitions.
+      _log.warning("reading the map's place definitions failed", e, st);
+      if (mounted) setState(() => _loadFailed = true);
+      return;
+    }
     if (!mounted) return;
     setState(() {
+      _loadFailed = false;
       _placesWithDefinitions = _sortPlaces(defs);
       _selectedDefinition = _findDefinition(
         _selectedCavePlaceId,
@@ -277,7 +327,8 @@ class _RasterMapPlaceSelectorPageState
   }
 
   Future<bool> _confirmAutoSaveIfNeeded() async {
-    if (SessionPrefs.instance.autoSaveConfirmed) return true;
+    final sessionPrefs = ref.read(sessionPrefsProvider);
+    if (sessionPrefs.autoSaveConfirmed) return true;
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -296,24 +347,35 @@ class _RasterMapPlaceSelectorPageState
       ),
     );
     if (result == true) {
-      SessionPrefs.instance.autoSaveConfirmed = true;
+      sessionPrefs.autoSaveConfirmed = true;
       return true;
     }
     return false;
   }
 
-  Future<void> _saveDefinition(
+  /// False when the point could not be stored; the caver has been told.
+  /// The pending point stays on the map so they can retry or move on.
+  Future<bool> _saveDefinition(
     Uuid cavePlaceUuid,
     Uuid rasterMapUuid,
     double imageX,
     double imageY,
   ) async {
-    final saved = await _definitions.saveDefinition(
-      cavePlaceUuid,
-      rasterMapUuid,
-      imageX,
-      imageY,
-    );
+    final CavePlaceToRasterMapDefinition saved;
+    try {
+      saved = await _definitions.saveDefinition(
+        cavePlaceUuid,
+        rasterMapUuid,
+        imageX,
+        imageY,
+      );
+    } catch (e, st) {
+      AppLogger.of(
+        'RasterMapPlaceSelector',
+      ).warning('saving the point on the map failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('map_point_save_failed'));
+      return false;
+    }
     // keep local list in sync so subsequent navigation reflects the persisted state
     final idx = _placesWithDefinitions.indexWhere(
       (c) => c.cavePlace.uuid == cavePlaceUuid,
@@ -324,6 +386,7 @@ class _RasterMapPlaceSelectorPageState
         saved,
       );
     }
+    return true;
   }
 
   Future<bool> _handleAutoSaveRequested(
@@ -334,8 +397,7 @@ class _RasterMapPlaceSelectorPageState
   ) async {
     final shouldSave = await _confirmAutoSaveIfNeeded();
     if (!shouldSave) return false;
-    await _saveDefinition(cavePlaceUuid, rasterMapUuid, imageX, imageY);
-    return true;
+    return _saveDefinition(cavePlaceUuid, rasterMapUuid, imageX, imageY);
   }
 
   Future<bool> _handleRemoveDefinition(
@@ -460,13 +522,29 @@ class _RasterMapPlaceSelectorPageState
       _editorController.sortOption = option;
       _rasterMaps = option.apply(_rasterMaps, _placesWithDefinitions);
     });
+    await option.save();
   }
 
   Future<void> _openRasterMapsPage() async {
+    // The maps page can delete or replace the map a pending point was
+    // tapped on, so the point is settled first, from either menu.
+    if (!await _editorController.settlePendingPoint()) return;
+    if (!mounted) return;
     await openRasterMapsPage(
       caveUuid: widget.rasterMap.caveUuid,
       onChanged: () async {
         await _loadRasterMaps();
+        if (!mounted) return;
+        // The map on screen may have been deleted there; a point saved
+        // against it would reference a map row that no longer exists.
+        final map = reselectRasterMap(_rasterMaps, _selectedRasterMap.uuid);
+        if (map == null) {
+          if (ModalRoute.of(context)?.isCurrent ?? false) {
+            Navigator.pop(context);
+          }
+          return;
+        }
+        setState(() => _selectedRasterMap = map);
         await _loadDefinitionsForSelected();
       },
     );
@@ -496,14 +574,14 @@ class _RasterMapPlaceSelectorPageState
     final saveX = _imageSelectedX!;
     final saveY = _imageSelectedY!;
 
-    await _saveDefinition(
+    final saved = await _saveDefinition(
       _selectedCavePlaceId,
       _selectedRasterMap.uuid,
       saveX,
       saveY,
     );
 
-    if (mounted) {
+    if (saved && mounted) {
       SnackBarService.showSuccess(
         LocServ.inst.t('define_place_on_map'),
         duration: RasterMapEditorConstants.shortSnackbarDuration,
@@ -583,7 +661,14 @@ class _RasterMapPlaceSelectorPageState
                 ),
               ],
             ),
-      body: !_imageLoaded
+      body: _loadFailed
+          ? LoadErrorView(
+              onRetry: () {
+                setState(() => _loadFailed = false);
+                unawaited(_loadDefinitionsForSelected());
+              },
+            )
+          : !_imageLoaded
           ? const Center(child: CircularProgressIndicator())
           : _imageFile == null
           ? Center(child: Text(LocServ.inst.t('image_not_found')))

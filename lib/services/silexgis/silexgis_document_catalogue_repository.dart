@@ -4,6 +4,7 @@ import 'package:speleoloc/services/silexgis/model/sync_documents.dart';
 import 'package:speleoloc/services/silexgis/model/sync_file_links.dart';
 import 'package:speleoloc/services/silexgis/model/sync_stream.dart';
 import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// One catalogue row read back: a document hung on one feature.
 class SilexgisCatalogueEntry {
@@ -239,16 +240,23 @@ class SilexgisDocumentCatalogueRepository {
           )
           ..orderBy(<OrderingTerm>[
             OrderingTerm.asc(_db.silexgisDocumentLink.sortOrder),
-            OrderingTerm.asc(_db.silexgisDocument.title),
           ]);
-    return (await query.get())
+    final entries = (await query.get())
         .map(
           (row) => SilexgisCatalogueEntry(
             link: row.readTable(_db.silexgisDocumentLink),
             document: row.readTable(_db.silexgisDocument),
           ),
         )
-        .toList(growable: false);
+        .toList();
+    // The installation's order first; ties by title in Romanian alphabet
+    // order, which SQL's binary collation cannot give (ș and ț sort after z).
+    return entries..sort((a, b) {
+      final byOrder = a.link.sortOrder.compareTo(b.link.sortOrder);
+      return byOrder != 0
+          ? byOrder
+          : compareNames(a.document.title, b.document.title);
+    });
   }
 
   /// One document as catalogued, or null when it is not.

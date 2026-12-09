@@ -6,8 +6,11 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/archive/archive_extraction.dart';
+import 'package:speleoloc/services/archive/cut_short_file.dart';
 import 'package:speleoloc/services/archive/zip_file_writer.dart';
 import 'package:speleoloc/services/change_logger.dart';
+import 'package:speleoloc/services/data_export_import_repository.dart';
+import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_map_picture_copies.dart';
 import 'package:speleoloc/services/sync/sync_merge_engine.dart';
@@ -266,13 +269,20 @@ class SyncArchiveService {
            assetsBaseDirResolver ?? getApplicationDocumentsDirectory,
        _clock = clock,
        _registry = SyncTableRegistry(_db),
-       _engine = SyncMergeEngine(_db, logger, clock: clock);
+       _engine = SyncMergeEngine(_db, logger, clock: clock),
+       _fileRecords = DataExportImportRepository(_db),
+       _pictures = RasterMapPictureFiles(
+         _db,
+         baseDir: assetsBaseDirResolver ?? getApplicationDocumentsDirectory,
+       );
 
   final AppDatabase _db;
   final Future<Directory> Function() _assetsBaseDirResolver;
   final Clock _clock;
   final SyncTableRegistry _registry;
   final SyncMergeEngine _engine;
+  final DataExportImportRepository _fileRecords;
+  final RasterMapPictureFiles _pictures;
   final _log = AppLogger.of('SyncArchiveService');
 
   static const _serializer = SyncValueSerializer();
@@ -547,7 +557,7 @@ class SyncArchiveService {
     // and the table dumps come into memory, and the asset entries are later
     // copied or inflated to disk in chunks, so an archive carrying large
     // photos or videos neither blocks the UI nor costs their size in memory.
-    final (:fileNames, :contents) = await readZipEntries(zipPath, {
+    final (:fileNames, :sizes, :contents) = await readZipEntries(zipPath, {
       _manifestEntry,
       _changeLogEntry,
       _changeLogFieldEntry,
@@ -557,8 +567,10 @@ class SyncArchiveService {
       await _logMissingManifest(zipPath, fileNames.length);
     }
 
-    // Phase 1+2: parse the JSONL and merge into the DB. Returns the report
+    // Parse the JSONL and merge into the DB. Returns the report
     // (with file counts still zero) plus the names of the `assets/*` entries.
+    final picturesBefore = await _pictures.named();
+    final documentsBefore = await _documentFileNames();
     final (partial, assetEntryNames) = await _mergeArchiveIntoDb(
       fileNames,
       contents,
@@ -566,9 +578,19 @@ class SyncArchiveService {
       zipPath,
       holdBackDeletions: holdBackDeletions,
     );
+    // The merge has committed: a map it deleted, or moved to another
+    // picture, leaves its earlier picture to no one, as does a document
+    // whose content was replaced on the other device, where the earlier
+    // file went at once. A document deleted there keeps its file here: the
+    // device that deleted it may have kept the file too.
+    await _pictures.removeUnnamed(<String>{
+      ...picturesBefore,
+      ...await _replacedDocumentFiles(documentsBefore),
+    });
 
     final assetResult = await _extractAssets(
       assetEntryNames,
+      sizes,
       zipPath,
       partial.warnings,
     );
@@ -577,6 +599,30 @@ class SyncArchiveService {
       filesSkipped: assetResult.skipped,
       filesFailed: assetResult.failed,
     );
+  }
+
+  /// The file each documentation file names, by its identifier.
+  Future<Map<String, String>> _documentFileNames() async {
+    final rows = await _db
+        .customSelect('SELECT uuid, file_name FROM documentation_files')
+        .get();
+    return <String, String>{
+      for (final row in rows)
+        Uuid.fromBytes(row.read<Uint8List>('uuid')).toString(): row
+            .read<String>('file_name'),
+    };
+  }
+
+  /// The files of [before] whose documents are still here, naming another.
+  Future<Iterable<String>> _replacedDocumentFiles(
+    Map<String, String> before,
+  ) async {
+    if (before.isEmpty) return const <String>[];
+    final now = await _documentFileNames();
+    return <String>[
+      for (final MapEntry(key: id, value: name) in before.entries)
+        if (now[id] case final current? when current != name) name,
+    ];
   }
 
   /// Merges a whole database file — the `speleo_loc.sqlite` inside a full
@@ -692,8 +738,8 @@ class SyncArchiveService {
   static String _hex(List<int> bytes) =>
       bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ');
 
-  /// Validates the manifest, replays the JSONL into the DB (Phase 1 parse +
-  /// Phase 2 transaction), and returns the report (with file counts still
+  /// Validates the manifest, replays the JSONL into the DB (parse first, then
+  /// one transaction), and returns the report (with file counts still
   /// zero) alongside the names of the `assets/*` entries the caller should
   /// extract. [fileNames] lists every file entry of the zip and [contents]
   /// holds the manifest and JSONL entries it carries; each is released once
@@ -746,7 +792,7 @@ class SyncArchiveService {
 
     final warnings = <String>[];
 
-    // ── Phase 1: pre-parse all JSONL data outside the DB transaction ──────
+    // ── Pre-parse all JSONL data outside the DB transaction ───────────────
     // Inflating lazy zip entries and decoding JSON are CPU-bound synchronous
     // operations.  Running them inside the DB transaction (as before) blocked
     // the Dart UI isolate long enough to trigger Android ANR on larger
@@ -860,12 +906,15 @@ class SyncArchiveService {
   /// Copies each `assets/*` archive entry (named in [assetEntryNames]) into
   /// the local documents directory. Existing local files are preserved (LWW
   /// on content: last export wins only for DB rows; filesystem assets are
-  /// treated as immutable-per-name).
+  /// treated as immutable-per-name), except one shorter than the entry's
+  /// size in [entrySizes] that an earlier build cut short, as the merged
+  /// rows vouch; see [isCutShortCopy]. Called after the rows are merged.
   ///
   /// Each entry is copied or inflated from [zipPath] to its file in chunks
   /// on a background isolate, so memory stays flat however large the file.
   Future<_AssetResult> _extractAssets(
     List<String> assetEntryNames,
+    Map<String, int> entrySizes,
     String zipPath,
     List<String> warnings,
   ) async {
@@ -892,10 +941,8 @@ class SyncArchiveService {
     // Which entries to write, and where; their folders are created here.
     final toExtract = <String, String>{};
     for (final entryName in assetEntryNames) {
-      final destPath = containedDocumentsPath(
-        baseDir.path,
-        entryName.substring(_assetsPrefix.length),
-      );
+      final relPath = entryName.substring(_assetsPrefix.length);
+      final destPath = containedDocumentsPath(baseDir.path, relPath);
       if (destPath == null) {
         warnings.add(
           'skipping archive entry outside the documents folder or named as '
@@ -905,8 +952,19 @@ class SyncArchiveService {
       }
       final dest = File(destPath);
       if (await dest.exists()) {
-        skipped++;
-        continue;
+        final size = entrySizes[entryName];
+        if (size == null ||
+            !await isCutShortCopy(
+              dest,
+              size,
+              (size) => _fileRecords.recordsFileOfSize(relPath, size),
+            )) {
+          skipped++;
+          continue;
+        }
+        _log.warning(
+          'replacing a local file shorter than the archive\'s copy: $relPath',
+        );
       }
       try {
         await dest.parent.create(recursive: true);

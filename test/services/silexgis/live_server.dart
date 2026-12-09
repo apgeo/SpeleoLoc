@@ -84,8 +84,7 @@ Future<List<String>> demoCaveFeatureIds(
 /// The caving group both development accounts belong to.
 ///
 /// A sync set has to name one before an account that owns nothing may create
-/// any row through it — which no document says, and which
-/// `docs/integrations/silexgis/found-defects.md` records.
+/// any row through it — which no document says.
 Future<String> demoCavingGroupId(Uri baseUri, String? token) async {
   final http = HttpClient();
   try {

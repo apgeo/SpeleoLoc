@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
@@ -161,7 +160,7 @@ class ChangeLogger {
             entityUuid: entityUuid,
             changeType: changeType,
             changedAt: _clock.nowMs(),
-            changedByUserUuid: Value(_currentUser.currentUserUuid.value),
+            changedByUserUuid: Value(_currentUser.selectedUserUuid),
             deviceUuid: Value(_currentUser.deviceUuid.value),
           ),
         );

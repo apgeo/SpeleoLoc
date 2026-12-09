@@ -9,9 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/screens/cave_model/view_in_model_button.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
+import 'package:speleoloc/services/storage/save_dialog_service.dart';
 import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/cave_trip/trip_details_page.dart';
 import 'package:speleoloc/screens/cave_trip/trip_log_stale_banner.dart';
@@ -22,14 +22,16 @@ import 'package:speleoloc/screens/cave_trip/trip_restart_dialog.dart';
 import 'package:speleoloc/screens/cave_trip/trip_window_dialog.dart';
 import 'package:speleoloc/screens/cave_trip/trip_log_update_prompt.dart';
 import 'package:speleoloc/services/trip_participants.dart';
-import 'package:speleoloc/services/trip_report_export_service.dart';
-import 'package:speleoloc/utils/app_exceptions.dart';
+import 'package:speleoloc/state/raster_map_reselection.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
+import 'package:speleoloc/utils/coalescing_runner.dart';
+import 'package:speleoloc/utils/file_name_text.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/end_trip_dialog.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/log_points_scanner.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/raster_map/drawn_places_reporter.dart';
@@ -38,6 +40,8 @@ import 'package:speleoloc/widgets/raster_map_nav_bar.dart';
 import 'package:speleoloc/widgets/raster_map_place_point_editor.dart';
 import 'package:speleoloc/widgets/raster_map/raster_map_screen_mixin.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/text_prompt_dialog.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 class CaveTripPage extends ConsumerStatefulWidget {
   const CaveTripPage({super.key, required this.tripUuid});
@@ -59,24 +63,25 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   final tourKeys = TourKeySet(['toolbar', 'map', 'menu']);
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'toolbar',
       titleLocKey: 'tour_cave_trip_toolbar_title',
       bodyLocKey: 'tour_cave_trip_toolbar_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'map',
       titleLocKey: 'tour_cave_trip_map_title',
       bodyLocKey: 'tour_cave_trip_map_body',
       align: ContentAlign.top,
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_cave_trip_menu_title',
       bodyLocKey: 'tour_cave_trip_menu_body',
     ),
   ];
   CaveTrip? _trip;
+  bool _loadFailed = false;
   Cave? _cave;
   List<CaveTripPoint> _points = [];
   Map<Uuid, CavePlace> _placesById = {};
@@ -118,6 +123,9 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
 
   // Route playback animation state
   bool _isPlayingRoute = false;
+
+  /// A map image is being saved; the export button waits for it.
+  bool _exportingMap = false;
   int _animatedPointCount = 0;
   AnimationController? _playbackController;
 
@@ -233,20 +241,37 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   // dispose runs, `ref` can no longer be used, and the read there threw —
   // leaving this page's listener attached to the long-lived service.
   late final CaveTripService _tripService;
+  StreamSubscription<void>? _tripChangesSub;
+
+  /// Reloads run one at a time: a burst of writes (a sync, points logged in
+  /// quick succession) would otherwise start overlapping reads that can
+  /// finish out of order and show the older one.
+  late final CoalescingRunner _reloads = CoalescingRunner(_reload);
+
+  /// Set once the page is on its way out because its trip is gone, so a
+  /// reload that finds it missing does not pop the route beneath as well.
+  bool _leaving = false;
 
   @override
   void initState() {
     super.initState();
     _editorController.externalNavBarKey = _navBarKey;
-    _loadCavePlaceSortOption();
+    _sortsLoaded = _loadSortOptions();
     _load();
     _tripService = ref.read(caveTripServiceProvider);
     _tripService.activeTripIdNotifier.addListener(_onTripStateChanged);
     _tripService.isPausedNotifier.addListener(_onTripStateChanged);
+    // Points arrive from outside this page too — the status strip, a
+    // beacon, a deep link, a sync — so follow every trip write.
+    _tripChangesSub = ref
+        .read(caveTripRepositoryProvider)
+        .watchTripChanges()
+        .listen((_) => _onTripStateChanged());
   }
 
   @override
   void dispose() {
+    _tripChangesSub?.cancel();
     _tripService.activeTripIdNotifier.removeListener(_onTripStateChanged);
     _tripService.isPausedNotifier.removeListener(_onTripStateChanged);
     _playbackController?.dispose();
@@ -256,15 +281,29 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   }
 
   void _onTripStateChanged() {
-    if (mounted) _load();
+    if (mounted) unawaited(_load());
   }
 
-  Future<void> _load() async {
+  Future<void> _load() => _reloads.request();
+
+  Future<void> _reload() async {
+    if (!mounted || _leaving) return;
+    try {
+      await _readAndShow();
+    } catch (e, st) {
+      log.warning('loading the trip failed', e, st);
+      // A reload that fails leaves the trip on screen as it was; only a
+      // first load has nothing to show instead.
+      if (mounted && _trip == null) setState(() => _loadFailed = true);
+    }
+  }
+
+  Future<void> _readAndShow() async {
     final trip = await ref
         .read(caveTripRepositoryProvider)
         .findById(widget.tripUuid);
     if (trip == null) {
-      if (mounted) Navigator.pop(context);
+      _leaveDeletedTrip();
       return;
     }
     final cave = await ref.read(caveRepositoryProvider).findById(trip.caveUuid);
@@ -298,22 +337,46 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
           .read(rasterMapRepositoryProvider)
           .getRasterMaps(cave.uuid);
     }
+    await _sortsLoaded;
 
     if (mounted) {
+      final sorted = _editorController.sortOption.apply(
+        rasterMaps,
+        _placesWithDefs,
+      );
+      // The map shown may be gone — deleted in "Manage raster maps" or by
+      // a sync — and its places would then be drawn over no map at all.
+      final selected = reselectRasterMap(sorted, _selectedRasterMap?.uuid);
+      final selectionMoved = selected?.uuid != _selectedRasterMap?.uuid;
       setState(() {
+        _loadFailed = false;
         _trip = trip;
         _received = received;
         _cave = cave;
         _points = points;
         _placesById = placesById;
         _pointDocs = pointDocs;
-        _rasterMaps = rasterMaps;
+        _rasterMaps = sorted;
+        _selectedRasterMap = selected;
+        if (selected == null) {
+          _placesWithDefs = [];
+          _rasterImageFile = null;
+        }
       });
-      // Load definitions for the first raster map if available
-      if (_selectedRasterMap == null && rasterMaps.isNotEmpty) {
-        _selectedRasterMap = rasterMaps.first;
-        await _loadRasterMapData();
-      }
+      if (selectionMoved && selected != null) await _loadRasterMapData();
+    }
+  }
+
+  /// The trip went — deleted by a sync while the page was open. A dialog
+  /// may sit over the page, and popping would close that instead.
+  void _leaveDeletedTrip() {
+    if (!mounted || _leaving) return;
+    _leaving = true;
+    final route = ModalRoute.of(context);
+    if (route == null || route.isCurrent) {
+      Navigator.pop(context);
+    } else if (route.isActive) {
+      Navigator.of(context).removeRoute(route);
     }
   }
 
@@ -337,7 +400,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
 
     if (mounted) {
       setState(() {
-        _placesWithDefs = defs;
+        _placesWithDefs = _cavePlaceSortOption.apply(defs, const {}, const {});
         _rasterImageFile = imageFile;
       });
     }
@@ -403,26 +466,40 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
 
   // --- Export map as image ---
 
+  /// Saves the map as a PNG where the caver picks: the app's own documents
+  /// folder cannot be reached from outside the app on a phone.
   Future<void> _exportMapImage() async {
+    if (_exportingMap) return;
     final boundary =
         _mapRepaintKey.currentContext?.findRenderObject()
             as RenderRepaintBoundary?;
     if (boundary == null) return;
-    final image = await boundary.toImage(pixelRatio: 2.0);
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (byteData == null) return;
+    setState(() => _exportingMap = true);
+    try {
+      final image = await boundary.toImage(pixelRatio: 2.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (byteData == null || !mounted) return;
 
-    final dir = await getApplicationDocumentsDirectory();
-    final tripTitle =
-        _trip?.title.replaceAll(RegExp(r'[^\w\-]'), '_') ?? 'trip';
-    final ts = DateTime.now().millisecondsSinceEpoch;
-    final file = File('${dir.path}/trip_map_${tripTitle}_$ts.png');
-    await file.writeAsBytes(byteData.buffer.asUint8List());
-
-    if (mounted) {
-      SnackBarService.showSuccess(
-        '${LocServ.inst.t('trip_map_exported')}: ${file.path}',
+      final tripTitle = fileNameText(_trip?.title ?? '', fallback: 'trip');
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final saved = await const SaveDialogService().save(
+        dialogTitle: LocServ.inst.t('trip_export_map'),
+        fileName: 'trip_map_${tripTitle}_$ts.png',
+        bytes: byteData.buffer.asUint8List(),
       );
+      if (saved != null && mounted) {
+        SnackBarService.showSuccess(
+          '${LocServ.inst.t('trip_map_exported')}: $saved',
+        );
+      }
+    } catch (e, st) {
+      AppLogger.of('CaveTripPage').warning('exporting the map failed', e, st);
+      if (mounted) {
+        SnackBarService.showError(LocServ.inst.t('trip_map_export_failed'));
+      }
+    } finally {
+      if (mounted) setState(() => _exportingMap = false);
     }
   }
 
@@ -445,15 +522,16 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
     // Show template selection dialog
     final template = await _showTemplateSelectionDialog();
     if (template == null || !mounted) return;
+    final reports = ref.read(tripReportExportServiceProvider);
 
     // Ask user where to save the exported file
     final ext = template.format; // 'odt' or 'docx'
-    final tripTitle = trip.title.replaceAll(RegExp(r'[^\w\-]'), '_');
+    final tripTitle = fileNameText(trip.title, fallback: 'trip');
     final defaultName = 'trip_report_$tripTitle.$ext';
 
     try {
       // Build document bytes first (required by FilePicker on Android/iOS)
-      final docBytes = await TripReportExportService.instance.buildReportBytes(
+      final docBytes = await reports.buildReportBytes(
         templateFileName: template.fileName,
         text: log,
       );
@@ -467,7 +545,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
       );
       if (outputPath == null || !mounted) return;
 
-      final finalPath = await TripReportExportService.instance.savePickedReport(
+      final finalPath = await reports.savePickedReport(
         pickedPath: outputPath,
         format: ext,
         bytes: docBytes,
@@ -477,7 +555,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
         SnackBarService.showSuccess(LocServ.inst.t('trip_export_success'));
       }
 
-      await TripReportExportService.instance.openWithSystem(finalPath);
+      await reports.openWithSystem(finalPath);
     } catch (e, st) {
       AppLogger.of(
         'CaveTripPage',
@@ -490,7 +568,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
 
   Future<TripReportTemplate?> _showTemplateSelectionDialog() async {
     final templates = await ref
-        .read(caveTripRepositoryProvider)
+        .read(tripReportTemplateRepositoryProvider)
         .getTripReportTemplates();
 
     if (!mounted) return null;
@@ -537,7 +615,9 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
                     return ListTile(
                       leading: Icon(
                         t.format == 'odt' ? Icons.description : Icons.article,
-                        color: t.format == 'odt' ? Colors.blue : Colors.indigo,
+                        color: AppColors.of(context).legible(
+                          t.format == 'odt' ? Colors.blue : Colors.indigo,
+                        ),
                       ),
                       title: Text(t.title),
                       subtitle: Text(t.format.toUpperCase()),
@@ -571,42 +651,25 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   Future<void> _renameTrip() async {
     final trip = _trip;
     if (trip == null) return;
-    final controller = TextEditingController(text: trip.title);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(LocServ.inst.t('trip_name_rename_dialog_title')),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            labelText: LocServ.inst.t('trip_title_hint'),
-          ),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(LocServ.inst.t('ok')),
-          ),
-        ],
-      ),
+    final newTitle = await showTextPromptDialog(
+      context,
+      title: LocServ.inst.t('trip_name_rename_dialog_title'),
+      label: LocServ.inst.t('trip_title_hint'),
+      confirmLabel: LocServ.inst.t('ok'),
+      initialText: trip.title,
     );
-    final newTitle = controller.text.trim();
-    controller.dispose();
-    if (confirmed == true && mounted) {
-      if (newTitle.isNotEmpty && newTitle != trip.title) {
-        await ref
-            .read(caveTripRepositoryProvider)
-            .renameCaveTrip(trip.uuid, newTitle);
-        if (mounted) {
-          SnackBarService.showSuccess(LocServ.inst.t('trip_renamed'));
-          unawaited(_load());
-        }
-      }
+    if (newTitle == null ||
+        newTitle.isEmpty ||
+        newTitle == trip.title ||
+        !mounted) {
+      return;
+    }
+    await ref
+        .read(caveTripRepositoryProvider)
+        .renameCaveTrip(trip.uuid, newTitle);
+    if (mounted) {
+      SnackBarService.showSuccess(LocServ.inst.t('trip_renamed'));
+      unawaited(_load());
     }
   }
 
@@ -656,9 +719,15 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
     );
     if (confirmed == true) {
       if (_isActive) await _tripService.stopTrip(widget.tripUuid);
-      await ref
-          .read(caveTripRepositoryProvider)
-          .deleteCaveTrip(widget.tripUuid);
+      _leaving = true;
+      try {
+        await ref
+            .read(caveTripRepositoryProvider)
+            .deleteCaveTrip(widget.tripUuid);
+      } catch (_) {
+        _leaving = false;
+        rethrow;
+      }
       if (mounted) {
         SnackBarService.showSuccess(LocServ.inst.t('trip_deleted'));
         Navigator.pop(context, true);
@@ -671,27 +740,35 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
     if (trip == null) return;
     final running = _tripService.activeTripIdNotifier.value;
     if (running != null && running != trip.uuid) {
-      final other = await ref
-          .read(caveTripRepositoryProvider)
-          .findById(running);
-      SnackBarService.showWarning(
-        LocServ.inst.t('trip_restart_other_running', {
-          'trip': other?.title ?? '',
-        }),
-      );
+      await _warnOtherTripRecording(running);
       return;
     }
     if (!mounted || !await showTripRestartDialog(context, trip)) return;
     try {
       await _tripService.restartTrip(trip.uuid);
-    } on ValidationException catch (e) {
-      SnackBarService.showError(e);
+    } on TripRestartBlockedException {
+      // Another trip started recording while the question was open.
+      final other = _tripService.activeTripIdNotifier.value;
+      if (other == null) {
+        SnackBarService.showError(LocServ.inst.t('error_unexpected'));
+      } else {
+        await _warnOtherTripRecording(other);
+      }
       return;
     }
     if (mounted) {
       SnackBarService.showSuccess(LocServ.inst.t('trip_restarted'));
       unawaited(_load());
     }
+  }
+
+  Future<void> _warnOtherTripRecording(Uuid running) async {
+    final other = await ref.read(caveTripRepositoryProvider).findById(running);
+    SnackBarService.showWarning(
+      LocServ.inst.t('trip_restart_other_running', {
+        'trip': other?.title ?? '',
+      }),
+    );
   }
 
   /// The log page saves the log and may regenerate or accept it, so the
@@ -798,9 +875,12 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
             logUpdate: logUpdate,
           );
       SnackBarService.showSuccess(LocServ.inst.t('trip_window_saved'));
-    } on ValidationException catch (e) {
-      // The rule it broke is the message: an end before the start, say.
-      SnackBarService.showError(e);
+    } on TripEndOnLiveTripException {
+      // The trip was restarted while the dialog was open.
+      SnackBarService.showError(LocServ.inst.t('trip_window_end_while_live'));
+    } on TripWindowInvertedException {
+      // The end moved earlier, or the trip ended, while the dialog was open.
+      SnackBarService.showError(LocServ.inst.t('trip_window_inverted'));
     } catch (e, st) {
       log.warning('saving the trip window failed', e, st);
       SnackBarService.showError(LocServ.inst.t('trip_window_save_failed'));
@@ -1002,9 +1082,10 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   }
 
   Widget _buildTripButton(_TripToolbarButton btn, {bool compact = false}) {
+    final color = AppColors.of(context).legible(btn.color);
     if (compact) {
       return IconButton(
-        icon: Icon(btn.icon, size: 24, color: btn.color),
+        icon: Icon(btn.icon, size: 24, color: color),
         tooltip: btn.label,
         visualDensity: VisualDensity.compact,
         onPressed: btn.onTap,
@@ -1018,9 +1099,9 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(btn.icon, size: 28, color: btn.color),
+            Icon(btn.icon, size: 28, color: color),
             const SizedBox(height: 2),
-            Text(btn.label, style: TextStyle(fontSize: 10, color: btn.color)),
+            Text(btn.label, style: TextStyle(fontSize: 10, color: color)),
           ],
         ),
       ),
@@ -1034,7 +1115,14 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
       return Scaffold(
         key: appMenuScaffoldKey,
         appBar: AppBar(title: Text(LocServ.inst.t('trip_active'))),
-        body: const Center(child: CircularProgressIndicator()),
+        body: _loadFailed
+            ? LoadErrorView(
+                onRetry: () {
+                  setState(() => _loadFailed = false);
+                  unawaited(_load());
+                },
+              )
+            : const Center(child: CircularProgressIndicator()),
       );
     }
 
@@ -1176,14 +1264,14 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
                       Icon(
                         Icons.radio_button_unchecked,
                         size: 12,
-                        color: Colors.grey[700],
+                        color: AppColors.of(context).secondaryText,
                       ),
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
                           LocServ.inst.t('trip_open_not_here'),
                           style: TextStyle(
-                            color: Colors.grey[700],
+                            color: AppColors.of(context).secondaryText,
                             fontSize: 12,
                           ),
                         ),
@@ -1210,7 +1298,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
               padding: const EdgeInsets.all(24),
               child: Text(
                 LocServ.inst.t('trip_no_points'),
-                style: TextStyle(color: Colors.grey[600]),
+                style: TextStyle(color: AppColors.of(context).mutedText),
               ),
             ),
           )
@@ -1383,9 +1471,23 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
     await option.save();
   }
 
-  Future<void> _loadCavePlaceSortOption() async {
-    final option = await CavePlaceSortOption.load();
-    if (mounted) setState(() => _cavePlaceSortOption = option);
+  /// Both saved nav-bar sorts. Every load applies them, so a reload or a
+  /// switch to another map keeps the caver's order instead of the
+  /// repository's.
+  late final Future<void> _sortsLoaded;
+
+  Future<void> _loadSortOptions() async {
+    try {
+      final places = await CavePlaceSortOption.load();
+      final maps = await RasterMapSortOption.load();
+      if (!mounted) return;
+      _cavePlaceSortOption = places;
+      _editorController.sortOption = maps;
+    } catch (e, st) {
+      // The sorts are a preference: the default order serves, and a trip
+      // that cannot be read says so on its own.
+      log.warning('reading the saved sorts failed', e, st);
+    }
   }
 
   Future<void> _showCavePlacesSortDialog() async {

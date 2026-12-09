@@ -10,6 +10,7 @@ library;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/utils/constants.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 // ---------------------------------------------------------------------------
 // Cave-place nav bar sort options
@@ -125,11 +126,7 @@ class CavePlaceSortOption {
         );
       case CavePlaceSortField.title:
         sorted.sort(
-          (a, b) =>
-              dir *
-              a.cavePlace.title.toLowerCase().compareTo(
-                b.cavePlace.title.toLowerCase(),
-              ),
+          (a, b) => dir * compareNames(a.cavePlace.title, b.cavePlace.title),
         );
       case CavePlaceSortField.caveArea:
         sorted.sort((a, b) {
@@ -139,7 +136,7 @@ class CavePlaceSortOption {
           final bt = b.cavePlace.caveAreaUuid != null
               ? (areaTitles[b.cavePlace.caveAreaUuid] ?? '')
               : '';
-          return dir * at.toLowerCase().compareTo(bt.toLowerCase());
+          return dir * compareNames(at, bt);
         });
       case CavePlaceSortField.depth:
         sorted.sort(
@@ -270,7 +267,7 @@ class RasterMapSortOption {
           (a, b) => dir * (counts[a.uuid] ?? 0).compareTo(counts[b.uuid] ?? 0),
         );
       case RasterMapSortField.title:
-        sorted.sort((a, b) => dir * a.title.compareTo(b.title));
+        sorted.sort((a, b) => dir * compareNames(a.title, b.title));
       case RasterMapSortField.fileSize:
         sorted.sort(
           (a, b) => dir * (a.fileSize ?? 0).compareTo(b.fileSize ?? 0),

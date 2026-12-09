@@ -1,4 +1,4 @@
-/// Unified application exception hierarchy (Phase 4.5).
+/// Unified application exception hierarchy.
 ///
 /// Repository and service layers should wrap low-level failures
 /// (Drift / Sqlite / dart:io) in one of these typed exceptions so screens

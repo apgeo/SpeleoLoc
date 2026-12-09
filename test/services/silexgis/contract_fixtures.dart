@@ -4,8 +4,6 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 /// Root of the recorded SilexGIS traffic copied into this repository.
-/// See `docs/integrations/silexgis/00-this-copy.md` for its provenance and
-/// how it is refreshed.
 final Directory contractRoot = Directory(
   p.join(Directory.current.path, 'test_data', 'silexgis_contract', 'v1'),
 );
@@ -15,9 +13,9 @@ final Directory contractRoot = Directory(
 /// successful exchange has no `status.txt` because its status is 200 by
 /// construction).
 ///
-/// These bytes are the specification. Where the documents under
-/// `docs/integrations/silexgis/` and these files disagree, these files are
-/// right — prose drifts from a payload silently and a byte comparison cannot.
+/// These bytes are the specification. Where prose documents and these files
+/// disagree, these files are right — prose drifts from a payload silently and
+/// a byte comparison cannot.
 class ContractExchange {
   ContractExchange(this.name);
 

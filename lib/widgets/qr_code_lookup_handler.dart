@@ -13,6 +13,7 @@ import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/untrusted_text.dart';
 import 'package:speleoloc/widgets/end_trip_dialog.dart';
 import 'package:speleoloc/widgets/manual_qr_code_dialog.dart';
 import 'package:speleoloc/widgets/qr_scanner_launcher.dart';
@@ -107,7 +108,8 @@ class QrCodeLookupHandler {
     }
     if (code.isEmpty) {
       SnackBarService.showWarning(
-        '${LocServ.inst.t('invalid_qr_code_detail')}: \'$rawCode\'',
+        '${LocServ.inst.t('invalid_qr_code_detail')}: '
+        '\'${UntrustedText.forDisplay(rawCode)}\'',
       );
       return null;
     }
@@ -127,8 +129,10 @@ class QrCodeLookupHandler {
     );
   }
 
+  // The code is echoed from a label or a link someone else made.
   static String _notFoundMessage(String code) =>
-      '${LocServ.inst.t('cave_place_not_found')}: \'$code\'';
+      '${LocServ.inst.t('cave_place_not_found')}: '
+      '\'${UntrustedText.forDisplay(code)}\'';
 
   /// Everything after a code matched [results]: choosing between caves,
   /// entrance prompts, the trip point, and opening the place.

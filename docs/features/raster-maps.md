@@ -308,8 +308,11 @@ definition on that map. The cave places themselves, and their points on
 
 You are always asked to confirm. If the map carries points, the
 question tells you exactly how many will be lost; otherwise it is a
-plain yes/no. The picture file itself stays in the app's storage, so
-deleting a map does not free up space.
+plain yes/no. The picture file goes with the map and its space is freed,
+unless another map of the cave (of another type) shows the same picture.
+Choosing a new picture for a map likewise removes the one it showed
+before. Maps deleted on another device, and reaching this one through a
+sync, take their pictures with them the same way.
 
 ## See also
 

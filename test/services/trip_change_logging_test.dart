@@ -100,12 +100,14 @@ void main() {
     await repo.updateTripLog(tripUuid, 'user-edited log text');
     expect(await count('cave_trips', ChangeType.update), updatesBefore + 2);
 
-    await repo.insertTripReportTemplate(
-      title: 'Template',
-      fileName: 't.odt',
-      fileSize: 10,
-      format: 'odt',
-    );
+    await container
+        .read(tripReportTemplateRepositoryProvider)
+        .insertTripReportTemplate(
+          title: 'Template',
+          fileName: 't.odt',
+          fileSize: 10,
+          format: 'odt',
+        );
     expect(await count('trip_report_templates', ChangeType.insert), 1);
   });
 }

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/cave_repository.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/user_repository.dart';
@@ -62,6 +64,26 @@ class _FailingOnceConfigRepo extends _SlowConfigRepo {
   }
 }
 
+class _CountingUsers extends UserRepository {
+  _CountingUsers(super.db, super.logger);
+
+  int lookups = 0;
+
+  @override
+  Future<Uuid> findOrAddSelfAuthored({
+    required String username,
+    String? firstName,
+    String? details,
+  }) {
+    lookups++;
+    return super.findOrAddSelfAuthored(
+      username: username,
+      firstName: firstName,
+      details: details,
+    );
+  }
+}
+
 void main() {
   late AppDatabase db;
   setUp(() => db = AppDatabase.forTesting(NativeDatabase.memory()));
@@ -117,5 +139,230 @@ void main() {
     await svc.initialize();
 
     expect(svc.deviceUuid.value, isNotNull);
+  });
+
+  test('concurrent currentOrSystem() calls create and select one system '
+      'user', () async {
+    final svc = build(ConfigurationRepository(db));
+    await svc.initialize();
+
+    final ids = await Future.wait([
+      for (var i = 0; i < 5; i++) svc.currentOrSystem(),
+    ]);
+
+    expect(ids.toSet(), hasLength(1));
+    expect(svc.currentUserUuid.value, ids.first);
+    final rows =
+        await (db.select(db.users)..where(
+              (u) => u.username.equals(CurrentUserService.systemUsername),
+            ))
+            .get();
+    expect(rows.map((u) => u.uuid), [ids.first]);
+  });
+
+  test('currentOrSystem() selects the system user again after the selection '
+      'was cleared, without creating another', () async {
+    final svc = build(ConfigurationRepository(db));
+    await svc.initialize();
+    final first = await svc.currentOrSystem();
+
+    await svc.clearCurrentUser();
+    final second = await svc.currentOrSystem();
+
+    expect(second, first);
+    expect(await db.select(db.users).get(), hasLength(1));
+  });
+
+  test('currentOrSystem() inside a transaction does not wait on a caller '
+      'outside it', () async {
+    // The outside call's statements queue behind the open transaction. If
+    // the call inside it waited on that same lookup, the transaction could
+    // never finish and the database would hang.
+    final svc = build(ConfigurationRepository(db));
+    await svc.initialize();
+    final txOpen = Completer<void>();
+    final outsideStarted = Completer<void>();
+
+    final inside = db.transaction(() async {
+      await db.customSelect('SELECT 1').get();
+      txOpen.complete();
+      await outsideStarted.future;
+      return svc.currentOrSystem();
+    });
+    await txOpen.future;
+    final outside = svc.currentOrSystem();
+    outsideStarted.complete();
+
+    final insideId = await inside.timeout(const Duration(seconds: 5));
+    final outsideId = await outside.timeout(const Duration(seconds: 5));
+
+    expect(outsideId, insideId);
+    final rows =
+        await (db.select(db.users)..where(
+              (u) => u.username.equals(CurrentUserService.systemUsername),
+            ))
+            .get();
+    expect(rows.map((u) => u.uuid), [insideId]);
+  });
+
+  test('a caller outside a transaction that rolls back is not handed the '
+      'system user created inside it', () async {
+    final svc = build(ConfigurationRepository(db));
+    await svc.initialize();
+    final insideStarted = Completer<void>();
+    final outsideStarted = Completer<void>();
+
+    final inside = db.transaction(() async {
+      await db.customSelect('SELECT 1').get();
+      final selection = svc.currentOrSystem();
+      insideStarted.complete();
+      await outsideStarted.future;
+      await selection;
+      throw StateError('invented: roll back');
+    });
+    await insideStarted.future;
+    final outside = svc.currentOrSystem();
+    outsideStarted.complete();
+
+    await expectLater(
+      inside.timeout(const Duration(seconds: 5)),
+      throwsA(isA<StateError>()),
+    );
+    final outsideId = await outside.timeout(const Duration(seconds: 5));
+
+    final rows = await db.select(db.users).get();
+    expect(rows.map((u) => u.uuid), [outsideId]);
+    expect(svc.currentUserUuid.value, outsideId);
+  });
+
+  test('a system user selected inside a transaction that rolls back is not '
+      'handed out afterwards', () async {
+    final svc = build(ConfigurationRepository(db));
+    await svc.initialize();
+    Uuid? insideId;
+
+    await expectLater(
+      db.transaction(() async {
+        insideId = await svc.currentOrSystem();
+        throw StateError('invented: roll back');
+      }),
+      throwsA(isA<StateError>()),
+    );
+    final afterId = await svc.currentOrSystem();
+
+    expect(insideId, isNotNull);
+    expect(afterId, isNot(insideId));
+    final rows = await db.select(db.users).get();
+    expect(rows.map((u) => u.uuid), [afterId]);
+  });
+
+  test('with nobody selected, writes after a rolled-back first write are '
+      'stamped with a user that exists', () async {
+    final svc = build(ConfigurationRepository(db));
+    await svc.initialize();
+    final caves = CaveRepository(db, svc, ChangeLogger(db, svc));
+
+    await expectLater(
+      db.transaction(() async {
+        await caves.addCave('Invented cave');
+        throw StateError('invented: roll back');
+      }),
+      throwsA(isA<StateError>()),
+    );
+    final cave = await caves.addCave('Invented cave');
+
+    final row = (await db.select(db.caves).get()).single;
+    expect(row.uuid, cave);
+    final users = await db.select(db.users).get();
+    expect(users.map((u) => u.uuid), [row.createdByUserUuid]);
+  });
+
+  test('a selection made inside a transaction that rolls back leaves the '
+      'committed one in place', () async {
+    final svc = build(ConfigurationRepository(db));
+    final users = UserRepository(db, () => ChangeLogger(db, svc));
+    await svc.initialize();
+    final kept = await users.addUser(username: 'invented-ana');
+    final dropped = await users.addUser(username: 'invented-ion');
+    await svc.setCurrentUser(kept);
+
+    await expectLater(
+      db.transaction(() async {
+        await svc.setCurrentUser(dropped);
+        expect(await svc.currentOrSystem(), dropped);
+        throw StateError('invented: roll back');
+      }),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(await svc.currentOrSystem(), kept);
+    expect(svc.currentUserUuid.value, kept);
+  });
+
+  test('a selection made inside a transaction is published once it commits, '
+      'and the writes inside it are attributed to it', () async {
+    final svc = build(ConfigurationRepository(db));
+    await svc.initialize();
+    final logger = ChangeLogger(db, svc);
+    final published = <Uuid?>[];
+    svc.currentUserUuid.addListener(
+      () => published.add(svc.currentUserUuid.value),
+    );
+
+    final insideId = await db.transaction(() async {
+      final id = await svc.currentOrSystem();
+      expect(await svc.currentOrSystem(), id);
+      expect(published, isEmpty);
+      await logger.logInsert('caves', Uuid.v7());
+      return id;
+    });
+
+    expect(await svc.currentOrSystem(), insideId);
+    await pumpEventQueue();
+    expect(svc.currentUserUuid.value, insideId);
+    expect(published, [insideId]);
+    final log = await db.select(db.changeLog).get();
+    expect(log.single.changedByUserUuid, insideId);
+  });
+
+  test(
+    'a savepoint nested in the transaction that chose the user sees it',
+    () async {
+      late ChangeLogger loggerRef;
+      final users = _CountingUsers(db, () => loggerRef);
+      final svc = CurrentUserService(db, users, ConfigurationRepository(db));
+      loggerRef = ChangeLogger(db, svc);
+      await svc.initialize();
+
+      final ids = await db.transaction(() async {
+        final first = await svc.currentOrSystem();
+        // A repository write opens a savepoint, which drift runs on an engine
+        // of its own; it must not create and select the system user again.
+        final nested = await db.transaction(() => svc.currentOrSystem());
+        return (first, nested);
+      });
+
+      expect(ids.$2, ids.$1);
+      expect(users.lookups, 1);
+      final systemUsers = await (db.select(
+        db.users,
+      )..where((u) => u.username.equals('system'))).get();
+      expect(systemUsers, hasLength(1));
+      await pumpEventQueue();
+      expect(svc.currentUserUuid.value, ids.$1);
+    },
+  );
+
+  test('"system" is reserved whatever its case or surrounding blanks', () {
+    for (final name in ['system', 'System', ' SYSTEM ', 'sYsTeM']) {
+      expect(CurrentUserService.isReservedUsername(name), isTrue, reason: name);
+    }
+    for (final name in ['systems', 'sys tem', 'ana', '']) {
+      expect(
+        CurrentUserService.isReservedUsername(name),
+        isFalse,
+        reason: name,
+      );
+    }
   });
 }

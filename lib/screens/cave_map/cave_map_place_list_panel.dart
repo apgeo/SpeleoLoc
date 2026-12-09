@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_place_item.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/map/cave_map_marker_icons.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// Inline list of cave places (`<place title> - <cave title>`) shown on
 /// the map screen itself. Tapping an entry asks the map to navigate to it.
@@ -26,10 +27,7 @@ class CaveMapPlaceListPanel extends StatelessWidget {
       );
     }
     final sorted = [...items]
-      ..sort(
-        (a, b) =>
-            a.listLabel.toLowerCase().compareTo(b.listLabel.toLowerCase()),
-      );
+      ..sort((a, b) => compareNames(a.listLabel, b.listLabel));
     return ListView.separated(
       itemCount: sorted.length,
       separatorBuilder: (_, __) => const Divider(height: 1),
@@ -54,8 +52,8 @@ class CaveMapPlaceListPanel extends StatelessWidget {
           subtitle: item.isMainEntrance
               ? Text(LocServ.inst.t('main_entrance'))
               : item.isEntrance
-                  ? Text(LocServ.inst.t('entrance'))
-                  : null,
+              ? Text(LocServ.inst.t('entrance'))
+              : null,
           onTap: () => onItemSelected(item),
         );
       },

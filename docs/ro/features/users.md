@@ -161,7 +161,10 @@ astfel încât marcajele cine-ce-a-modificat să nu fie niciodată goale.
 *system* nu reprezintă pe nimeni anume: nu este oferit niciodată pe
 pagina de la pornire, iar un telefon rămas pe *system* este întrebat
 din nou la următoarea pornire. Tot ce s-a făcut deja sub *system*
-rămâne atribuit lui și nu mai poate fi reatribuit după aceea.
+rămâne atribuit lui și nu mai poate fi reatribuit după aceea. Numele
+este rezervat: nimeni nu poate crea un utilizator numit *system* și
+nici redenumi un utilizator astfel, indiferent de majuscule sau
+minuscule.
 
 ## Predarea telefonului altcuiva
 

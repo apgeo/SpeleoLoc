@@ -99,6 +99,21 @@ void main() {
     expect(await incoming.readString(pausedTripConfigKey), mine);
   });
 
+  test('keeps the theme this device chose, not the exporter\'s', () async {
+    final incoming = ConfigurationRepository(after);
+    await incoming.writeString(ConfigKey.themeMode, 'light');
+
+    await (await DevicePreferencesCarryOver.capture(before)).applyTo(after);
+    expect(await incoming.readString(ConfigKey.themeMode), isNull);
+
+    await incoming.writeString(ConfigKey.themeMode, 'light');
+    await ConfigurationRepository(
+      before,
+    ).writeString(ConfigKey.themeMode, 'dark');
+    await (await DevicePreferencesCarryOver.capture(before)).applyTo(after);
+    expect(await incoming.readString(ConfigKey.themeMode), 'dark');
+  });
+
   test('keeps this device\'s beacon detection setting, not the '
       'exporter\'s', () async {
     // An imported archive must not switch detection on, or tune it, on a
@@ -117,6 +132,29 @@ void main() {
     ).writeString(beaconDetectionConfigKey, mine);
     await (await DevicePreferencesCarryOver.capture(before)).applyTo(after);
     expect(await incoming.readString(beaconDetectionConfigKey), mine);
+  });
+
+  test('keeps whether this device dismissed the seeded FTP profile, not '
+      'the exporter\'s', () async {
+    // A full export carries the whole database, so the exporter's dismissal
+    // would otherwise decide whether this device's build seeds its profile.
+    final incoming = ConfigurationRepository(after);
+    await incoming.writeString(ConfigKey.ftpSeededProfileDismissed, 'true');
+
+    await (await DevicePreferencesCarryOver.capture(before)).applyTo(after);
+    expect(
+      await incoming.readString(ConfigKey.ftpSeededProfileDismissed),
+      isNull,
+    );
+
+    await ConfigurationRepository(
+      before,
+    ).writeString(ConfigKey.ftpSeededProfileDismissed, 'true');
+    await (await DevicePreferencesCarryOver.capture(before)).applyTo(after);
+    expect(
+      await incoming.readString(ConfigKey.ftpSeededProfileDismissed),
+      'true',
+    );
   });
 
   test('drops the exporter\'s language when this device chose none', () async {

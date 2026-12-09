@@ -27,12 +27,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- flutter_foreground_task merges an exported boot receiver that
-         restarts its service after a reboot or an update, but only when
-         autoRunOnBoot or autoRunOnMyPackageReplaced is set, which this app
-         never does: detection starts only from the app on screen. Removed,
-         with the permission it needs, so the store lists neither. -->
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <!-- iBeacon detection needs this permission, though nothing here starts
+         on boot: on Android 8+ AltBeacon ranges through JobScheduler jobs it
+         always marks persisted, and JobScheduler refuses a persisted job
+         from an app without this permission, so ranging never starts.
+         flutter_foreground_task's exported boot receiver, which only runs
+         with autoRunOnBoot or autoRunOnMyPackageReplaced (never set), stays
+         removed below. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Legacy shared-storage read/write, maxSdkVersion-capped: runtime
          permissions on Android 6-9, requested only by the QR export-to-
          Pictures flow. Everything else (bulk document import, all exports)
@@ -97,10 +99,14 @@
             </intent-filter>
         </activity>
         <!-- Foreground service hosting background beacon detection
-             (flutter_foreground_task). -->
+             (flutter_foreground_task). Stops with the task: swiping the app
+             away ends the Dart side that scans, and a service left behind
+             would keep its notification and wake lock with nothing
+             scanning. -->
         <service
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
             android:foregroundServiceType="connectedDevice|location"
+            android:stopWithTask="true"
             android:exported="false" />
         <receiver
             android:name="com.pravera.flutter_foreground_task.service.RebootReceiver"

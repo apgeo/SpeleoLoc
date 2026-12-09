@@ -145,7 +145,9 @@ user.*) and selects it, so the who-changed-what stamps are never empty.
 *system* stands for nobody in particular: it is never offered on the
 start-up page, and a phone left on *system* is asked again on its next
 start. Anything already done under *system* stays attributed to it and
-cannot be re-attributed afterwards.
+cannot be re-attributed afterwards. The name is reserved: no one can
+create a user called *system*, nor rename a user to it, in any mix of
+upper and lower case.
 
 ## Handing the phone to someone else
 

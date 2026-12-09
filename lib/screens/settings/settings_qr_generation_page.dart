@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:speleoloc/services/qr_scan_service.dart';
@@ -6,6 +8,10 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/utils/app_colors.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
+import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/utils/decimal_text.dart';
 
 /// QR code generation settings subpage: sizes, colors, error correction, label template, etc.
 class SettingsQrGenerationPage extends StatefulWidget {
@@ -26,12 +32,12 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'list',
       titleLocKey: 'tour_settings_qr_gen_list_title',
       bodyLocKey: 'tour_settings_qr_gen_list_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_settings_qr_gen_menu_title',
       bodyLocKey: 'tour_settings_qr_gen_menu_body',
@@ -39,6 +45,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
   ];
 
   Map<String, dynamic>? _cfg;
+  bool _loadFailed = false;
   Map<String, dynamic>? _pdfCfg;
   String _qrOutputKind = 'pdf';
   late TextEditingController _templateController;
@@ -53,7 +60,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
     super.initState();
     _templateController = TextEditingController();
     _scanDelimitersController = TextEditingController();
-    _load();
+    unawaited(_load());
   }
 
   @override
@@ -65,21 +72,34 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
   }
 
   Future<void> _load() async {
-    final cfg = await SettingsHelper.loadJsonConfig(
-      qrGenerationConfigKey,
-      _defaultQrConfig,
-    );
-    final pdfCfg = await SettingsHelper.loadJsonConfig(
-      pdfOutputConfigKey,
-      _defaultPdfConfig,
-    );
-    final outputKind = await SettingsHelper.loadStringConfig(
-      'qr_output_kind',
-      'pdf',
-    );
-    final scanConfig = await QrScanConfig.load();
+    final Map<String, dynamic> cfg;
+    final Map<String, dynamic> pdfCfg;
+    final String outputKind;
+    final QrScanConfig scanConfig;
+    try {
+      cfg = await SettingsHelper.loadJsonConfig(
+        qrGenerationConfigKey,
+        _defaultQrConfig,
+      );
+      pdfCfg = await SettingsHelper.loadJsonConfig(
+        pdfOutputConfigKey,
+        _defaultPdfConfig,
+      );
+      outputKind = await SettingsHelper.loadStringConfig(
+        'qr_output_kind',
+        'pdf',
+      );
+      scanConfig = await QrScanConfig.load();
+    } catch (e, st) {
+      // The controls save whole configurations, so none are offered until
+      // the stored one has been read: defaults would be written over it.
+      log.warning('QR generation settings not loaded', e, st);
+      if (mounted) setState(() => _loadFailed = true);
+      return;
+    }
     if (mounted) {
       setState(() {
+        _loadFailed = false;
         _cfg = cfg;
         _pdfCfg = pdfCfg;
         _qrOutputKind = outputKind;
@@ -99,7 +119,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
   String? _rangeError(String? text, num min, num max, {bool whole = true}) {
     final value = whole
         ? int.tryParse(text ?? '')
-        : double.tryParse(text ?? '');
+        : parseDecimalText(text ?? '');
     if (value != null && value >= min && value <= max) return null;
     return LocServ.inst.t('value_between', {'min': '$min', 'max': '$max'});
   }
@@ -258,7 +278,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
             onTap: () async {
               final picked = await _showColorPickerDialog(color);
               if (picked != null && mounted) {
-                onChanged(picked.value);
+                onChanged(picked.toARGB32());
                 setState(() {});
               }
             },
@@ -308,7 +328,10 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
           Expanded(
             child: Text(
               description,
-              style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.of(context).secondaryText,
+              ),
             ),
           ),
         ],
@@ -345,7 +368,14 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
     if (cfg == null) {
       return Scaffold(
         appBar: AppBar(title: Text(LocServ.inst.t('settings_qr_generation'))),
-        body: const Center(child: CircularProgressIndicator()),
+        body: _loadFailed
+            ? LoadErrorView(
+                onRetry: () {
+                  setState(() => _loadFailed = false);
+                  unawaited(_load());
+                },
+              )
+            : const Center(child: CircularProgressIndicator()),
       );
     }
 
@@ -449,7 +479,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
                   validator: (v) => _rangeError(v, 4, 120, whole: false),
                   onChanged: (v) async {
                     if (_rangeError(v, 4, 120, whole: false) != null) return;
-                    cfg['labelFontSize'] = double.parse(v);
+                    cfg['labelFontSize'] = parseDecimalText(v);
                     await _saveConfig(cfg);
                   },
                 ),
@@ -598,7 +628,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
                   ),
                   onChanged: (v) async {
                     cfg['pdfQrPaddingH'] =
-                        double.tryParse(v) ?? cfg['pdfQrPaddingH'];
+                        parseDecimalText(v) ?? cfg['pdfQrPaddingH'];
                     await _saveConfig(cfg);
                   },
                 ),
@@ -615,7 +645,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
                   ),
                   onChanged: (v) async {
                     cfg['pdfQrPaddingV'] =
-                        double.tryParse(v) ?? cfg['pdfQrPaddingV'];
+                        parseDecimalText(v) ?? cfg['pdfQrPaddingV'];
                     await _saveConfig(cfg);
                   },
                 ),
@@ -680,7 +710,7 @@ class _SettingsQrGenerationPageState extends State<SettingsQrGenerationPage>
             LocServ.inst.t('template_example'),
             style: TextStyle(
               fontSize: 12,
-              color: Colors.grey[600],
+              color: AppColors.of(context).mutedText,
               fontStyle: FontStyle.italic,
             ),
           ),

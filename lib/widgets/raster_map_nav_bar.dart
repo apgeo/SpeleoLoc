@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Decode width for raster-map thumbnails: ≥3× the largest display size
 /// (56 px), so tiles stay sharp on high-DPR screens without decoding the
@@ -16,7 +17,6 @@ class RasterMapNavBarStyle {
   const RasterMapNavBarStyle({
     this.rasterMapItemWidth = 96,
     this.rasterMapImageSize = 56,
-    this.rasterMapPlaceholderSize = 64,
     this.rasterMapIconSize = 32,
     this.rasterMapBrokenIconSize = 28,
     this.rasterMapTitleFontSize = 11.0,
@@ -41,7 +41,6 @@ class RasterMapNavBarStyle {
   const RasterMapNavBarStyle.compact()
     : rasterMapItemWidth = 64,
       rasterMapImageSize = 36,
-      rasterMapPlaceholderSize = 42,
       rasterMapIconSize = 22,
       rasterMapBrokenIconSize = 18,
       rasterMapTitleFontSize = 9.0,
@@ -63,7 +62,6 @@ class RasterMapNavBarStyle {
 
   final double rasterMapItemWidth;
   final double rasterMapImageSize;
-  final double rasterMapPlaceholderSize;
   final double rasterMapIconSize;
   final double rasterMapBrokenIconSize;
   final double rasterMapTitleFontSize;
@@ -94,7 +92,6 @@ class RasterMapNavBarStyle {
     return RasterMapNavBarStyle(
       rasterMapItemWidth: rasterMapItemWidth,
       rasterMapImageSize: rasterMapImageSize,
-      rasterMapPlaceholderSize: rasterMapPlaceholderSize,
       rasterMapIconSize: rasterMapIconSize,
       rasterMapBrokenIconSize: rasterMapBrokenIconSize,
       rasterMapTitleFontSize: rasterMapTitleFontSize,
@@ -371,11 +368,13 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
             screenH * s.rasterMapListHeightFraction,
           );
     } else {
-      // Titles hidden: collapse to the thumbnail height plus a small breathing
-      // room so the row occupies minimal vertical space.
+      // Titles hidden: collapse to the thumbnail height plus the item's
+      // margins and 2 px selection border on each side. Placeholders for
+      // loading or missing pictures use the thumbnail size too, so the band
+      // never changes height as pictures arrive.
       listHeight = math.min(
         s.rasterMapListMaxHeightNoTitle,
-        s.rasterMapPlaceholderSize + (s.rasterMapItemMarginV * 2) + 4,
+        s.rasterMapImageSize + (s.rasterMapItemMarginV * 2) + 4,
       );
     }
     // Tighter vertical padding when titles are off so the band stays compact.
@@ -405,7 +404,7 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
                       decoration: BoxDecoration(
                         border: Border.all(
                           color: isSelected
-                              ? Theme.of(context).primaryColor
+                              ? Theme.of(context).colorScheme.primary
                               : Colors.transparent,
                           width: 2,
                         ),
@@ -419,10 +418,10 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
                             builder: (ctx, snap) {
                               if (!snap.hasData) {
                                 return Container(
-                                  width: s.rasterMapPlaceholderSize,
-                                  height: s.rasterMapPlaceholderSize,
+                                  width: s.rasterMapImageSize,
+                                  height: s.rasterMapImageSize,
                                   decoration: BoxDecoration(
-                                    color: Colors.grey[200],
+                                    color: AppColors.of(ctx).subtleFill,
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Icon(
@@ -459,10 +458,12 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
                                   // nothing stats the file while building.
                                   errorBuilder: (context, error, stackTrace) =>
                                       Container(
-                                        width: s.rasterMapPlaceholderSize,
-                                        height: s.rasterMapPlaceholderSize,
+                                        width: s.rasterMapImageSize,
+                                        height: s.rasterMapImageSize,
                                         decoration: BoxDecoration(
-                                          color: Colors.grey[200],
+                                          color: AppColors.of(
+                                            context,
+                                          ).subtleFill,
                                           borderRadius: BorderRadius.circular(
                                             6,
                                           ),
@@ -550,7 +551,7 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
                       ),
                       decoration: BoxDecoration(
                         border: Border.all(
-                          color: Colors.grey.shade300,
+                          color: AppColors.of(context).hairline,
                           width: 1,
                         ),
                         borderRadius: BorderRadius.circular(6),
@@ -680,16 +681,29 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
     Key key,
     double titleGap,
   ) {
-    return Container(
+    final avatarRadius = isSelected
+        ? s.placesAvatarRadiusSelected
+        : s.placesAvatarRadius;
+    final status = LocServ.inst.t(
+      hasDef ? 'nav_place_has_point' : 'nav_place_no_point',
+      {'title': cpwd.cavePlace.title},
+    );
+    // The avatar colour alone must not carry the state: the badge glyph and
+    // the spoken label say whether the place has a point on this map.
+    final item = Container(
       key: key,
       margin: const EdgeInsets.symmetric(horizontal: 1),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: isSelected
           ? BoxDecoration(
-              color: Theme.of(context).primaryColor.withValues(alpha: 0.12),
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: Theme.of(context).primaryColor.withValues(alpha: 0.35),
+                color: Theme.of(
+                  context,
+                ).colorScheme.primary.withValues(alpha: 0.35),
                 width: 1,
               ),
             )
@@ -697,20 +711,28 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircleAvatar(
-            radius: isSelected
-                ? s.placesAvatarRadiusSelected
-                : s.placesAvatarRadius,
-            backgroundColor: hasDef
-                ? (isSelected
-                      ? Colors.blue
-                      : const Color.fromARGB(255, 252, 136, 127))
-                : Colors.grey[400],
-            child: Text(
-              cpwd.cavePlace.title.isNotEmpty
-                  ? cpwd.cavePlace.title[0].toUpperCase()
-                  : '?',
-            ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              CircleAvatar(
+                radius: avatarRadius,
+                backgroundColor: hasDef
+                    ? (isSelected
+                          ? Colors.blue
+                          : const Color.fromARGB(255, 252, 136, 127))
+                    : Colors.grey[400],
+                child: Text(
+                  cpwd.cavePlace.title.isNotEmpty
+                      ? cpwd.cavePlace.title[0].toUpperCase()
+                      : '?',
+                ),
+              ),
+              Positioned(
+                right: -_kPlaceBadgeOverhang,
+                bottom: -_kPlaceBadgeOverhang,
+                child: _PlaceStatusBadge(hasPoint: hasDef),
+              ),
+            ],
           ),
           SizedBox(height: titleGap),
           SizedBox(
@@ -721,13 +743,22 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
               maxLines: 2,
               style: TextStyle(
                 fontSize: s.placesTitleFontSize,
-                color: isSelected ? Theme.of(context).primaryColor : null,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : null,
               ),
               textAlign: TextAlign.center,
             ),
           ),
         ],
       ),
+    );
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: status,
+      selected: isSelected,
+      child: item,
     );
   }
 
@@ -753,6 +784,35 @@ class RasterMapNavBarState extends State<RasterMapNavBar> {
               _PlaceGroup(areaTitle: key.isEmpty ? '—' : key, items: map[key]!),
         )
         .toList();
+  }
+}
+
+/// How far the status badge sticks out past the avatar's edge, so it does not
+/// grow the compact band.
+const double _kPlaceBadgeOverhang = 3.0;
+
+/// Pin glyph (filled when the place has a point on the map, outlined when it
+/// has none) so the state is readable without telling the avatar colours apart.
+class _PlaceStatusBadge extends StatelessWidget {
+  const _PlaceStatusBadge({required this.hasPoint});
+
+  final bool hasPoint;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        shape: BoxShape.circle,
+        border: Border.all(color: scheme.outline, width: 0.5),
+      ),
+      child: Icon(
+        hasPoint ? Icons.place : Icons.place_outlined,
+        size: 11,
+        color: scheme.onSurface,
+      ),
+    );
   }
 }
 

@@ -181,6 +181,21 @@ void main() {
     );
   });
 
+  for (final heldAs in <SilexgisHeldAs?>[null, SilexgisHeldAs.rendition]) {
+    test('content in another format is stored under its extension'
+        '${heldAs == null ? '' : ' (${heldAs.wireName} copy)'}', () async {
+      final document = await picture(heldAs: heldAs);
+
+      final id = await service.save(document, edited, fileExtension: 'png');
+
+      final row = await (db.select(
+        db.documentationFiles,
+      )..where((t) => t.uuid.equalsValue(id))).getSingle();
+      expect(row.fileName, endsWith('_picture_480.png'));
+      expect(await File('${base.path}/${row.fileName}').readAsBytes(), edited);
+    });
+  }
+
   test('a new title is saved and logged with the content', () async {
     final own = await picture();
 
@@ -216,10 +231,47 @@ void main() {
     );
   });
 
+  test('the old file stays while a raster map names it', () async {
+    final own = await picture();
+    await db
+        .into(db.rasterMaps)
+        .insert(
+          RasterMapsCompanion.insert(
+            uuid: Uuid.v7(),
+            title: 'Map',
+            mapType: 'plane view',
+            fileName: own.fileName,
+            caveUuid: caveId,
+          ),
+        );
+
+    await service.save(own, edited);
+
+    expect(
+      await File('${base.path}/${own.fileName}').readAsString(),
+      'invented picture',
+    );
+  });
+
   test('so does the server\'s stored file', () async {
     final original = await picture(heldAs: SilexgisHeldAs.original);
 
     expect(await service.save(original, edited), original.uuid);
+  });
+
+  test('a new document the database refuses leaves no file behind', () async {
+    final copy = await picture(heldAs: SilexgisHeldAs.rendition);
+    await db.customStatement(
+      'CREATE TEMP TRIGGER refuse_document BEFORE INSERT ON '
+      "documentation_files BEGIN SELECT RAISE(ABORT, 'invented'); END",
+    );
+
+    await expectLater(service.save(copy, edited), throwsA(anything));
+
+    final stored = Directory('${base.path}/documentation_files').listSync();
+    expect(stored.map((f) => f.path.split('/').last), [
+      'srv_1_picture_480.jpg',
+    ]);
   });
 
   test(

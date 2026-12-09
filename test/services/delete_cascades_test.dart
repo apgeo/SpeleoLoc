@@ -91,32 +91,36 @@ void main() {
     final other = await d.caves.addCave('Neighbour Cave');
     await d.places.addCavePlace(cave, 'Junction');
     final place = await d.placeUuid(cave, 'Junction');
-    final trip = await d.db.insertCaveTrip(
+    final trip = await d.tripRows.insertCaveTrip(
       caveUuid: cave,
       title: 'Invented trip',
       startedAt: 1,
       authorUuid: d.author,
     );
-    final point = await d.db.insertTripPoint(
+    final point = await d.tripRows.insertTripPoint(
       tripUuid: trip,
       cavePlaceUuid: place,
       authorUuid: d.author,
     );
     final recording = await doc('recording');
     final photo = await doc('photo');
-    await d.db.linkDocumentToTrip(recording, trip, authorUuid: d.author);
-    await d.db.linkDocumentToTripPoint(photo, point, authorUuid: d.author);
+    await d.tripRows.linkDocumentToTrip(recording, trip, authorUuid: d.author);
+    await d.tripRows.linkDocumentToTripPoint(
+      photo,
+      point,
+      authorUuid: d.author,
+    );
     final mapId = await map(cave);
     final pinId = await pin(place, mapId);
     final placeLink = await geoLink(photo, GeofeatureType.cavePlace, place);
     // A trip in another cave that visited this cave's place.
-    final otherTrip = await d.db.insertCaveTrip(
+    final otherTrip = await d.tripRows.insertCaveTrip(
       caveUuid: other,
       title: 'Through trip',
       startedAt: 2,
       authorUuid: d.author,
     );
-    final visit = await d.db.insertTripPoint(
+    final visit = await d.tripRows.insertTripPoint(
       tripUuid: otherTrip,
       cavePlaceUuid: place,
       authorUuid: d.author,
@@ -171,13 +175,13 @@ void main() {
       GeofeatureType.cavePlace,
       place,
     );
-    final trip = await d.db.insertCaveTrip(
+    final trip = await d.tripRows.insertCaveTrip(
       caveUuid: cave,
       title: 'Invented trip',
       startedAt: 1,
       authorUuid: d.author,
     );
-    final point = await d.db.insertTripPoint(
+    final point = await d.tripRows.insertTripPoint(
       tripUuid: trip,
       cavePlaceUuid: place,
       authorUuid: d.author,
@@ -296,13 +300,13 @@ void main() {
       await d.places.addCavePlace(cave, 'Junction');
       final place = await d.placeUuid(cave, 'Junction');
       await pin(place, await map(cave));
-      final trip = await d.db.insertCaveTrip(
+      final trip = await d.tripRows.insertCaveTrip(
         caveUuid: cave,
         title: 'Invented trip',
         startedAt: 1,
         authorUuid: d.author,
       );
-      final point = await d.db.insertTripPoint(
+      final point = await d.tripRows.insertTripPoint(
         tripUuid: trip,
         cavePlaceUuid: place,
         authorUuid: d.author,

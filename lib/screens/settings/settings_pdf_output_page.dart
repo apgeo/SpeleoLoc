@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 
 /// PDF output settings: grid layout (rows/columns per page).
@@ -23,12 +27,12 @@ class _SettingsPdfOutputPageState extends State<SettingsPdfOutputPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'list',
       titleLocKey: 'tour_settings_pdf_list_title',
       bodyLocKey: 'tour_settings_pdf_list_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_settings_pdf_menu_title',
       bodyLocKey: 'tour_settings_pdf_menu_body',
@@ -36,6 +40,7 @@ class _SettingsPdfOutputPageState extends State<SettingsPdfOutputPage>
   ];
 
   Map<String, dynamic>? _cfg;
+  bool _loadFailed = false;
   late TextEditingController _columnsController;
   late TextEditingController _rowsController;
 
@@ -55,13 +60,21 @@ class _SettingsPdfOutputPageState extends State<SettingsPdfOutputPage>
   }
 
   Future<void> _load() async {
-    final cfg = await SettingsHelper.loadJsonConfig(
-      pdfOutputConfigKey,
-      _defaultPdfConfig,
-    );
+    final Map<String, dynamic> cfg;
+    try {
+      cfg = await SettingsHelper.loadJsonConfig(
+        pdfOutputConfigKey,
+        _defaultPdfConfig,
+      );
+    } catch (e, st) {
+      log.warning('pdf output settings not loaded', e, st);
+      if (mounted) setState(() => _loadFailed = true);
+      return;
+    }
 
     if (mounted) {
       setState(() {
+        _loadFailed = false;
         _cfg = cfg;
         _columnsController.text = (cfg['gridColumns'] ?? 4).toString();
         _rowsController.text = (cfg['gridRows'] ?? 5).toString();
@@ -83,7 +96,14 @@ class _SettingsPdfOutputPageState extends State<SettingsPdfOutputPage>
     if (cfg == null) {
       return Scaffold(
         appBar: AppBar(title: Text(LocServ.inst.t('settings_pdf_output'))),
-        body: const Center(child: CircularProgressIndicator()),
+        body: _loadFailed
+            ? LoadErrorView(
+                onRetry: () {
+                  setState(() => _loadFailed = false);
+                  unawaited(_load());
+                },
+              )
+            : const Center(child: CircularProgressIndicator()),
       );
     }
 
@@ -140,6 +160,20 @@ class _SettingsPdfOutputPageState extends State<SettingsPdfOutputPage>
     );
   }
 
+  /// Puts the stored value in the field once the edit is over: a number
+  /// outside the range is stored clamped, and an emptied field keeps what
+  /// was stored, so the field never shows a value the grid is not using.
+  void _showStored(
+    TextEditingController controller,
+    String configKey,
+    Map<String, dynamic> cfg,
+  ) {
+    final stored = cfg[configKey];
+    if (stored is! num) return;
+    final text = stored.toInt().toString();
+    if (controller.text != text) controller.text = text;
+  }
+
   Widget _buildStepperField({
     required TextEditingController controller,
     required String label,
@@ -168,15 +202,27 @@ class _SettingsPdfOutputPageState extends State<SettingsPdfOutputPage>
             ),
             SizedBox(
               width: 40,
-              child: TextFormField(
-                controller: controller,
-                textAlign: TextAlign.center,
-                keyboardType: TextInputType.number,
-                onChanged: (v) {
-                  final val = (int.tryParse(v) ?? min).clamp(min, max);
-                  cfg[configKey] = val;
-                  _saveConfig(cfg);
+              // Focus leaving the field ends the edit, as submitting does.
+              child: Focus(
+                onFocusChange: (hasFocus) {
+                  if (!hasFocus) _showStored(controller, configKey, cfg);
                 },
+                child: TextFormField(
+                  controller: controller,
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  onChanged: (v) {
+                    // An emptied field is the caver about to type a number,
+                    // not a choice of the smallest grid.
+                    final typed = int.tryParse(v);
+                    if (typed == null) return;
+                    final val = typed.clamp(min, max);
+                    cfg[configKey] = val;
+                    _saveConfig(cfg);
+                  },
+                  onFieldSubmitted: (_) =>
+                      _showStored(controller, configKey, cfg),
+                ),
               ),
             ),
             IconButton(

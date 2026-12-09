@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:speleoloc/services/silexgis/silexgis_exception.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
+import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/utils/localization.dart';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -37,14 +40,31 @@ class SnackBarService {
   static const _successDuration = Duration(seconds: 3);
   static const _infoDuration = Duration(seconds: 2);
 
-  /// Show a red error toast. Accepts [AppException] or any [Object].
+  /// Show a red error toast. Accepts a message already worded for the screen,
+  /// or a [SilexgisException], which carries the server's own sentence.
+  ///
+  /// Every other object is an unexpected failure and gets a fixed localised
+  /// sentence. That includes the other [AppException]s: [DbException],
+  /// [IoException] and the service-level [ValidationException]s are worded in
+  /// English for the log and can name ids and paths, so showing them would
+  /// put untranslated text and raw identifiers on the screen. The real text is
+  /// logged here instead.
   static void showError(Object error, {Duration? duration}) {
-    final msg = error is AppException ? error.message : error.toString();
+    final msg = switch (error) {
+      SilexgisException() => error.message,
+      String() => error,
+      _ => _hide(error),
+    };
     _ToastManager.instance.show(
       msg,
       ToastType.error,
       duration: duration ?? _errorDuration,
     );
+  }
+
+  static String _hide(Object error) {
+    AppLogger.of('SnackBarService').warning('error not shown as is', error);
+    return LocServ.inst.t('error_unexpected');
   }
 
   /// Show a green success / confirmation toast.
@@ -166,10 +186,13 @@ class _ToastHostState extends State<_ToastHost> with TickerProviderStateMixin {
     Future.delayed(data.duration, () => _dismiss(toast));
   }
 
+  // A tap, the close icon, the action button and the timer can all ask for
+  // the same toast while it slides out; only the first one closes it.
   Future<void> _dismiss(_LiveToast toast) async {
-    if (!mounted || !_toasts.contains(toast)) return;
+    if (!mounted || toast.dismissing || !_toasts.contains(toast)) return;
+    toast.dismissing = true;
     await toast.controller.reverse();
-    if (!mounted) return;
+    if (!mounted || !_toasts.contains(toast)) return;
     setState(() => _toasts.remove(toast));
     toast.controller.dispose();
   }
@@ -221,6 +244,7 @@ class _ToastHostState extends State<_ToastHost> with TickerProviderStateMixin {
 class _LiveToast {
   final _ToastData data;
   final AnimationController controller;
+  bool dismissing = false;
   _LiveToast({required this.data, required this.controller});
 }
 
@@ -236,6 +260,8 @@ class _ToastCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Fixed in both themes: each fill carries its own white foreground, and
+    // a saturated card stands out from a light page and a dark one alike.
     final (color, icon) = switch (data.type) {
       ToastType.info => (const Color(0xFF1565C0), Icons.info_outline),
       ToastType.success => (

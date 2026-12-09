@@ -12,11 +12,13 @@ import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_archive_deferrals.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_host_key_store.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_profile_numbers.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_progress.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transfer_progress_throttle.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport_factory.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_transport_guard.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -79,6 +81,7 @@ class FtpSyncController extends ChangeNotifier {
   final FtpHostKeyStore _hostKeys;
   final FtpTransportBuilder? _transportBuilderOverride;
   final Future<String> Function() _appVersionReader;
+  final Duration _silenceLimit;
 
   // Syncs run without a dialog, so a server's first host key is trusted
   // without asking and reported in the log instead.
@@ -124,34 +127,48 @@ class FtpSyncController extends ChangeNotifier {
     FtpHostKeyStore? hostKeyStore,
     FtpTransportBuilder? transportBuilder,
     Future<String> Function()? appVersionReader,
+    Duration transferSilenceLimit = FtpTransportGuard.defaultSilenceLimit,
   }) : _db = db,
        _profileRepo = profileRepository,
        _archiveService = archiveService,
        _currentUser = currentUserService,
        _hostKeys = hostKeyStore ?? FtpHostKeyStore(),
        _transportBuilderOverride = transportBuilder,
-       _appVersionReader = appVersionReader ?? _defaultAppVersion;
+       _appVersionReader = appVersionReader ?? _defaultAppVersion,
+       _silenceLimit = transferSilenceLimit;
 
   /// Latest live progress snapshot. Listeners are notified via
   /// [ChangeNotifier.notifyListeners] on every change.
   FtpSyncProgress get progress => _progress;
 
-  bool get isRunning => _progress.isRunning;
+  /// Whether a run is under way. [progress] shows how a run ended before it
+  /// has closed its connection and saved what it learnt, and the run counts
+  /// as running until it has: the database must not be replaced under those
+  /// writes.
+  bool get isRunning => _progress.isRunning || _runCompleter != null;
 
   /// Fires one end-to-end sync using the default profile. Resolves when the
   /// pass completes, fails or is cancelled.
   ///
   /// Safe to call when already running: the call is ignored and the existing
-  /// run's completion future is returned.
+  /// run's completion future is returned. A call made once [progress] shows
+  /// how the last run ended, while that run still closes, starts a new run
+  /// as soon as it is over.
   Future<void> startDefault() {
-    if (isRunning) {
+    if (_progress.isRunning) {
       _log.info('startDefault(): already running — ignoring');
       return _runCompleter?.future ?? Future<void>.value();
     }
-    // The run only counts as running once the profile and password are read,
-    // so a second call in that window must join the first.
     final starting = _starting;
     if (starting != null) {
+      // To the caller the last run looks over — a tap on Sync right after it
+      // ended — so this asks for a new run rather than joining that one.
+      if (_runCompleter != null) {
+        _log.info('startDefault(): last run still closing — starting after');
+        return starting.then((_) => startDefault());
+      }
+      // The run only counts as running once the profile and password are
+      // read, so a second call in that window must join the first.
       _log.info('startDefault(): already starting — ignoring');
       return starting;
     }
@@ -181,10 +198,21 @@ class FtpSyncController extends ChangeNotifier {
     return _run(profile, password);
   }
 
-  /// Requests cancellation of the in-flight run. Transfers abort as soon as
-  /// they observe the token; the run resolves on the [FtpSyncPhase.cancelled]
-  /// terminal state.
+  /// Requests cancellation of the in-flight run. The connection is dropped
+  /// and the step in flight given up at once, even one stalled on a dead
+  /// link; the run resolves on the [FtpSyncPhase.cancelled] terminal state.
+  /// A paused run, which holds no connection, simply becomes cancelled.
   void cancel() {
+    if (_progress.isPaused) {
+      _appendLog(FtpSyncLogLevel.warning, 'Sync cancelled');
+      _emit(
+        (s) => s.copyWith(
+          phase: FtpSyncPhase.cancelled,
+          statusMessage: 'ftp_phase_cancelled',
+        ),
+      );
+      return;
+    }
     final token = _cancelToken;
     if (token == null) return;
     _pauseRequested = false;
@@ -199,7 +227,7 @@ class FtpSyncController extends ChangeNotifier {
   /// re-processing already-imported archives is safe, only wastes bandwidth.
   void pause() {
     final token = _cancelToken;
-    if (token == null || !isRunning) return;
+    if (token == null || !_progress.isRunning) return;
     _pauseRequested = true;
     _appendLog(FtpSyncLogLevel.info, 'Pause requested');
     token.cancel();
@@ -355,14 +383,24 @@ class FtpSyncController extends ChangeNotifier {
       );
     });
 
-    final transport = _transportBuilder(profile);
-    final tempDir = await _syncWorkspace();
     // What the run has learnt about the server's archives, kept even when it
     // stops part-way: an archive already imported is not downloaded again
     // by the next run.
     Set<String>? seenSoFar;
     FtpArchiveDeferrals? deferralsSoFar;
+    // Made inside the try: the run already shows as connecting, and only the
+    // finally below ends it, whatever fails.
+    IFtpTransport? openedTransport;
+    Directory? workspace;
     try {
+      // Cancel and pause drop the connection through the guard, and a link
+      // that goes silent fails the run instead of holding it.
+      final transport = openedTransport = FtpTransportGuard(
+        _transportBuilder(profile),
+        cancelToken: token,
+        silenceLimit: _silenceLimit,
+      );
+      final tempDir = workspace = await _syncWorkspace();
       final connectStartedAt = DateTime.now();
       await transport.connect(password: password);
       token.throwIfCancelled();
@@ -454,8 +492,7 @@ class FtpSyncController extends ChangeNotifier {
       // marked seen only AFTER the device's latest archive imports (or is
       // permanently unimportable). Marking them upfront meant a corrupt
       // latest archive stranded valid older snapshots as permanently seen —
-      // so once the corrupt one was removed the valid one was never re-tried
-      // (finding 5.3).
+      // so once the corrupt one was removed the valid one was never re-tried.
       final supersededByDevice = <String, List<String>>{};
       var supersededCount = 0;
       // A device's newest archive may already be seen — our own upload, or
@@ -613,6 +650,9 @@ class FtpSyncController extends ChangeNotifier {
             referenceTs,
             deviceUuid: myDeviceUuid,
             until: futureLimit,
+            uploadedConfigAt: await _loadUploadedSyncedConfigAt(
+              profile.profileUuid,
+            ),
           ) ||
           futureChanges.count > uploadedFutureChanges;
       if (ownFutureDated.isNotEmpty) {
@@ -694,7 +734,7 @@ class FtpSyncController extends ChangeNotifier {
               entry.name,
               File(localPath),
               onProgress: (bytes, total) {
-                if (!isRunning) return;
+                if (!_progress.isRunning) return;
                 final sample = _recordSample(bytes, total);
                 if (!shown.admit(bytes, total)) return;
                 _emit(
@@ -712,6 +752,8 @@ class FtpSyncController extends ChangeNotifier {
               cancelToken: token,
             );
           } on TransferCancelledException {
+            rethrow;
+          } on FtpConnectionLostException {
             rethrow;
           } catch (e) {
             downloadError = e.toString();
@@ -793,6 +835,8 @@ class FtpSyncController extends ChangeNotifier {
             deferrals.markUnreadable(entry.name, entry.size);
           }
         } on TransferCancelledException {
+          rethrow;
+        } on FtpConnectionLostException {
           rethrow;
         } catch (e) {
           rejection = 'could not read its .sha256 checksum file: $e';
@@ -1003,7 +1047,7 @@ class FtpSyncController extends ChangeNotifier {
           );
           // Leave this archive AND its device's superseded siblings unseen so
           // a later run can retry once the source device re-uploads or the
-          // corrupt copy is removed (finding 5.3).
+          // corrupt copy is removed.
           _emit((s) => s.copyWith(archivesProcessed: i + 1, stepProgress: 1.0));
           try {
             await File(localPath).delete();
@@ -1114,6 +1158,8 @@ class FtpSyncController extends ChangeNotifier {
       // Filename embeds the device uuid so peers can identify the source
       // device and perform per-device dedup on listing.
       final archiveName = '$_archivePrefix${nowMs}_$myDeviceId$_archiveSuffix';
+      // Read before the export, so the archive holds at least this setting.
+      final uploadedConfigAt = await _latestSyncedConfigChange(futureLimit);
       final archiveFile = await _archiveService.exportToZip(
         tempDir.path,
         filenameHint: archiveName,
@@ -1171,7 +1217,7 @@ class FtpSyncController extends ChangeNotifier {
         archiveFile,
         partName,
         onProgress: (bytes, total) {
-          if (!isRunning) return;
+          if (!_progress.isRunning) return;
           final sample = _recordSample(bytes, total);
           if (!shown.admit(bytes, total)) return;
           _emit(
@@ -1218,6 +1264,7 @@ class FtpSyncController extends ChangeNotifier {
         profile.profileUuid,
         futureChanges.count,
       );
+      await _saveUploadedSyncedConfigAt(profile.profileUuid, uploadedConfigAt);
       try {
         await archiveFile.delete();
       } catch (e, st) {
@@ -1307,6 +1354,19 @@ class FtpSyncController extends ChangeNotifier {
           errorMessage: e.message,
         ),
       );
+    } on FtpConnectionLostException catch (e) {
+      _appendLog(FtpSyncLogLevel.error, 'Connection lost: ${e.message}');
+      _emit(
+        (s) => s.copyWith(
+          phase: FtpSyncPhase.failed,
+          statusMessage: 'ftp_connection_lost',
+          errorMessage: LocServ.inst.t('ftp_connection_lost_sync', {
+            'seconds': '${e.silence.inSeconds}',
+          }),
+          clearBytesPerSecond: true,
+          clearStepEta: true,
+        ),
+      );
     } on FtpTransportException catch (e) {
       _appendLog(FtpSyncLogLevel.error, 'Transport error: ${e.message}');
       _emit(
@@ -1328,7 +1388,7 @@ class FtpSyncController extends ChangeNotifier {
       );
     } finally {
       try {
-        await transport.disconnect();
+        await openedTransport?.disconnect();
       } catch (e, st) {
         _log.fine('best-effort transport.disconnect failed', e, st);
       }
@@ -1336,12 +1396,18 @@ class FtpSyncController extends ChangeNotifier {
       // Every way out of the run, failed and cancelled ones included, leaves
       // no downloaded archive or half-made upload in the temporary files.
       try {
-        await tempDir.delete(recursive: true);
+        await workspace?.delete(recursive: true);
       } catch (e, st) {
-        _log.fine('best-effort tempDir delete failed: ${tempDir.path}', e, st);
+        _log.fine(
+          'best-effort tempDir delete failed: ${workspace?.path}',
+          e,
+          st,
+        );
       }
       _cancelToken = null;
       _runCompleter = null;
+      // Listeners on [isRunning] learn here that the run is over.
+      if (!_disposed) notifyListeners();
       if (!completer.isCompleted) completer.complete();
     }
   }
@@ -1423,6 +1489,10 @@ class FtpSyncController extends ChangeNotifier {
       try {
         await transport.deleteFile(e.name);
         _appendLog(FtpSyncLogLevel.info, 'Removed leftover upload ${e.name}');
+      } on TransferCancelledException {
+        rethrow;
+      } on FtpConnectionLostException {
+        rethrow;
       } catch (err) {
         _appendLog(
           FtpSyncLogLevel.warning,
@@ -1547,42 +1617,23 @@ class FtpSyncController extends ChangeNotifier {
   /// upload to [profileUuid], or `null` if we've never uploaded.
   Future<int?> _loadLastUploadAt(String profileUuid) async {
     final raw = await _readConfig(ConfigKey.ftpLastUploadAt);
-    if (raw == null || raw.isEmpty) return null;
-    final map = _decodeUploadMap(raw);
-    return map[profileUuid];
+    return FtpProfileNumbers.decode(raw)[profileUuid];
   }
 
   Future<void> _saveLastUploadAt(String profileUuid, int timestampMs) async {
     final raw = await _readConfig(ConfigKey.ftpLastUploadAt);
-    final map = raw == null || raw.isEmpty
-        ? <String, int>{}
-        : _decodeUploadMap(raw);
+    final map = FtpProfileNumbers.decode(raw);
     map[profileUuid] = timestampMs;
-    await _writeConfig(ConfigKey.ftpLastUploadAt, _encodeUploadMap(map));
+    await _writeConfig(
+      ConfigKey.ftpLastUploadAt,
+      FtpProfileNumbers.encode(map),
+    );
   }
 
   Future<void> _markSynced() => _writeConfig(
     ConfigKey.ftpLastSyncedAt,
     DateTime.now().millisecondsSinceEpoch.toString(),
   );
-
-  /// Tiny "uuid=ts\n" encoding to avoid pulling in dart:convert just for
-  /// this helper (matches the seen-archives newline-separated convention).
-  Map<String, int> _decodeUploadMap(String raw) {
-    final out = <String, int>{};
-    for (final line in raw.split('\n')) {
-      if (line.isEmpty) continue;
-      final eq = line.indexOf('=');
-      if (eq <= 0) continue;
-      final key = line.substring(0, eq);
-      final ts = int.tryParse(line.substring(eq + 1));
-      if (ts != null) out[key] = ts;
-    }
-    return out;
-  }
-
-  String _encodeUploadMap(Map<String, int> m) =>
-      m.entries.map((e) => '${e.key}=${e.value}').join('\n');
 
   /// Local-change detector. Uses [change_log.changed_at] as the canonical
   /// "something changed" signal (every repository write produces a row);
@@ -1595,14 +1646,29 @@ class FtpSyncController extends ChangeNotifier {
   /// originated on this device, preventing change_log entries imported from
   /// peer archives from causing false-positive "something changed" results.
   ///
+  /// Configuration writes leave no change_log row, so the synced settings
+  /// are compared by their own timestamps (see [_latestSyncedConfigChange]):
+  /// with [uploadedConfigAt], the newest one the last upload carried, when
+  /// it is known. An imported stamp keeps the peer's clock, and one from a
+  /// clock running ahead would stay newer than every upload until this
+  /// clock passed it. Without it, as after an update from a build that did
+  /// not record it, the newest stamp is compared with [lastUploadAt].
+  ///
   /// Changes dated after [until] are left to [_futureDatedLocalChanges]:
   /// they would pass any reference, and trigger an upload on every run.
   Future<bool> _hasLocalChangesSince(
     int? lastUploadAt, {
     Uuid? deviceUuid,
     required int until,
+    int? uploadedConfigAt,
   }) async {
     if (lastUploadAt == null) return true;
+    final config = await _latestSyncedConfigChange(until);
+    if (uploadedConfigAt != null
+        ? config != uploadedConfigAt
+        : config != null && config > lastUploadAt) {
+      return true;
+    }
     final List<Variable<Object>> vars;
     final String sql;
     if (deviceUuid != null) {
@@ -1619,6 +1685,34 @@ class FtpSyncController extends ChangeNotifier {
     final m = rows.first.data['m'] as int?;
     if (m == null) return false;
     return m > lastUploadAt;
+  }
+
+  /// Newest write, dated no later than [until], to a configuration row that
+  /// travels in the archive: the same rows the archive export takes, so a
+  /// device-only setting never causes an upload. The rows carry no device,
+  /// and an imported setting keeps the writing peer's time, so a setting
+  /// changed elsewhere makes this device upload once, on the run after it
+  /// arrived: one archive too many, never a change left behind.
+  ///
+  /// `created_at` stands in for a missing `updated_at`, as in the merge. A
+  /// legacy value in seconds is far below any millisecond reference and
+  /// never counts.
+  Future<int?> _latestSyncedConfigChange(int until) async {
+    final keys = ConfigKey.synced.toList();
+    final row = await _db
+        .customSelect(
+          'SELECT MAX(COALESCE(updated_at, created_at)) AS m '
+          'FROM configurations '
+          'WHERE is_synced = 1 '
+          'AND title IN (${List.filled(keys.length, '?').join(', ')}) '
+          'AND COALESCE(updated_at, created_at) <= ?',
+          variables: [
+            for (final k in keys) Variable<String>(k),
+            Variable<int>(until),
+          ],
+        )
+        .getSingle();
+    return row.data['m'] as int?;
   }
 
   /// This device's changes dated after [after]: made under a clock that ran
@@ -1644,19 +1738,41 @@ class FtpSyncController extends ChangeNotifier {
 
   Future<int> _loadUploadedFutureChanges(String profileUuid) async {
     final raw = await _readConfig(ConfigKey.ftpUploadedFutureChanges);
-    if (raw == null || raw.isEmpty) return 0;
-    return _decodeUploadMap(raw)[profileUuid] ?? 0;
+    return FtpProfileNumbers.decode(raw)[profileUuid] ?? 0;
   }
 
   Future<void> _saveUploadedFutureChanges(String profileUuid, int n) async {
     final raw = await _readConfig(ConfigKey.ftpUploadedFutureChanges);
-    final map = raw == null || raw.isEmpty
-        ? <String, int>{}
-        : _decodeUploadMap(raw);
+    final map = FtpProfileNumbers.decode(raw);
     map[profileUuid] = n;
     await _writeConfig(
       ConfigKey.ftpUploadedFutureChanges,
-      _encodeUploadMap(map),
+      FtpProfileNumbers.encode(map),
+    );
+  }
+
+  Future<int?> _loadUploadedSyncedConfigAt(String profileUuid) async {
+    final raw = await _readConfig(ConfigKey.ftpUploadedSyncedConfigAt);
+    return FtpProfileNumbers.decode(raw)[profileUuid];
+  }
+
+  /// A [stamp] of null, an archive without synced settings, removes the
+  /// entry, and the gate compares a setting that appears later with the
+  /// upload time instead.
+  Future<void> _saveUploadedSyncedConfigAt(
+    String profileUuid,
+    int? stamp,
+  ) async {
+    final raw = await _readConfig(ConfigKey.ftpUploadedSyncedConfigAt);
+    final map = FtpProfileNumbers.decode(raw);
+    if (stamp == null) {
+      map.remove(profileUuid);
+    } else {
+      map[profileUuid] = stamp;
+    }
+    await _writeConfig(
+      ConfigKey.ftpUploadedSyncedConfigAt,
+      FtpProfileNumbers.encode(map),
     );
   }
 
@@ -1723,7 +1839,7 @@ class FtpSyncController extends ChangeNotifier {
   /// A `.sha256` sidecar inherits its base archive's timestamp so the
   /// seen-set trim in [_saveSeenArchives] evicts the pair together —
   /// sidecars used to sort as 0 and were always evicted first, causing
-  /// pointless re-downloads on every later sync (finding 5.4).
+  /// pointless re-downloads on every later sync.
   int _timestampOf(String archiveName) {
     final base = archiveName.endsWith('.sha256')
         ? archiveName.substring(0, archiveName.length - '.sha256'.length)

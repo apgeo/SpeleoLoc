@@ -259,7 +259,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
   late PhotoViewController _photoViewController;
   late PhotoViewScaleStateController _scaleStateController;
 
-  // Stream subscription for PhotoView state changes (#9 fix)
+  // Stream subscription for PhotoView state changes.
   StreamSubscription? _pvSubscription;
 
   // Where the picture sits in the viewport, fed from the PhotoView controller.
@@ -591,6 +591,16 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
   @override
   void didUpdateWidget(RasterMapPlacePointEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
+
+    // A tapped point is in the old map's picture pixels. The host can swap
+    // the map under this State without a key, as when the shown map is
+    // deleted from the maps page; settling the point later would store it
+    // on the new map, at a spot the caver never touched there.
+    if (widget.selectedRasterMapUuid != oldWidget.selectedRasterMapUuid) {
+      _userHasSelectedNewPoint = false;
+      _imageSelectedX = null;
+      _imageSelectedY = null;
+    }
 
     // If the image file changed (raster map switch), reset decoded sampling
     // data so stale pixels from the old image are not used for text color.
@@ -1016,13 +1026,13 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
   @override
   void zoomIn() {
     final scale = _photoViewController.scale;
-    if (scale != null) _zoomAtViewportCenter(clampZoom(scale * 1.2));
+    if (scale != null) _zoomAtViewportCenter(clampZoomStep(scale, scale * 1.2));
   }
 
   @override
   void zoomOut() {
     final scale = _photoViewController.scale;
-    if (scale != null) _zoomAtViewportCenter(clampZoom(scale / 1.2));
+    if (scale != null) _zoomAtViewportCenter(clampZoomStep(scale, scale / 1.2));
   }
 
   /// Zoom to [newScale] while keeping the image point currently at the
@@ -1070,7 +1080,8 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
     final focalInImage = _gestureFocalInImage;
     if (startScale == null || focalInImage == null) return;
     // Apply zoom only when gesture zoom is enabled; otherwise treat as pan only.
-    final newScale = clampZoom(
+    final newScale = clampZoomStep(
+      startScale,
       startScale * (_gestureZoomEnabled ? details.scale : 1.0),
     );
     // New position: keep the stored image-space focal point under the current
@@ -1081,10 +1092,24 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
     _photoViewController.position = newPos;
   }
 
+  /// The scale PhotoView contains the picture at, once both the picture's
+  /// size and the viewport's are known.
+  double? get _containedScale {
+    final width = _naturalImgW;
+    final height = _naturalImgH;
+    final viewport = _photoViewportSize;
+    if (width == null || height == null || width <= 0 || height <= 0) {
+      return null;
+    }
+    if (viewport == null || viewport.isEmpty) return null;
+    return containedScale(Size(width.toDouble(), height.toDouble()), viewport);
+  }
+
   /// Programmatically pan/zoom to center an image-space point in the viewport.
   @override
   void zoomToPoint(double imageX, double imageY, {double zoomLevel = 2.5}) {
-    _photoViewController.scale = zoomLevel;
+    final scale = clampPointZoom(zoomLevel, _containedScale);
+    _photoViewController.scale = scale;
 
     // Prefer the actual PhotoView viewport size; fall back to full screen if
     // not available (defensive).
@@ -1092,7 +1117,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
     _photoViewController.position = offsetForPoint(
       imageX,
       imageY,
-      zoomLevel,
+      scale,
       viewport,
     );
   }
@@ -1105,6 +1130,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
       imagePoints,
       viewport,
       padding: padding,
+      contained: _containedScale,
     );
     if (transform == null) return;
     _photoViewController.scale = transform.scale;
@@ -1128,7 +1154,9 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
     bool animate = false,
   }) {
     final currentScale = _photoViewController.scale ?? 1.0;
-    final endScale = targetScale ?? currentScale;
+    final endScale = targetScale == null
+        ? currentScale
+        : clampPointZoom(targetScale, _containedScale);
     final endPos = _offsetForPoint(imageX, imageY, endScale);
 
     if (!animate) {
@@ -1392,6 +1420,9 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
   /// not open, so the point is neither saved behind their back nor lost.
   Future<bool> _settlePendingPointBeforeLeaving() => _autoSaveIfNeeded();
 
+  @override
+  Future<bool> settlePendingPoint() => _settlePendingPointBeforeLeaving();
+
   /// Open CavePlacePage for the currently selected cave place.
   Future<void> _openCavePlacePage() async {
     if (!await _settlePendingPointBeforeLeaving()) return;
@@ -1485,8 +1516,15 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
 
   // ── Action-bar button list (shared by bottom-bar and landscape right-bar) ──
 
+  /// Gloved fingers need at least 48 dp per button; the icons stay compact
+  /// and sit centred in the cell.
+  static const _actionBarButtonConstraints = BoxConstraints(
+    minWidth: RasterMapToolbarStyle.hitSize,
+    minHeight: RasterMapToolbarStyle.hitSize,
+  );
+
   /// Returns the list of icon buttons that belong to the action bar.
-  /// Used both by the bottom Row (portrait) and the right-side Column (landscape phone).
+  /// Used both by the bottom Wrap (portrait) and the right-side Column (landscape phone).
   List<Widget> _buildActionBarButtons(BuildContext context) {
     return [
       // Legend toggle (always available)
@@ -1502,7 +1540,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
         ),
         tooltip: LocServ.inst.t('toggle_legend'),
         padding: const EdgeInsets.all(2),
-        constraints: const BoxConstraints(minWidth: 35, minHeight: 35),
+        constraints: _actionBarButtonConstraints,
         style: IconButton.styleFrom(
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
@@ -1528,7 +1566,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
                 ? LocServ.inst.t('tap_mode_define_point')
                 : LocServ.inst.t('tap_mode_select_place'),
             padding: const EdgeInsets.all(2),
-            constraints: const BoxConstraints(minWidth: 35, minHeight: 35),
+            constraints: _actionBarButtonConstraints,
             style: IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
@@ -1539,7 +1577,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
           icon: const Icon(Icons.undo, size: 25),
           tooltip: LocServ.inst.t('reset_point'),
           padding: const EdgeInsets.all(2),
-          constraints: const BoxConstraints(minWidth: 35, minHeight: 35),
+          constraints: _actionBarButtonConstraints,
           style: IconButton.styleFrom(
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
@@ -1551,7 +1589,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
             icon: Icon(Icons.delete_outline, size: 25, color: Colors.red[400]),
             tooltip: LocServ.inst.t('remove_definition'),
             padding: const EdgeInsets.all(2),
-            constraints: const BoxConstraints(minWidth: 35, minHeight: 35),
+            constraints: _actionBarButtonConstraints,
             style: IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
@@ -1569,7 +1607,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
             ),
             tooltip: LocServ.inst.t('add_cave_place_quick'),
             padding: const EdgeInsets.all(2),
-            constraints: const BoxConstraints(minWidth: 35, minHeight: 35),
+            constraints: _actionBarButtonConstraints,
             style: IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               backgroundColor: _waitingForNewCavePlaceTap
@@ -1589,7 +1627,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
             ),
             tooltip: LocServ.inst.t('define_place_on_map'),
             padding: const EdgeInsets.all(2),
-            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+            constraints: _actionBarButtonConstraints,
             style: IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
@@ -1602,7 +1640,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
           icon: const Icon(Icons.open_in_new, size: 25),
           tooltip: LocServ.inst.t('open_cave_place'),
           padding: const EdgeInsets.all(2),
-          constraints: const BoxConstraints(minWidth: 35, minHeight: 35),
+          constraints: _actionBarButtonConstraints,
           style: IconButton.styleFrom(
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
@@ -1613,7 +1651,7 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
           icon: const Icon(Icons.description, size: 25),
           tooltip: LocServ.inst.t('documentation'),
           padding: const EdgeInsets.all(2),
-          constraints: const BoxConstraints(minWidth: 35, minHeight: 35),
+          constraints: _actionBarButtonConstraints,
           style: IconButton.styleFrom(
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
@@ -1654,18 +1692,25 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
               ),
             ],
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children:
-                _buildActionBarButtons(context)
-                    .expand(
-                      (b) => [
-                        b,
-                        const SizedBox(height: RasterMapToolbarStyle.btnGap),
-                      ],
-                    )
-                    .toList()
-                  ..removeLast(),
+          // Shrink-wrapped list: as tall as the buttons, and scrolls when they
+          // are taller than a short landscape phone. A plain scroll view would
+          // always claim the full height.
+          child: SizedBox(
+            width: RasterMapToolbarStyle.hitSize,
+            child: ListView(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              children:
+                  _buildActionBarButtons(context)
+                      .expand(
+                        (b) => [
+                          b,
+                          const SizedBox(height: RasterMapToolbarStyle.btnGap),
+                        ],
+                      )
+                      .toList()
+                    ..removeLast(),
+            ),
           ),
         ),
       ),
@@ -1776,9 +1821,11 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
       OverlayIconButton(
         icon: Icons.location_searching,
         tooltip: undefinedCount > 0
-            ? LocServ.inst.t('next_undefined_place_count', {
-                'count': undefinedCount.toString(),
-              })
+            ? LocServ.inst.plural(
+                'next_undefined_place_count',
+                undefinedCount,
+                {'count': undefinedCount.toString()},
+              )
             : LocServ.inst.t('all_places_have_definitions'),
         active: false,
         enabled: undefinedCount > 0,
@@ -1864,39 +1911,49 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
       ),
     ];
 
+    // Bottom-bounded so a short (landscape phone) screen scrolls the panel
+    // instead of running the last buttons off the map.
     return Positioned(
       left: onLeft ? RasterMapToolbarStyle.sideMargin : null,
       right: onLeft ? null : RasterMapToolbarStyle.sideMargin,
       top: RasterMapToolbarStyle.toolbarTopOffset,
-      child: Container(
-        padding: const EdgeInsets.all(RasterMapToolbarStyle.panelPad),
-        decoration: BoxDecoration(
-          color: surfaceColor.withValues(alpha: RasterMapToolbarStyle.bgAlpha),
-          border: Border.all(
-            color: RasterMapToolbarStyle.borderColor,
-            width: RasterMapToolbarStyle.borderWidth,
-          ),
-          borderRadius: BorderRadius.circular(RasterMapToolbarStyle.radius),
-          boxShadow: const [
-            BoxShadow(
-              color: RasterMapToolbarStyle.shadowColor,
-              blurRadius: RasterMapToolbarStyle.shadowBlur,
-              spreadRadius: 0,
+      bottom: RasterMapToolbarStyle.sideMargin,
+      child: Align(
+        alignment: onLeft ? Alignment.topLeft : Alignment.topRight,
+        child: Container(
+          padding: const EdgeInsets.all(RasterMapToolbarStyle.panelPad),
+          decoration: BoxDecoration(
+            color: surfaceColor.withValues(
+              alpha: RasterMapToolbarStyle.bgAlpha,
             ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children:
-              buttons
-                  .expand(
-                    (b) => [
-                      b,
-                      const SizedBox(height: RasterMapToolbarStyle.btnGap),
-                    ],
-                  )
-                  .toList()
-                ..removeLast(),
+            border: Border.all(
+              color: RasterMapToolbarStyle.borderColor,
+              width: RasterMapToolbarStyle.borderWidth,
+            ),
+            borderRadius: BorderRadius.circular(RasterMapToolbarStyle.radius),
+            boxShadow: const [
+              BoxShadow(
+                color: RasterMapToolbarStyle.shadowColor,
+                blurRadius: RasterMapToolbarStyle.shadowBlur,
+                spreadRadius: 0,
+              ),
+            ],
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children:
+                  buttons
+                      .expand(
+                        (b) => [
+                          b,
+                          const SizedBox(height: RasterMapToolbarStyle.btnGap),
+                        ],
+                      )
+                      .toList()
+                    ..removeLast(),
+            ),
+          ),
         ),
       ),
     );
@@ -2217,14 +2274,17 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
                                   IconButton(
                                     onPressed: zoomOut,
                                     icon: const Icon(Icons.remove),
+                                    tooltip: LocServ.inst.t('zoom_out'),
                                   ),
                                   IconButton(
                                     onPressed: resetZoom,
                                     icon: const Icon(Icons.refresh),
+                                    tooltip: LocServ.inst.t('reset_zoom'),
                                   ),
                                   IconButton(
                                     onPressed: zoomIn,
                                     icon: const Icon(Icons.add),
+                                    tooltip: LocServ.inst.t('zoom_in'),
                                   ),
                                 ],
                               ),
@@ -2253,8 +2313,10 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
           // moved to a right-side vertical overlay in landscape-phone mode
           // (rendered inside the Stack above; see _buildLandscapePhoneActionBar).
           if (!_computeIsLandscapePhone(context)) ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            // Wraps onto a second line when the 48 dp buttons do not fit one.
+            Wrap(
+              alignment: WrapAlignment.spaceEvenly,
+              runAlignment: WrapAlignment.center,
               children: _buildActionBarButtons(context),
             ),
             const SizedBox(height: 4),

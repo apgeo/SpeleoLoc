@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -37,7 +38,7 @@ class _BeaconTagEditPageState extends ConsumerState<BeaconTagEditPage> {
     _descriptionCtrl = TextEditingController(
       text: widget.item.beacon.notes ?? '',
     );
-    _loadPhoto();
+    unawaited(_loadPhoto());
   }
 
   @override
@@ -48,7 +49,14 @@ class _BeaconTagEditPageState extends ConsumerState<BeaconTagEditPage> {
   }
 
   Future<void> _loadPhoto() async {
-    final photo = await BeaconPhotoStore.find(widget.item.beacon.uuid);
+    final File? photo;
+    try {
+      photo = await BeaconPhotoStore.find(widget.item.beacon.uuid);
+    } catch (e, st) {
+      // Saving the title and notes does not touch the photo.
+      log.warning('looking for the tag photo failed', e, st);
+      return;
+    }
     if (mounted) setState(() => _photo = photo);
   }
 

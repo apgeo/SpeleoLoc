@@ -187,13 +187,13 @@ class _SilexgisServerDocumentsSectionState
       'size': formatByteSize(estimate.knownBytes),
       'unknown': '${estimate.unknown}',
     };
-    if (estimate.unknown == 0) {
-      return LocServ.inst.t('silexgis_docs_estimate', params);
-    }
-    if (estimate.unknown == estimate.files) {
-      return LocServ.inst.t('silexgis_docs_estimate_none_known', params);
-    }
-    return LocServ.inst.t('silexgis_docs_estimate_some_unknown', params);
+    final key = switch (estimate.unknown) {
+      0 => 'silexgis_docs_estimate',
+      final unknown when unknown == estimate.files =>
+        'silexgis_docs_estimate_none_known',
+      _ => 'silexgis_docs_estimate_some_unknown',
+    };
+    return LocServ.inst.plural(key, estimate.files, params);
   }
 
   Future<void> _download(
@@ -264,7 +264,8 @@ class _SilexgisServerDocumentsSectionState
     };
     final message = <String>[
       for (final MapEntry(:key, :value) in counts.entries)
-        if (value > 0) LocServ.inst.t(key, <String, String>{'count': '$value'}),
+        if (value > 0)
+          LocServ.inst.plural(key, value, <String, String>{'count': '$value'}),
     ].join(', ');
     if (message.isEmpty) return;
     if (counts['silexgis_docs_downloaded'] == summary.results.length) {

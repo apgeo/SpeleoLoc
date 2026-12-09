@@ -5,6 +5,7 @@ import 'package:speleoloc/services/cave_model/model_links_cleanup.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/delete_cascades.dart';
+import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -15,14 +16,20 @@ class CaveRepository implements ICaveRepository {
   final CurrentUserService _currentUser;
   final ChangeLogger _logger;
   final Clock _clock;
+
+  /// Removes the pictures of a deleted cave's maps; null leaves the files
+  /// alone.
+  final RasterMapPictureFiles? _pictures;
   final _log = AppLogger.of('CaveRepository');
 
   CaveRepository(
     this._database,
     this._currentUser,
     this._logger, {
+    RasterMapPictureFiles? pictures,
     Clock clock = const SystemClock(),
-  }) : _clock = clock;
+  }) : _pictures = pictures,
+       _clock = clock;
 
   @override
   Future<List<Cave>> getCaves() async {
@@ -162,6 +169,7 @@ class CaveRepository implements ICaveRepository {
 
   @override
   Future<void> deleteCave(Uuid id) async {
+    final pictures = <String>[];
     try {
       await _database.transaction(() async {
         final now = _clock.nowMs();
@@ -187,6 +195,7 @@ class CaveRepository implements ICaveRepository {
           _database.rasterMaps,
         )..where((rm) => rm.caveUuid.equalsValue(id))).get();
         final rasterMapIds = rasterMaps.map((rm) => rm.uuid).toList();
+        pictures.addAll(rasterMaps.map((rm) => rm.fileName));
 
         final caveTrips = await (_database.select(
           _database.caveTrips,
@@ -305,6 +314,10 @@ class CaveRepository implements ICaveRepository {
       _log.severe('Failed to delete cave', e, st);
       throw DbException('Failed to delete cave', cause: e, stackTrace: st);
     }
+    // Only once the rows are gone: a scan runs to a hundred megabytes, and
+    // nothing else would ever read or remove it.
+    await _pictures?.removeUnnamed(pictures);
+    await _pictures?.removeCaveFolderIfEmpty(id);
   }
 
   @override

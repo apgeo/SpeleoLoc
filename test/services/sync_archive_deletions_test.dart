@@ -28,7 +28,7 @@ void main() {
   });
 
   Future<Uuid> trip(SyncTestDevice d, Uuid cave, String title) =>
-      d.db.insertCaveTrip(
+      d.tripRows.insertCaveTrip(
         caveUuid: cave,
         title: title,
         startedAt: DateTime.now().millisecondsSinceEpoch,
@@ -98,7 +98,7 @@ void main() {
       final cave = await a.caves.addCave('Invented Cave');
       final t = await trip(a, cave, 'Invented trip');
       final recording = await doc(a, 'recording');
-      await a.db.linkDocumentToTrip(recording, t, authorUuid: a.author);
+      await a.tripRows.linkDocumentToTrip(recording, t, authorUuid: a.author);
       await a.sendTo(b, tmp, 'a0.zip');
       expect(
         await b.uuidsOf('documentation_files_to_cave_trips'),
@@ -127,13 +127,17 @@ void main() {
     final cave = await a.caves.addCave('Invented Cave');
     await a.places.addCavePlace(cave, 'P');
     final t = await trip(a, cave, 'Invented trip');
-    final point = await a.db.insertTripPoint(
+    final point = await a.tripRows.insertTripPoint(
       tripUuid: t,
       cavePlaceUuid: await a.placeUuid(cave, 'P'),
       authorUuid: a.author,
     );
     final photo = await doc(a, 'photo');
-    await a.db.linkDocumentToTripPoint(photo, point, authorUuid: a.author);
+    await a.tripRows.linkDocumentToTripPoint(
+      photo,
+      point,
+      authorUuid: a.author,
+    );
     await a.sendTo(b, tmp, 'a0.zip');
     expect(
       await b.uuidsOf('documentation_files_to_cave_trip_points'),
@@ -141,7 +145,7 @@ void main() {
     );
 
     await tick();
-    final link = (await a.db.getTripPointDocumentLinks(point)).single;
+    final link = (await a.tripRows.getTripPointDocumentLinks(point)).single;
     await a.db.transaction(() async {
       await (a.db.delete(
         a.db.documentationFilesToCaveTripPoints,
@@ -174,7 +178,7 @@ void main() {
     // B, still offline, records a trip point at P after A's delete.
     await tick();
     final t = await trip(b, cave, 'Invented trip B');
-    final point = await b.db.insertTripPoint(
+    final point = await b.tripRows.insertTripPoint(
       tripUuid: t,
       cavePlaceUuid: p,
       authorUuid: b.author,
@@ -219,7 +223,7 @@ void main() {
       // B, still offline, records a visit at P after A's delete.
       await tick();
       t = await trip(b, cave, 'Invented trip B');
-      await b.db.insertTripPoint(
+      await b.tripRows.insertTripPoint(
         tripUuid: t,
         cavePlaceUuid: p,
         authorUuid: b.author,
@@ -344,7 +348,7 @@ void main() {
             createdAt: Value(DateTime.now().millisecondsSinceEpoch),
           ),
         );
-    final point = await b.db.insertTripPoint(
+    final point = await b.tripRows.insertTripPoint(
       tripUuid: await trip(b, cave, 'Invented trip B'),
       cavePlaceUuid: p,
       authorUuid: b.author,

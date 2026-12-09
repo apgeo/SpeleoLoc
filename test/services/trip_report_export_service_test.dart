@@ -16,7 +16,7 @@ void main() {
 
   late Directory root;
   late Directory docs;
-  final service = TripReportExportService.instance;
+  const service = TripReportExportService();
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('speleoloc_templates_');
@@ -123,6 +123,97 @@ void main() {
 
       expect(written, saved.path);
       expect(await saved.readAsBytes(), [3]);
+    });
+
+    test('on a phone a document path the dialog returned is never written '
+        'to', () async {
+      // Android's dialog hands back the content URI's path, which names no
+      // file this app can open, extension or not.
+      for (final picked in [
+        '/document/primary:x',
+        '/document/primary:Download/x.docx',
+      ]) {
+        final written = await service.savePickedReport(
+          pickedPath: picked,
+          format: 'docx',
+          bytes: [5],
+          desktop: false,
+        );
+        expect(written, picked);
+      }
+      expect(Directory('/document').existsSync(), isFalse);
+    });
+  });
+
+  group('an ODT report', () {
+    const text = 'urn:oasis:names:tc:opendocument:xmlns:text:1.0';
+
+    Future<List<XmlElement>> appendedParagraphs(String log) async {
+      final xml = utf8.encode(
+        '<office:text xmlns:office="urn:oasis:names:tc:opendocument:xmlns:'
+        'office:1.0" xmlns:text="$text"></office:text>',
+      );
+      await File(p.join(await service.getTemplatesDir(), 'a.odt')).writeAsBytes(
+        ZipEncoder().encode(
+          Archive()..addFile(ArchiveFile('content.xml', xml.length, xml)),
+        )!,
+      );
+      final bytes = await service.buildReportBytes(
+        templateFileName: 'a.odt',
+        text: log,
+      );
+      final content = ZipDecoder().decodeBytes(bytes).findFile('content.xml')!;
+      return XmlDocument.parse(
+        utf8.decode(content.content as List<int>),
+      ).findAllElements('p', namespace: text).toList();
+    }
+
+    /// What a reader of the paragraph sees: `<text:s>` is its count of
+    /// spaces, `<text:tab>` a tab, literal text as it is.
+    String rendered(XmlElement paragraph) {
+      final out = StringBuffer();
+      for (final node in paragraph.children) {
+        if (node is XmlElement && node.name.local == 's') {
+          out.write(' ' * int.parse(node.getAttribute('c', namespace: text)!));
+        } else if (node is XmlElement && node.name.local == 'tab') {
+          out.write('\t');
+        } else {
+          out.write(node.value ?? '');
+        }
+      }
+      return out.toString();
+    }
+
+    test('keeps the indentation of a log line', () async {
+      final paragraphs = await appendedParagraphs(
+        '  indented\n    deeper  line\n\tTab\there\nplain text',
+      );
+
+      expect(paragraphs.map(rendered), [
+        '  indented',
+        '    deeper  line',
+        '\tTab\there',
+        'plain text',
+      ]);
+      // A single leading space has to be a space element too, or ODF drops it.
+      expect(
+        (await appendedParagraphs(' x')).single.children.first,
+        isA<XmlElement>(),
+      );
+      // Spaces must not be left as raw runs in the text.
+      for (final paragraph in paragraphs) {
+        for (final node in paragraph.children.whereType<XmlText>()) {
+          expect(node.value, isNot(contains('  ')));
+          expect(node.value, isNot(contains('\t')));
+        }
+      }
+    });
+
+    test('a single space between words stays literal', () async {
+      final paragraph = (await appendedParagraphs('a b & c')).single;
+
+      expect(paragraph.children, hasLength(1));
+      expect(paragraph.innerText, 'a b & c');
     });
   });
 

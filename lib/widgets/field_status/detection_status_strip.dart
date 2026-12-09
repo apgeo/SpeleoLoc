@@ -30,10 +30,13 @@ class DetectionStatusStrip extends StatelessWidget {
           bottom: false,
           child: Semantics(
             button: true,
+            hint: LocServ.inst.t('detection_status_open_hint'),
             child: InkWell(
               onTap: onOpen,
-              child: SizedBox(
-                height: 40,
+              // The same 48 dp floor as [TripStatusStrip]; the row grows past
+              // it with larger text instead of being cut.
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(

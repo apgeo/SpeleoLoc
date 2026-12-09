@@ -51,7 +51,7 @@ them: what you use in the field first, the data tools last.
 
 | Entry | What it covers |
 |---|---|
-| **General** | Language and general preferences |
+| **General** | Language, theme and general preferences |
 | **Map** | Surface map layers and offline MBTiles files |
 | **3D models** | Places on the model, colours, downloads |
 | **Users** | Manage users and select the current one |
@@ -75,6 +75,11 @@ them: what you use in the field first, the data tools last.
   it. The system-supplied parts of the app — the back button's label,
   date and time pickers, the text editor's toolbar and the photo
   editor — follow this setting too, not the phone's own language.
+- **App theme** — **Light** (the default), **Dark**, or **Follow the
+  system**, which switches with the phone's own dark mode. The whole app
+  changes at once. Maps, photos, QR codes and 3D models keep their own
+  colours. The choice belongs to this phone: it is never synced, and
+  restoring a database or an archive keeps it.
 - **Show home toolbar** — on by default; displays the scan / add / documents / settings
   buttons in a toolbar on the home screen. With it off, **Scan QR**,
   **Add new cave** and **FTP / SFTP sync** move up into the top bar
@@ -245,7 +250,9 @@ Code Generation page, not here.
 - **Cache online map tiles** — keep downloaded base-map tiles on the
   device so visited areas still work underground or out of signal. The
   **Tile cache** row underneath shows how much space it uses and has a
-  button to clear it.
+  button to clear it. The cache keeps at most about 300 MB; past that,
+  the tiles fetched longest ago make room for new ones. On iOS it is
+  left out of the device's backups.
 - **Auto-load MBTiles** — offer the offline map files found in the app's
   MBTiles folder as map layers.
 - **MBTiles folder** — the folder to copy `.mbtiles` files into, with a
@@ -255,7 +262,8 @@ Code Generation page, not here.
   of the same name is already there, the app asks before overwriting.
 - **Detected files** — every file found. Each raster file has a dropdown
   choosing whether it is used as a **Base map** or an **Overlay**; a
-  vector file is listed as unsupported and has no dropdown. The app bar
+  vector file is listed as unsupported and has no dropdown. Every row
+  has a bin button that deletes the file after asking. The app bar
   also has a rescan button.
 
 See [Surface map](surface-map.md) and [MBTiles
@@ -269,8 +277,9 @@ backed up somewhere else, which is why **Restore database from file** and
 **Reinitialize database** are outlined in red.
 
 - **Export database** — saves a copy of the database file through your
-  device's save dialog, offered as `speleo_loc_export.sqlite` (on iOS,
-  into a folder you choose). This is the quick snapshot to take before
+  device's save dialog, offered as
+  `speleo_loc_export_<date>_<time>.sqlite` (on iOS, into a folder you
+  choose). This is the quick snapshot to take before
   anything risky, and it is exactly what **Restore database from file**
   expects back. It contains the database only: photos, documents and
   raster map images are not in it, so for a complete backup use Data

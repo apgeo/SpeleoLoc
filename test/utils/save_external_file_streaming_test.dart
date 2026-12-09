@@ -1,11 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/services.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:speleoloc/utils/documentation_file_helper.dart';
+import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/documentation_file_service.dart';
+
+import '../support/documentation_file_service_fixture.dart';
 
 /// Attached files include multi-gigabyte videos, so storing one must hash it
 /// as a stream: reading it whole would claim its size in the heap.
@@ -13,23 +17,28 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory dir;
+  late AppDatabase db;
+  late DocumentationFileService files;
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('save_external_');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('plugins.flutter.io/path_provider'),
-          (call) async => p.join(dir.path, 'docs'),
-        );
+    db = AppDatabase.forTesting(NativeDatabase.memory());
+    files = await documentationFileServiceFor(
+      db,
+      Directory(p.join(dir.path, 'docs')),
+    );
   });
 
-  tearDown(() => dir.delete(recursive: true));
+  tearDown(() async {
+    await db.close();
+    await dir.delete(recursive: true);
+  });
 
   test('stores a small file with the hash and size of its content', () async {
     final bytes = Uint8List.fromList(utf8.encode('an invented field note'));
     final source = await File(p.join(dir.path, 'note.txt')).writeAsBytes(bytes);
 
-    final info = await DocumentationFileHelper.saveExternalFile(source);
+    final info = await files.saveExternalFile(source);
 
     expect(info.fileSize, bytes.length);
     expect(info.fileHash, sha256.convert(bytes).toString());
@@ -53,7 +62,7 @@ void main() {
     // stays below it, and the check would pass whatever the code held.
     final rssBefore = ProcessInfo.currentRss;
 
-    final info = await DocumentationFileHelper.saveExternalFile(source);
+    final info = await files.saveExternalFile(source);
 
     expect(info.fileSize, size);
     expect(info.fileHash, expected);

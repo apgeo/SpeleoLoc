@@ -19,11 +19,18 @@ class _FlakyProfileRepository extends FtpProfileRepository {
 
   bool failSave = false;
   bool failDelete = false;
+  bool failRead = false;
 
   @override
   Future<void> save(FtpProfile profile, {String? password}) async {
     if (failSave) throw StateError('keystore refused the write');
     return super.save(profile, password: password);
+  }
+
+  @override
+  Future<String?> readPassword(String profileUuid) async {
+    if (failRead) throw StateError('keystore is locked');
+    return super.readPassword(profileUuid);
   }
 
   @override
@@ -340,6 +347,115 @@ void main() {
     await tester.tap(find.byIcon(Icons.save).first);
     await tester.pumpAndSettle();
     expect(find.text('ftp_edit_profile'), findsNothing);
+  });
+
+  testWidgets('a password field typed in and emptied again keeps the stored '
+      'password', (tester) async {
+    await openEditor(tester, sftp, password: 'pw');
+
+    final field = find.widgetWithText(TextFormField, 'ftp_password');
+    await tester.enterText(field, 'x');
+    await tester.enterText(field, '');
+    await tester.tap(find.byIcon(Icons.save).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('ftp_edit_profile'), findsNothing);
+    final repository = FtpProfileRepository(db, hostKeys: hostKeys);
+    expect(await repository.readPassword('sftp-1'), 'pw');
+  });
+
+  testWidgets('a retyped password replaces the stored one', (tester) async {
+    await openEditor(tester, sftp, password: 'pw');
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'ftp_password'),
+      'new-pw',
+    );
+    await tester.tap(find.byIcon(Icons.save).first);
+    await tester.pumpAndSettle();
+
+    final repository = FtpProfileRepository(db, hostKeys: hostKeys);
+    expect(await repository.readPassword('sftp-1'), 'new-pw');
+  });
+
+  testWidgets('a new profile is not saved without a password', (tester) async {
+    final container = ProviderContainer(
+      overrides: <Override>[
+        appDatabaseProvider.overrideWithValue(db),
+        ftpHostKeyStoreProvider.overrideWithValue(hostKeys),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: const FtpSyncSettingsPage(),
+          builder: (context, child) => Stack(
+            children: [
+              SizedBox.expand(child: child),
+              const AppToastHost(),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'ftp_display_name'),
+      'Club',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'ftp_host'),
+      'ftp.example.test',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'ftp_username'),
+      'caver',
+    );
+    final password = find.widgetWithText(TextFormField, 'ftp_password');
+    await tester.enterText(password, 'x');
+    await tester.enterText(password, '');
+    await tester.tap(find.byIcon(Icons.save).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('ftp_password_required'), findsOneWidget);
+    expect(find.text('ftp_add_profile'), findsOneWidget);
+    expect(await FtpProfileRepository(db, hostKeys: hostKeys).list(), isEmpty);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a password that cannot be read stops the spinner and says so', (
+    tester,
+  ) async {
+    final repository = _FlakyProfileRepository(db, hostKeys: hostKeys);
+    await openEditor(
+      tester,
+      sftp,
+      withToasts: true,
+      password: 'pw',
+      repository: repository,
+    );
+    repository.failRead = true;
+
+    await tester.tap(find.byIcon(Icons.visibility));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ftp_password_read_failed'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byIcon(Icons.visibility), findsOneWidget);
+    expect(find.textContaining('keystore is locked'), findsNothing);
+
+    // The field is still usable once the keystore answers again.
+    repository.failRead = false;
+    await tester.pump(const Duration(seconds: 10));
+    await tester.tap(find.byIcon(Icons.visibility));
+    await tester.pumpAndSettle();
+    expect(find.text('pw'), findsOneWidget);
   });
 
   testWidgets('a delete that fails says so and the profile stays listed', (

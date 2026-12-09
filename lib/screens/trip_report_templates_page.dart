@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -5,11 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
-import 'package:speleoloc/services/trip_report_export_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/text_prompt_dialog.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Screen for managing trip report document templates.
 ///
@@ -29,6 +31,7 @@ class _TripReportTemplatesPageState
     extends ConsumerState<TripReportTemplatesPage> {
   List<TripReportTemplate> _templates = [];
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -37,18 +40,40 @@ class _TripReportTemplatesPageState
   }
 
   Future<void> _load() async {
-    final templates = await ref
-        .read(caveTripRepositoryProvider)
-        .getTripReportTemplates();
+    final List<TripReportTemplate> templates;
+    try {
+      templates = await ref
+          .read(tripReportTemplateRepositoryProvider)
+          .getTripReportTemplates();
+    } catch (e, st) {
+      log.warning('loading the report templates failed', e, st);
+      if (mounted) {
+        setState(() {
+          _loadFailed = true;
+          _loading = false;
+        });
+      }
+      return;
+    }
     if (mounted) {
       setState(() {
         _templates = templates;
+        _loadFailed = false;
         _loading = false;
       });
     }
   }
 
+  void _retry() {
+    setState(() {
+      _loadFailed = false;
+      _loading = true;
+    });
+    unawaited(_load());
+  }
+
   Future<void> _addTemplate() async {
+    final service = ref.read(tripReportExportServiceProvider);
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['odt', 'docx'],
@@ -57,7 +82,6 @@ class _TripReportTemplatesPageState
     if (result == null || result.files.isEmpty) return;
 
     final pickedFile = File(result.files.single.path!);
-    final service = TripReportExportService.instance;
     final format = service.detectFormat(pickedFile.path);
     if (format == null) {
       if (mounted) {
@@ -89,7 +113,7 @@ class _TripReportTemplatesPageState
     try {
       final storedFileName = await service.storeTemplateFile(pickedFile);
       await ref
-          .read(caveTripRepositoryProvider)
+          .read(tripReportTemplateRepositoryProvider)
           .insertTripReportTemplate(
             title: title,
             fileName: storedFileName,
@@ -130,15 +154,14 @@ class _TripReportTemplatesPageState
     );
     if (confirmed != true || !mounted) return;
 
+    final reports = ref.read(tripReportExportServiceProvider);
     try {
       // The row goes first: a file that outlives it is a stray, while a row
       // whose file is gone would fail every export that picks it.
       await ref
-          .read(caveTripRepositoryProvider)
+          .read(tripReportTemplateRepositoryProvider)
           .deleteTripReportTemplate(template.uuid);
-      await TripReportExportService.instance.deleteTemplateFile(
-        template.fileName,
-      );
+      await reports.deleteTemplateFile(template.fileName);
       await _load();
       if (mounted) {
         SnackBarService.showSuccess(LocServ.inst.t('template_deleted'));
@@ -157,17 +180,20 @@ class _TripReportTemplatesPageState
       appBar: AppBar(title: Text(LocServ.inst.t('template_manage_title'))),
       floatingActionButton: FloatingActionButton(
         onPressed: _addTemplate,
+        tooltip: LocServ.inst.t('template_add_title'),
         child: const Icon(Icons.add),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: _retry)
           : _templates.isEmpty
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
                   LocServ.inst.t('template_none'),
-                  style: TextStyle(color: Colors.grey[600]),
+                  style: TextStyle(color: AppColors.of(context).mutedText),
                 ),
               ),
             )
@@ -178,7 +204,9 @@ class _TripReportTemplatesPageState
                 return ListTile(
                   leading: Icon(
                     t.format == 'odt' ? Icons.description : Icons.article,
-                    color: t.format == 'odt' ? Colors.blue : Colors.indigo,
+                    color: AppColors.of(
+                      context,
+                    ).legible(t.format == 'odt' ? Colors.blue : Colors.indigo),
                   ),
                   title: Text(t.title),
                   subtitle: Text(

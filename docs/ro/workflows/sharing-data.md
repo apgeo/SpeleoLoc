@@ -115,11 +115,16 @@ mesajul spune *Import anulat — nicio modificare nu a fost aplicată*.
   pe mai multe telefoane — dar dacă doi speologi și-au făcut independent
   conturi cu același nume, istoricul modificărilor îi va trece de atunci
   încolo pe amândoi sub un singur nume.
-- **Fotografiile și imaginile hărților nu sunt niciodată suprascrise.** Un
+- **Fotografiile și imaginile hărților nu sunt suprascrise.** Un
   fișier este copiat din arhivă doar dacă nu aveți deja unul cu acel nume.
   Dacă cineva a refotografiat o poză sau a reexportat o imagine de hartă
   sub același nume de fișier, rămâneți cu imaginea veche, iar numărul de
-  „fișiere” este mai mic decât vă așteptați.
+  „fișiere” este mai mic decât vă așteptați. Doar un fișier de-al
+  dumneavoastră mai scurt decât copia din arhivă — rămas scris pe
+  jumătate de un import sau de o sincronizare întreruptă într-o versiune
+  mai veche a aplicației — este înlocuit cu cel întreg, și numai când
+  înregistrarea fotografiei sau a hărții indică exact mărimea copiei din
+  arhivă.
 - **O arhivă stricată tot se importă.** O înregistrare coruptă, sau una
   care se lovește pe un cod unic de o înregistrare locală fără legătură,
   este omisă, iar restul este îmbinat, în loc să pice tot importul.
@@ -231,7 +236,7 @@ dispozitivului.
    |---|---|
    | **Include fișiere documentație** | împachetează fotografiile, schițele, înregistrările audio și notițele |
    | **Include imagini hărți** | împachetează hărțile scanate ale peșterilor |
-   | **Export diferențial (doar fișiere noi)** | baza de date pleacă tot **integral**; se împachetează doar fișierele de documentație și imaginile de hartă *adăugate de la ultimul export complet*. Un export diferențial nu mută acel reper, așa că următorul diferențial se măsoară tot de la același export complet. |
+   | **Export diferențial (doar fișiere noi)** | baza de date pleacă tot **integral**; se împachetează doar fișierele de documentație și imaginile de hartă *adăugate de la ultimul export complet*. Un export diferențial nu mută acel reper, așa că următorul diferențial se măsoară tot de la același export complet. Un export complet contează abia după ce a fost salvat unde l-ați ales. |
    | **Include parolele conturilor FTP** | prezent doar în copii ale aplicației construite special; salvează datele de autentificare la servere în interiorul arhivei |
 
    Nu există un selector de peșteri: fiecare export acoperă toată baza de
@@ -307,7 +312,7 @@ deloc o astfel de secțiune — nici buton, nici notificare. Vezi
 
 | Acțiune | Ce face |
 |---|---|
-| **Exportă baza de date** | scrie o copie brută `speleo_loc_export.sqlite` prin dialogul de salvare al dispozitivului (pe iOS, un folder ales de dumneavoastră). Fără fotografii, fără imagini de hartă — doar un instantaneu pentru același dispozitiv. |
+| **Exportă baza de date** | scrie o copie brută `speleo_loc_export_<dată>_<oră>.sqlite` prin dialogul de salvare al dispozitivului (pe iOS, un folder ales de dumneavoastră). Fără fotografii, fără imagini de hartă — doar un instantaneu pentru același dispozitiv. |
 | **Restaurează baza de date din fișier** | înlocuiește baza de date cu un fișier `.sqlite` sau `.db` ales de dumneavoastră, după o singură confirmare, apoi repornește aplicația. Nu poate primi un zip — restaurați o arhivă întreagă din **Export / Import Date**. Un fișier salvat de o versiune mai nouă a aplicației este refuzat, iar datele dumneavoastră rămân cum erau. |
 | **Reinițializați baza de date** | șterge tot și lasă aplicația goală. |
 

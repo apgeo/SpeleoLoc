@@ -128,7 +128,8 @@ which it is by default.
 > 📷 [Selection mode on the cave list](../screenshots/01-home-and-caves.md#home-cave-list-selection-mode) — The home cave list in selection mode, with two caves checked.
 
 Deleting a cave removes everything under it: its cave places, its cave
-areas, its raster maps and the pin positions of places on them, its trips
+areas, its raster maps with their picture files (freeing their space) and
+the pin positions of places on them, its trips
 and recorded trip points, and its BLE beacon registrations (including ones
 already unregistered). Documents attached to the cave, to its areas, to its
 places, to its trips or to their trip points are **unlinked**, but the

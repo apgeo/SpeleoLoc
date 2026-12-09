@@ -6,7 +6,7 @@ import 'package:speleoloc/services/silexgis/silexgis_contract.dart';
 /// an installation can switch off is named only while it is on — so an answer
 /// kept from an earlier run can offer a part that is gone. It is also the
 /// cheapest place to discover that a stored credential has lapsed: it answers
-/// `401` like every other route in this slice.
+/// `401` like every other route.
 class SilexgisCapabilities {
   const SilexgisCapabilities({
     required this.contractVersion,

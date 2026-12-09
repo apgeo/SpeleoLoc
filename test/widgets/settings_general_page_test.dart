@@ -6,7 +6,9 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/settings_general_page.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
+import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/service_locator.dart';
+import 'package:speleoloc/state/theme_mode_notifier.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 
@@ -99,6 +101,33 @@ void main() {
       ),
     );
     expect(tile.value, allowMainObjectBulkDeletesDefault == 'true');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('the theme picker starts on light and stores the choice made '
+      'in it', (tester) async {
+    await openPage(tester);
+    final picker = find.byType(DropdownButton<ThemeMode>);
+    expect(
+      tester.widget<DropdownButton<ThemeMode>>(picker).value,
+      ThemeMode.light,
+    );
+
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(LocServ.inst.t('app_theme_dark')).last);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<DropdownButton<ThemeMode>>(picker).value,
+      ThemeMode.dark,
+    );
+    expect(container.read(themeModeProvider).valueOrNull, ThemeMode.dark);
+    final stored = await tester.runAsync(
+      () => SettingsHelper.loadStringConfig(ConfigKey.themeMode, ''),
+    );
+    expect(stored, 'dark');
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));
   });

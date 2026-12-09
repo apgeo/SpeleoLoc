@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_mapping_controller.dart';
+import 'package:speleoloc/services/cave_model/model_splay_offset.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 
 class _Places extends Fake implements ICavePlaceRepository {
@@ -22,9 +23,47 @@ class _Caves extends Fake implements ICaveRepository {
 class _Mappings extends Fake implements IPlaceStationMappingRepository {
   final changes = StreamController<List<CavePlaceModelStation>>();
 
+  final saved = <({Uuid place, Uuid cave, Uuid model, String station})>[];
+  final splays = <ModelSplayOffset?>[];
+  final deleted = <(Uuid, Uuid)>[];
+
   @override
   Stream<List<CavePlaceModelStation>> watchMappingsForModel(Uuid model) =>
       changes.stream;
+
+  @override
+  Future<CavePlaceModelStation> saveMapping({
+    required Uuid cavePlaceUuid,
+    required Uuid caveUuid,
+    required Uuid documentationFileUuid,
+    required String station,
+    ModelSplayOffset? splay,
+  }) async {
+    saved.add((
+      place: cavePlaceUuid,
+      cave: caveUuid,
+      model: documentationFileUuid,
+      station: station,
+    ));
+    splays.add(splay);
+    return CavePlaceModelStation(
+      uuid: Uuid.v7(),
+      cavePlaceUuid: cavePlaceUuid,
+      caveUuid: caveUuid,
+      documentationFileUuid: documentationFileUuid,
+      station: station,
+      needsReview: 0,
+    );
+  }
+
+  @override
+  Future<bool> deleteMapping(
+    Uuid cavePlaceUuid,
+    Uuid documentationFileUuid,
+  ) async {
+    deleted.add((cavePlaceUuid, documentationFileUuid));
+    return true;
+  }
 }
 
 void main() {
@@ -117,6 +156,56 @@ void main() {
       final controller = await started([place('Chamber')]);
 
       expect(controller.referenceEntrance, isNull);
+    });
+  });
+
+  group('mapping and unmapping', () {
+    final cave = Uuid.v7();
+    final model = Uuid.v7();
+    final chamber = CavePlace(
+      uuid: Uuid.v7(),
+      title: 'Chamber',
+      caveUuid: cave,
+      isEntrance: 0,
+      isMainEntrance: 0,
+      updatedAt: 0,
+    );
+
+    late _Mappings mappings;
+    late CaveModelMappingController controller;
+
+    setUp(() {
+      mappings = _Mappings();
+      controller = CaveModelMappingController(
+        caveUuid: cave,
+        modelUuid: model,
+        places: _Places(),
+        caves: _Caves(),
+        mappings: mappings,
+      );
+      addTearDown(controller.dispose);
+    });
+
+    test('a place is mapped to a station of this cave and model', () async {
+      await controller.map(chamber, 'inv.main.3');
+
+      expect(mappings.saved, [
+        (place: chamber.uuid, cave: cave, model: model, station: 'inv.main.3'),
+      ]);
+      expect(mappings.splays, [null]);
+    });
+
+    test('a splay end carries its offset to the store', () async {
+      const offset = ModelSplayOffset(1.5, -0.5, 2.25);
+      await controller.map(chamber, 'inv.main.3', splay: offset);
+
+      expect(mappings.splays, [offset]);
+    });
+
+    test('a place is unmapped from this model only', () async {
+      await controller.unmap(chamber);
+
+      expect(mappings.deleted, [(chamber.uuid, model)]);
     });
   });
 }

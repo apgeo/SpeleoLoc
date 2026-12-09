@@ -1,16 +1,24 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/documentation_file_service.dart';
+import 'package:speleoloc/services/saved_file_info.dart';
 import 'package:speleoloc/utils/documentation_file_helper.dart';
 import 'package:speleoloc/utils/image_compression_settings.dart';
+
+import '../support/documentation_file_service_fixture.dart';
 
 /// Compression happens on the copy in app storage; the file the caver picked
 /// keeps its bytes.
 void main() {
   late Directory dir;
   late Directory storage;
+  late AppDatabase db;
+  late DocumentationFileService files;
 
   const settings = ImageCompressionSettings(
     enabled: true,
@@ -21,9 +29,14 @@ void main() {
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('compress_stored_');
     storage = await Directory('${dir.path}/stored').create();
+    db = AppDatabase.forTesting(NativeDatabase.memory());
+    files = await documentationFileServiceFor(db, dir);
   });
 
-  tearDown(() => dir.delete(recursive: true));
+  tearDown(() async {
+    await db.close();
+    await dir.delete(recursive: true);
+  });
 
   Uint8List inventedPng() {
     final image = img.Image(width: 64, height: 48);
@@ -49,10 +62,7 @@ void main() {
     final source = await File('${dir.path}/pick.png').writeAsBytes(original);
     final info = await copyOf(source);
 
-    final result = await DocumentationFileHelper.compressStoredPhoto(
-      info,
-      settings,
-    );
+    final result = await files.compressStoredPhoto(info, settings);
 
     expect(await source.readAsBytes(), original);
     expect(result.absolutePath, endsWith('.jpg'));
@@ -73,10 +83,7 @@ void main() {
     final source = await File('${dir.path}/pick.jpg').writeAsBytes(jpg);
     final info = await copyOf(source);
 
-    final result = await DocumentationFileHelper.compressStoredPhoto(
-      info,
-      settings,
-    );
+    final result = await files.compressStoredPhoto(info, settings);
 
     expect(result.relativePath, info.relativePath);
     expect(await source.readAsBytes(), jpg);
@@ -88,10 +95,7 @@ void main() {
     ).writeAsBytes(Uint8List.fromList(List.filled(64, 7)));
     final info = await copyOf(source);
 
-    final result = await DocumentationFileHelper.compressStoredPhoto(
-      info,
-      settings,
-    );
+    final result = await files.compressStoredPhoto(info, settings);
 
     expect(result.relativePath, info.relativePath);
     expect(await File(result.absolutePath).readAsBytes(), List.filled(64, 7));

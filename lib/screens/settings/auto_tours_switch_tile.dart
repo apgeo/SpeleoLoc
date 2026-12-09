@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 
 /// The "Automatic help tours" switch, so tours can be turned off before a
 /// first trip instead of from inside a running tour.
@@ -19,11 +22,19 @@ class _AutoToursSwitchTileState extends State<AutoToursSwitchTile> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
-    final disabled = await areAutoToursDisabled();
+    final bool disabled;
+    try {
+      disabled = await areAutoToursDisabled();
+    } catch (e, st) {
+      // The switch stays off-limits: it must not show a choice that was
+      // never read.
+      log.warning('the auto tours choice was not read', e, st);
+      return;
+    }
     if (mounted) setState(() => _enabled = !disabled);
   }
 

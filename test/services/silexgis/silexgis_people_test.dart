@@ -341,6 +341,27 @@ void main() {
   });
 
   group('reading the directory', () {
+    test('the directory reads in Romanian alphabet order', () async {
+      await people.replaceDirectory(profile, const <SyncPerson>[
+        SyncPerson(id: 'c-1', fullName: 'Țuca Invented'),
+        SyncPerson(id: 'c-2', fullName: 'Zeta Invented'),
+        SyncPerson(id: 'c-3', fullName: 'Șora Invented'),
+        SyncPerson(id: 'c-4', fullName: 'Sava Invented'),
+        SyncPerson(id: 'c-5', fullName: 'tudor Invented'),
+      ]);
+
+      expect(
+        (await people.readDirectory(profile)).map((c) => c.fullName),
+        <String>[
+          'Sava Invented',
+          'Șora Invented',
+          'tudor Invented',
+          'Țuca Invented',
+          'Zeta Invented',
+        ],
+      );
+    });
+
     test('23: replaces the directory whole and takes the links', () async {
       await db
           .into(db.silexgisPerson)

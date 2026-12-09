@@ -971,7 +971,7 @@ void main() async {
             ? pic.uri.pathSegments.last
             : pic.path.split('\\').last;
         final title = 'Foto ${generatedCaves[caveId]} #${i + 1}';
-        final desc = 'Fotografie de pestera pentru arhiva tehnica.';
+        const desc = 'Fotografie de pestera pentru arhiva tehnica.';
         final fileSize = pic.lengthSync();
 
         buf.writeln(
@@ -1140,7 +1140,7 @@ void main() async {
               ? pic.uri.pathSegments.last
               : pic.path.split('\\').last;
           final title = 'Foto $caveTitle #${i + 1}';
-          final desc = 'Fotografie de pestera pentru arhiva tehnica.';
+          const desc = 'Fotografie de pestera pentru arhiva tehnica.';
           buf.writeln(
             "INSERT INTO documentation_files (id, title, description, file_name, file_size, file_hash, file_type, created_at) VALUES ($fileId, ${_esc(title)}, ${_esc(desc)}, ${_esc(fileName)}, ${pic.lengthSync()}, NULL, 'photo', ${_nowEpoch()});",
           );

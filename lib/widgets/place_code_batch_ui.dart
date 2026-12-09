@@ -106,6 +106,9 @@ class PlaceCodeBatchUi {
     PlaceCodeBatchSummary summary,
   ) async {
     final t = LocServ.inst.t;
+    String count(String key, int n) => LocServ.inst.plural(key, n, {'n': '$n'});
+    String abortCount(int n) =>
+        LocServ.inst.plural('batch_abort_internal_error', n, {'n': '$n'});
     final durationSec = (summary.durationMs / 1000.0).toStringAsFixed(1);
 
     // Detect known abort causes so we can show a targeted error message.
@@ -132,12 +135,10 @@ class PlaceCodeBatchUi {
               ],
               if (hasOtherAborts) ...[
                 _ErrorBanner(
-                  message: t('batch_abort_internal_error').replaceAll(
-                    '{n}',
+                  message: abortCount(
                     summary.aborted
                         .where((e) => e.reason != 'missingDatasetConfig')
-                        .length
-                        .toString(),
+                        .length,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -188,17 +189,19 @@ class PlaceCodeBatchUi {
               if (summary.noSurfaceAreaFallbacks.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 _FallbackSection(
-                  title: t('batch_summary_no_surface_area_title')
-                      .replaceAll(
-                        '{caves}',
-                        summary.noSurfaceAreaFallbacks.length.toString(),
-                      )
-                      .replaceAll(
-                        '{places}',
-                        summary.noSurfaceAreaFallbacks
-                            .fold(0, (s, e) => s + e.placeCount)
-                            .toString(),
+                  title: t('batch_summary_no_surface_area_title', {
+                    'caves': count(
+                      'batch_summary_caves',
+                      summary.noSurfaceAreaFallbacks.length,
+                    ),
+                    'places': count(
+                      'batch_summary_places',
+                      summary.noSurfaceAreaFallbacks.fold(
+                        0,
+                        (s, e) => s + e.placeCount,
                       ),
+                    ),
+                  }),
                   subtitle: t('batch_summary_no_surface_area_hint'),
                   infos: summary.noSurfaceAreaFallbacks,
                 ),
@@ -206,17 +209,19 @@ class PlaceCodeBatchUi {
               if (summary.noIdentifierFallbacks.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 _FallbackSection(
-                  title: t('batch_summary_no_identifier_title')
-                      .replaceAll(
-                        '{caves}',
-                        summary.noIdentifierFallbacks.length.toString(),
-                      )
-                      .replaceAll(
-                        '{places}',
-                        summary.noIdentifierFallbacks
-                            .fold(0, (s, e) => s + e.placeCount)
-                            .toString(),
+                  title: t('batch_summary_no_identifier_title', {
+                    'caves': count(
+                      'batch_summary_caves',
+                      summary.noIdentifierFallbacks.length,
+                    ),
+                    'places': count(
+                      'batch_summary_places',
+                      summary.noIdentifierFallbacks.fold(
+                        0,
+                        (s, e) => s + e.placeCount,
                       ),
+                    ),
+                  }),
                   subtitle: t('batch_summary_no_identifier_hint'),
                   infos: summary.noIdentifierFallbacks,
                 ),

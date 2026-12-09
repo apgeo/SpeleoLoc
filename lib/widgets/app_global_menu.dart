@@ -20,6 +20,7 @@ import 'package:speleoloc/widgets/ftp_sync_drawer_card.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/utils/build_config.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Configuration key for the persisted menu mode preference.
 const String _menuModeConfigKey = 'app_menu_mode';
@@ -226,11 +227,11 @@ mixin AppBarMenuMixin<T extends StatefulWidget> on State<T> {
         // Mode toggle
         items.add(const PopupMenuDivider());
         items.add(
-          PopupMenuItem<String>(
+          const PopupMenuItem<String>(
             value: '_toggle_menu_mode',
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: [const Icon(Icons.menu_open, size: 20)],
+              children: [Icon(Icons.menu_open, size: 20)],
             ),
           ),
         );
@@ -623,6 +624,16 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
   }
 
   Future<void> _load() async {
+    try {
+      await _read();
+    } catch (e, st) {
+      // The card stays as it was: it is a shortcut, and the trip page
+      // says for itself when the trip cannot be read.
+      log.warning('reading the active trip for the drawer failed', e, st);
+    }
+  }
+
+  Future<void> _read() async {
     final trip = await caveTripRepository.findById(widget.tripId);
     if (trip == null) return;
     final cave = await caveRepository.findById(trip.caveUuid);
@@ -724,10 +735,13 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
               if (_cave != null)
                 Text(
                   _cave!.title,
-                  style: TextStyle(fontSize: 10, color: Colors.grey[600]),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: AppColors.of(context).mutedText,
+                  ),
                 ),
               Text(
-                '${_formatDuration(trip.tripStartedAt)} · ${LocServ.inst.t('trip_points_short', {'count': '$_totalPoints'})}',
+                '${_formatDuration(trip.tripStartedAt)} · ${LocServ.inst.plural('trip_points_short', _totalPoints, {'count': '$_totalPoints'})}',
                 style: const TextStyle(fontSize: 10),
               ),
               if (_points.isNotEmpty) ...[
@@ -748,7 +762,10 @@ class _ActiveTripCardState extends State<_ActiveTripCard> {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       '+${_totalPoints - _points.length} ${LocServ.inst.t('trip_cave_places_short')}',
-                      style: TextStyle(fontSize: 9, color: Colors.grey[700]),
+                      style: TextStyle(
+                        fontSize: 9,
+                        color: AppColors.of(context).secondaryText,
+                      ),
                     ),
                   ),
               ],

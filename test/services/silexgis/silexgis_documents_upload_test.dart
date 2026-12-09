@@ -5,7 +5,11 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/change_logger.dart';
+import 'package:speleoloc/services/current_user_service.dart';
+import 'package:speleoloc/services/documentation_repository.dart';
 import 'package:speleoloc/services/silexgis/model/silexgis_capabilities.dart';
 import 'package:speleoloc/services/silexgis/model/silexgis_problem.dart';
 import 'package:speleoloc/services/silexgis/model/sync_survey_models.dart';
@@ -32,6 +36,7 @@ import 'package:speleoloc/services/silexgis/silexgis_transfer_api.dart';
 import 'package:speleoloc/services/silexgis/silexgis_upload_builder.dart';
 import 'package:speleoloc/services/silexgis/silexgis_upload_part.dart';
 import 'package:speleoloc/services/silexgis/silexgis_upload_runner.dart';
+import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/utils/clock.dart';
 
 import 'scripted_client.dart';
@@ -542,6 +547,51 @@ void main() {
       // the same.
       expect(row['sha256'], sha256.convert(bytes).toString());
       expect(sentSection(client, SyncUploadSection.documentLinks), isEmpty);
+    });
+
+    test('a rename goes as an edit of the title, without bytes', () async {
+      final (id, bytes) = await photo('IMG_0003.jpg');
+      await agreed(id);
+      await staged.write(
+        profile,
+        SilexgisStagedFile(
+          documentUuid: id,
+          sha256: sha256.convert(bytes).toString(),
+          sizeBytes: bytes.length,
+          state: SilexgisStagedState.adopted,
+          transferId: transferId,
+        ),
+      );
+      late ChangeLogger logger;
+      final currentUser = CurrentUserService(
+        db,
+        UserRepository(db, () => logger),
+        ConfigurationRepository(db),
+      );
+      await currentUser.initialize();
+      logger = ChangeLogger(db, currentUser, clock: clock);
+      clock.advance(const Duration(minutes: 1));
+      await DocumentationRepository(
+        db,
+        logger,
+        currentUser,
+        clock: clock,
+      ).renameDocumentationFile(uuid: id, title: 'Junction from below');
+      final client = ScriptedClient(<ScriptedResponse>[
+        answer(
+          documents: <Map<String, Object?>>[verdict(id.toString(), 'updated')],
+        ),
+      ]);
+
+      await run(client);
+
+      expect(touchedTransfers(client), isFalse);
+      final row = sentSection(client, SyncUploadSection.documents).single;
+      expect(row['id'], id.toString());
+      expect(row['baseRevision'], 'r-1');
+      expect(row['title'], 'Junction from below');
+      expect(row.containsKey('stagedUploadId'), isFalse);
+      expect(row.containsKey('fileName'), isFalse);
     });
 
     test('one the server no longer has goes again with its links', () async {

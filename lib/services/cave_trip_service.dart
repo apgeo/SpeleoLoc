@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
@@ -13,6 +14,25 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:speleoloc/utils/constants.dart';
 
+/// A window edit that would give a trip still recording an end time. The
+/// screen words it itself, so it matches on the type, not the message.
+class TripEndOnLiveTripException extends ValidationException {
+  const TripEndOnLiveTripException()
+    : super('Cannot set an end time on a live trip');
+}
+
+/// A window edit that would end a trip before it starts.
+class TripWindowInvertedException extends ValidationException {
+  const TripWindowInvertedException()
+    : super('A trip cannot end before it starts');
+}
+
+/// Restarting a trip while a different one is recording.
+class TripRestartBlockedException extends ValidationException {
+  const TripRestartBlockedException()
+    : super('Another trip is recording; stop it before restarting this one');
+}
+
 class CaveTripService {
   CaveTripService(
     this._db,
@@ -21,9 +41,11 @@ class CaveTripService {
     this._configRepo, {
     Clock clock = const SystemClock(),
   }) : _clock = clock,
+       _tripRows = CaveTripStore(_db),
        _renderer = TripLogRenderer(_db);
 
   final AppDatabase _db;
+  final CaveTripStore _tripRows;
   final ChangeLogger _logger;
   final CurrentUserService _currentUser;
   final IConfigurationRepository _configRepo;
@@ -107,7 +129,7 @@ class CaveTripService {
     isPausedNotifier.value = false;
     await _clearPause();
     final author = await _currentUser.currentOrSystem();
-    final tripUuid = await _db.insertCaveTrip(
+    final tripUuid = await _tripRows.insertCaveTrip(
       caveUuid: caveUuid,
       title: title,
       startedAt: _clock.nowMs(),
@@ -130,15 +152,13 @@ class CaveTripService {
   Future<void> restartTrip(Uuid tripUuid) async {
     final running = activeTripIdNotifier.value;
     if (running != null && running != tripUuid) {
-      throw const ValidationException(
-        'Another trip is recording; stop it before restarting this one',
-      );
+      throw const TripRestartBlockedException();
     }
     isPausedNotifier.value = false;
     await _clearPause();
     final author = await _currentUser.currentOrSystem();
     final old = await _tripRow(tripUuid);
-    await _db.restartCaveTrip(tripUuid, authorUuid: author);
+    await _tripRows.restartCaveTrip(tripUuid, authorUuid: author);
     final updated = await _tripRow(tripUuid);
     if (old != null && updated != null) {
       await _logger.logUpdate(
@@ -171,7 +191,7 @@ class CaveTripService {
     final old = id == null ? null : await _tripRow(id);
     if (id != null && old != null && old.tripEndedAt == null) {
       final author = await _currentUser.currentOrSystem();
-      await _db.endCaveTrip(id, authorUuid: author);
+      await _tripRows.endCaveTrip(id, authorUuid: author);
       final updated = await _tripRow(id);
       if (updated != null) {
         await _logger.logUpdate(
@@ -230,7 +250,7 @@ class CaveTripService {
     if (isPausedNotifier.value) return TripRecordOutcome.paused;
     try {
       final author = await _currentUser.currentOrSystem();
-      final pointUuid = await _db.insertTripPoint(
+      final pointUuid = await _tripRows.insertTripPoint(
         tripUuid: id,
         cavePlaceUuid: cavePlaceUuid,
         authorUuid: author,
@@ -265,7 +285,7 @@ class CaveTripService {
   }) async {
     final author = await _currentUser.currentOrSystem();
     final pointUuid = await _mapUniqueViolation(
-      () => _db.insertTripPoint(
+      () => _tripRows.insertTripPoint(
         tripUuid: tripUuid,
         cavePlaceUuid: cavePlaceUuid,
         notes: notes,
@@ -290,12 +310,12 @@ class CaveTripService {
     /// a row and the caller settles the log once, with [settleLog].
     TripLogUpdate? logUpdate,
   }) async {
-    final old = await _db.getTripPoint(pointUuid);
+    final old = await _tripRows.getTripPoint(pointUuid);
     if (old == null) return;
     final author = await _currentUser.currentOrSystem();
     final scannedAt = at.millisecondsSinceEpoch;
     await _mapUniqueViolation(
-      () => _db.updateTripPointScannedAt(
+      () => _tripRows.updateTripPointScannedAt(
         pointUuid,
         scannedAt,
         authorUuid: author,
@@ -321,15 +341,15 @@ class CaveTripService {
     /// a row and the caller settles the log once, with [settleLog].
     TripLogUpdate? logUpdate,
   }) async {
-    final point = await _db.getTripPoint(pointUuid);
+    final point = await _tripRows.getTripPoint(pointUuid);
     if (point == null) return;
     // Snapshot the media links the cascade removes before dropping them:
     // sync propagates deletes per-uuid, so a link without its own tombstone
     // survives on peers and fails their deferred-FK check on import.
-    final mediaLinks = await _db.getTripPointDocumentLinks(pointUuid);
+    final mediaLinks = await _tripRows.getTripPointDocumentLinks(pointUuid);
     await _db.transaction(() async {
-      await _db.deleteTripPointDocumentLinks(pointUuid);
-      await _db.deleteTripPoint(pointUuid);
+      await _tripRows.deleteTripPointDocumentLinks(pointUuid);
+      await _tripRows.deleteTripPoint(pointUuid);
     });
     for (final l in mediaLinks) {
       await _logger.logDelete(
@@ -372,14 +392,14 @@ class CaveTripService {
     final old = await _tripRow(tripUuid);
     if (old == null) return;
     if (endedAt != null && old.tripEndedAt == null) {
-      throw const ValidationException('Cannot set an end time on a live trip');
+      throw const TripEndOnLiveTripException();
     }
     final newStart = startedAt?.millisecondsSinceEpoch ?? old.tripStartedAt;
     final newEnd = endedAt?.millisecondsSinceEpoch ?? old.tripEndedAt;
     if (newEnd != null && newEnd < newStart) {
-      throw const ValidationException('A trip cannot end before it starts');
+      throw const TripWindowInvertedException();
     }
-    await _db.updateCaveTripWindow(
+    await _tripRows.updateCaveTripWindow(
       tripUuid,
       startedAt: startedAt?.millisecondsSinceEpoch,
       endedAt: endedAt?.millisecondsSinceEpoch,
@@ -461,7 +481,7 @@ class CaveTripService {
   Future<void> keepLogAsWritten(Uuid tripUuid) async {
     final old = await _tripRow(tripUuid);
     if (old == null || old.logStaleSince == null) return;
-    await _db.setTripLogStaleSince(tripUuid, null);
+    await _tripRows.setTripLogStaleSince(tripUuid, null);
     await _logger.logUpdate(
       'cave_trips',
       tripUuid,
@@ -475,7 +495,7 @@ class CaveTripService {
     // Already behind: the moment it first fell behind is the one to keep.
     if (trip == null || trip.logStaleSince != null) return;
     final now = _clock.nowMs();
-    await _db.setTripLogStaleSince(tripUuid, now);
+    await _tripRows.setTripLogStaleSince(tripUuid, now);
     await _logger.logUpdate(
       'cave_trips',
       tripUuid,
@@ -518,7 +538,7 @@ class CaveTripService {
     if (isPausedNotifier.value) return TripRecordOutcome.paused;
     try {
       final author = await _currentUser.currentOrSystem();
-      final link = await _db.linkDocumentToTrip(
+      final link = await _tripRows.linkDocumentToTrip(
         docUuid,
         id,
         authorUuid: author,
@@ -534,7 +554,7 @@ class CaveTripService {
     }
   }
 
-  Future<CaveTrip?> getActiveTrip() => _db.getActiveTrip();
+  Future<CaveTrip?> getActiveTrip() => _tripRows.getActiveTrip();
 
   Future<CaveTrip?> _tripRow(Uuid tripUuid) => (_db.select(
     _db.caveTrips,
@@ -560,7 +580,7 @@ class CaveTripService {
   /// triggered the regeneration.
   Future<void> _regenerateLog(Uuid tripUuid) async {
     try {
-      await _db.writeRenderedTripLog(tripUuid, await _render(tripUuid));
+      await _tripRows.writeRenderedTripLog(tripUuid, await _render(tripUuid));
     } catch (e, st) {
       log.warning('regenerateLog failed (trip=$tripUuid)', e, st);
     }
@@ -576,10 +596,10 @@ class CaveTripService {
   /// Appends the rendered text for the most recently added event to
   /// `cave_trips.log`, preserving any free-form text the user has typed.
   ///
-  /// PR 11c: uses `TripLogRenderer.renderTailDelta` to render only the
-  /// last event's line (O(1) for raw/classic, O(N) bounded counting for
-  /// journal). Previous implementation rendered all N events twice
-  /// (before + after) per call, giving O(N²) over the trip's lifetime.
+  /// Uses `TripLogRenderer.renderTailDelta` to render only the last event's
+  /// line (O(1) for raw/classic, O(N) bounded counting for journal).
+  /// Rendering all N events twice (before + after) per call would give O(N²)
+  /// over the trip's lifetime.
   /// Narrative method still requires a full regen because its paragraph
   /// grouping can't be performed from the tail alone.
   Future<void> _appendForNewEvent(Uuid tripUuid) async {
@@ -599,12 +619,12 @@ class CaveTripService {
 
       if (current.isEmpty) {
         // First event — write the delta as-is (no leading separator).
-        await _db.updateTripLog(tripUuid, delta);
+        await _tripRows.updateTripLog(tripUuid, delta);
       } else if (current.endsWith(delta)) {
         // Already appended (e.g. retry / duplicate call) — no-op.
         return;
       } else {
-        await _db.updateTripLog(tripUuid, '$current\n$delta');
+        await _tripRows.updateTripLog(tripUuid, '$current\n$delta');
       }
     } catch (e, st) {
       log.warning('appendForNewEvent failed (trip=$tripUuid)', e, st);
@@ -631,7 +651,7 @@ class CaveTripService {
     if (current.isEmpty ||
         previous.isNotEmpty && current.startsWith(previous)) {
       final typed = current.isEmpty ? '' : current.substring(previous.length);
-      await _db.updateTripLog(tripUuid, '$full$typed');
+      await _tripRows.updateTripLog(tripUuid, '$full$typed');
     } else {
       await _markLogStale(tripUuid);
     }

@@ -7,7 +7,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/utils/app_logger.dart';
-import 'package:speleoloc/utils/uuid.dart';
 
 class TestDataHelper {
   static final _log = AppLogger.of('TestDataHelper');
@@ -156,10 +155,10 @@ class TestDataHelper {
               SurfacePlacesCompanion.insert(
                 uuid: Uuid.v7(),
                 title: 'Parking Lot',
-                description: Value('Main parking area'),
-                type: Value('parking'),
-                latitude: Value(45.0),
-                longitude: Value(2.0),
+                description: const Value('Main parking area'),
+                type: const Value('parking'),
+                latitude: const Value(45.0),
+                longitude: const Value(2.0),
               ),
             );
         await db
@@ -168,10 +167,10 @@ class TestDataHelper {
               SurfacePlacesCompanion.insert(
                 uuid: surface2Uuid,
                 title: 'Entrance Access',
-                description: Value('Path to cave entrance'),
-                type: Value('access'),
-                latitude: Value(45.0),
-                longitude: Value(2.0),
+                description: const Value('Path to cave entrance'),
+                type: const Value('access'),
+                latitude: const Value(45.0),
+                longitude: const Value(2.0),
               ),
             );
 
@@ -183,13 +182,13 @@ class TestDataHelper {
                 uuid: Uuid.v7(),
                 caveUuid: cave1Uuid,
                 surfacePlaceUuid: Value(surface2Uuid),
-                isMainEntrance: Value(1),
-                title: Value('Main Entrance'),
+                isMainEntrance: const Value(1),
+                title: const Value('Main Entrance'),
               ),
             );
 
         // ---------- Raster maps ----------
-        final assetDir = 'test_data/maps';
+        const assetDir = 'test_data/maps';
         final Map<String, Uuid> assetFiles = {
           'ps_20250107_explorari_plan_fundal_negru.jpg': cave1Uuid,
           'ps_plan_1_distanta_avenul_din_drum.jpg': cave1Uuid,
@@ -418,7 +417,7 @@ class TestDataHelper {
             .insert(
               ConfigurationsCompanion.insert(
                 title: 'version',
-                value: Value('1.0'),
+                value: const Value('1.0'),
               ),
             );
       });

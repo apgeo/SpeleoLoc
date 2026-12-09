@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:intl/intl.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/trip_log_method.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -37,7 +38,7 @@ class TripLogEvent {
 /// written to `cave_trips.log` once the live regeneration in
 /// `CaveTripService` is wired up.
 class TripLogRenderer {
-  TripLogRenderer(this._db);
+  TripLogRenderer(this._db) : _tripRows = CaveTripStore(_db);
 
   /// Singleton backed by the global [appDatabase]. Prefer passing a
   /// [TripLogRenderer] constructed with an injected [AppDatabase] in
@@ -45,6 +46,7 @@ class TripLogRenderer {
   static TripLogRenderer get instance => TripLogRenderer(appDatabase);
 
   final AppDatabase _db;
+  final CaveTripStore _tripRows;
 
   static final _absFmt = DateFormat('yyyy/MM/dd HH:mm:ss');
   static final _shortTimeFmt = DateFormat('HH:mm');
@@ -63,7 +65,7 @@ class TripLogRenderer {
     )..where((t) => t.uuid.equalsValue(tripUuid))).getSingleOrNull();
     if (trip == null) return const [];
 
-    final points = await _db.getTripPoints(tripUuid);
+    final points = await _tripRows.getTripPoints(tripUuid);
 
     // Document links (created_at + doc title).
     final docRows = await _db

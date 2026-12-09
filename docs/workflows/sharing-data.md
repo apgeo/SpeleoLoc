@@ -101,11 +101,14 @@ message says *Import cancelled — no changes were applied*.
   what lets the default user work across phones — but if two cavers
   independently made accounts with the same name, the change history
   will from then on credit both of them under one name.
-- **Photos and map images are never overwritten.** A file is copied out
+- **Photos and map images are not overwritten.** A file is copied out
   of the archive only if you do not already have one with that name. If
   someone re-shot a photo or re-exported a map image under the same file
   name, you keep the old picture, and the "files" count is lower than
-  you expected.
+  you expected. Only a file of yours shorter than the archive's copy —
+  left half-written by an import or sync interrupted in an earlier
+  version of the app — is replaced with the whole one, and only when the
+  photo's or map's record gives exactly the size of the archive's copy.
 - **A damaged archive still imports.** A corrupt record, or one that
   clashes with an unrelated local record on a unique code, is skipped
   and the rest is merged rather than failing the whole import. Compare
@@ -203,7 +206,7 @@ route: a new phone, a handover, an off-device backup.
    |---|---|
    | **Include documentation files** | bundles the photos, sketches, audio and notes |
    | **Include raster map images** | bundles the scanned cave maps |
-   | **Diff export (only new files)** | the database still goes out **in full**; only documentation files and map images *added since your last full export* are bundled. A diff export does not move that baseline, so the next diff still measures from the same full export. |
+   | **Diff export (only new files)** | the database still goes out **in full**; only documentation files and map images *added since your last full export* are bundled. A diff export does not move that baseline, so the next diff still measures from the same full export. A full export counts only once it is saved where you chose. |
    | **Include FTP account passwords** | present only in specially built copies of the app; stores your server logins inside the archive |
 
    There is no cave picker: every export covers the whole database, and
@@ -273,7 +276,7 @@ released app has no such section at all — no button and no notice. See
 
 | Action | What it does |
 |---|---|
-| **Export database** | writes a raw `speleo_loc_export.sqlite` copy through your device's save dialog (a folder you pick, on iOS). No photos, no map images — a same-device snapshot only. |
+| **Export database** | writes a raw `speleo_loc_export_<date>_<time>.sqlite` copy through your device's save dialog (a folder you pick, on iOS). No photos, no map images — a same-device snapshot only. |
 | **Restore database from file** | replaces the database with a `.sqlite` or `.db` file you pick, after one confirmation, then restarts the app. It cannot take a zip — restore a whole archive from **Data Export / Import** instead. A file saved by a newer app version is refused and your data stays as it was. |
 | **Reinitialize database** | erases everything and leaves an empty app. |
 

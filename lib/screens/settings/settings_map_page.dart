@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -7,16 +8,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/map/map_mbtiles_config.dart';
 import 'package:speleoloc/services/map/mbtiles_registry.dart';
+import 'package:speleoloc/services/storage/picked_file_cache.dart';
 import 'package:speleoloc/state/coordinate_format_notifier.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/coordinate_formats.dart';
 import 'package:speleoloc/utils/format_bytes.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
+import 'package:speleoloc/widgets/map/mbtiles_delete_dialog.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Surface-map settings: MBTiles auto-load toggle, the app-managed folder
-/// the files are read from, and the per-file base/overlay role.
+/// the files are read from, and the per-file base/overlay role and delete.
 class SettingsMapPage extends ConsumerStatefulWidget {
   const SettingsMapPage({super.key});
 
@@ -29,9 +34,13 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
   List<MbTilesDescriptor> _files = [];
   String _folderPath = '';
   bool _loading = true;
+  bool _loadFailed = false;
   bool _importing = false;
+  bool _deleting = false;
   bool _tileCacheEnabled = true;
   int? _tileCacheBytes;
+
+  bool get _busy => _loading || _importing || _deleting;
 
   @override
   void initState() {
@@ -41,21 +50,52 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
 
   Future<void> _load() async {
     final registry = ref.read(mbTilesRegistryProvider);
-    final (configJson, dir, files, cacheEnabledRaw) = await (
-      ref
-          .read(configurationRepositoryProvider)
-          .readJson(mapMbtilesConfigKey, defaults: () => <String, dynamic>{}),
-      registry.ensureDirectory(),
-      registry.scan(),
-      ref.read(configurationRepositoryProvider).readString(tileCacheEnabledKey),
-    ).wait;
+    final Map<String, dynamic> configJson;
+    final Directory dir;
+    final List<MbTilesDescriptor> files;
+    final String? cacheEnabledRaw;
+    try {
+      (configJson, dir, files, cacheEnabledRaw) = await (
+        ref
+            .read(configurationRepositoryProvider)
+            .readJson(mapMbtilesConfigKey, defaults: () => <String, dynamic>{}),
+        registry.ensureDirectory(),
+        registry.scan(),
+        ref
+            .read(configurationRepositoryProvider)
+            .readString(tileCacheEnabledKey),
+      ).wait;
+    } catch (e, st) {
+      _showLoadFailed('loading the map settings failed', e, st);
+      return;
+    }
     _config = MapMbTilesConfig.fromJson(configJson);
     _folderPath = dir.path;
     _files = files;
     _tileCacheEnabled = cacheEnabledRaw != 'false';
     if (!mounted) return;
-    setState(() => _loading = false);
+    setState(() {
+      _loadFailed = false;
+      _loading = false;
+    });
     unawaited(_refreshTileCacheSize());
+  }
+
+  void _showLoadFailed(String what, Object e, StackTrace st) {
+    log.warning(what, e, st);
+    if (!mounted) return;
+    setState(() {
+      _loadFailed = true;
+      _loading = false;
+    });
+  }
+
+  void _retry() {
+    setState(() {
+      _loadFailed = false;
+      _loading = true;
+    });
+    unawaited(_load());
   }
 
   Future<void> _refreshTileCacheSize() async {
@@ -96,9 +136,20 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
 
   Future<void> _refresh() async {
     setState(() => _loading = true);
-    _files = await ref.read(mbTilesRegistryProvider).scan();
+    final List<MbTilesDescriptor> files;
+    try {
+      files = await ref.read(mbTilesRegistryProvider).scan();
+    } catch (e, st) {
+      // A half-read folder would show files that are not there, or hide
+      // ones that are; the error view's retry reloads everything.
+      _showLoadFailed('rescanning the MBTiles folder failed', e, st);
+      return;
+    }
     if (!mounted) return;
-    setState(() => _loading = false);
+    setState(() {
+      _files = files;
+      _loading = false;
+    });
   }
 
   /// Browses for a `.mbtiles` file via the system document picker and copies
@@ -117,7 +168,14 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
     }
     final sourcePath = picked?.files.single.path;
     if (sourcePath == null) return; // cancelled, or no accessible path
-    await _copyIntoFolder(sourcePath, overwrite: false);
+    try {
+      await _copyIntoFolder(sourcePath, overwrite: false);
+    } finally {
+      // The picker's own copy of a file of a gigabyte or more would
+      // otherwise stay beside the imported one. Only once the overwrite
+      // question is answered: the copy is what an overwrite imports.
+      await clearPickedFileCopies();
+    }
   }
 
   Future<void> _copyIntoFolder(
@@ -167,6 +225,35 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
     }
   }
 
+  Future<void> _deleteFile(MbTilesDescriptor file) async {
+    final loc = LocServ.inst;
+    final confirmed = await showMbTilesDeleteDialog(
+      context,
+      name: file.displayName,
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _deleting = true);
+    try {
+      await ref.read(mbTilesDeletionServiceProvider).delete(file.fileName);
+      SnackBarService.showSuccess(
+        loc.t('map_mbtiles_deleted').replaceAll('{name}', file.fileName),
+      );
+    } catch (e, st) {
+      log.warning('deleting the MBTiles file failed', e, st);
+      SnackBarService.showError(
+        loc.t('map_mbtiles_delete_failed').replaceAll('{name}', file.fileName),
+      );
+    }
+    if (!mounted) return;
+    // The deletion also changed the stored roles; reload both so a later
+    // role change does not write the deleted file's role back.
+    setState(() {
+      _deleting = false;
+      _loading = true;
+    });
+    await _load();
+  }
+
   Future<void> _confirmAndOverwrite(String sourcePath, String fileName) async {
     final loc = LocServ.inst;
     final overwrite = await showDialog<bool>(
@@ -205,17 +292,19 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
           IconButton(
             icon: const Icon(Icons.file_upload),
             tooltip: loc.t('map_mbtiles_import'),
-            onPressed: (_loading || _importing) ? null : _importMbTiles,
+            onPressed: _busy || _loadFailed ? null : _importMbTiles,
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: loc.t('map_mbtiles_refresh'),
-            onPressed: (_loading || _importing) ? null : _refresh,
+            onPressed: _busy || _loadFailed ? null : _refresh,
           ),
         ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: _retry)
           : ListView(
               children: [
                 _buildCoordinateFormatTile(loc),
@@ -263,7 +352,10 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                   child: Text(
                     loc.t('map_mbtiles_folder_desc'),
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.of(context).mutedText,
+                    ),
                   ),
                 ),
                 ListTile(
@@ -276,7 +368,7 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
                       : const Icon(Icons.file_upload),
                   title: Text(loc.t('map_mbtiles_import')),
                   subtitle: Text(loc.t('map_mbtiles_import_desc')),
-                  onTap: (_loading || _importing) ? null : _importMbTiles,
+                  onTap: _busy ? null : _importMbTiles,
                 ),
                 const Divider(),
                 Padding(
@@ -291,7 +383,7 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
                     padding: const EdgeInsets.all(16),
                     child: Text(
                       loc.t('map_mbtiles_none_found'),
-                      style: TextStyle(color: Colors.grey[600]),
+                      style: TextStyle(color: AppColors.of(context).mutedText),
                     ),
                   ),
                 for (final file in _files) _buildFileTile(file),
@@ -345,8 +437,11 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
             ? '${file.fileName} · ${meta.format}$zoomInfo'
             : '${file.fileName} · ${loc.t('map_mbtiles_unsupported_format')}',
       ),
-      trailing: meta.isRaster
-          ? DropdownButton<MbTilesRole>(
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (meta.isRaster)
+            DropdownButton<MbTilesRole>(
               value: _config.roleOf(file.fileName),
               underline: const SizedBox.shrink(),
               items: [
@@ -364,8 +459,14 @@ class _SettingsMapPageState extends ConsumerState<SettingsMapPage> {
                   unawaited(_saveConfig(_config.withRole(file.fileName, role)));
                 }
               },
-            )
-          : null,
+            ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: loc.t('map_mbtiles_delete'),
+            onPressed: _busy ? null : () => unawaited(_deleteFile(file)),
+          ),
+        ],
+      ),
     );
   }
 }

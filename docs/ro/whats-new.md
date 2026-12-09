@@ -15,17 +15,44 @@ are întotdeauna cel mai nou APK — vedeți [Instalarea APK-ului de Android](ge
 
 Deja în sursele aplicației, dar încă nu într-un APK publicat:
 
+- **Temă întunecată**: Setări → General → **Tema aplicației** oferă tema
+  luminoasă, cea întunecată sau pe cea aleasă în setările telefonului.
+  Tema luminoasă rămâne cea implicită. Vedeți
+  [Setări](features/settings.md#general).
+- **Editorul de hărți**: butoanele barei laterale de instrumente au zone de
+  atingere mai mari, iar fiecare loc din banda de locuri arată un pin
+  (plin sau contur) și este anunțat de cititoarele de ecran ca având sau nu
+  un punct pe hartă, astfel încât starea nu mai depinde de deosebirea
+  culorilor.
+- **Documente**: fotografiile și celelalte documente pot fi redenumite, din
+  meniul de apăsare lungă sau din antetul galeriei foto. Se schimbă doar
+  titlul, iar redenumirea se sincronizează ca orice altă modificare. Vedeți
+  [Documente](features/documents.md#redenumirea-unui-document).
 - **Importul CSV** citește fișiere separate prin punct și virgulă, așa cum
   le scriu foile de calcul setate pe română, luând separatorul din rândul
   de antet. Numele locurilor se potrivesc acum fie că au fost scrise cu
   sedilă (ş, ţ), fie cu virgulă dedesubt (ș, ț). Vedeți
   [Import CSV](features/csv-import.md).
+- **Sortarea după nume**: numele peșterilor, locurilor, zonelor și
+  hărților se sortează acum în ordinea alfabetului românesc, deci Ă, Â, Î,
+  Ș și Ț stau lângă A, I, S și T, nu după Z.
+- **Exporturi**: un raport de tură salvat pe Android nu mai este raportat
+  ca eșuat. **Exportă harta** la o tură întreabă unde să salveze imaginea,
+  în loc să o ascundă în dosarul propriu al aplicației. Numele de fișiere
+  păstrează titlul lizibil (Peștera devine Pestera, nu Pe_tera). Baza de
+  date dintr-un export de date este o copie consecventă chiar și cât timp
+  aplicația scrie, iar o salvare anulată nu mai mută reperul exportului
+  diferențial. **Exportă baza de date** pune ora în numele fiecărei copii,
+  așa că pe iOS nu o mai înlocuiește pe cea anterioară. Vedeți
+  [Export, import și copie de siguranță a bazei de date](features/database-export-import.md).
 - **Ture**: o tură nu mai poate fi pornită cât timp alta înregistrează pe
   acest telefon.
 - **Sincronizare și arhive**: o intrare de arhivă care nu poate fi
   extrasă este raportată, în loc să oprească tot importul; o rulare FTP
   eșuată ține minte arhivele deja importate și face curat după ea oricum
-  s-ar încheia. Arhivele mari folosesc mai puțină memorie.
+  s-ar încheia. Arhivele mari folosesc mai puțină memorie. O schimbare
+  doar a setărilor codurilor de loc sau ale codurilor QR este acum
+  încărcată la următoarea sincronizare FTP.
 - **Restaurare**: copiile bazei de date puse deoparte de înlocuiri eșuate
   sunt șterse după 30 de zile; cea mai nouă copie este păstrată
   întotdeauna.
@@ -39,6 +66,25 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   sunt retrimise la fiecare rulare; altitudinile pe care serverul nu le
   acceptă rămân pe telefon în loc să oprească toată trimiterea; resturile
   descărcărilor întrerupte de hărți și documente sunt curățate.
+- **Hărți offline (MBTiles)**: un fișier importat poate fi șters din
+  **Setări → Hartă**, ceea ce îi șterge și rolul și locul în alegerea
+  straturilor hărții. Un import întrerupt nu mai lasă în urmă un fișier
+  stricat, iar înlocuirea unui fișier arată imediat plăcile noi pe hartă.
+  Vedeți [Straturi MBTiles](workflows/mbtiles-layers.md).
+- **Coduri QR**: imaginile PNG și foile PDF exportate pictează în spatele
+  codului culoarea de fundal aleasă, ca în previzualizare, astfel încât un
+  cod deschis pe o culoare închisă rămâne scanabil. Vedeți
+  [Coduri QR](features/qr-codes.md).
+- **Ture**: importul de imagini ca puncte ale turei arată progresul cât
+  timp fișierele sunt stocate, nu doar cât sunt adăugate punctele.
+  Vedeți [Ture](features/trips.md).
+- **Linkuri**: linkurile `sp://` funcționează și scrise `SP://`, iar un
+  link prea lung sau care conține un caracter de control invizibil este
+  refuzat în loc să fie căutat. Vedeți
+  [Linkuri directe](features/deep-links.md).
+- **Erori la încărcare**: când o pagină nu își poate încărca datele (ture,
+  balize, coduri de loc, setările hărții și ale sincronizării), arată o
+  eroare cu butonul **Reîncearcă**, în loc să rămână goală.
 
 ## 0.4.2-alpha — 9 noiembrie 2026
 

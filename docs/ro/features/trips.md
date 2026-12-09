@@ -157,7 +157,9 @@ Sub el, fiecare punct este listat în ordinea vizitării, cu un număr care
 corespunde numărului de pe hartă, ora la care a fost înregistrat și, în
 dreapta, adâncimea locului în peșteră atunci când se cunoaște. Apăsați
 un rând ca să deschideți acel loc din peșteră. Înainte de primul punct,
-lista arată *„Niciun punct înregistrat”*.
+lista arată *„Niciun punct înregistrat”*. Punctele înregistrate cât timp
+ecranul turei este deschis — din bara de stare, de un beacon sau dintr-un
+link scanat — apar imediat în listă și pe hartă.
 
 În dreapta unui rând mai stau două controale:
 
@@ -195,8 +197,8 @@ hărților de deasupra imaginii:
 apăsați-l din nou (devine un stop roșu) ca să săriți la traseul
 complet. **Încadrează traseul** mărește și deplasează harta astfel încât
 tot traseul să încapă pe ecran. **Exportă harta** salvează un PNG al
-vederii curente în folderul de documente al aplicației și arată calea
-completă în mesajul de confirmare.
+vederii curente unde alegeți în dialogul de salvare al dispozitivului și
+arată în mesajul de confirmare unde a ajuns.
 
 Harta de aici este doar pentru citit: apăsarea unui loc din banda
 locurilor doar îl evidențiază și centrează harta pe el. Nu înregistrează
@@ -385,9 +387,9 @@ am ieșit la ultima”; una singură mută capătul turei de care este mai
 aproape. **Totul în acest dialog pornește dezactivat** — apăsați **OK**
 fără să atingeți nimic și punctele sunt pur și simplu adăugate.
 
-Punctele sunt apoi adăugate, cu o linie de progres, iar ecranul se
-închide cu un rezumat ca *„7 punct(e) adăugate · 2 deja înregistrate ·
-7 poză(e) salvate”*. O poză al cărei loc este deja înregistrat exact în
+Punctele sunt apoi adăugate, cu o linie de progres care numără apoi și
+fișierele pe măsură ce sunt salvate, iar ecranul se închide cu un rezumat
+ca *„7 punct(e) adăugate · 2 deja înregistrate · 7 poză(e) salvate”*. O poză al cărei loc este deja înregistrat exact în
 acel moment nu adaugă un al doilea punct, dar este totuși legată de cel
 existent. Cât timp se adaugă punctele, ecranul nu poate fi părăsit. Dacă
 adăugarea se oprește la jumătate, ecranul se închide oricum, cu un mesaj
@@ -484,6 +486,14 @@ tratați-vă notele ca pe ceva fragil:
   rescrie textul generat și păstrează ce ați scris după el; un jurnal
   al cărui text generat l-ați reformulat este lăsat neatins și marcat
   ca neactualizat.
+- Un punct înregistrat **cât timp ecranul jurnalului este deschis** —
+  din bara de stare, de un beacon sau dintr-un link scanat — nu se
+  pierde la salvare. Dacă nu ați scris încă nimic, rândul nou apare pur
+  și simplu. Dacă ați scris, o notă sub bara de sus spune *„S-au
+  înregistrat puncte cât timp editai”*, iar salvarea adaugă rândurile
+  lor după textul dumneavoastră. Când jurnalul a fost în schimb rescris
+  (stilul **Narativ**, o regenerare, o sincronizare), salvarea păstrează
+  textul dumneavoastră și marchează jurnalul ca neactualizat.
 
 Adăugați astfel de note la sfârșitul turei și păstrați o copie în altă
 parte dacă sunt importante.

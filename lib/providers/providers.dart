@@ -1,10 +1,12 @@
-import 'dart:io';
+import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
+import 'package:speleoloc/services/beacon/beacon_alert_notifier.dart';
 import 'package:speleoloc/services/beacon/beacon_detection_service.dart';
 import 'package:speleoloc/services/beacon/beacon_repository.dart';
 import 'package:speleoloc/services/cave_document_import_service.dart';
@@ -14,22 +16,31 @@ import 'package:speleoloc/services/cave_repository.dart';
 import 'package:speleoloc/services/cave_trip_repository.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
 import 'package:speleoloc/services/change_logger.dart';
+import 'package:speleoloc/services/csv_cave_importer.dart';
+import 'package:speleoloc/services/csv_cave_place_importer.dart';
 import 'package:speleoloc/services/current_user_service.dart';
+import 'package:speleoloc/services/data_export_import_repository.dart';
 import 'package:speleoloc/services/definition_repository.dart';
 import 'package:speleoloc/services/documentation_byte_edit_service.dart';
+import 'package:speleoloc/services/documentation_file_service.dart';
 import 'package:speleoloc/services/documentation_repository.dart';
 import 'package:speleoloc/services/geo_transfer/place_transfer_service.dart';
 import 'package:speleoloc/services/location/last_located_place.dart';
 import 'package:speleoloc/services/location/location_service.dart';
+import 'package:speleoloc/services/map/mbtiles_deletion_service.dart';
 import 'package:speleoloc/services/map/mbtiles_registry.dart';
+import 'package:speleoloc/services/map/tile_cache_location.dart';
 import 'package:speleoloc/services/map/tile_disk_cache.dart';
 import 'package:speleoloc/services/network/connectivity_network_kind_probe.dart';
 import 'package:speleoloc/services/network/network_kind_probe.dart';
+import 'package:speleoloc/services/pending_capture_memory.dart';
 import 'package:speleoloc/services/place_code/batch/place_code_batch_runner.dart';
 import 'package:speleoloc/services/place_code/place_code_service.dart';
 import 'package:speleoloc/services/qr_code_lookup_service.dart';
 import 'package:speleoloc/services/range_code_generator.dart';
+import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/raster_map_repository.dart';
+import 'package:speleoloc/services/raw_sql_runner.dart';
 import 'package:speleoloc/services/scanner_torch_memory.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/services/ruuvi/ruuvi_history_repository.dart';
@@ -75,6 +86,7 @@ import 'package:speleoloc/services/silexgis/silexgis_sync_controller.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_decisions.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_origin_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_trip_state_repository.dart';
+import 'package:speleoloc/services/storage/database_snapshot_exporter.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_host_key_store.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_controller.dart';
@@ -85,11 +97,14 @@ import 'package:speleoloc/services/sync/sync_merge_engine.dart';
 import 'package:speleoloc/services/trip_media/media_scan_cache.dart';
 import 'package:speleoloc/services/trip_media/trip_media_access.dart';
 import 'package:speleoloc/services/trip_media/trip_media_import_service.dart';
+import 'package:speleoloc/services/trip_report_export_service.dart';
+import 'package:speleoloc/services/trip_report_template_repository.dart';
 import 'package:speleoloc/services/user_identity/current_user_resolver.dart';
 import 'package:speleoloc/services/user_identity/user_handover.dart';
 import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/state/model_viewer_settings_notifier.dart';
 import 'package:speleoloc/utils/clock.dart';
+import 'package:speleoloc/utils/deep_link_handler.dart';
 import 'package:speleoloc/widgets/log_points_scanner.dart';
 import 'package:speleoloc/widgets/qr_code_lookup_handler.dart';
 
@@ -120,6 +135,7 @@ final caveRepositoryProvider = Provider<ICaveRepository>(
     ref.watch(appDatabaseProvider),
     ref.watch(currentUserServiceProvider),
     ref.watch(changeLoggerProvider),
+    pictures: ref.watch(rasterMapPictureFilesProvider),
     clock: ref.watch(clockProvider),
   ),
 );
@@ -167,6 +183,14 @@ final syncArchiveServiceProvider = Provider<SyncArchiveService>(
   (ref) => SyncArchiveService(
     ref.watch(appDatabaseProvider),
     ref.watch(changeLoggerProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// The raw queries behind the full-archive export and import.
+final dataExportImportRepositoryProvider = Provider<DataExportImportRepository>(
+  (ref) => DataExportImportRepository(
+    ref.watch(appDatabaseProvider),
     clock: ref.watch(clockProvider),
   ),
 );
@@ -583,6 +607,28 @@ final cavePlaceRepositoryProvider = Provider<ICavePlaceRepository>(
   ),
 );
 
+/// Imports caves from a mapped CSV file, logging every row it writes.
+final csvCaveImporterProvider = Provider<CSVCaveImporter>(
+  (ref) => CSVCaveImporter(
+    ref.watch(appDatabaseProvider),
+    ref.watch(currentUserServiceProvider),
+    ref.watch(cavePlaceRepositoryProvider),
+    ref.watch(changeLoggerProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// Imports cave places from a mapped CSV file, logging every row it writes.
+final csvCavePlaceImporterProvider = Provider<CSVCavePlaceImporter>(
+  (ref) => CSVCavePlaceImporter(
+    ref.watch(appDatabaseProvider),
+    ref.watch(currentUserServiceProvider),
+    ref.watch(placeCodeServiceProvider),
+    ref.watch(changeLoggerProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
 /// BLE beacon registrations (cave_place_beacons).
 final beaconRepositoryProvider = Provider<BeaconRepository>(
   (ref) => BeaconRepository(
@@ -647,7 +693,16 @@ final rasterMapRepositoryProvider = Provider<IRasterMapRepository>(
     ref.watch(appDatabaseProvider),
     ref.watch(currentUserServiceProvider),
     ref.watch(changeLoggerProvider),
+    pictures: ref.watch(rasterMapPictureFilesProvider),
     clock: ref.watch(clockProvider),
+  ),
+);
+
+/// Removes raster map pictures no record names any more.
+final rasterMapPictureFilesProvider = Provider<RasterMapPictureFiles>(
+  (ref) => RasterMapPictureFiles(
+    ref.watch(appDatabaseProvider),
+    baseDir: getApplicationDocumentsDirectory,
   ),
 );
 
@@ -670,13 +725,12 @@ final caveTripServiceProvider = Provider<CaveTripService>(
   ),
 );
 
-/// Bulk file-to-geofeature importer. New call sites take it from here;
-/// the two document screens that predate this provider still build their
-/// own instance.
+/// Bulk file-to-geofeature importer.
 final caveDocumentImportServiceProvider = Provider<CaveDocumentImportService>(
   (ref) => CaveDocumentImportService(
     ref.watch(documentationRepositoryProvider),
     ref.watch(changeLoggerProvider),
+    ref.watch(documentationFileServiceProvider),
   ),
 );
 
@@ -708,10 +762,10 @@ final tripMediaImportServiceProvider = Provider<TripMediaImportService>(
   ),
 );
 
-/// Read/mutation surface for `cave_trips`, `cave_trip_points`, and
-/// `trip_report_templates` tables. Trip runtime state lives in
-/// [CaveTripService]; this provider exposes the pure DB operations so
-/// screens stop reaching into the global [AppDatabase].
+/// Read/mutation surface for the `cave_trips` and `cave_trip_points`
+/// tables. Trip runtime state lives in [CaveTripService]; this provider
+/// exposes the pure DB operations so screens stop reaching into the global
+/// [AppDatabase].
 final caveTripRepositoryProvider = Provider<ICaveTripRepository>(
   (ref) => CaveTripRepository(
     ref.watch(appDatabaseProvider),
@@ -719,11 +773,29 @@ final caveTripRepositoryProvider = Provider<ICaveTripRepository>(
   ),
 );
 
+final tripReportTemplateRepositoryProvider =
+    Provider<ITripReportTemplateRepository>(
+      (ref) => TripReportTemplateRepository(
+        ref.watch(appDatabaseProvider),
+        ref.watch(changeLoggerProvider),
+      ),
+    );
+
+/// Builds trip reports from the stored templates and keeps their files.
+final tripReportExportServiceProvider = Provider<TripReportExportService>(
+  (ref) => const TripReportExportService(),
+);
+
+/// Finds the cave places a scanned code names.
+final qrCodeLookupServiceProvider = Provider<QrCodeLookupService>(
+  (ref) => QrCodeLookupService(ref.watch(appDatabaseProvider)),
+);
+
 /// Canonical QR-code lookup handler (camera scans, manual input, deep links).
 /// Fully injected so it is unit-testable without the service_locator globals.
 final qrCodeLookupHandlerProvider = Provider<QrCodeLookupHandler>(
   (ref) => QrCodeLookupHandler(
-    QrCodeLookupService(ref.watch(appDatabaseProvider)),
+    ref.watch(qrCodeLookupServiceProvider),
     ref.watch(caveTripServiceProvider),
     ref.watch(rasterMapRepositoryProvider),
     ref.watch(definitionRepositoryProvider),
@@ -736,7 +808,7 @@ final qrCodeLookupHandlerProvider = Provider<QrCodeLookupHandler>(
 /// The scanner's "Log points" mode for the trip recording on this device.
 final logPointsScannerProvider = Provider<LogPointsScanner>(
   (ref) => LogPointsScanner(
-    QrCodeLookupService(ref.watch(appDatabaseProvider)),
+    ref.watch(qrCodeLookupServiceProvider),
     ref.watch(caveTripServiceProvider),
     ref.watch(caveTripRepositoryProvider),
     ref.watch(caveRepositoryProvider),
@@ -744,22 +816,44 @@ final logPointsScannerProvider = Provider<LogPointsScanner>(
   ),
 );
 
+/// Opens the places `sp://` links name. It holds the platform channel's one
+/// handler for the app's whole life, so it watches nothing a database swap
+/// rebuilds and reads the lookup handler afresh for every link.
+final deepLinkHandlerProvider = Provider<DeepLinkHandler>(
+  (ref) => DeepLinkHandler(() => ref.read(qrCodeLookupHandlerProvider)),
+);
+
 /// Whether the scanner opens with the torch on, as it was last left.
 final scannerTorchMemoryProvider = Provider<ScannerTorchMemory>(
   (ref) => ScannerTorchMemory(ref.watch(configurationRepositoryProvider)),
 );
 
-/// Where the device was last found, by a QR label or a beacon. The one
-/// instance lives on the beacon detection service, which still predates
-/// injection; QR scans record into the same one through this provider.
-final lastLocatedPlaceProvider = Provider<LastLocatedPlace>(
-  (ref) => BeaconDetectionService.instance.lastLocated,
+final pendingCaptureMemoryProvider = Provider<PendingCaptureMemory>(
+  (ref) => PendingCaptureMemory(ref.watch(configurationRepositoryProvider)),
 );
 
-/// Documentation-file helper surface used by editor pages and the
-/// documentation list. Currently only exposes `getDocumentationParentLink`;
-/// other writes still flow through [DocumentationFileHelper] until those
-/// call-sites are migrated in a follow-up PR-2 slice.
+/// Automatic beacon detection. It runs for the app's whole life and keeps
+/// its own subscriptions, so it watches nothing that a database swap
+/// rebuilds: one instance per container, which the app's lifecycle drives.
+final beaconDetectionServiceProvider = Provider<BeaconDetectionService>(
+  (ref) =>
+      BeaconDetectionService(alerts: ref.watch(beaconAlertNotifierProvider)),
+);
+
+/// The system notification for detections made off screen. Watches nothing,
+/// for the same reason as the detection service that raises it.
+final beaconAlertNotifierProvider = Provider<BeaconAlertNotifier>(
+  (ref) => BeaconAlertNotifier(),
+);
+
+/// Where the device was last found, by a QR label or a beacon. The one
+/// instance lives on the beacon detection service; QR scans record into the
+/// same one through this provider.
+final lastLocatedPlaceProvider = Provider<LastLocatedPlace>(
+  (ref) => ref.watch(beaconDetectionServiceProvider).lastLocated,
+);
+
+/// Documentation-file rows and their links to geofeatures.
 final documentationRepositoryProvider = Provider<IDocumentationRepository>(
   (ref) => DocumentationRepository(
     ref.watch(appDatabaseProvider),
@@ -768,19 +862,57 @@ final documentationRepositoryProvider = Provider<IDocumentationRepository>(
   ),
 );
 
-/// Discovers `.mbtiles` basemap/overlay files in the app-managed folder
-/// used by the surface map (see docs/workflows/mbtiles-layers.md).
-final mbTilesRegistryProvider = Provider<MbTilesRegistry>(
-  (ref) => MbTilesRegistry(),
+/// Saves documentation files into app storage and records them, for the
+/// editors and the bulk importer.
+final documentationFileServiceProvider = Provider<DocumentationFileService>(
+  (ref) => DocumentationFileService(
+    repository: ref.watch(documentationRepositoryProvider),
+    changeLogger: ref.watch(changeLoggerProvider),
+    caveTripService: ref.watch(caveTripServiceProvider),
+    baseDir: getApplicationDocumentsDirectory,
+    clock: ref.watch(clockProvider),
+  ),
 );
 
-/// Disk cache for online base-map tiles, under the app-support directory
-/// (not documents — it is disposable data the user never browses).
+/// Discovers `.mbtiles` basemap/overlay files in the app-managed folder
+/// used by the surface map (see docs/workflows/mbtiles-layers.md).
+final mbTilesRegistryProvider = Provider<MbTilesRegistry>((ref) {
+  final registry = MbTilesRegistry();
+  ref.onDispose(registry.dispose);
+  return registry;
+});
+
+/// Deletes an imported MBTiles file and the settings that name it.
+final mbTilesDeletionServiceProvider = Provider<MbTilesDeletionService>(
+  (ref) => MbTilesDeletionService(
+    registry: ref.watch(mbTilesRegistryProvider),
+    configRepository: ref.watch(configurationRepositoryProvider),
+  ),
+);
+
+/// Saves a snapshot of the open database wherever the caver picks.
+final databaseSnapshotExporterProvider = Provider<DatabaseSnapshotExporter>(
+  (ref) => DatabaseSnapshotExporter(ref.watch(appDatabaseProvider)),
+);
+
+/// The debug SQL console's access to the open database.
+final rawSqlRunnerProvider = Provider<RawSqlRunner>(
+  (ref) => RawSqlRunner(ref.watch(appDatabaseProvider)),
+);
+
+/// Disk cache for online base-map tiles, outside documents — it is
+/// disposable data the user never browses — and trimmed to its size cap
+/// once opened.
 final tileDiskCacheProvider = FutureProvider<TileDiskCache>((ref) async {
-  final support = await getApplicationSupportDirectory();
-  return TileDiskCache(
-    Directory('${support.path}${Platform.pathSeparator}tile_cache'),
+  final cache = TileDiskCache(
+    await tileCacheRoot(
+      platform: defaultTargetPlatform,
+      supportDir: getApplicationSupportDirectory,
+      cachesDir: getApplicationCacheDirectory,
+    ),
   );
+  unawaited(cache.trim());
+  return cache;
 });
 
 /// Generic device-location access (permission + position stream/one-shot)
@@ -809,9 +941,6 @@ final placeTransferServiceProvider = Provider<PlaceTransferService>(
 
 /// Session-level preferences that persist for the lifetime of the app process.
 class SessionPrefs {
-  SessionPrefs._();
-  static final SessionPrefs instance = SessionPrefs._();
-
   /// User has confirmed auto-save when switching map/place.
   /// Resets on app restart.
   bool autoSaveConfirmed = false;
@@ -821,9 +950,9 @@ class SessionPrefs {
   }
 }
 
-final sessionPrefsProvider = Provider<SessionPrefs>(
-  (ref) => SessionPrefs.instance,
-);
+/// Watches nothing, so a database swap does not reset the answers given
+/// this session.
+final sessionPrefsProvider = Provider<SessionPrefs>((ref) => SessionPrefs());
 
 // -----------------------------------------------------------------------------
 // Stream providers — reactive list of rows backed by Drift `.watch()`.

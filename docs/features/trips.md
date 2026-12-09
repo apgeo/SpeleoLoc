@@ -153,7 +153,9 @@ Below it, every point is listed in visit order with a numbered badge
 matching the number on the map, the time it was recorded, and the
 place's depth in the cave on the right when that is known. Tap a row
 to open that cave place. Before the first point the list reads
-*"No points recorded yet"*.
+*"No points recorded yet"*. Points logged while the trip screen is open
+— from the status strip, a beacon or a scanned link — appear in the
+list and on the map straight away.
 
 Two more controls sit at the right of a row:
 
@@ -185,8 +187,9 @@ above the image:
 **Play route** reveals the points one at a time, roughly 0.8 s each;
 press it again (it turns into a red stop) to jump to the full route.
 **Fit trip** zooms and pans so the whole route fits on screen.
-**Export map** saves a PNG of the current map view into the app's
-documents folder and shows the full path in the confirmation message.
+**Export map** saves a PNG of the current map view where you choose in
+your device's save dialog and shows where it went in the confirmation
+message.
 
 The map here is read-only: tapping a place in the places strip only
 highlights it and centres the map on it. It never records a point, and
@@ -358,9 +361,9 @@ the last"; a single one moves whichever end of the trip it is nearer to.
 **Everything in this dialog starts switched off** — press **OK**
 untouched and the points are simply added.
 
-The points are then added, with a progress line, and the screen closes
-with a summary such as *"7 point(s) added · 2 already recorded · 7
-picture(s) stored"*. A picture whose place is already recorded at that
+The points are then added, with a progress line that goes on to count
+the files as they are stored, and the screen closes with a summary such
+as *"7 point(s) added · 2 already recorded · 7 picture(s) stored"*. A picture whose place is already recorded at that
 exact moment adds no second point, but is still bound to the existing
 one. While points are being added the screen cannot be left. If adding
 stops part way, the screen closes all the same with a message saying so:
@@ -448,6 +451,13 @@ your notes as fragile:
   **Narrative** style a new point or document rewrites the generated
   text and keeps what you typed after it; a log whose generated text
   you reworded is left alone and marked out of date.
+- A point logged **while the log screen is open** — from the status
+  strip, a beacon or a scanned link — is not lost when you save. If you
+  have not typed anything yet, the new line simply appears. If you have,
+  a note under the top bar says *"Points were logged while you were
+  editing"*, and saving adds their lines after your text. When the log
+  was rewritten instead (the **Narrative** style, a regeneration, a
+  sync), saving keeps your text and marks the log out of date.
 
 Add such notes at the end of the trip, and keep a copy elsewhere if
 they matter.

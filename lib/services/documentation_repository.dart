@@ -5,21 +5,27 @@ import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/utils/clock.dart';
 
 /// Thin wrapper around the documentation-file helpers that currently live
 /// on [AppDatabase].
 ///
-/// Created as part of PR 2 so screens (document editors, documentation
-/// list pages) can stop importing the global `appDatabase` symbol just to
-/// build a [DocumentationGeofeatureLink]. The body simply delegates to
-/// the existing helper to keep behaviour byte-identical; bigger
-/// migrations of the write paths will land in later PR-2 slices.
+/// Lets screens (document editors, documentation list pages) build a
+/// [DocumentationGeofeatureLink] without importing the global `appDatabase`
+/// symbol. The body simply delegates to the existing helper; the write
+/// paths still go through the [AppDatabase] helpers.
 class DocumentationRepository implements IDocumentationRepository {
-  DocumentationRepository(this._database, this._logger, this._currentUser);
+  DocumentationRepository(
+    this._database,
+    this._logger,
+    this._currentUser, {
+    Clock clock = const SystemClock(),
+  }) : _clock = clock;
 
   final AppDatabase _database;
   final ChangeLogger _logger;
   final CurrentUserService _currentUser;
+  final Clock _clock;
   final _log = AppLogger.of('DocumentationRepository');
 
   @override
@@ -90,6 +96,45 @@ class DocumentationRepository implements IDocumentationRepository {
       await _database.updateDocumentationFile(uuid: uuid, companion: companion);
     } catch (e, st) {
       _log.severe('updateDocumentationFile failed', e, st);
+      rethrow;
+    }
+  }
+
+  @override
+  Future<bool> renameDocumentationFile({
+    required Uuid uuid,
+    required String title,
+  }) async {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty ||
+        trimmed.runes.length > IDocumentationRepository.maxTitleLength) {
+      throw ArgumentError.value(title, 'title');
+    }
+    try {
+      return await _database.transaction(() async {
+        final old = await findById(uuid);
+        if (old == null || old.title == trimmed) return false;
+        // The new updated_at is what makes both syncs see an edit: archive
+        // merge keeps the newer row, and a SilexGIS upload sends a row whose
+        // stamp no longer agrees with the one the server last acknowledged.
+        await _database.updateDocumentationFile(
+          uuid: uuid,
+          companion: DocumentationFilesCompanion(
+            title: Value(trimmed),
+            updatedAt: Value(_clock.nowMs()),
+            lastModifiedByUserUuid: Value(await _currentUser.currentOrSystem()),
+          ),
+        );
+        await _logger.logUpdate(
+          'documentation_files',
+          uuid,
+          oldValues: {'title': old.title},
+          newValues: {'title': trimmed},
+        );
+        return true;
+      });
+    } catch (e, st) {
+      _log.severe('renameDocumentationFile failed', e, st);
       rethrow;
     }
   }
@@ -229,11 +274,12 @@ class DocumentationRepository implements IDocumentationRepository {
   @override
   Future<bool> hasAnyDocumentationFiles() async {
     try {
-      return (_database.select(_database.documentationFiles)
-            ..where((t) => t.deletedAt.isNull())
-            ..limit(1))
-          .getSingleOrNull()
-          .then((row) => row != null);
+      final row =
+          await (_database.select(_database.documentationFiles)
+                ..where((t) => t.deletedAt.isNull())
+                ..limit(1))
+              .getSingleOrNull();
+      return row != null;
     } catch (e, st) {
       _log.severe('hasAnyDocumentationFiles failed', e, st);
       rethrow;

@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +6,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:qr/qr.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
@@ -205,7 +203,7 @@ class _CavePlaceQrPreviewDialogState extends State<CavePlaceQrPreviewDialog> {
                 ),
                 _InfoRow(
                   label: LocServ.inst.t('qr_modules'),
-                  value: '${moduleCount}×${moduleCount}',
+                  value: '$moduleCount×$moduleCount',
                 ),
               ],
               _InfoRow(

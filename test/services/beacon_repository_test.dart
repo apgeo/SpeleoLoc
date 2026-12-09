@@ -361,5 +361,44 @@ void main() {
         reason: 'telemetry must not bump the sync timestamp',
       );
     });
+
+    group('a failing place join surfaces as DbException', () {
+      setUp(() async {
+        await repo.registerRuuviTag(
+          cavePlaceUuid: placeUuid,
+          caveUuid: caveUuid,
+          macAddress: 'F0:C8:70:01:08:00',
+        );
+        await repo.registerBeacon(
+          cavePlaceUuid: placeUuid,
+          caveUuid: caveUuid,
+          proximityUuid: uuidA,
+          major: 1,
+          minor: 2,
+        );
+        // The beacon rows still load; only the join onto places breaks.
+        await db.customStatement('PRAGMA foreign_keys = OFF');
+        await db.customStatement('DROP TABLE cave_places');
+      });
+
+      test('getAllBeacons', () {
+        expect(repo.getAllBeacons(), throwsA(isA<DbException>()));
+      });
+
+      test('getBeaconsForCave', () {
+        expect(repo.getBeaconsForCave(caveUuid), throwsA(isA<DbException>()));
+      });
+
+      test('findByIdentity', () {
+        expect(repo.findByIdentity(uuidA, 1, 2), throwsA(isA<DbException>()));
+      });
+
+      test('findByMac', () {
+        expect(
+          repo.findByMac('F0:C8:70:01:08:00'),
+          throwsA(isA<DbException>()),
+        );
+      });
+    });
   });
 }

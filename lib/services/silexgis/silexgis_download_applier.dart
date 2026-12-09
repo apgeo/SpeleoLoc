@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/data/source/database/sqlite_failure.dart';
 import 'package:speleoloc/services/change_logger.dart';
+import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/services/silexgis/model/sync_download_page.dart';
 import 'package:speleoloc/services/silexgis/model/sync_feature_row.dart';
@@ -245,20 +246,24 @@ class SilexgisDownloadApplier {
     return report;
   }
 
+  // A cave the page removes lets go of its maps' pictures, which have to
+  // stay until the page has committed.
   Future<void> _suspendedTransaction(Future<void> Function() body) async {
     await _logger.runSuspended(() async {
-      await _db.transaction(() async {
-        // A child may be written before its parent within one pass; the
-        // deferred check lets that happen and still fails a genuinely broken
-        // edge at commit.
-        await _db.customStatement('PRAGMA defer_foreign_keys = ON');
-        _agreed = await _localState.readRevisions(_profileUuid);
-        _held = (await _heldRows.readSection(
-          _profileUuid,
-          SyncUploadSection.rows,
-        )).keys.toSet();
-        await body();
-      });
+      await RasterMapPictureFiles.deferringRemovals(
+        () => _db.transaction(() async {
+          // A child may be written before its parent within one pass; the
+          // deferred check lets that happen and still fails a genuinely broken
+          // edge at commit.
+          await _db.customStatement('PRAGMA defer_foreign_keys = ON');
+          _agreed = await _localState.readRevisions(_profileUuid);
+          _held = (await _heldRows.readSection(
+            _profileUuid,
+            SyncUploadSection.rows,
+          )).keys.toSet();
+          await body();
+        }),
+      );
     });
   }
 
@@ -745,9 +750,12 @@ class SilexgisDownloadApplier {
         final places = await (_db.select(
           _db.cavePlaces,
         )..where((t) => t.caveAreaUuid.equalsValue(uuid))).get();
-        for (final place in places) {
-          await _places.deleteCavePlace(place.uuid);
-        }
+        // One savepoint for all of them: a failure part way through would
+        // otherwise leave some removed with their revisions still stored,
+        // which reads as removals of the caver's still to send.
+        await _places.deleteCavePlaces([
+          for (final place in places) place.uuid,
+        ]);
         await (_db.update(_db.rasterMaps)
               ..where((t) => t.caveAreaUuid.equalsValue(uuid)))
             .write(const RasterMapsCompanion(caveAreaUuid: Value(null)));

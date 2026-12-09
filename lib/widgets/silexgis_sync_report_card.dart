@@ -51,9 +51,11 @@ class SilexgisSyncReportCard extends StatelessWidget {
                 color: Theme.of(context).colorScheme.error,
               ),
               title: Text(
-                LocServ.inst.t('silexgis_decisions_to_make', <String, String>{
-                  'count': '${reviews.toDecide}',
-                }),
+                LocServ.inst.plural(
+                  'silexgis_decisions_to_make',
+                  reviews.toDecide,
+                  <String, String>{'count': '${reviews.toDecide}'},
+                ),
               ),
               subtitle: Text(LocServ.inst.t('silexgis_decisions_to_make_desc')),
               trailing: const Icon(Icons.chevron_right),
@@ -67,9 +69,11 @@ class SilexgisSyncReportCard extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.inventory_2_outlined),
               title: Text(
-                LocServ.inst.t('silexgis_kept_after_removal', <String, String>{
-                  'count': '${reviews.keptAfterRemoval}',
-                }),
+                LocServ.inst.plural(
+                  'silexgis_kept_after_removal',
+                  reviews.keptAfterRemoval,
+                  <String, String>{'count': '${reviews.keptAfterRemoval}'},
+                ),
               ),
               subtitle: Text(
                 LocServ.inst.t('silexgis_kept_after_removal_desc'),
@@ -85,9 +89,11 @@ class SilexgisSyncReportCard extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.hourglass_empty),
               title: Text(
-                LocServ.inst.t('silexgis_review_waiting', <String, String>{
-                  'count': '${reviews.waiting}',
-                }),
+                LocServ.inst.plural(
+                  'silexgis_review_waiting',
+                  reviews.waiting,
+                  <String, String>{'count': '${reviews.waiting}'},
+                ),
               ),
               subtitle: Text(LocServ.inst.t('silexgis_review_waiting_desc')),
             ),
@@ -120,9 +126,11 @@ class SilexgisSyncReportCard extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.link_off),
               title: Text(
-                LocServ.inst.t('silexgis_unresolved', <String, String>{
-                  'count': '${unresolved.length}',
-                }),
+                LocServ.inst.plural(
+                  'silexgis_unresolved',
+                  unresolved.length,
+                  <String, String>{'count': '${unresolved.length}'},
+                ),
               ),
               // Carried but not stored: the caller may read the row and not
               // the cave above it, and a place with no cave is not a shape
@@ -133,9 +141,11 @@ class SilexgisSyncReportCard extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.route_outlined),
               title: Text(
-                LocServ.inst.t('silexgis_trip_collisions', <String, String>{
-                  'count': '${tripCollisions.length}',
-                }),
+                LocServ.inst.plural(
+                  'silexgis_trip_collisions',
+                  tripCollisions.length,
+                  <String, String>{'count': '${tripCollisions.length}'},
+                ),
               ),
               subtitle: Text(LocServ.inst.t('silexgis_trip_collisions_desc')),
             ),
@@ -143,9 +153,11 @@ class SilexgisSyncReportCard extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.map_outlined),
               title: Text(
-                LocServ.inst.t('silexgis_raster_collisions', <String, String>{
-                  'count': '${mapCollisions.length}',
-                }),
+                LocServ.inst.plural(
+                  'silexgis_raster_collisions',
+                  mapCollisions.length,
+                  <String, String>{'count': '${mapCollisions.length}'},
+                ),
               ),
               subtitle: Text(LocServ.inst.t('silexgis_raster_collisions_desc')),
             ),
@@ -153,8 +165,9 @@ class SilexgisSyncReportCard extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.image_not_supported_outlined),
               title: Text(
-                LocServ.inst.t(
+                LocServ.inst.plural(
                   'silexgis_raster_pictures_missing',
+                  picturesMissing,
                   <String, String>{'count': '$picturesMissing'},
                 ),
               ),
@@ -166,8 +179,9 @@ class SilexgisSyncReportCard extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.view_in_ar_outlined),
               title: Text(
-                LocServ.inst.t(
+                LocServ.inst.plural(
                   'silexgis_model_mappings_dropped',
+                  mappingsDropped,
                   <String, String>{'count': '$mappingsDropped'},
                 ),
               ),

@@ -327,8 +327,12 @@ lor de pe *alte* hărți, nu sunt afectate.
 
 Vi se cere întotdeauna să confirmați. Dacă harta poartă puncte,
 întrebarea vă spune exact câte se vor pierde; altfel este un simplu
-da/nu. Fișierul imagine în sine rămâne în spațiul de stocare al
-aplicației, așa că ștergerea unei hărți nu eliberează spațiu.
+da/nu. Fișierul imagine pleacă odată cu harta și spațiul lui se
+eliberează, afară de cazul în care altă hartă a peșterii (de alt tip)
+arată aceeași imagine. La fel, alegerea unei imagini noi pentru o hartă
+o șterge pe cea pe care o arăta înainte. Hărțile șterse pe alt dispozitiv,
+care ajung pe acesta printr-o sincronizare, își iau imaginile cu ele la
+fel.
 
 ## Vezi și
 

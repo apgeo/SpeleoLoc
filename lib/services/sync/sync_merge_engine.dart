@@ -68,11 +68,16 @@ class SyncMergeEngine {
 
     // A device on an older app can still send timestamps in seconds; store
     // them the way this device now does.
+    var broughtSeconds = false;
     for (final rows in [...tableRows.values, logRows]) {
       for (final row in rows) {
         for (final key in legacyTimestampColumns) {
           final v = row[key];
-          if (v is int) row[key] = timestampToMillis(v);
+          if (v is! int) continue;
+          final millis = timestampToMillis(v);
+          if (millis == v) continue;
+          row[key] = millis;
+          broughtSeconds = true;
         }
       }
     }
@@ -120,6 +125,9 @@ class SyncMergeEngine {
         );
       });
     });
+    // The database records its conversion as done and skips it on open, so
+    // data from an older app gets the whole-database pass again here.
+    if (broughtSeconds) await renormalizeLegacyTimestamps(_db);
     return report;
   }
 

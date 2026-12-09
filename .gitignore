@@ -69,7 +69,7 @@ app.*.map.json
 # Local IDE cache
 .vs/
 
-# Local runtime databases (keep SQL schema dumps tracked)
+# Local runtime databases
 /db/*.db
 /db/*.db.old
 /db/*.sqlite

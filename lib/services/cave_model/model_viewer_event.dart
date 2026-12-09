@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:speleoloc/services/cave_model/model_splay_offset.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 
 /// What the 3D viewer's page reports to the app (protocol 1, see
 /// `assets/caveview/host/bridge.js`).
@@ -9,80 +10,107 @@ sealed class ModelViewerEvent {
 
   static const protocol = 1;
 
+  static final _log = AppLogger.of('ModelViewerEvent');
+
   /// The event in [text], or null when it is not a message of this protocol.
   ///
   /// The page is the app's own, but what it relays comes from a survey file
-  /// and from CaveView, so anything malformed is dropped rather than thrown.
+  /// and from CaveView, so anything malformed is dropped rather than thrown:
+  /// this runs inside the WebView's message callback, where a throw would
+  /// lose the message unseen. A field of the wrong type reads as one left
+  /// out, so a drawn survey still reports itself drawn.
   static ModelViewerEvent? decode(String text) {
     final Object? json;
     try {
       json = jsonDecode(text);
     } on FormatException {
+      _log.fine('a viewer message that is not JSON was dropped');
       return null;
     }
-    if (json is! Map<String, dynamic> || json['v'] != protocol) return null;
-    return switch (json['type']) {
-      'ready' => ModelViewerReady(
-        engine: _string(json['engine']),
-        engineVersion: _string(json['engineVersion']),
-      ),
-      'loaded' => ModelViewerLoaded(
-        stations: (json['stations'] as num?)?.toInt() ?? 0,
-      ),
-      'error' => ModelViewerFailed(
-        code: _string(json['code']),
-        message: _string(json['message']),
-      ),
-      'stationTapped' when json['station'] is String =>
-        ModelViewerStationTapped(
-          station: json['station'] as String,
-          x: (json['x'] as num?)?.toDouble(),
-          y: (json['y'] as num?)?.toDouble(),
-          z: (json['z'] as num?)?.toDouble(),
-        ),
-      'marksResolved' => ModelMarksResolved(
-        unresolved: _strings(json['unresolved']),
-      ),
-      'markTapped' => ModelMarkTapped(ids: _strings(json['ids'])),
-      'stationInfo' when json['station'] is String => ModelStationInfo(
-        station: json['station'] as String,
-        x: (json['x'] as num?)?.toDouble(),
-        y: (json['y'] as num?)?.toDouble(),
-        z: (json['z'] as num?)?.toDouble(),
-        splays: [
-          for (final s in (json['splays'] as List?) ?? const [])
-            ?ModelSplayOffset.fromList(s),
-        ],
-      ),
-      'stations' => ModelStationList(names: _strings(json['names'])),
-      'splayPicked' when json['station'] is String =>
-        switch (ModelSplayOffset.fromList(json['offset'])) {
-          final offset? => ModelSplayPicked(
-            station: json['station'] as String,
-            offset: offset,
-          ),
-          null => null,
-        },
-      'splayPickerEmpty' => ModelSplayPickerEmpty(
-        station: _string(json['station']),
-      ),
-      'trailInfo' => ModelTrailInfo(
-        id: _string(json['id']),
-        lengthMetres: (json['lengthM'] as num?)?.toDouble() ?? 0,
-        gaps: (json['gaps'] as num?)?.toInt() ?? 0,
-        atLength: [
-          for (final v in (json['atLength'] as List?) ?? const [])
-            v is num ? v.toDouble() : null,
-        ],
-      ),
-      _ => null,
-    };
+    if (json is! Map<String, dynamic> || json['v'] != protocol) {
+      _log.fine('a viewer message of another protocol was dropped');
+      return null;
+    }
+    final event = _event(json);
+    if (event == null) {
+      _log.fine('a viewer message was dropped: "${_string(json['type'])}"');
+    }
+    return event;
   }
+
+  static ModelViewerEvent? _event(Map<String, dynamic> json) =>
+      switch (json['type']) {
+        'ready' => ModelViewerReady(
+          engine: _string(json['engine']),
+          engineVersion: _string(json['engineVersion']),
+        ),
+        'loaded' => ModelViewerLoaded(stations: _int(json['stations']) ?? 0),
+        'error' => ModelViewerFailed(
+          code: _string(json['code']),
+          message: _string(json['message']),
+        ),
+        'stationTapped' => switch (json['station']) {
+          final String station => ModelViewerStationTapped(
+            station: station,
+            x: _double(json['x']),
+            y: _double(json['y']),
+            z: _double(json['z']),
+          ),
+          _ => null,
+        },
+        'marksResolved' => ModelMarksResolved(
+          unresolved: _strings(json['unresolved']),
+        ),
+        'markTapped' => ModelMarkTapped(ids: _strings(json['ids'])),
+        'stationInfo' => switch (json['station']) {
+          final String station => ModelStationInfo(
+            station: station,
+            x: _double(json['x']),
+            y: _double(json['y']),
+            z: _double(json['z']),
+            splays: [
+              for (final s in _list(json['splays']))
+                ?ModelSplayOffset.fromList(s),
+            ],
+          ),
+          _ => null,
+        },
+        'stations' => ModelStationList(names: _strings(json['names'])),
+        'splayPicked' => switch ((
+          json['station'],
+          ModelSplayOffset.fromList(json['offset']),
+        )) {
+          (final String station, final ModelSplayOffset offset) =>
+            ModelSplayPicked(station: station, offset: offset),
+          _ => null,
+        },
+        'splayPickerEmpty' => ModelSplayPickerEmpty(
+          station: _string(json['station']),
+        ),
+        'trailInfo' => ModelTrailInfo(
+          id: _string(json['id']),
+          lengthMetres: _double(json['lengthM']) ?? 0,
+          gaps: _int(json['gaps']) ?? 0,
+          atLength: [for (final v in _list(json['atLength'])) _double(v)],
+        ),
+        _ => null,
+      };
 
   static String _string(Object? value) => value is String ? value : '';
 
   static List<String> _strings(Object? value) =>
       value is List ? value.whereType<String>().toList() : const [];
+
+  static double? _double(Object? value) =>
+      value is num ? value.toDouble() : null;
+
+  /// Null for anything but a finite number: `toInt` throws on infinity and
+  /// NaN.
+  static int? _int(Object? value) =>
+      value is num && value.isFinite ? value.toInt() : null;
+
+  static List<Object?> _list(Object? value) =>
+      value is List ? value : const <Object?>[];
 }
 
 /// The page is up and the viewer exists; the survey may still be loading.

@@ -154,6 +154,10 @@ trip map:
 **Manage maps** leaves the map and opens the cave's
 [Raster maps](raster-maps.md) screen, where maps are added, edited,
 reordered and deleted.
+On *Place positions on map* a point you have just tapped is stored first,
+on the map you tapped it on, asking the same question as switching to
+another place; **Cancel** keeps you on the map with the point still
+pending.
 
 ## The action bar under the map
 
@@ -174,6 +178,10 @@ shortcuts. **Open cave place** and **Documents** store any point you have
 just tapped before they navigate, so you cannot lose a placement by using
 them. Together they make the map viewer a practical way to browse a cave:
 find the pin, read the place, look at its photos, come back.
+
+Every button is a full 48 dp touch target, sized for gloved fingers. When
+they do not fit on one line of a narrow screen, the bar continues on a
+second line; in the vertical landscape strip it scrolls.
 
 ## The legend
 
@@ -337,8 +345,9 @@ places were visited. Three more buttons appear while the map is showing:
   goes. The button turns into a red stop button while it runs.
 - **Fit trip** — zooms so that all the places visited on the trip fit on
   screen.
-- **Export map** — saves what you see, route included, as a PNG in the
-  app's own storage; the message that follows gives the file name. It is a
+- **Export map** — saves what you see, route included, as a PNG where
+  you choose in your device's save dialog; the message that follows says
+  where it went. It is a
   standalone picture. Exporting a **trip report** is a separate action and
   does not pick this image up — see [Trip reports](trip-reports.md).
 

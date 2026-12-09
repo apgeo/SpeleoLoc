@@ -119,11 +119,23 @@ three buttons appear under the preview:
 Backing out of the camera closes the whole screen without adding
 anything. The page underneath the camera also offers **Pick from
 gallery**, which attaches a picture you took earlier with another app.
+If the camera cannot be opened — no camera, or the camera permission
+refused — the screen stays open on that page so you can still pick from
+the gallery; when the permission has been refused for good, it also
+offers **Open Settings**, where you can allow the camera again.
+
+On Android, a phone short of memory may close SpeleoLoc while the camera
+app is in front. The photo is not lost: the next time you open **Take
+photo**, the screen shows it first, with a note above it, instead of the
+camera. Saving attaches it where you were taking it for, even if you now
+opened the camera from somewhere else; if that can no longer be told, it
+is saved in the documents list without a cave or place.
 
 A photo saved directly gets an automatic title such as
 `Photo 2026-09-01T14:32:05`; one saved through the image editor is named
-`image_` plus a timestamp. There is no chance to type your own title,
-and photos cannot be renamed afterwards.
+`image_` plus a timestamp. There is no chance to type your own title
+while saving, but you can rename the photo afterwards — see
+[Renaming a document](#renaming-a-document).
 
 ### Recording audio
 
@@ -148,8 +160,9 @@ many as you like; a progress box counts them off as they are copied in,
 and it cannot be cancelled or dismissed while it runs.
 
 Each file keeps its own name, minus the extension, as the document
-title — there is no opportunity to name them individually, so use the
-editors when a proper title matters.
+title — there is no opportunity to name them individually as they come
+in. Rename the ones that matter afterwards (see
+[Renaming a document](#renaming-a-document)).
 
 Files whose contents exactly match a document already attached to this
 cave or place are silently skipped, so re-adding the same folder does
@@ -167,22 +180,25 @@ What a tap does depends on the type.
 | **PDF** | The built-in PDF reader — scroll through the pages, pinch to zoom. |
 | **Video, spreadsheets, archives, anything unrecognised** | A placeholder page showing the file extension and a **Save** button. There is no player or preview. |
 
-The **Save** button on that placeholder writes a copy of the file into
-the device's temporary folder and tells you the path. It is the only way
-to get a single document back out of the app; for anything more, use the
-archive export.
+The **Save** button on that placeholder asks where to put a copy of the
+file and writes it there. It is the only way to get a single document
+back out of the app; for anything more, use the archive export. On a
+phone a file larger than 100 MB, such as a long cave video, cannot be
+saved this way: a message says so instead, and the archive export can
+still take it off the phone.
 
-**Long-press** a document for up to two choices: **Open** (the read-only
+**Long-press** a document for its menu: **Open** (the read-only
 viewer) and, for text, rich-text, photo and audio documents, **Edit**
-(the matching editor). Videos and unrecognised file types have neither,
-so long-pressing them simply opens them.
+(the matching editor), followed by **Rename** for every document. Videos
+and unrecognised file types offer only **Rename**.
 
 That distinction matters most for audio: tapping an audio note in a cave
 or place list opens the **recorder**, not a player. To just listen,
 long-press it and choose **Open** — playback starts by itself once the
 waveform is ready, a play/pause button sits underneath, you can tap or
-drag the waveform to seek, and the player closes itself when the
-recording ends.
+drag the waveform to seek. The player stays open when the recording
+ends, so you can play it again, and pauses while another page, such as
+the recorder opened with its pencil (**Edit**) button, covers it.
 
 ### The photo gallery
 
@@ -193,8 +209,11 @@ and its position, such as "3 / 17".
 
 The gallery follows whatever filter and sort order the list is currently
 using, so searching first is a quick way to page through only the photos
-you care about. It is view-only — to change a photo, go back, long-press
-it and choose **Edit**.
+you care about. The pictures themselves are view-only — to change one, go
+back, long-press it and choose **Edit**. The **Rename** button in the
+header changes the title of the photo on screen. The gallery opened from
+a trip point's pictures has no **Rename**; rename those pictures from
+their cave place.
 
 > 📷 [Grid view](../screenshots/05-documents.md#documents-grid) — The same documents browser in flat grid view, showing photo thumbnails.
 
@@ -205,8 +224,8 @@ it and choose **Edit**.
 | **Text** | Title and content, in the text editor. |
 | **Rich text** | Title and formatted content, in the rich-text editor. |
 | **Audio** | Title, and the recording itself (see below). |
-| **Photo** | The picture, in the image editor. The title stays as it was. |
-| **PDF, video, office documents, anything else** | Nothing — these cannot be changed in the app at all, not even their title. |
+| **Photo** | The picture, in the image editor, which keeps the title as it was. Change the title with **Rename**. |
+| **PDF, video, office documents, anything else** | Only the title, with **Rename** — the files themselves cannot be changed in the app. |
 
 A document's **description** cannot be edited anywhere in the app; it
 only ever arrives with imported or synchronised data, where it still
@@ -217,7 +236,15 @@ as a new file, the document is pointed at it and the old file is
 removed. The previous version of a photo, a note or a recording is not
 kept anywhere. Because the new file has a name the other phones do not
 have yet, the next sync carries the edit to phones that already hold
-the old version.
+the old version, and there too the old file is removed once no other
+document names it.
+
+A picture saved from the image editor keeps its full resolution and its
+format: a JPEG photo stays a JPEG and keeps its location, the time it
+was taken and the other camera details; a PNG stays a PNG. The editor
+cannot write HEIC, WebP or GIF, so an edited HEIC photo is saved as a
+JPEG, without its camera details (the location included), and a WebP or
+GIF picture as a PNG; the file name's extension changes to match.
 
 If you press back with unsaved changes in the text or rich-text editor,
 a dialog offers **Save**, **Discard** and **Cancel**, so a mis-tap will
@@ -232,13 +259,36 @@ record can arrive by sync before the file does) or cannot be read, the
 editor says **This document could not be opened** and has no Save
 button, so the stored document is never replaced by an empty one.
 
+A plain-text or CSV document larger than 256 KB, or one that is not
+stored as UTF-8 text (an export from an older program that uses another
+code page), opens read-only instead of in the editor: a line at the top
+says why, there is no Save button, and the text shows as it does in the
+viewer. Editing would freeze the screen on a large file, and saving a
+file in another code page would change some of its letters.
+
+### Renaming a document
+
+Long-press any document and choose **Rename**, or press **Rename** in the
+photo gallery's header. A small dialog shows the current title, ready to
+change; **Save** keeps the new one and **Cancel** leaves the document as it
+was. Spaces at either end are dropped, the title cannot be empty, and it
+holds at most 50 characters. A title that arrived longer than that, such as
+the name of an imported file, has to be shortened before it can be saved.
+
+Renaming changes the title only. The stored file keeps its name and its
+content, so nothing is copied again. The rename is recorded in the change
+history, and the next sync carries it to the other phones and to the club
+server like any other edit of the document.
+
 ### Re-recording audio
 
 Opening an audio document in the recorder does not start from scratch.
 Play the existing recording, drag the waveform to the point you want,
 then press record: everything from that point on is replaced by the new
 take, and everything before it is kept. There is no trim function, and
-saving replaces the original recording.
+saving replaces the original recording. If you only change the title,
+saving renames the recording and leaves the sound as it is; leaving
+with a changed title asks first, as with a new take.
 
 Only WAV recordings can be re-recorded, which is what the recorder
 itself produces. An imported MP3, OGG, M4A or FLAC file has no **Edit**
@@ -249,11 +299,9 @@ its own.
 
 ## What you cannot do
 
-There is no rename, delete, unlink, share or open-in-another-app action
-for documents anywhere in SpeleoLoc. Once a file is attached it stays
-attached, and the only way to change its title is to re-save it in the
-text, rich-text or audio editor. Plan titles accordingly — especially
-for photos and imported files, which cannot be renamed at all.
+There is no delete, unlink, share or open-in-another-app action for
+documents anywhere in SpeleoLoc. Once a file is attached it stays
+attached; only its title can be changed, with **Rename**.
 
 ## Documents and trips
 
@@ -283,16 +331,15 @@ entry in the ⋮ menu on other screens. The page is titled
 whichever cave or place it belongs to.
 
 It is a browse-only view. You can search, sort, switch layouts, open
-documents, and edit the content of text, rich-text, photo and audio
-documents — but you cannot add new documents there, and you cannot
+and rename documents, and edit the content of text, rich-text, photo and
+audio documents — but you cannot add new documents there, and you cannot
 change which cave or place a document belongs to.
 
 Because there is no cave or place in context, tapping a text, rich-text
 or audio document here opens the **viewer** first, with a small pencil
-button in the corner for switching to the editor. One oddity: a
-rich-text document has no viewer of its own, so it shows the same
-placeholder page as an unrecognised file — use the pencil button to
-read it properly.
+button in the corner for switching to the editor. A rich-text document
+shows its formatted text read-only, and a Markdown file shows as plain
+text.
 
 A plain-text or CSV file larger than 256 KB shows only its first 256 KB in
 the viewer, with a line above saying how much of the file that is. Bytes

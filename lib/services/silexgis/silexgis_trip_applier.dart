@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/silexgis/model/sync_download_page.dart';
@@ -98,6 +99,7 @@ class SilexgisTripApplier {
     SilexgisMissingItemRule mergeRule = const SilexgisMissingItemRule(),
     Clock clock = const SystemClock(),
   }) : _db = db,
+       _tripRows = CaveTripStore(db),
        _logger = logger,
        _localState = localState,
        _heldRows = heldRows,
@@ -107,6 +109,7 @@ class SilexgisTripApplier {
        _clock = clock;
 
   final AppDatabase _db;
+  final CaveTripStore _tripRows;
   final ChangeLogger _logger;
   final SilexgisLocalStateRepository _localState;
   final SilexgisHeldRowRepository _heldRows;
@@ -318,8 +321,8 @@ class SilexgisTripApplier {
   }
 
   Future<void> _deleteScan(Uuid id) async {
-    await _db.deleteTripPointDocumentLinks(id);
-    await _db.deleteTripPoint(id);
+    await _tripRows.deleteTripPointDocumentLinks(id);
+    await _tripRows.deleteTripPoint(id);
   }
 
   Future<SilexgisTripsApplied> _scan(
@@ -431,8 +434,8 @@ class SilexgisTripApplier {
         heldBack++;
         continue;
       }
-      final scans = await _db.getTripPoints(id);
-      await _db.deleteCaveTrip(id);
+      final scans = await _tripRows.getTripPoints(id);
+      await _tripRows.deleteCaveTrip(id);
       await _forget(<Uuid>[id, for (final scan in scans) scan.uuid]);
       removed++;
     }

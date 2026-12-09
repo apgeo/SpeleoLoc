@@ -4,10 +4,9 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/name_order.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
-import 'package:speleoloc/widgets/silexgis_caver_picker.dart';
-import 'package:speleoloc/widgets/user_details_fields.dart';
-import 'package:speleoloc/utils/build_config.dart';
+import 'package:speleoloc/screens/settings/user_edit_dialog.dart';
 
 /// Settings page for managing the list of known users and selecting the
 /// "current user" — the identity stamped on every new/edited row's audit
@@ -45,7 +44,8 @@ class _UsersPageState extends ConsumerState<UsersPage>
           log.fine('users not loaded', err, st);
           return Center(child: Text(LocServ.inst.t('users_load_failed')));
         },
-        data: (users) {
+        data: (rows) {
+          final users = _sortedForDisplay(rows);
           if (users.isEmpty) {
             return Center(child: Text(LocServ.inst.t('no_users')));
           }
@@ -57,10 +57,7 @@ class _UsersPageState extends ConsumerState<UsersPage>
                 itemBuilder: (context, i) {
                   final u = users[i];
                   final isCurrent = currentUuid == u.uuid;
-                  final fullName = [
-                    u.firstName,
-                    u.lastName,
-                  ].whereType<String>().where((s) => s.isNotEmpty).join(' ');
+                  final fullName = _fullNameOf(u);
                   return ListTile(
                     leading: Icon(
                       isCurrent ? Icons.person : Icons.person_outline,
@@ -97,74 +94,25 @@ class _UsersPageState extends ConsumerState<UsersPage>
     );
   }
 
-  Future<void> _showAddEditDialog({User? existing}) async {
-    final fields = UserDetailsControllers(initial: existing);
+  static String _fullNameOf(User u) => [
+    u.firstName,
+    u.lastName,
+  ].whereType<String>().where((s) => s.isNotEmpty).join(' ');
 
+  /// By the person's name, or by the username when none is given, in the
+  /// Romanian alphabet order the other lists use. The automatic user is
+  /// sorted like anyone else. Ties fall back to the username, which is
+  /// unique, so the order does not depend on how the rows were stored.
+  /// Ordered by the username, the row's title, so the list reads in the
+  /// order it shows.
+  static List<User> _sortedForDisplay(List<User> users) =>
+      [...users]..sort((a, b) => compareNames(a.username, b.username));
+
+  Future<void> _showAddEditDialog({User? existing}) async {
     final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          existing == null
-              ? LocServ.inst.t('add_user')
-              : LocServ.inst.t('edit_user'),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              UserDetailsFields(controllers: fields),
-              if (BuildConfig.silexgisEnabled && existing != null)
-                SilexgisCaverPicker(userUuid: existing.uuid),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () async {
-              final username = fields.usernameValue;
-              if (username.isEmpty) return;
-              final repo = ref.read(userRepositoryProvider);
-              final currentUser = ref.read(currentUserServiceProvider);
-              final author = await currentUser.currentOrSystem();
-              try {
-                if (existing == null) {
-                  await repo.addUser(
-                    username: username,
-                    firstName: fields.firstNameValue,
-                    lastName: fields.lastNameValue,
-                    details: fields.detailsValue,
-                    authorUserUuid: author,
-                  );
-                } else {
-                  await repo.updateUser(
-                    existing.uuid,
-                    username: username,
-                    firstName: fields.firstNameValue,
-                    lastName: fields.lastNameValue,
-                    details: fields.detailsValue,
-                    authorUserUuid: author,
-                  );
-                }
-                if (ctx.mounted) Navigator.pop(ctx, true);
-              } catch (e, st) {
-                log.warning('saving the user failed', e, st);
-                if (ctx.mounted) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(content: Text(LocServ.inst.t('user_save_failed'))),
-                  );
-                }
-              }
-            },
-            child: Text(LocServ.inst.t('save')),
-          ),
-        ],
-      ),
+      builder: (_) => UserEditDialog(existing: existing),
     );
-    fields.dispose();
     if (saved == true && mounted) setState(() {});
   }
 }

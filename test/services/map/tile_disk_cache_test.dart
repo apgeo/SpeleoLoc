@@ -1,9 +1,11 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:speleoloc/services/map/tile_cache_location.dart';
 import 'package:speleoloc/services/map/tile_disk_cache.dart';
 
 void main() {
@@ -47,12 +49,193 @@ void main() {
     });
   });
 
+  group('the size cap', () {
+    final start = DateTime(2026, 11, 1, 12);
+
+    TileDiskCache capped(int maxBytes, {int recountEvery = 500}) =>
+        TileDiskCache(
+          Directory('${tempDir.path}/tile_cache'),
+          maxBytes: maxBytes,
+          recountEvery: recountEvery,
+          now: () => start.add(const Duration(days: 1)),
+        );
+
+    /// A tile of [size] bytes fetched [minutes] after [start].
+    Future<void> tileAt(
+      TileDiskCache cache,
+      int x,
+      int minutes, {
+      int size = 100,
+    }) async {
+      await cache.write('osm', 5, x, 0, List.filled(size, 7));
+      cache
+          .fileFor('osm', 5, x, 0)
+          .setLastModifiedSync(start.add(Duration(minutes: minutes)));
+    }
+
+    bool held(TileDiskCache cache, int x) =>
+        cache.fileFor('osm', 5, x, 0).existsSync();
+
+    test('a trim removes the tiles fetched longest ago until the cache '
+        'fits', () async {
+      final cache = capped(1000);
+      // The order of the names is not the order they were fetched in.
+      for (final (x, minutes) in [(3, 20), (5, 0), (2, 50), (0, 10), (1, 30)]) {
+        await tileAt(cache, x, minutes, size: 300);
+      }
+
+      await cache.trim();
+
+      // Down to 90 % of the cap: the two fetched first go.
+      expect(await cache.totalSizeBytes(), 900);
+      expect(
+        [
+          for (final x in [5, 0, 3, 1, 2]) held(cache, x),
+        ],
+        [false, false, true, true, true],
+      );
+    });
+
+    test('a cache under its cap keeps every tile', () async {
+      final cache = capped(1000);
+      await tileAt(cache, 0, 0);
+      await tileAt(cache, 1, 1);
+
+      await cache.trim();
+
+      expect(held(cache, 0), isTrue);
+      expect(held(cache, 1), isTrue);
+    });
+
+    test('a trim removes part-written tiles left behind, not one being '
+        'written', () async {
+      final cache = capped(1000);
+      final dir = Directory('${tempDir.path}/tile_cache/osm/5')
+        ..createSync(recursive: true);
+      final stale = File('${dir.path}/0_0.png.tmp')..writeAsBytesSync([1]);
+      stale.setLastModifiedSync(start);
+      final fresh = File('${dir.path}/1_0.png.tmp')..writeAsBytesSync([1]);
+      fresh.setLastModifiedSync(start.add(const Duration(days: 1)));
+
+      await cache.trim();
+
+      expect(stale.existsSync(), isFalse);
+      expect(fresh.existsSync(), isTrue);
+    });
+
+    /// Waits for the trim a write started in the background to bring
+    /// [done] about.
+    Future<void> eventually(bool Function() done) async {
+      for (var i = 0; i < 200 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    }
+
+    test(
+      'writes past the cap trim the cache once it has been counted',
+      () async {
+        final cache = capped(1000);
+        await cache.trim();
+        for (var x = 0; x < 4; x++) {
+          await tileAt(cache, x, x, size: 300);
+        }
+
+        await eventually(() => !held(cache, 0));
+
+        expect(held(cache, 0), isFalse);
+        expect(held(cache, 3), isTrue);
+        expect(await cache.totalSizeBytes(), lessThanOrEqualTo(1000));
+      },
+    );
+
+    test('writes under the cap still sweep the cache every so often', () async {
+      final cache = capped(1000, recountEvery: 3);
+      await cache.trim();
+      final dir = Directory('${tempDir.path}/tile_cache/osm/5')
+        ..createSync(recursive: true);
+      final stale = File('${dir.path}/9_9.png.tmp')..writeAsBytesSync([1]);
+      stale.setLastModifiedSync(start);
+
+      await tileAt(cache, 0, 0);
+      await tileAt(cache, 1, 1);
+      expect(stale.existsSync(), isTrue);
+      await tileAt(cache, 2, 2);
+      await eventually(() => !stale.existsSync());
+
+      expect(stale.existsSync(), isFalse);
+      expect(
+        [
+          for (final x in [0, 1, 2]) held(cache, x),
+        ],
+        [true, true, true],
+      );
+    });
+  });
+
+  group('the cache folder', () {
+    late Directory support;
+    late Directory caches;
+
+    setUp(() {
+      support = Directory('${tempDir.path}/support')..createSync();
+      caches = Directory('${tempDir.path}/caches')..createSync();
+      File('${support.path}/$tileCacheFolderName/osm/1/0_0.png')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync([1]);
+    });
+
+    Future<Directory> rootOn(TargetPlatform platform) async {
+      Future<void>? removal;
+      final root = await tileCacheRoot(
+        platform: platform,
+        supportDir: () async => support,
+        cachesDir: () async => caches,
+        onRemovingEarlier: (r) => removal = r,
+      );
+      await removal;
+      return root;
+    }
+
+    test(
+      'on iOS is the caches folder, and the earlier one is removed',
+      () async {
+        final root = await rootOn(TargetPlatform.iOS);
+
+        expect(root.path, '${caches.path}/$tileCacheFolderName');
+        expect(
+          Directory('${support.path}/$tileCacheFolderName').existsSync(),
+          isFalse,
+        );
+      },
+    );
+
+    test('on Android stays in the support folder', () async {
+      final root = await rootOn(TargetPlatform.android);
+
+      expect(root.path, '${support.path}/$tileCacheFolderName');
+      expect(File('${root.path}/osm/1/0_0.png').existsSync(), isTrue);
+    });
+  });
+
   group('loadTileBytes', () {
     final url = Uri.parse('https://tile.example/12/2282/1441.png');
 
     // Payloads must pass the image sniff; a PNG signature is enough.
-    List<int> png(List<int> payload) =>
-        [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0, ...payload];
+    List<int> png(List<int> payload) => [
+      0x89,
+      0x50,
+      0x4E,
+      0x47,
+      0x0D,
+      0x0A,
+      0x1A,
+      0x0A,
+      0,
+      0,
+      0,
+      0,
+      ...payload,
+    ];
 
     http.Client clientReturning(List<int> bytes, {int status = 200}) =>
         MockClient((request) async {

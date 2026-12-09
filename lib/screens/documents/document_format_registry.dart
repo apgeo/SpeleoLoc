@@ -11,9 +11,11 @@ import 'package:speleoloc/screens/documents/editors/rich_text_editor_page.dart';
 import 'package:speleoloc/screens/documents/editors/sound_recorder_page.dart';
 import 'package:speleoloc/screens/documents/editors/text_document_editor_page.dart';
 import 'package:speleoloc/screens/documents/viewers/documentation_file_viewer.dart';
+import 'package:speleoloc/screens/documents/viewers/rich_text_file_viewer.dart';
 import 'package:speleoloc/screens/documents/viewers/sound_file_viewer.dart';
 import 'package:speleoloc/utils/documentation_file_helper.dart';
 import 'package:speleoloc/widgets/document_thumbnail_widgets.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 typedef DocumentThumbnailBuilder =
     Widget Function({
@@ -129,6 +131,7 @@ class DocumentFormatHandler {
     final viewer = buildViewer!(file: file, doc: doc);
     if (!canEdit(doc)) return viewer;
     return EditableDocumentViewer(
+      handler: this,
       doc: doc,
       file: file,
       geofeatureLink: geofeatureLink,
@@ -138,7 +141,7 @@ class DocumentFormatHandler {
 }
 
 // ---------------------------------------------------------------------------
-//  DocumentFormatRegistry — singleton registry
+//  DocumentFormatRegistry
 // ---------------------------------------------------------------------------
 
 /// Central registry that maps file extensions to [DocumentFormatHandler]s.
@@ -148,10 +151,6 @@ class DocumentFormatHandler {
 /// [DocumentFormatHandler.extensions] contains the extension wins,
 /// so registration order matters when extensions overlap.
 class DocumentFormatRegistry {
-  DocumentFormatRegistry._();
-
-  static final DocumentFormatRegistry instance = DocumentFormatRegistry._();
-
   final List<DocumentFormatHandler> _handlers = [];
 
   /// All registered handlers (read-only).
@@ -280,21 +279,18 @@ DocumentThumbnailBuilder _iconThumb(IconData icon, {Color? tint}) {
       context: context,
       icon: icon,
       size: size,
-      tint: tint,
+      tint: tint == null ? null : AppColors.of(context).legible(tint),
       extLabel: ext,
     );
   };
 }
 
 // ---------------------------------------------------------------------------
-//  Bootstrap — call once at app startup (e.g. in main.dart)
+//  Built-in formats
 // ---------------------------------------------------------------------------
 
-/// Registers all built-in format handlers.  Call early (before the first
-/// [DocumentFormatRegistry.instance] lookup that expects data).
-void registerBuiltInDocumentFormats() {
-  final reg = DocumentFormatRegistry.instance;
-
+/// Registers all built-in format handlers in [reg].
+void registerBuiltInDocumentFormats(DocumentFormatRegistry reg) {
   // ---- Plain text ---- (editor + viewer)
   reg.register(
     DocumentFormatHandler(
@@ -366,7 +362,7 @@ void registerBuiltInDocumentFormats() {
             existingDoc: existingDoc,
           ),
       buildViewer: ({required file, required doc}) =>
-          DocumentationFileViewer(file: file, doc: doc),
+          RichTextFileViewer(file: file, doc: doc),
       buildThumbnail: _textThumb,
     ),
   );

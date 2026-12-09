@@ -4,6 +4,7 @@ import 'package:speleoloc/screens/cave_place/cave_place_form_utils.dart';
 import 'package:speleoloc/screens/cave_place/coordinate_entry_dialog.dart';
 import 'package:speleoloc/utils/coordinate_formats.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Lat / long / altitude row plus the "record GPS", "pick on map" and
 /// "type coordinates" icon buttons.
@@ -132,7 +133,10 @@ class CavePlaceCoordinatesSection extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     formatCoordinates(lat, lng, coordinateFormat),
-                    style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.of(context).secondaryText,
+                    ),
                   ),
                 ),
               );

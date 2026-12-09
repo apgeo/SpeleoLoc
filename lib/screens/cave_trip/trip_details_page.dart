@@ -7,6 +7,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/trip_participants.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// Who took part in a trip, and anything else worth writing down about it.
@@ -29,6 +30,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
   final _participants = TextEditingController();
   final _details = TextEditingController();
   bool _loading = true;
+  bool _loadFailed = false;
   bool _saving = false;
 
   /// The texts as last loaded, to tell whether leaving would lose an edit.
@@ -56,11 +58,21 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
   }
 
   Future<void> _load() async {
-    final trip = await ref
-        .read(caveTripRepositoryProvider)
-        .findById(widget.tripUuid);
+    final CaveTrip? trip;
+    try {
+      trip = await ref
+          .read(caveTripRepositoryProvider)
+          .findById(widget.tripUuid);
+    } catch (e, st) {
+      // Still loading as far as the controls go: saving the empty fields
+      // would replace the participants and notes the trip has.
+      log.warning('loading the trip details failed', e, st);
+      if (mounted) setState(() => _loadFailed = true);
+      return;
+    }
     if (!mounted) return;
     setState(() {
+      _loadFailed = false;
       _participants.text = _loadedParticipants = trip?.participants ?? '';
       _details.text = _loadedDetails = trip?.description ?? '';
       _loading = false;
@@ -151,7 +163,14 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
           ),
         ],
       ),
-      body: _loading
+      body: _loadFailed
+          ? LoadErrorView(
+              onRetry: () {
+                setState(() => _loadFailed = false);
+                unawaited(_load());
+              },
+            )
+          : _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.all(16),

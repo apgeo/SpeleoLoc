@@ -66,10 +66,13 @@ class FtpSyncPeer {
   final SyncTestDevice device;
   final FtpSyncController controller;
 
+  /// [silenceLimit] is how long a step may go without a sign of life from
+  /// the folder before the run gives the connection up.
   static Future<FtpSyncPeer> join(
     SyncTestDevice device,
-    FakeFtpFolder folder,
-  ) async {
+    FakeFtpFolder folder, {
+    Duration silenceLimit = const Duration(seconds: 60),
+  }) async {
     final profiles = FtpProfileRepository(device.db);
     await profiles.save(fakeFtpProfile, password: 'invented');
     await profiles.setDefaultUuid(fakeFtpProfile.profileUuid);
@@ -80,6 +83,7 @@ class FtpSyncPeer {
       currentUserService: device.currentUser,
       transportBuilder: folder.transport,
       appVersionReader: () async => '1.0.0+1',
+      transferSilenceLimit: silenceLimit,
     );
     addTearDown(controller.dispose);
     return FtpSyncPeer._(device, controller);

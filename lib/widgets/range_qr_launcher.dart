@@ -30,7 +30,9 @@ Future<void> presentRangeCodeResult(
     case RangeCodeStatus.ok:
       if (result.skipped > 0) {
         SnackBarService.showInfo(
-          '${result.skipped} ${LocServ.inst.t('qr_range_skipped')}',
+          LocServ.inst.plural('qr_range_skipped', result.skipped, {
+            'count': '${result.skipped}',
+          }),
         );
       }
       await Navigator.push(

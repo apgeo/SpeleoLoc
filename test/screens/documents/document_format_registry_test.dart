@@ -8,11 +8,8 @@ import 'package:speleoloc/widgets/editable_document_viewer.dart';
 /// The audio editor records and splices PCM WAV, so it is offered only for
 /// stored `.wav` documents; the other audio containers open in the viewer.
 void main() {
-  final registry = DocumentFormatRegistry.instance;
-
-  setUpAll(() {
-    if (registry.handlerById('audio') == null) registerBuiltInDocumentFormats();
-  });
+  final registry = DocumentFormatRegistry();
+  registerBuiltInDocumentFormats(registry);
 
   DocumentationFile audio(String fileName) => DocumentationFile(
     uuid: Uuid.v7(),

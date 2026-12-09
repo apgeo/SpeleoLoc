@@ -11,7 +11,6 @@ import 'package:speleoloc/screens/cave_trip/trip_media_assignment.dart';
 import 'package:speleoloc/screens/cave_trip/trip_media_entrance_dialog.dart';
 import 'package:speleoloc/screens/cave_trip/trip_log_update_prompt.dart';
 import 'package:speleoloc/screens/cave_trip/trip_media_tile.dart';
-import 'package:speleoloc/services/qr_code_lookup_service.dart';
 import 'package:speleoloc/services/qr_scan_service.dart';
 import 'package:speleoloc/services/trip_media/media_place_finder.dart';
 import 'package:speleoloc/services/trip_media/media_qr_detector.dart';
@@ -24,6 +23,7 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/cave_place_picker_dialog.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/trip_point_time_dialog.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Builds a trip's track points out of the capture times of the caver's own
 /// photos and videos.
@@ -89,6 +89,10 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
   bool _applying = false;
   int _applyDone = 0;
   int _applyTotal = 0;
+
+  /// The run has moved from adding points to storing the files, which the
+  /// bar then counts instead.
+  bool _applyStoringFiles = false;
 
   TripMediaAccessResolver get _access =>
       ref.read(tripMediaAccessResolverProvider);
@@ -345,7 +349,7 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     // outlive the page's dispose.
     if (!_isCurrent(generation)) return;
     final detector = _detector ??= MediaQrDetector(
-      QrCodeLookupService(ref.read(appDatabaseProvider)),
+      ref.read(qrCodeLookupServiceProvider),
       config: config,
     );
 
@@ -548,6 +552,7 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     // progress bar is already up while it runs.
     setState(() {
       _applying = true;
+      _applyStoringFiles = false;
       _applyDone = 0;
       _applyTotal = selectedIds.length;
     });
@@ -601,6 +606,15 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
                 });
               }
             },
+            onFileProgress: (done, total) {
+              if (mounted) {
+                setState(() {
+                  _applyStoringFiles = true;
+                  _applyDone = done;
+                  _applyTotal = total;
+                });
+              }
+            },
           );
     } catch (e, st) {
       // Part of the run may be stored already. The same worksheet applied
@@ -622,27 +636,31 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
 
   void _reportOutcome(TripMediaImportOutcome outcome) {
     final parts = <String>[
-      LocServ.inst.t('trip_media_result_points', {
+      LocServ.inst.plural('trip_media_result_points', outcome.pointsAdded, {
         'n': outcome.pointsAdded.toString(),
       }),
     ];
     if (outcome.pointsDuplicate > 0) {
       parts.add(
-        LocServ.inst.t('trip_media_result_duplicates', {
-          'n': outcome.pointsDuplicate.toString(),
-        }),
+        LocServ.inst.plural(
+          'trip_media_result_duplicates',
+          outcome.pointsDuplicate,
+          {'n': outcome.pointsDuplicate.toString()},
+        ),
       );
     }
     if (outcome.pointsDeleted > 0) {
       parts.add(
-        LocServ.inst.t('trip_media_result_deleted', {
-          'n': outcome.pointsDeleted.toString(),
-        }),
+        LocServ.inst.plural(
+          'trip_media_result_deleted',
+          outcome.pointsDeleted,
+          {'n': outcome.pointsDeleted.toString()},
+        ),
       );
     }
     if (outcome.filesImported > 0 || outcome.filesDuplicate > 0) {
       parts.add(
-        LocServ.inst.t('trip_media_result_files', {
+        LocServ.inst.plural('trip_media_result_files', outcome.filesImported, {
           'n': outcome.filesImported.toString(),
         }),
       );
@@ -903,10 +921,12 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            LocServ.inst.t('trip_media_applying', {
-              'done': _applyDone.toString(),
-              'total': _applyTotal.toString(),
-            }),
+            LocServ.inst.t(
+              _applyStoringFiles
+                  ? 'trip_media_storing_files'
+                  : 'trip_media_applying',
+              {'done': _applyDone.toString(), 'total': _applyTotal.toString()},
+            ),
             style: const TextStyle(fontSize: 11),
           ),
           const SizedBox(height: 2),
@@ -928,7 +948,7 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
           child: Text(
             LocServ.inst.t('trip_media_empty'),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey[600]),
+            style: TextStyle(color: AppColors.of(context).mutedText),
           ),
         ),
       );

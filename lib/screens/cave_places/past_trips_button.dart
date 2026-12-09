@@ -3,8 +3,6 @@ import 'package:speleoloc/utils/localization.dart';
 
 /// A small outlined button that shows the number of past trips for a cave
 /// and opens the trip-history page when tapped.
-///
-/// Extracted from [CavePlacesListPage] during Phase 2.2 of the refactoring.
 class PastTripsButton extends StatelessWidget {
   const PastTripsButton({
     super.key,

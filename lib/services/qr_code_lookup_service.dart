@@ -31,7 +31,7 @@ class QrCodeLookupService {
     // Case-insensitive match: QCRI is always lowercase base36, but a PCI can
     // carry user-typed mixed case, and a QR reader may report a different
     // case than what was stored. Compare LOWER(column) == LOWER(code) so a
-    // scan still resolves regardless of case (finding 4.7).
+    // scan still resolves regardless of case.
     final lower = code.toLowerCase();
     List<CavePlace> places;
     if (currentCaveId != null) {

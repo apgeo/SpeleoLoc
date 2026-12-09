@@ -5,6 +5,7 @@ import 'package:speleoloc/services/location/gps_averaging_session.dart';
 import 'package:speleoloc/utils/coordinate_formats.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/gps_averaging_readout.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Bottom bar shown while placing a point on the map. It is the single
 /// confirm surface for every placement outcome (pick / new cave / new
@@ -80,7 +81,10 @@ class CaveMapPlacementBar extends StatelessWidget {
                   ? loc.t('map_place_hint')
                   : '${formatCoordinates(p.latitude, p.longitude, coordinateFormat)}'
                         '  ·  ${loc.t('map_place_tap_to_change')}',
-              style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.of(context).secondaryText,
+              ),
             ),
             // Live precision-capture readout: samples, accuracy, quality.
             if (gpsSession.isRunning || gpsSession.hasFix) ...[

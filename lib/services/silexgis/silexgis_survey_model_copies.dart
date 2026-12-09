@@ -4,12 +4,17 @@ import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/cave_model/model_links_cleanup.dart';
 import 'package:speleoloc/services/change_logger.dart';
+import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_title.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/utils/clock.dart';
 
 /// The local copies of server survey models: a documentation file under the
 /// model's document identifier, hung on its cave.
+///
+/// A copy's file goes only when no row names it any more: two records can
+/// share one stored file after a merge, and a raster map's picture lives in
+/// the same folder.
 ///
 /// Writes run with change logging suspended, as every server-driven write
 /// does. **Only a copy the server handed down is ever replaced or removed**;
@@ -25,14 +30,14 @@ class SilexgisSurveyModelCopies {
   }) : _db = db,
        _logger = logger,
        _copies = copies,
-       _baseDir = baseDir,
-       _clock = clock;
+       _clock = clock,
+       _files = RasterMapPictureFiles(db, baseDir: baseDir);
 
   final AppDatabase _db;
   final ChangeLogger _logger;
   final SilexgisFileCopyRepository _copies;
-  final Future<Directory> Function() _baseDir;
   final Clock _clock;
+  final RasterMapPictureFiles _files;
 
   static const String fileType = 'survey_model';
 
@@ -113,7 +118,8 @@ class SilexgisSurveyModelCopies {
         );
       }),
     );
-    if (replaced case final old? when old != relativePath) await _delete(old);
+    if (replaced case final old? when old != relativePath)
+      await _files.removeUnnamed([old]);
   }
 
   /// Removes the copy of [documentUuid] with everything tied to it here: its
@@ -146,12 +152,7 @@ class SilexgisSurveyModelCopies {
         )..where((t) => t.documentUuid.equalsValue(documentUuid))).go();
       }),
     );
-    if (row != null) await _delete(row.fileName);
+    if (row != null) await _files.removeUnnamed([row.fileName]);
     return mappings;
-  }
-
-  Future<void> _delete(String relativePath) async {
-    final file = File('${(await _baseDir()).path}/$relativePath');
-    if (await file.exists()) await file.delete();
   }
 }

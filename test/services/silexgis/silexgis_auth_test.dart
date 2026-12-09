@@ -24,7 +24,7 @@ import 'package:speleoloc/utils/clock.dart';
 
 import 'scripted_client.dart';
 
-/// The sign-in flow, and the traps `03-auth.md` names — none of which are
+/// The sign-in flow, and its traps — none of which are
 /// visible in the served description, because it documents the JSON surface
 /// and not the OAuth endpoints.
 void main() {

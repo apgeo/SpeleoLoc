@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/qr_code_lookup_service.dart';
 
-/// Guards finding 4.7: a scanned code must resolve regardless of case.
+/// A scanned code must resolve regardless of case.
 void main() {
   late AppDatabase db;
   late QrCodeLookupService service;

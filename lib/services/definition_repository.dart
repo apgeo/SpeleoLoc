@@ -37,6 +37,23 @@ class DefinitionRepository implements IDefinitionRepository {
   }
 
   @override
+  Future<Set<Uuid>> mapUuidsPinning(Uuid cavePlaceUuid) async {
+    try {
+      final rows = await (_database.select(
+        _database.cavePlaceToRasterMapDefinitions,
+      )..where((d) => d.cavePlaceUuid.equalsValue(cavePlaceUuid))).get();
+      return {for (final row in rows) row.rasterMapUuid};
+    } catch (e, st) {
+      _log.severe('mapUuidsPinning error', e, st);
+      throw DbException(
+        'Failed to load the maps pinning a place',
+        cause: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  @override
   Future<List<CavePlaceWithDefinition>>
   getCavePlacesWithDefinitionsForRasterMap(
     Uuid caveUuid,

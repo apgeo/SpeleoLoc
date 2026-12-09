@@ -16,6 +16,7 @@ import 'package:speleoloc/services/trip_media/trip_media_access.dart';
 import 'package:speleoloc/services/trip_media/trip_media_import_service.dart';
 import 'package:speleoloc/services/trip_media/trip_media_item.dart';
 import 'package:speleoloc/services/trip_media/trip_media_source.dart';
+import 'package:speleoloc/utils/localization.dart';
 
 /// Apply on the trip-media screen runs once however often it is tapped. A
 /// failure before anything is written leaves the screen usable; one during
@@ -80,6 +81,9 @@ class _Import implements TripMediaImportService {
 
   /// Reported through `onProgress` before [hold] is awaited, when set.
   (int, int)? progress;
+
+  /// Reported through `onFileProgress` after [progress], when set.
+  (int, int)? fileProgress;
   Completer<void>? hold;
 
   @override
@@ -93,10 +97,13 @@ class _Import implements TripMediaImportService {
     DateTime? newTripEnd,
     TripLogUpdate? logUpdate,
     void Function(int done, int total)? onProgress,
+    void Function(int done, int total)? onFileProgress,
   }) async {
     applyCalls++;
     final reported = progress;
     if (reported != null) onProgress?.call(reported.$1, reported.$2);
+    final files = fileProgress;
+    if (files != null) onFileProgress?.call(files.$1, files.$2);
     await hold?.future;
     final error = failWith;
     if (error != null) throw error;
@@ -271,6 +278,32 @@ void main() {
       find.byType(LinearProgressIndicator),
     );
     expect(bar.value, 0.5);
+
+    import.hold!.complete();
+    await settle(tester);
+    expect(await result, isTrue);
+  });
+
+  testWidgets('the file phase gets its own line and count', (tester) async {
+    source.fileGate.complete(null);
+    import.progress = (2, 2);
+    import.fileProgress = (1, 4);
+    import.hold = Completer<void>();
+    final result = await openAndAssign(tester);
+
+    applyButton(tester)();
+    await settle(tester);
+
+    expect(
+      find.text(
+        LocServ.inst.t('trip_media_storing_files', {'done': '1', 'total': '4'}),
+      ),
+      findsOneWidget,
+    );
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(bar.value, 0.25);
 
     import.hold!.complete();
     await settle(tester);

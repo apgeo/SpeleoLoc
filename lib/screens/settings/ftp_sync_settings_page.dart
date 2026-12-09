@@ -11,11 +11,13 @@ import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport_factory.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_transport_guard.dart';
 import 'package:speleoloc/services/sync/ftp/sftp_host_key.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/uuid.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// Lists configured FTP/SFTP endpoints, lets the user add/edit/delete them,
@@ -36,6 +38,7 @@ class _FtpSyncSettingsPageState extends ConsumerState<FtpSyncSettingsPage>
   List<FtpProfile> _profiles = const [];
   String? _defaultUuid;
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -45,14 +48,35 @@ class _FtpSyncSettingsPageState extends ConsumerState<FtpSyncSettingsPage>
 
   Future<void> _reload() async {
     final repo = ref.read(ftpProfileRepositoryProvider);
-    final profiles = await repo.list();
-    final defaultUuid = await repo.getDefaultUuid();
+    final List<FtpProfile> profiles;
+    final String? defaultUuid;
+    try {
+      profiles = await repo.list();
+      defaultUuid = await repo.getDefaultUuid();
+    } catch (e, st) {
+      AppLogger.of('FtpSyncSettings').warning('profiles not listed', e, st);
+      if (!mounted) return;
+      setState(() {
+        _loadFailed = true;
+        _loading = false;
+      });
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _profiles = profiles;
       _defaultUuid = defaultUuid;
+      _loadFailed = false;
       _loading = false;
     });
+  }
+
+  void _retry() {
+    setState(() {
+      _loadFailed = false;
+      _loading = true;
+    });
+    unawaited(_reload());
   }
 
   Future<void> _edit({FtpProfile? existing}) async {
@@ -130,6 +154,8 @@ class _FtpSyncSettingsPageState extends ConsumerState<FtpSyncSettingsPage>
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: _retry)
           : _profiles.isEmpty
           ? _EmptyState(onAdd: () => _edit())
           : ListView.builder(
@@ -420,9 +446,21 @@ class _FtpProfileEditPageState extends State<_FtpProfileEditPage> {
     if (_hasPlaceholder) {
       if (!_showPassword) {
         setState(() => _loadingPassword = true);
-        final realPw = await widget.repository.readPassword(
-          widget.existing!.profileUuid,
-        );
+        String? realPw;
+        try {
+          realPw = await widget.repository.readPassword(
+            widget.existing!.profileUuid,
+          );
+        } catch (e, st) {
+          // Neither the password nor anything derived from it is logged.
+          AppLogger.of('FtpSyncSettings').warning('password not read', e, st);
+          if (!mounted) return;
+          // The placeholder stays: revealing it would show asterisks as if
+          // they were the stored password.
+          setState(() => _loadingPassword = false);
+          SnackBarService.showError(LocServ.inst.t('ftp_password_read_failed'));
+          return;
+        }
         if (!mounted) return;
         if (realPw != null && realPw.isNotEmpty) {
           _suppressPasswordListener = true;
@@ -447,11 +485,18 @@ class _FtpProfileEditPageState extends State<_FtpProfileEditPage> {
     setState(() => _showPassword = !_showPassword);
   }
 
+  /// The password to store on save; null keeps the stored one. On an
+  /// existing profile an empty field means keep, as its helper text says:
+  /// focusing the field clears the placeholder, so typing and deleting
+  /// would otherwise save an empty password over the real one.
+  String? get _typedPassword =>
+      _passwordChanged && _password.text.isNotEmpty ? _password.text : null;
+
   Future<String?> _resolvePassword() async {
-    if (_passwordChanged || widget.existing == null) {
-      return _password.text;
-    }
-    return widget.repository.readPassword(widget.existing!.profileUuid);
+    final existing = widget.existing;
+    if (existing == null) return _password.text;
+    return _typedPassword ??
+        widget.repository.readPassword(existing.profileUuid);
   }
 
   Future<void> _test() async {
@@ -467,10 +512,14 @@ class _FtpProfileEditPageState extends State<_FtpProfileEditPage> {
       return;
     }
     if (!_hostKeyTrustedByTest) _hostKeyBeforeTest = _hostKey;
-    final transport = ftpTransportBuilder(
-      hostKeys: widget.hostKeys,
-      confirmFirstUse: _confirmFirstUse,
-    )(profile);
+    // A server that stops answering must not hold the test, and with it
+    // the Save button, forever.
+    final transport = FtpTransportGuard(
+      ftpTransportBuilder(
+        hostKeys: widget.hostKeys,
+        confirmFirstUse: _confirmFirstUse,
+      )(profile),
+    );
     String? errorMsg;
     try {
       await transport.connect(password: password);
@@ -484,6 +533,10 @@ class _FtpProfileEditPageState extends State<_FtpProfileEditPage> {
       errorMsg = LocServ.inst.t('ftp_ftps_unsupported');
     } on FtpAuthException catch (e) {
       errorMsg = '${LocServ.inst.t('ftp_auth_failed')}: ${e.message}';
+    } on FtpConnectionLostException catch (e) {
+      errorMsg = LocServ.inst.t('ftp_connection_test_silent', {
+        'seconds': '${e.silence.inSeconds}',
+      });
     } on FtpTransportException catch (e) {
       errorMsg = '${LocServ.inst.t('ftp_connection_failed')}: ${e.message}';
     } catch (e, st) {
@@ -535,10 +588,7 @@ class _FtpProfileEditPageState extends State<_FtpProfileEditPage> {
     }
     setState(() => _saving = true);
     try {
-      await widget.repository.save(
-        _currentProfile(),
-        password: _passwordChanged ? _password.text : null,
-      );
+      await widget.repository.save(_currentProfile(), password: _typedPassword);
       _saved = true;
       if (!mounted) return;
       Navigator.pop(context, true);

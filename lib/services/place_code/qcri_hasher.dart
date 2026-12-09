@@ -5,7 +5,7 @@ import 'package:crypto/crypto.dart';
 /// Computes QR code resource identifiers (QCRIs) from place code
 /// identifiers (PCIs) under the `hash` QCRI mode.
 ///
-/// Algorithm (per docs/features/place-code-identifiers.md §5.2):
+/// Algorithm (see docs/features/place-code-identifiers.md):
 ///
 ///   QCRI = base36_lowercase( sha256( salt || utf8(pci) ) ) [: length]
 ///
@@ -41,10 +41,10 @@ class QcriHasher {
     0x5d,
   ];
 
-  /// Hard upper bound for the QCRI length (§5.2 collision-retry cap).
+  /// Hard upper bound for the QCRI length, the cap of the collision retry.
   static const int maxLength = 16;
 
-  /// Lower bound for the QCRI length (§6.1 UI slider min).
+  /// Lower bound for the QCRI length, the minimum of the UI slider.
   static const int minLength = 4;
 
   const QcriHasher();

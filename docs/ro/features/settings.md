@@ -54,7 +54,7 @@ Lista este grupată sub titluri, în ordinea în care aveți nevoie de ele:
 
 | Intrare | Ce cuprinde |
 |---|---|
-| **General** | Limba și preferințe generale |
+| **General** | Limba, tema și preferințe generale |
 | **Hartă** | Straturile hărții de suprafață și fișierele MBTiles offline |
 | **Modele 3D** | Puncte pe model, culori, descărcări |
 | **Utilizatori** | Gestionează utilizatorii și selectează utilizatorul curent |
@@ -78,6 +78,12 @@ Lista este grupată sub titluri, în ordinea în care aveți nevoie de ele:
   reveniți la el. Și părțile oferite de sistem — eticheta butonului înapoi,
   selectoarele de dată și oră, bara editorului de text și editorul de
   fotografii — urmează această setare, nu limba telefonului.
+- **Tema aplicației** — **Luminoasă** (implicit), **Întunecată** sau
+  **Ca sistemul**, care se schimbă odată cu modul întunecat al
+  telefonului. Toată aplicația se schimbă imediat. Hărțile, fotografiile,
+  codurile QR și modelele 3D își păstrează culorile. Alegerea ține de
+  acest telefon: nu se sincronizează niciodată, iar restaurarea unei baze
+  de date sau a unei arhive o păstrează.
 - **Afișează bara de acțiuni pe pagina principală** — activată implicit; arată butoanele de
   scanare / adăugare / documente / setări într-o bară pe pagina
   principală. Cu opțiunea dezactivată, **Scanează QR**, **Adaugă peșteră
@@ -271,6 +277,9 @@ pagina Generare grafică cod QR, nu aici.
   descărcate ale hărții de bază, astfel încât zonele vizitate să
   funcționeze și în subteran sau fără semnal. Rândul **Cache-ul de
   hartă** de dedesubt arată cât spațiu ocupă și are un buton de golire.
+  Cache-ul păstrează cel mult circa 300 MB; peste atât, dalele descărcate
+  cel mai demult fac loc celor noi. Pe iOS nu intră în copiile de
+  siguranță ale dispozitivului.
 - **Încărcare automată MBTiles** — oferă ca straturi de hartă fișierele
   de hartă offline găsite în folderul MBTiles al aplicației.
 - **Folder MBTiles** — folderul în care se copiază fișierele `.mbtiles`,
@@ -283,7 +292,8 @@ pagina Generare grafică cod QR, nu aici.
 - **Fișiere detectate** — fiecare fișier găsit. Fiecare fișier raster
   are o listă derulantă prin care se alege dacă este folosit ca **Hartă
   de bază** sau ca **Suprapunere**; un fișier vectorial este trecut ca
-  nesuportat și nu are listă derulantă. Bara de sus are și un buton de
+  nesuportat și nu are listă derulantă. Fiecare rând are un buton coș care
+  șterge fișierul după ce cere confirmare. Bara de sus are și un buton de
   rescanare.
 
 Vedeți [Harta peșterii](surface-map.md) și [Straturi
@@ -298,7 +308,7 @@ salvate în altă parte, de aceea **Restaurează baza de date din fișier** și
 
 - **Exportă baza de date** — salvează o copie a fișierului bazei de date
   prin dialogul de salvare al dispozitivului, propusă cu numele
-  `speleo_loc_export.sqlite` (pe iOS, într-un folder ales de
+  `speleo_loc_export_<dată>_<oră>.sqlite` (pe iOS, într-un folder ales de
   dumneavoastră). Este instantaneul rapid pe care să îl faceți înainte
   de orice operațiune riscantă și este exact ce așteaptă înapoi
   **Restaurează baza de date din fișier**. Conține doar baza de date:

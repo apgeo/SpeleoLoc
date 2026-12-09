@@ -66,12 +66,7 @@ class _CSVCavePlacesImportPageState
   @override
   void initState() {
     super.initState();
-    _importer = CSVCavePlaceImporter(
-      ref.read(appDatabaseProvider),
-      ref.read(currentUserServiceProvider),
-      ref.read(placeCodeServiceProvider),
-      ref.read(changeLoggerProvider),
-    );
+    _importer = ref.read(csvCavePlaceImporterProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) => _navigateToCSVImport());
   }
 

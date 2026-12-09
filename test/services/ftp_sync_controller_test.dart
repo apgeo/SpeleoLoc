@@ -64,7 +64,7 @@ class _FakeTransport implements IFtpTransport {
   Future<void> verifyReadWriteAccess() async {}
 
   @override
-  Future<List<RemoteFileEntry>> listFolder() async {
+  Future<List<RemoteFileEntry>> listFolder({void Function()? onAlive}) async {
     return [
       for (final e in store.entries)
         RemoteFileEntry(name: e.key, size: e.value.length),
@@ -113,6 +113,21 @@ class _FakeTransport implements IFtpTransport {
     }
     await localFile.writeAsBytes(bytes);
     onProgress?.call(bytes.length, bytes.length);
+  }
+}
+
+/// Takes its time over the goodbye, as a server answering QUIT slowly does:
+/// [disconnect] waits for [goodbye] once [holdGoodbye] is set.
+class _SlowGoodbyeTransport extends _FakeTransport {
+  _SlowGoodbyeTransport(super.profile);
+
+  bool holdGoodbye = false;
+  final Completer<void> goodbye = Completer<void>();
+
+  @override
+  Future<void> disconnect() async {
+    if (holdGoodbye) await goodbye.future;
+    await super.disconnect();
   }
 }
 
@@ -173,7 +188,8 @@ class _OrderTrackingTransport implements IFtpTransport {
   Future<void> verifyReadWriteAccess() => _inner.verifyReadWriteAccess();
 
   @override
-  Future<List<RemoteFileEntry>> listFolder() => _inner.listFolder();
+  Future<List<RemoteFileEntry>> listFolder({void Function()? onAlive}) =>
+      _inner.listFolder(onAlive: onAlive);
 
   @override
   Future<void> uploadFile(
@@ -238,7 +254,8 @@ class _BlockingTransport implements IFtpTransport {
   Future<void> verifyReadWriteAccess() => _inner.verifyReadWriteAccess();
 
   @override
-  Future<List<RemoteFileEntry>> listFolder() => _inner.listFolder();
+  Future<List<RemoteFileEntry>> listFolder({void Function()? onAlive}) =>
+      _inner.listFolder(onAlive: onAlive);
 
   @override
   Future<void> uploadFile(
@@ -374,11 +391,13 @@ Iterable<String> _zipsOnly(Iterable<String> names) =>
     names.where((n) => n.endsWith('.zip'));
 
 /// Drives the controller through [FtpSyncController.progress] and returns the
-/// final progress once it reaches a terminal phase. A run that never ends
-/// fails the test with its last progress, rather than hanging the suite.
+/// final progress once it reaches a terminal phase and the run has closed:
+/// what the run learnt about the server is saved only after its end shows.
+/// A run that never ends fails the test with its last progress, rather than
+/// hanging the suite.
 Future<FtpSyncProgress> _waitForTerminal(FtpSyncController c) async {
   final deadline = DateTime.now().add(const Duration(seconds: 30));
-  while (c.progress.isRunning || c.progress.phase == FtpSyncPhase.idle) {
+  while (c.isRunning || c.progress.phase == FtpSyncPhase.idle) {
     if (DateTime.now().isAfter(deadline)) {
       fail('sync run did not end: ${c.progress.phase}');
     }
@@ -567,6 +586,55 @@ void main() {
       0,
       reason: 'no transport may connect for an FTPS profile',
     );
+  });
+
+  test('a sync asked for while the last run still closes its connection '
+      'starts once it has, and the run counts as running until then', () async {
+    final h = await _buildHarness();
+    await h.caveRepo.addCave('Alpha');
+    final profileRepo = FtpProfileRepository(h.db);
+    const profile = FtpProfile(
+      profileUuid: 'test-uuid',
+      displayName: 'Test',
+      protocol: FtpProtocol.ftp,
+      host: 'example.com',
+      port: 21,
+      username: 'u',
+      remoteFolder: '/',
+    );
+    await profileRepo.save(profile, password: 'pw');
+    await profileRepo.setDefaultUuid(profile.profileUuid);
+    final slow = _SlowGoodbyeTransport(profile)..holdGoodbye = true;
+    final controller = FtpSyncController(
+      db: h.db,
+      profileRepository: profileRepo,
+      archiveService: h.sync,
+      currentUserService: h.currentUser,
+      transportBuilder: (_) => slow,
+    );
+    final running = <bool>[];
+    controller.addListener(() => running.add(controller.isRunning));
+
+    final first = controller.startDefault();
+    while (controller.progress.isRunning ||
+        controller.progress.phase == FtpSyncPhase.idle) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(controller.progress.phase, FtpSyncPhase.completed);
+    expect(controller.isRunning, isTrue, reason: 'still saying goodbye');
+
+    final second = controller.startDefault();
+    slow
+      ..holdGoodbye = false
+      ..goodbye.complete();
+    await first;
+    expect(controller.isRunning, isFalse);
+    expect(running.last, isFalse, reason: 'listeners hear the run end');
+
+    await second;
+    expect(slow.connectCalls, 2, reason: 'the second sync was not dropped');
+    expect(controller.progress.phase, FtpSyncPhase.completed);
+    expect(controller.isRunning, isFalse);
   });
 
   test('a second start while the first still reads the profile joins the '
@@ -907,6 +975,134 @@ void main() {
       hasLength(1),
       reason: 'A local change after lastUploadAt must trigger an upload',
     );
+  });
+
+  test('an upload time stored by an older build still counts, and is kept '
+      'as JSON from then on', () async {
+    final h = await _buildHarness();
+    await h.caveRepo.addCave('Alpha');
+    final configs = ConfigurationRepository(h.db);
+    final (controller, fake) = await makeController(h);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    // No own archive on the server, so the stored time is the reference.
+    await configs.writeString(
+      ConfigKey.ftpLastUploadAt,
+      'other-profile=1\ntest-uuid=${DateTime.now().millisecondsSinceEpoch}',
+    );
+
+    await controller.startDefault();
+    await _waitForTerminal(controller);
+    expect(controller.progress.phase, FtpSyncPhase.completed);
+    expect(fake.uploadedNames, isEmpty);
+
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await h.caveRepo.addCave('Beta');
+    await controller.startDefault();
+    await _waitForTerminal(controller);
+    expect(_zipsOnly(fake.uploadedNames), hasLength(1));
+    final stored = jsonDecode(
+      (await configs.readString(ConfigKey.ftpLastUploadAt))!,
+    );
+    expect(stored, containsPair('other-profile', 1));
+    expect(stored['test-uuid'], isA<int>());
+  });
+
+  group('configuration-only changes', () {
+    // Settings writes leave no change_log row; the synced ones must still
+    // reach the other devices.
+    Future<(FtpSyncController, _FakeTransport, ConfigurationRepository)>
+    syncedOnce(_Harness h) async {
+      final configs = ConfigurationRepository(h.db);
+      await configs.writeString(
+        ConfigKey.placeCodeStrategy,
+        'global_hierarchical',
+        isSynced: true,
+      );
+      final (controller, fake) = await makeController(h);
+      await controller.startDefault();
+      await _waitForTerminal(controller);
+      expect(_zipsOnly(fake.uploadedNames), hasLength(1));
+      fake.uploadedNames.clear();
+      // Millisecond timestamps: the next write must land strictly after the
+      // archive just uploaded.
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      return (controller, fake, configs);
+    }
+
+    test('a place-code strategy change alone triggers an upload', () async {
+      final h = await _buildHarness();
+      final (controller, fake, configs) = await syncedOnce(h);
+
+      await configs.writeString(
+        ConfigKey.placeCodeStrategy,
+        'per_cave_sequential',
+        isSynced: true,
+      );
+      await controller.startDefault();
+      await _waitForTerminal(controller);
+
+      expect(controller.progress.phase, FtpSyncPhase.completed);
+      expect(_zipsOnly(fake.uploadedNames), hasLength(1));
+    });
+
+    test('a device-only setting change does not trigger an upload', () async {
+      final h = await _buildHarness();
+      final (controller, fake, configs) = await syncedOnce(h);
+
+      await configs.writeString(ConfigKey.tripLogMethod, 'other');
+      // A device-only key flagged as synced by an older import still does
+      // not travel, so it must not cause an upload either.
+      await configs.writeString(ConfigKey.ftpDefaultProfileUuid, 'test-uuid');
+      await h.db.customStatement(
+        'UPDATE configurations SET is_synced = 1 WHERE title = ?',
+        [ConfigKey.ftpDefaultProfileUuid],
+      );
+      await controller.startDefault();
+      await _waitForTerminal(controller);
+
+      expect(controller.progress.phase, FtpSyncPhase.completed);
+      expect(fake.uploadedNames, isEmpty);
+      expect(controller.progress.statusMessage, 'ftp_phase_completed_nothing');
+    });
+
+    test('an unchanged synced setting does not trigger an upload', () async {
+      final h = await _buildHarness();
+      final (controller, fake, _) = await syncedOnce(h);
+
+      await controller.startDefault();
+      await _waitForTerminal(controller);
+
+      expect(controller.progress.phase, FtpSyncPhase.completed);
+      expect(fake.uploadedNames, isEmpty);
+      expect(controller.progress.statusMessage, 'ftp_phase_completed_nothing');
+    });
+
+    test('a setting dated ahead of this clock triggers one upload, not one '
+        'per run', () async {
+      final h = await _buildHarness();
+      final (controller, fake, _) = await syncedOnce(h);
+      // As imported from a peer whose clock runs half an hour fast: inside
+      // the tolerance, so it counts, but this clock will not pass it soon.
+      final ahead = DateTime.now()
+          .add(const Duration(minutes: 30))
+          .millisecondsSinceEpoch;
+      await h.db.customStatement(
+        'UPDATE configurations SET updated_at = ? WHERE title = ?',
+        [ahead, ConfigKey.placeCodeStrategy],
+      );
+
+      await controller.startDefault();
+      await _waitForTerminal(controller);
+      expect(controller.progress.phase, FtpSyncPhase.completed);
+      expect(_zipsOnly(fake.uploadedNames), hasLength(1));
+      fake.uploadedNames.clear();
+
+      await controller.startDefault();
+      await _waitForTerminal(controller);
+      expect(controller.progress.phase, FtpSyncPhase.completed);
+      expect(fake.uploadedNames, isEmpty);
+      expect(controller.progress.statusMessage, 'ftp_phase_completed_nothing');
+    });
   });
 
   test('downloads only — no re-upload when local is unchanged but remote has '
@@ -1267,7 +1463,7 @@ void main() {
       expect(controller.timestampOfArchiveName(zip), 1700000000000);
       // Sidecars must sort WITH their archive, not as timestamp 0 — the
       // 500-entry seen-set trim used to evict every sidecar first, causing
-      // re-downloads on each later sync (finding 5.4).
+      // re-downloads on each later sync.
       expect(controller.timestampOfArchiveName('$zip.sha256'), 1700000000000);
       expect(controller.timestampOfArchiveName('garbage.txt'), 0);
     },

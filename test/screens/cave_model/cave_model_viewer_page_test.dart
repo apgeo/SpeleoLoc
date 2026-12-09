@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
@@ -33,8 +34,16 @@ class _FakeViewer implements ModelViewerHost {
     return const SizedBox.expand(key: Key('fake-viewer'));
   }
 
+  /// Makes [send] fail as `runJavaScript` does while the page navigates.
+  bool failSends = false;
+
   @override
-  Future<void> send(ModelViewerCommand command) async => sent.add(command);
+  Future<void> send(ModelViewerCommand command) async {
+    sent.add(command);
+    if (failSends) {
+      throw PlatformException(code: 'invented', message: 'page navigating');
+    }
+  }
 }
 
 void main() {
@@ -127,6 +136,23 @@ void main() {
     await tester.tap(find.text('model_view_east'));
     await tester.pumpAndSettle();
     expect(viewer.sent.whereType<SetModelView>().single.view, ModelView.east);
+  });
+
+  testWidgets('a command the page cannot take is logged, not thrown', (
+    tester,
+  ) async {
+    await open(tester, 'test_data/cave_models/test_cave.lox');
+    viewer.report!(const ModelViewerLoaded(stations: 11));
+    await tester.pump();
+    viewer.failSends = true;
+
+    await tester.tap(find.byTooltip('model_viewer_views'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('model_view_east'));
+    await tester.pumpAndSettle();
+
+    expect(viewer.sent.whereType<SetModelView>(), hasLength(1));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a tapped station opens a sheet that centres the view on it', (

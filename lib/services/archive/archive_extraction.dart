@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart' hide ZLibDecoder;
 import 'package:speleoloc/utils/contained_path.dart';
+import 'package:speleoloc/utils/part_file_write.dart';
 
 /// The entries [extractArchiveInto] left out: those named to land outside
 /// the folder, and why each one that could not be written failed, by entry
@@ -80,7 +81,8 @@ class ZipEntriesExtraction {
 /// Writes each entry of the zip at [zipPath] that [destinations] names to
 /// the path it maps to, on a background isolate, copied or inflated in
 /// chunks as [extractArchiveInto] does, so memory stays flat however large
-/// an entry is. An existing file at a destination is replaced.
+/// an entry is. An existing file at a destination is replaced, but only
+/// once its entry has been written whole.
 ///
 /// The destinations are written as given: the caller confines them, and
 /// creates their folders. One entry that cannot be written does not stop
@@ -115,19 +117,29 @@ Future<ZipEntriesExtraction> extractZipEntriesTo(
   }),
 );
 
-/// The names of every file entry of the zip at [zipPath], and the content
-/// of those named in [wanted] that it holds, read on a background isolate.
+/// The names of every file entry of the zip at [zipPath], the size each
+/// one unpacks to, and the content of those named in [wanted] that it
+/// holds, read on a background isolate.
 ///
 /// Only for small entries such as a manifest or table dumps: each wanted
-/// entry is held whole. The rest of the zip is never read.
-Future<({List<String> fileNames, Map<String, Uint8List> contents})>
+/// entry is held whole. The rest of the zip is never read; the sizes come
+/// from its directory.
+Future<
+  ({
+    List<String> fileNames,
+    Map<String, int> sizes,
+    Map<String, Uint8List> contents,
+  })
+>
 readZipEntries(String zipPath, Set<String> wanted) => Isolate.run(
   () => _withZip(zipPath, (archive) {
     final fileNames = <String>[];
+    final sizes = <String, int>{};
     final contents = <String, Uint8List>{};
     for (final entry in archive) {
       if (!entry.isFile) continue;
       fileNames.add(entry.name);
+      sizes[entry.name] = entry.size;
       if (wanted.contains(entry.name)) {
         final content = entry.content as List<int>;
         contents[entry.name] = content is Uint8List
@@ -135,17 +147,9 @@ readZipEntries(String zipPath, Set<String> wanted) => Isolate.run(
             : Uint8List.fromList(content);
       }
     }
-    return (fileNames: fileNames, contents: contents);
+    return (fileNames: fileNames, sizes: sizes, contents: contents);
   }),
 );
-
-void _deleteQuietly(File file) {
-  try {
-    if (file.existsSync()) file.deleteSync();
-  } on FileSystemException {
-    // Left for the next import to report again.
-  }
-}
 
 /// Runs [read] on the zip at [zipPath], opened through a file stream so
 /// entries are read from disk as they are needed.
@@ -160,9 +164,8 @@ T _withZip<T>(String zipPath, T Function(Archive archive) read) {
 
 const int _chunkBytes = 1 << 20;
 
-/// Writes [entry] to [dest]. Once [dest] is opened its earlier content is
-/// gone, so a write that fails after that removes the file: a half-written
-/// one would later pass for the whole entry, and be copied on as one.
+/// Writes [entry] to [dest] through [writeThroughPartSync], so [dest] holds
+/// either what it held before or the whole entry.
 void _writeEntry(ArchiveFile entry, InputStreamBase raw, File dest) {
   final method = entry.compressionType;
   final whole = method != ArchiveFile.STORE && method != ArchiveFile.DEFLATE
@@ -170,27 +173,21 @@ void _writeEntry(ArchiveFile entry, InputStreamBase raw, File dest) {
       // the package, whole.
       ? entry.content as List<int>
       : null;
-  final out = dest.openSync(mode: FileMode.write);
-  var complete = false;
-  try {
+  writeThroughPartSync(dest, (out) {
     if (whole != null) {
       out.writeFromSync(whole);
-    } else {
-      final sink = _FileSink(out);
-      final Sink<List<int>> target = method == ArchiveFile.DEFLATE
-          ? ZLibDecoder(raw: true).startChunkedConversion(sink)
-          : sink;
-      raw.reset();
-      while (!raw.isEOS) {
-        target.add(raw.readBytes(_chunkBytes).toUint8List());
-      }
-      target.close();
+      return;
     }
-    complete = true;
-  } finally {
-    out.closeSync();
-    if (!complete) _deleteQuietly(dest);
-  }
+    final sink = _FileSink(out);
+    final Sink<List<int>> target = method == ArchiveFile.DEFLATE
+        ? ZLibDecoder(raw: true).startChunkedConversion(sink)
+        : sink;
+    raw.reset();
+    while (!raw.isEOS) {
+      target.add(raw.readBytes(_chunkBytes).toUint8List());
+    }
+    target.close();
+  });
 }
 
 class _FileSink implements Sink<List<int>> {

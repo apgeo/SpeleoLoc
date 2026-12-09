@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -5,9 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/screens/cave_model/view_in_model_button.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
-import 'package:speleoloc/screens/cave_place_page.dart';
-import 'package:speleoloc/screens/geofeature_documents_page.dart';
-import 'package:speleoloc/services/documents_controller.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/widgets/raster_map/drawn_places_reporter.dart';
@@ -18,6 +16,7 @@ import 'package:speleoloc/widgets/raster_map/raster_map_screen_mixin.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
@@ -70,17 +69,17 @@ class _MapViewerPageState extends ConsumerState<MapViewerPage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'map',
       titleLocKey: 'tour_map_viewer_map_title',
       bodyLocKey: 'tour_map_viewer_map_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'navbar',
       titleLocKey: 'tour_map_viewer_navbar_title',
       bodyLocKey: 'tour_map_viewer_navbar_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_map_viewer_menu_title',
       bodyLocKey: 'tour_map_viewer_menu_body',
@@ -98,8 +97,6 @@ class _MapViewerPageState extends ConsumerState<MapViewerPage>
   List<CavePlaceWithDefinition> _drawnPlaces = [];
   Uuid? _selectedPlaceId;
 
-  static const bool SHOW_CAVE_PLACE_ACTIONS_IN_APP_BAR = false;
-
   final RasterMapPlacePointEditorController _editorController =
       RasterMapPlacePointEditorController(
         showLegend: false,
@@ -116,6 +113,7 @@ class _MapViewerPageState extends ConsumerState<MapViewerPage>
 
   // loading flag to show progress while raster maps are being loaded
   bool _isLoading = true;
+  bool _loadFailed = false;
 
   // Compact nav bar mode toggle
   bool _compactNavBar = false;
@@ -159,6 +157,28 @@ class _MapViewerPageState extends ConsumerState<MapViewerPage>
   }
 
   Future<void> _loadAll() async {
+    try {
+      await _readAll();
+    } catch (e, st) {
+      _log.warning('loading the map viewer failed', e, st);
+      if (mounted) {
+        setState(() {
+          _loadFailed = true;
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  void _retryLoad() {
+    setState(() {
+      _loadFailed = false;
+      _isLoading = true;
+    });
+    unawaited(_loadAll());
+  }
+
+  Future<void> _readAll() async {
     // Load persisted sort option so the initial order matches the user's preference.
     final savedSort = await RasterMapSortOption.load();
     _editorController.sortOption = savedSort;
@@ -527,45 +547,6 @@ class _MapViewerPageState extends ConsumerState<MapViewerPage>
                     );
                   },
                 ),
-                if (SHOW_CAVE_PLACE_ACTIONS_IN_APP_BAR) ...[
-                  // open cave place documents
-                  IconButton(
-                    tooltip: LocServ.inst.t('open_documents'),
-                    icon: const Icon(Icons.folder_open),
-                    onPressed: () {
-                      if (_cavePlace == null) return;
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => GeofeatureDocumentsPage(
-                            source: DocumentsSource.cavePlace(
-                              cavePlaceUuid:
-                                  _selectedPlaceId ?? _cavePlace!.uuid,
-                              cavePlaceTitle: _cavePlace!.title,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  // open cave place button
-                  IconButton(
-                    tooltip: LocServ.inst.t('open_cave_place'),
-                    icon: const Icon(Icons.open_in_new),
-                    onPressed: () {
-                      if (_cavePlace == null) return;
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => CavePlacePage(
-                            caveUuid: _cavePlace!.caveUuid,
-                            cavePlaceUuid: _selectedPlaceId ?? _cavePlace!.uuid,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
                 KeyedSubtree(
                   key: tourKeys['menu'],
                   child: buildAppBarMenuButton(),
@@ -574,6 +555,8 @@ class _MapViewerPageState extends ConsumerState<MapViewerPage>
             ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
+          : _loadFailed
+          ? LoadErrorView(onRetry: _retryLoad)
           : _selectedRasterMap == null
           ? Center(child: Text(LocServ.inst.t('no_raster_maps_for_cave')))
           : Builder(

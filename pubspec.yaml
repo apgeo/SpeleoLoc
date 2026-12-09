@@ -11,9 +11,6 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
   mobile_scanner: ^7.1.4
   permission_handler: ^12.0.1
   image_picker: ^1.0.4
@@ -24,7 +21,6 @@ dependencies:
   # only a JPEG's own EXIF survives). image_picker stays as the fallback for
   # users who grant selected-photos access instead of the whole library.
   photo_manager: ^3.12.0
-  sqflite: ^2.4.2
   path: ^1.9.1
   drift: ^2.30.1
   sqlite3_flutter_libs: ^0.5.41
@@ -36,7 +32,6 @@ dependencies:
   pdf: ^3.11.0
   archive: ^3.4.0
   qr_flutter: ^4.0.0
-  vector_math: ^2.1.2
   photo_view: ^0.14.0
   # Pinned with a caret rather than `any` so a breaking pdfx release can't be
   # silently pulled in by `pub upgrade`.

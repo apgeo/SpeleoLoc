@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/utils/app_theme.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -94,13 +95,23 @@ class LayoutHarness {
     await loader.load();
   }
 
+  /// The app's own theme for [brightness], in the font the harness loads.
+  static ThemeData appTheme(Brightness brightness) {
+    final theme = buildAppTheme(brightness);
+    return theme.copyWith(
+      textTheme: theme.textTheme.apply(fontFamily: 'Roboto'),
+      primaryTextTheme: theme.primaryTextTheme.apply(fontFamily: 'Roboto'),
+    );
+  }
+
   /// Wraps [child] in the app-level scaffolding a screen expects: a
   /// MaterialApp with the project's font family, the profile's text scale,
-  /// and the navigator key [SnackBarService] posts through.
-  static Widget app(Widget child, DeviceProfile profile) {
+  /// and the navigator key [SnackBarService] posts through. [theme] replaces
+  /// the plain Material theme the existing references were drawn with.
+  static Widget app(Widget child, DeviceProfile profile, {ThemeData? theme}) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(useMaterial3: true, fontFamily: 'Roboto'),
+      theme: theme ?? ThemeData(useMaterial3: true, fontFamily: 'Roboto'),
       home: child,
       builder: (context, built) => MediaQuery(
         data: MediaQuery.of(
@@ -129,9 +140,10 @@ class LayoutHarness {
     DeviceProfile profile,
     Widget Function() build, {
     int frames = 3,
+    ThemeData? theme,
   }) async {
     applyProfile(tester, profile);
-    await tester.pumpWidget(app(build(), profile));
+    await tester.pumpWidget(app(build(), profile, theme: theme));
     for (var i = 0; i < frames; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -185,12 +197,18 @@ void testGoldenAcrossDevices(
   String goldenName,
   Widget Function() build, {
   List<DeviceProfile> profiles = goldenProfiles,
+  ThemeData? theme,
 }) {
   for (final profile in profiles) {
     testWidgets('$description matches its golden on ${profile.name}', (
       tester,
     ) async {
-      final error = await LayoutHarness.renderAndCatch(tester, profile, build);
+      final error = await LayoutHarness.renderAndCatch(
+        tester,
+        profile,
+        build,
+        theme: theme,
+      );
       expect(error, isNull, reason: 'the case must lay out before it is shot');
       await expectLater(
         find.byType(MaterialApp),

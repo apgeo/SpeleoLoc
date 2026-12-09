@@ -1,7 +1,6 @@
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/cave_model/model_splay_offset.dart';
 import 'package:speleoloc/services/place_code/cave_local_index_writer.dart';
-import 'package:speleoloc/utils/uuid.dart';
 
 /// Abstract contract for the cave repository.
 abstract class ICaveRepository implements CaveLocalIndexWriter {
@@ -95,6 +94,11 @@ abstract class ICavePlaceRepository {
   Future<void> updateCavePlace(Uuid uuid, CavePlacesCompanion patch);
 
   Future<void> deleteCavePlace(Uuid uuid);
+
+  /// Deletes [uuids] in one transaction, with the same cascades and change
+  /// log entries as deleting each on its own, so watchers see one change
+  /// rather than one per place.
+  Future<void> deleteCavePlaces(List<Uuid> uuids);
   Future<CavePlace?> findById(Uuid uuid);
   Future<CavePlace?> findCavePlaceByCode(String code, Uuid caveUuid);
 
@@ -231,6 +235,11 @@ abstract class IDefinitionRepository {
     Uuid cavePlaceUuid,
     Uuid rasterMapUuid,
   );
+
+  /// The raster maps that pin [cavePlaceUuid], in one query, so callers that
+  /// check several maps do not ask once per map.
+  Future<Set<Uuid>> mapUuidsPinning(Uuid cavePlaceUuid);
+
   Future<List<CavePlaceWithDefinition>>
   getCavePlacesWithDefinitionsForRasterMap(Uuid caveUuid, Uuid rasterMapUuid);
   Future<CavePlaceToRasterMapDefinition> saveDefinition(
@@ -259,8 +268,8 @@ abstract class IDefinitionRepository {
 ///
 /// Note: trip *state* (active trip, paused flag, log appending) is owned by
 /// [CaveTripService]. This repository only exposes table-level operations
-/// (lookup by id, list, rename, delete, report-template lookup) so screens
-/// don't reach into the global `AppDatabase` for them.
+/// (lookup by id, list, rename, delete) so screens don't reach into the
+/// global `AppDatabase` for them.
 abstract class ICaveTripRepository {
   Future<CaveTrip?> findById(Uuid uuid);
   Future<List<CaveTrip>> getCaveTrips(Uuid caveUuid);
@@ -271,12 +280,15 @@ abstract class ICaveTripRepository {
   Future<List<String>> getCaveTripTitles(Uuid caveUuid);
   Future<List<CaveTripPoint>> getTripPoints(Uuid tripUuid);
 
+  /// How many points each of [caveUuid]'s trips holds, in one query. A trip
+  /// with none is absent from the map.
+  Future<Map<Uuid, int>> getTripPointCountsForCave(Uuid caveUuid);
+
   /// The documents bound to each of [tripUuid]'s track points, keyed by
   /// point. A point with none is absent from the map.
   Future<Map<Uuid, List<DocumentationFile>>> getTripPointDocuments(
     Uuid tripUuid,
   );
-  Future<List<TripReportTemplate>> getTripReportTemplates();
   Future<void> renameCaveTrip(Uuid tripUuid, String newTitle);
 
   /// Sets who took part in the trip — names separated by commas — and its
@@ -290,6 +302,12 @@ abstract class ICaveTripRepository {
 
   /// Replaces the persisted log text for [tripUuid]. Stamps `updatedAt`.
   Future<void> updateTripLog(Uuid tripUuid, String log);
+}
+
+/// The report templates a trip can be exported with.
+abstract class ITripReportTemplateRepository {
+  /// Every template, by title.
+  Future<List<TripReportTemplate>> getTripReportTemplates();
 
   /// Inserts a new trip report template row. Returns the persisted uuid.
   Future<Uuid> insertTripReportTemplate({
@@ -305,14 +323,7 @@ abstract class ICaveTripRepository {
   Future<void> deleteTripReportTemplate(Uuid uuid);
 }
 
-/// Abstract contract for documentation-file metadata operations that
-/// screens currently invoke directly on [AppDatabase].
-///
-/// Only adds methods the document editors and documentation list pages
-/// currently need; the bulk of the writes (insert/update/delete of
-/// `DocumentationFile` rows, link insertion) still flow through
-/// [AppDatabase] helpers and [DocumentationFileHelper] until those
-/// call-sites are migrated in a follow-up PR-2 slice.
+/// Documentation-file rows and their links to geofeatures.
 abstract class IDocumentationRepository {
   /// Builds a [DocumentationGeofeatureLink] from the (mutually exclusive)
   /// uuids supplied. Returns `null` when none of the uuids are provided.
@@ -348,6 +359,20 @@ abstract class IDocumentationRepository {
   Future<void> updateDocumentationFile({
     required Uuid uuid,
     required DocumentationFilesCompanion companion,
+  });
+
+  /// The longest title a documentation file holds, in characters: the width
+  /// of its `title` column, which SilexGIS sync also cuts server titles to.
+  static const int maxTitleLength = 50;
+
+  /// Gives the file [uuid] the title [title], trimmed, as a logged edit that
+  /// archive and SilexGIS sync carry like any other. The stored file is left
+  /// as it is. Returns false, writing nothing, when the file is gone or
+  /// already has that title. Throws [ArgumentError] for a title that is empty
+  /// or longer than [maxTitleLength].
+  Future<bool> renameDocumentationFile({
+    required Uuid uuid,
+    required String title,
   });
 
   /// Replaces a full documentation-file row (whole-row update). Used by

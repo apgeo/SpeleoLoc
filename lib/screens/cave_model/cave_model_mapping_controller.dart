@@ -7,6 +7,7 @@ import 'package:speleoloc/services/cave_model/model_mark_colours.dart';
 import 'package:speleoloc/services/cave_model/model_splay_offset.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_command.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
+import 'package:speleoloc/utils/name_order.dart';
 
 /// The cave's places and their mappings in the model on screen, for the 3D
 /// viewer: what to mark, what is at a station, what is still unmapped.
@@ -46,7 +47,7 @@ class CaveModelMappingController extends ChangeNotifier {
     if (_disposed) return;
     areas = {for (final a in loaded) a.uuid: a};
     _placeWatch = _places.watchCavePlaces(caveUuid).listen((rows) {
-      places = rows..sort((a, b) => a.title.compareTo(b.title));
+      places = rows..sort((a, b) => compareNames(a.title, b.title));
       notifyListeners();
     });
     _mappingWatch = _mappings.watchMappingsForModel(modelUuid).listen((rows) {

@@ -23,8 +23,8 @@ Future<List<Uuid>> _deletedUuids(AppDatabase db, String table) async {
   return rows.map((r) => r.entityUuid).toList();
 }
 
-/// Phase 1.5 initial repository tests — verify interface wiring and the
-/// core CRUD paths against an in-memory Drift database.
+/// Repository tests: they verify interface wiring and the core CRUD paths
+/// against an in-memory Drift database.
 void main() {
   late AppDatabase db;
   late CurrentUserService currentUser;
@@ -80,40 +80,43 @@ void main() {
       expect(await cavePlaceRepo.getCavePlaces(caveUuid), isEmpty);
     });
 
-    test('deleteCave clears beacon registrations and tombstones them', () async {
-      final caveUuid = await caveRepo.addCave('C');
-      await cavePlaceRepo.addCavePlace(caveUuid, 'P1');
-      final placeUuid = (await cavePlaceRepo.findCavePlaceByTitle(
-        caveUuid,
-        'P1',
-      ))!.uuid;
-      final activeBeacon = await beaconRepo.registerBeacon(
-        cavePlaceUuid: placeUuid,
-        caveUuid: caveUuid,
-        proximityUuid: '11111111-2222-3333-4444-555555555555',
-        major: 1,
-        minor: 1,
-      );
-      // A previously unregistered (soft-deleted) row still holds the FK and
-      // must not block the cave delete either — the bug this guards against.
-      final staleBeacon = await beaconRepo.registerBeacon(
-        cavePlaceUuid: placeUuid,
-        caveUuid: caveUuid,
-        proximityUuid: '11111111-2222-3333-4444-555555555555',
-        major: 1,
-        minor: 2,
-      );
-      await beaconRepo.unregisterBeacon(staleBeacon);
+    test(
+      'deleteCave clears beacon registrations and tombstones them',
+      () async {
+        final caveUuid = await caveRepo.addCave('C');
+        await cavePlaceRepo.addCavePlace(caveUuid, 'P1');
+        final placeUuid = (await cavePlaceRepo.findCavePlaceByTitle(
+          caveUuid,
+          'P1',
+        ))!.uuid;
+        final activeBeacon = await beaconRepo.registerBeacon(
+          cavePlaceUuid: placeUuid,
+          caveUuid: caveUuid,
+          proximityUuid: '11111111-2222-3333-4444-555555555555',
+          major: 1,
+          minor: 1,
+        );
+        // A previously unregistered (soft-deleted) row still holds the FK and
+        // must not block the cave delete either — the bug this guards against.
+        final staleBeacon = await beaconRepo.registerBeacon(
+          cavePlaceUuid: placeUuid,
+          caveUuid: caveUuid,
+          proximityUuid: '11111111-2222-3333-4444-555555555555',
+          major: 1,
+          minor: 2,
+        );
+        await beaconRepo.unregisterBeacon(staleBeacon);
 
-      await caveRepo.deleteCave(caveUuid);
+        await caveRepo.deleteCave(caveUuid);
 
-      expect(await caveRepo.getCaves(), isEmpty);
-      expect(await db.select(db.cavePlaceBeacons).get(), isEmpty);
-      expect(
-        await _deletedUuids(db, 'cave_place_beacons'),
-        containsAll(<Uuid>[activeBeacon, staleBeacon]),
-      );
-    });
+        expect(await caveRepo.getCaves(), isEmpty);
+        expect(await db.select(db.cavePlaceBeacons).get(), isEmpty);
+        expect(
+          await _deletedUuids(db, 'cave_place_beacons'),
+          containsAll(<Uuid>[activeBeacon, staleBeacon]),
+        );
+      },
+    );
   });
 
   group('CavePlaceRepository', () {
@@ -218,6 +221,51 @@ void main() {
       final deleted = await defRepo.deleteDefinition(placeId, Uuid.v7());
       expect(deleted, isFalse);
     });
+
+    test('mapUuidsPinning matches a per-map findDefinition loop', () async {
+      final caveUuid = await caveRepo.addCave('Invented cave');
+      await cavePlaceRepo.addCavePlace(caveUuid, 'Invented A');
+      await cavePlaceRepo.addCavePlace(caveUuid, 'Invented B');
+      final places = await cavePlaceRepo.getCavePlaces(caveUuid);
+      final a = places.firstWhere((p) => p.title == 'Invented A').uuid;
+      final b = places.firstWhere((p) => p.title == 'Invented B').uuid;
+
+      final maps = <Uuid>[];
+      for (var i = 0; i < 5; i++) {
+        final id = Uuid.v7();
+        await rasterMapRepo.addRasterMap(
+          RasterMapsCompanion.insert(
+            uuid: id,
+            title: 'Invented map $i',
+            mapType: 'plane view',
+            fileName: 'invented_$i.png',
+            caveUuid: caveUuid,
+          ),
+        );
+        maps.add(id);
+      }
+      await defRepo.saveDefinition(a, maps[0], 1, 1);
+      await defRepo.saveDefinition(a, maps[2], 2, 2);
+      await defRepo.saveDefinition(a, maps[4], 3, 3);
+      // Another place's pins must not leak into A's answer.
+      await defRepo.saveDefinition(b, maps[1], 4, 4);
+      await defRepo.saveDefinition(b, maps[2], 5, 5);
+
+      Future<Set<Uuid>> perMapLoop(Uuid place) async {
+        final out = <Uuid>{};
+        for (final m in await rasterMapRepo.getRasterMaps(caveUuid)) {
+          if (await defRepo.findDefinition(place, m.uuid) != null) {
+            out.add(m.uuid);
+          }
+        }
+        return out;
+      }
+
+      expect(await defRepo.mapUuidsPinning(a), await perMapLoop(a));
+      expect(await defRepo.mapUuidsPinning(a), {maps[0], maps[2], maps[4]});
+      expect(await defRepo.mapUuidsPinning(b), await perMapLoop(b));
+      expect(await defRepo.mapUuidsPinning(Uuid.v7()), isEmpty);
+    });
   });
 
   group('RasterMapRepository', () {
@@ -228,6 +276,40 @@ void main() {
 
     test('hasAnyRasterMaps returns false when database has no maps', () async {
       expect(await rasterMapRepo.hasAnyRasterMaps(), isFalse);
+    });
+
+    test('updateRasterMap keeps the creation stamps of a map rebuilt without '
+        'them, as the edit form does', () async {
+      final caveUuid = await caveRepo.addCave('Invented cave');
+      final id = Uuid.v7();
+      await rasterMapRepo.addRasterMap(
+        RasterMapsCompanion.insert(
+          uuid: id,
+          title: 'Before',
+          mapType: 'plane view',
+          fileName: 'raster_maps/before.png',
+          caveUuid: caveUuid,
+        ),
+      );
+      final stored = (await rasterMapRepo.getRasterMaps(caveUuid)).single;
+
+      await rasterMapRepo.updateRasterMap(
+        RasterMap(
+          uuid: id,
+          title: 'After',
+          mapType: 'plane view',
+          fileName: 'raster_maps/after.png',
+          orderIndex: stored.orderIndex,
+          caveUuid: caveUuid,
+        ),
+      );
+
+      final edited = (await rasterMapRepo.getRasterMaps(caveUuid)).single;
+      expect(edited.title, 'After');
+      expect(edited.createdAt, isNotNull);
+      expect(edited.createdAt, stored.createdAt);
+      expect(edited.createdByUserUuid, stored.createdByUserUuid);
+      expect(edited.updatedAt, isNotNull);
     });
   });
 

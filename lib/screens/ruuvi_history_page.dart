@@ -68,6 +68,8 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
     if (!await ensureLocationServicesEnabled(context)) {
       return;
     }
+    // The location prompt can outlive the page.
+    if (!mounted) return;
     setState(() {
       _downloading = true;
       _progress = null;
@@ -82,7 +84,7 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
             },
           );
       SnackBarService.showSuccess(
-        LocServ.inst.t('ruuvi_download_done', {
+        LocServ.inst.plural('ruuvi_download_done', result.timestampsStored, {
           'n': '${result.timestampsStored}',
         }),
       );
@@ -113,9 +115,11 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
               r.measuredAt * 1000,
               isUtc: true,
             ).toIso8601String(),
-            r.temperatureC,
-            r.humidityPct,
-            r.pressureHpa,
+            // The converter writes a null as the word "null"; a tag without
+            // a sensor leaves its column empty instead.
+            r.temperatureC ?? '',
+            r.humidityPct ?? '',
+            r.pressureHpa ?? '',
           ],
       ];
       final bytes = Uint8List.fromList(
@@ -143,7 +147,9 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
         }
       }
       SnackBarService.showSuccess(
-        LocServ.inst.t('ruuvi_history_exported', {'n': '${rows.length}'}),
+        LocServ.inst.plural('ruuvi_history_exported', rows.length, {
+          'n': '${rows.length}',
+        }),
       );
     } catch (e, st) {
       _log.warning('Ruuvi history export failed', e, st);
@@ -211,12 +217,15 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
   Widget build(BuildContext context) {
     final historyAsync = ref.watch(ruuviHistoryStreamProvider(_mac));
     final progressLabel = switch (_progress?.phase) {
-      RuuviDownloadPhase.searching => LocServ.inst.t('ruuvi_download_searching'),
+      RuuviDownloadPhase.searching => LocServ.inst.t(
+        'ruuvi_download_searching',
+      ),
       RuuviDownloadPhase.connecting => LocServ.inst.t(
         'ruuvi_download_connecting',
       ),
-      RuuviDownloadPhase.downloading => LocServ.inst.t(
+      RuuviDownloadPhase.downloading => LocServ.inst.plural(
         'ruuvi_download_downloading',
+        _progress!.samplesReceived,
         {'n': '${_progress!.samplesReceived}'},
       ),
       RuuviDownloadPhase.storing => LocServ.inst.t('ruuvi_download_storing'),
@@ -275,8 +284,7 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
                     ),
                   ],
                   selected: {_metric},
-                  onSelectionChanged: (s) =>
-                      setState(() => _metric = s.single),
+                  onSelectionChanged: (s) => setState(() => _metric = s.single),
                   showSelectedIcon: false,
                 ),
                 const Spacer(),
@@ -335,9 +343,11 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
                       child: Text(
                         rows.isEmpty
                             ? LocServ.inst.t('ruuvi_history_empty')
-                            : LocServ.inst.t('ruuvi_history_range_empty', {
-                                'n': '${rows.length}',
-                              }),
+                            : LocServ.inst.plural(
+                                'ruuvi_history_range_empty',
+                                rows.length,
+                                {'n': '${rows.length}'},
+                              ),
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -451,8 +461,7 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
           if (r.temperatureC != null)
             '${r.temperatureC!.toStringAsFixed(2)} °C',
           if (r.humidityPct != null) '${r.humidityPct!.toStringAsFixed(2)} %',
-          if (r.pressureHpa != null)
-            '${r.pressureHpa!.toStringAsFixed(2)} hPa',
+          if (r.pressureHpa != null) '${r.pressureHpa!.toStringAsFixed(2)} hPa',
         ];
         return ListTile(
           dense: true,
@@ -462,7 +471,10 @@ class _RuuviHistoryPageState extends ConsumerState<RuuviHistoryPage> {
             ),
             style: const TextStyle(fontSize: 13),
           ),
-          subtitle: Text(parts.join(' · '), style: const TextStyle(fontSize: 12)),
+          subtitle: Text(
+            parts.join(' · '),
+            style: const TextStyle(fontSize: 12),
+          ),
         );
       },
     );

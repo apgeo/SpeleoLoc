@@ -19,10 +19,10 @@ not supported*, with no role to choose and no entry in the map's layer
 picker. When you export from MOBAC, QGIS or SAS Planet, pick the
 raster/tiled-image output.
 
-Size matters more than you would like: there is no way to delete a file
-from inside the app once it is imported (see *Replacing and removing
-files* below), so cut the export down to the area you actually walk
-before you copy it over.
+Size still matters on a phone: cut the export down to the area you
+actually walk before you copy it over. A file you no longer need can be
+deleted from **Settings → Map** (see *Replacing and removing files*
+below).
 
 ## Add an MBTiles file
 
@@ -93,14 +93,19 @@ overlay whose name sorts earlier.
 
 ## Replacing and removing files
 
-- **There is no delete.** A file's row offers only the Base map /
-  Overlay dropdown; nothing in the app removes an imported file, and on
-  Android and iOS the folder is app-private, so a file manager cannot
-  reach it either. Getting a 2 GB mistake off the device generally means
-  adb or a rooted phone. Import deliberately.
+- **To delete a file**, tap the bin icon on its row in **Settings →
+  Map → Detected files** and confirm. The file is removed from the
+  phone, and its role and its place in the map's layer choice go with
+  it: if it was the selected base map, the map goes back to
+  **OpenTopoMap**. Importing a file with the same name later starts
+  from the default **Overlay** role. On Android and iOS the folder is
+  app-private, so this button is the only way to remove a file.
 - **To replace a file** with a newer export, import it under the same
   file name and accept the **Overwrite** prompt. Roles are remembered by
-  file name, so the replacement keeps the role you gave the old one.
+  file name, so the replacement keeps the role you gave the old one, and
+  the map shows the new file's tiles straight away. The old file stays in
+  place until the new one is fully copied: an import that is interrupted
+  or fails leaves the old file as it was.
 - **Auto-load MBTiles** in **Settings → Map** is the master switch:
   turn it off and the map stops scanning the folder, so no MBTiles layer
   appears in the layer picker at all. It is all-or-nothing, not a way to

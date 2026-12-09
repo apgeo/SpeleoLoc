@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:speleoloc/screens/ruuvi_history_page.dart';
 import 'package:speleoloc/services/beacon/beacon_scan_helper.dart';
 import 'package:speleoloc/services/ruuvi/ruuvi_scan_service.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/location_services_prompt.dart';
@@ -13,9 +14,18 @@ import 'package:speleoloc/widgets/location_services_prompt.dart';
 /// (movement counter + acceleration) and signal diagnostics (RSSI, TX
 /// power, packet-loss estimate from measurement-sequence gaps).
 class RuuviLivePage extends StatefulWidget {
-  const RuuviLivePage({super.key, required this.macAddress, this.title});
+  const RuuviLivePage({
+    super.key,
+    required this.macAddress,
+    this.title,
+    this.sightings,
+  });
 
   final String macAddress;
+
+  /// Where the advertisements come from; the shared Ruuvi scan unless a
+  /// test supplies its own.
+  final Stream<RuuviSighting>? sightings;
 
   /// Context line, e.g. the place the tag is assigned to.
   final String? title;
@@ -52,9 +62,14 @@ class RuuviLivePage extends StatefulWidget {
 }
 
 class _RuuviLivePageState extends State<RuuviLivePage> {
+  final _log = AppLogger.of('RuuviLivePage');
   StreamSubscription<RuuviSighting>? _sub;
   Timer? _ageTicker;
   RuuviSighting? _last;
+
+  /// The scan reported a failure (Bluetooth off, adapter gone); without it
+  /// the page would wait for advertisements that cannot come.
+  bool _scanFailed = false;
 
   // Packet-loss estimate: the measurement sequence increments once per
   // advertisement interval, so gaps between received values ≈ missed
@@ -66,13 +81,25 @@ class _RuuviLivePageState extends State<RuuviLivePage> {
   @override
   void initState() {
     super.initState();
-    _sub = RuuviScanService.instance.sightings.listen((s) {
-      if (s.advertisement.macAddress != widget.macAddress.toUpperCase()) {
-        return;
-      }
-      _trackSequence(s.advertisement.measurementSequence);
-      if (mounted) setState(() => _last = s);
-    });
+    final stream = widget.sightings ?? RuuviScanService.instance.sightings;
+    _sub = stream.listen(
+      (s) {
+        if (s.advertisement.macAddress != widget.macAddress.toUpperCase()) {
+          return;
+        }
+        _trackSequence(s.advertisement.measurementSequence);
+        if (mounted) {
+          setState(() {
+            _last = s;
+            _scanFailed = false;
+          });
+        }
+      },
+      onError: (Object e, StackTrace st) {
+        _log.warning('Ruuvi live scan failed', e, st);
+        if (mounted) setState(() => _scanFailed = true);
+      },
+    );
     // Repaint the "updated Ns ago" line while no packets arrive.
     _ageTicker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && _last != null) setState(() {});
@@ -125,7 +152,11 @@ class _RuuviLivePageState extends State<RuuviLivePage> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  LocServ.inst.t('ruuvi_live_waiting'),
+                  LocServ.inst.t(
+                    _scanFailed
+                        ? 'beacon_detection_not_running'
+                        : 'ruuvi_live_waiting',
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -143,6 +174,14 @@ class _RuuviLivePageState extends State<RuuviLivePage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (_scanFailed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              LocServ.inst.t('beacon_detection_not_running'),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
         Text(
           '${adv.inferredModel.label} · ${adv.macAddress}\n'
           '${LocServ.inst.t('ruuvi_updated_ago', {'s': '$age'})}',

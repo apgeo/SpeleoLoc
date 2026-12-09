@@ -176,26 +176,28 @@ class CavePlaceRepository implements ICavePlaceRepository {
   }
 
   @override
-  Future<void> deleteCavePlace(Uuid id) async {
+  Future<void> deleteCavePlace(Uuid id) => deleteCavePlaces([id]);
+
+  @override
+  Future<void> deleteCavePlaces(List<Uuid> ids) async {
+    if (ids.isEmpty) return;
     try {
       await _database.transaction(() async {
-        final old =
-            await (_database.select(_database.cavePlaces)
-                  ..where((cp) => cp.uuid.equalsValue(id))
-                  ..limit(1))
-                .getSingleOrNull();
+        final olds = await (_database.select(
+          _database.cavePlaces,
+        )..where((cp) => cp.uuid.isInValues(ids))).get();
 
         // Captured before the physical delete so the tombstones carry the
         // identity peers need to remove the same rows on sync import.
         final beacons = await (_database.select(
           _database.cavePlaceBeacons,
-        )..where((b) => b.cavePlaceUuid.equalsValue(id))).get();
+        )..where((b) => b.cavePlaceUuid.isInValues(ids))).get();
 
-        await deletePlaceMapDefinitions(_database, _logger, placeUuids: [id]);
+        await deletePlaceMapDefinitions(_database, _logger, placeUuids: ids);
         await detachTripPointsFromPlaces(
           _database,
           _logger,
-          placeUuids: [id],
+          placeUuids: ids,
           now: _clock.nowMs(),
           author: await _currentUser.currentOrSystem(),
         );
@@ -203,21 +205,23 @@ class CavePlaceRepository implements ICavePlaceRepository {
           _database,
           _logger,
           GeofeatureType.cavePlace,
-          [id],
+          ids,
         );
 
-        await deleteModelLinks(_database, _logger, cavePlaceUuid: id);
+        for (final id in ids) {
+          await deleteModelLinks(_database, _logger, cavePlaceUuid: id);
+        }
 
         // Unregistering a beacon is a soft delete, so both active and
         // already-unregistered rows still hold the FK into cave_places;
-        // clear them all before removing the place row.
+        // clear them all before removing the place rows.
         await (_database.delete(
           _database.cavePlaceBeacons,
-        )..where((b) => b.cavePlaceUuid.equalsValue(id))).go();
+        )..where((b) => b.cavePlaceUuid.isInValues(ids))).go();
 
         await (_database.delete(
           _database.cavePlaces,
-        )..where((cp) => cp.uuid.equalsValue(id))).go();
+        )..where((cp) => cp.uuid.isInValues(ids))).go();
 
         for (final b in beacons) {
           await _logger.logDelete(
@@ -232,10 +236,10 @@ class CavePlaceRepository implements ICavePlaceRepository {
           );
         }
 
-        if (old != null) {
+        for (final old in olds) {
           await _logger.logDelete(
             'cave_places',
-            id,
+            old.uuid,
             oldValues: {
               'title': old.title,
               'description': old.description,
@@ -246,7 +250,7 @@ class CavePlaceRepository implements ICavePlaceRepository {
         }
       });
     } catch (e, st) {
-      _log.severe('Failed to delete cave place', e, st);
+      _log.severe('Failed to delete cave places', e, st);
       throw DbException(
         'Failed to delete cave place',
         cause: e,

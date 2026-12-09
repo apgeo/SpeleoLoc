@@ -123,11 +123,25 @@ previzualizare apar trei butoane:
 Ieșirea din cameră închide tot ecranul, fără să adauge nimic. Pagina de sub
 cameră mai oferă și **Alege din galerie**, care atașează o imagine făcută
 mai devreme cu altă aplicație.
+Dacă nu se poate deschide camera — nu există cameră sau permisiunea pentru
+cameră a fost refuzată — ecranul rămâne deschis pe această pagină, ca să
+puteți alege totuși din galerie; când permisiunea a fost refuzată
+definitiv, apare și **Deschide setări**, de unde puteți permite din nou
+camera.
+
+Pe Android, un telefon cu memorie puțină poate închide SpeleoLoc cât timp
+aplicația camerei e în față. Fotografia nu se pierde: data următoare când
+deschideți **Fă o fotografie**, ecranul o arată întâi, cu o notă deasupra,
+în locul camerei. La salvare, ea e atașată acolo pentru care o făceați,
+chiar dacă acum ați deschis camera din altă parte; dacă asta nu se mai
+poate ști, e salvată în lista de documente, fără peșteră sau loc din
+peșteră.
 
 O fotografie salvată direct primește un titlu automat, de forma
 `Photo 2026-09-01T14:32:05`; una salvată prin editorul de imagini se
 numește `image_` plus o marcă de timp. Nu aveți ocazia să vă scrieți propriul
-titlu, iar fotografiile nu pot fi redenumite ulterior.
+titlu la salvare, dar puteți redenumi fotografia ulterior — vedeți
+[Redenumirea unui document](#redenumirea-unui-document).
 
 ### Înregistrarea audio
 
@@ -152,8 +166,9 @@ Alegeți câte doriți; o casetă de progres le numără pe măsură ce sunt cop
 și nu poate fi anulată sau închisă cât timp rulează.
 
 Fiecare fișier își păstrează numele, fără extensie, drept titlu al
-documentului — nu există ocazia de a le denumi unul câte unul, așa că
-folosiți editoarele atunci când contează un titlu ca lumea.
+documentului — nu există ocazia de a le denumi unul câte unul pe măsură ce
+sosesc. Redenumiți ulterior fișierele pentru care titlul contează (vedeți
+[Redenumirea unui document](#redenumirea-unui-document)).
 
 Fișierele al căror conținut se potrivește exact cu al unui document deja
 atașat acestei peșteri sau acestui loc sunt omise în tăcere, așa că
@@ -171,23 +186,27 @@ Ce face o apăsare depinde de tip.
 | **PDF** | Cititorul PDF încorporat — derulați paginile, apropiați degetele pentru zoom. |
 | **Video, foi de calcul, arhive, orice nu este recunoscut** | O pagină substitut care arată extensia fișierului și un buton **Salvează**. Nu există player și nici previzualizare. |
 
-Butonul **Salvează** de pe acea pagină substitut scrie o copie a fișierului
-în folderul temporar al dispozitivului și vă spune calea. Este singurul mod
-de a scoate un singur document din aplicație; pentru orice altceva, folosiți
-exportul de arhivă.
+Butonul **Salvează** de pe acea pagină substitut vă întreabă unde să pună
+o copie a fișierului și o scrie acolo. Este singurul mod de a scoate un
+singur document din aplicație; pentru orice altceva, folosiți exportul de
+arhivă. Pe telefon, un fișier mai mare de 100 MB, cum ar fi un film lung
+din peșteră, nu poate fi salvat așa: un mesaj spune asta, iar exportul de
+arhivă îl poate scoate totuși de pe telefon.
 
-**Apăsarea lungă** pe un document oferă până la două opțiuni: **Deschide**
+**Apăsarea lungă** pe un document deschide meniul lui: **Deschide**
 (vizualizatorul, doar pentru citire) și, pentru documentele text, text
-formatat, fotografie și audio, **Editează** (editorul potrivit).
-Videoclipurile și tipurile de fișiere nerecunoscute nu au niciuna, așa că
-apăsarea lungă pe ele doar le deschide.
+formatat, fotografie și audio, **Editează** (editorul potrivit), urmate de
+**Redenumire** pentru orice document. Videoclipurile și tipurile de fișiere
+nerecunoscute oferă doar **Redenumire**.
 
 Distincția contează cel mai mult la audio: apăsarea unei note audio într-o
 listă de peșteră sau de loc deschide **reportofonul**, nu un player. Ca doar
 să ascultați, apăsați lung pe ea și alegeți **Deschide** — redarea pornește
 singură de îndată ce forma de undă este gata, dedesubt stă un buton de
-redare/pauză, puteți apăsa sau trage forma de undă pentru a derula, iar
-playerul se închide singur când se termină înregistrarea.
+redare/pauză și puteți apăsa sau trage forma de undă pentru a derula.
+Playerul rămâne deschis când se termină înregistrarea, ca să o puteți reda
+din nou, și se oprește pe pauză cât timp îl acoperă altă pagină, de pildă
+reportofonul deschis cu butonul lui creion (**Editează**).
 
 ### Galeria foto
 
@@ -199,9 +218,11 @@ poziția ei, de exemplu „3 / 17".
 
 Galeria respectă filtrul și ordinea de sortare pe care lista le folosește în
 acel moment, așa că o căutare făcută întâi este o cale rapidă de a răsfoi
-doar fotografiile care vă interesează. Este doar pentru vizualizare — ca să
-schimbați o fotografie, întoarceți-vă, apăsați lung pe ea și alegeți
-**Editează**.
+doar fotografiile care vă interesează. Imaginile înseși sunt doar pentru
+vizualizare — ca să schimbați una, întoarceți-vă, apăsați lung pe ea și
+alegeți **Editează**. Butonul **Redenumire** din antet schimbă titlul
+fotografiei afișate. Galeria deschisă din imaginile unui punct de tură nu
+are **Redenumire**; redenumiți acele imagini din locul lor din peșteră.
 
 > 📷 [Vedere grilă](../screenshots/05-documents.md#documents-grid) — Același browser de documente în vedere grilă simplă, cu miniaturi de fotografii.
 
@@ -212,8 +233,8 @@ schimbați o fotografie, întoarceți-vă, apăsați lung pe ea și alegeți
 | **Text** | Titlul și conținutul, în editorul de text. |
 | **Text formatat** | Titlul și conținutul formatat, în editorul de text formatat. |
 | **Audio** | Titlul și înregistrarea în sine (vedeți mai jos). |
-| **Fotografie** | Imaginea, în editorul de imagini. Titlul rămâne cum a fost. |
-| **PDF, video, documente de birou, orice altceva** | Nimic — acestea nu pot fi schimbate deloc în aplicație, nici măcar titlul lor. |
+| **Fotografie** | Imaginea, în editorul de imagini, care păstrează titlul neschimbat. Titlul îl schimbați cu **Redenumire**. |
+| **PDF, video, documente de birou, orice altceva** | Doar titlul, cu **Redenumire** — fișierele înseși nu pot fi schimbate în aplicație. |
 
 **Descrierea** unui document nu poate fi editată nicăieri în aplicație; ea
 sosește doar odată cu datele importate sau sincronizate, unde contează
@@ -224,7 +245,16 @@ este scris ca fișier nou, documentul este legat de el, iar fișierul vechi
 este șters. Versiunea anterioară a unei fotografii, a unei note sau a unei
 înregistrări nu este păstrată nicăieri. Fiindcă fișierul nou are un nume
 pe care celelalte telefoane nu îl au încă, următoarea sincronizare duce
-modificarea și pe telefoanele care au deja versiunea veche.
+modificarea și pe telefoanele care au deja versiunea veche, iar și acolo
+fișierul vechi este șters, dacă niciun alt document nu îl folosește.
+
+O imagine salvată din editorul de imagini își păstrează rezoluția completă
+și formatul: o fotografie JPEG rămâne JPEG și își păstrează locația,
+momentul fotografierii și celelalte detalii ale camerei; un PNG rămâne PNG.
+Editorul nu poate scrie HEIC, WebP sau GIF, așa că o fotografie HEIC
+modificată se salvează ca JPEG, fără detaliile camerei (inclusiv locația),
+iar o imagine WebP sau GIF ca PNG; extensia numelui de fișier se schimbă
+în consecință.
 
 Dacă apăsați înapoi cu modificări nesalvate în editorul de text sau în cel
 de text formatat, un dialog oferă **Salvează**, **Anulează** (renunțarea la
@@ -241,13 +271,37 @@ sau nu poate fi citit, editorul spune **Documentul nu a putut fi deschis**
 și nu are buton de salvare, așa că documentul stocat nu este niciodată
 înlocuit cu unul gol.
 
+Un document text simplu sau CSV mai mare de 256 KB, sau unul care nu este
+salvat ca text UTF-8 (un export dintr-un program mai vechi care folosește
+altă pagină de cod), se deschide doar pentru citire în loc de editor: un
+rând sus spune de ce, nu există buton de salvare, iar textul apare ca în
+vizualizator. Editarea ar bloca ecranul la un fișier mare, iar salvarea
+unui fișier cu altă pagină de cod i-ar schimba unele litere.
+
+### Redenumirea unui document
+
+Apăsați lung pe orice document și alegeți **Redenumire**, sau apăsați
+**Redenumire** în antetul galeriei foto. Un dialog mic arată titlul actual,
+gata de modificat; **Salvează** păstrează titlul nou, iar **Anulează** lasă
+documentul cum era. Spațiile de la capete sunt eliminate, titlul nu poate fi
+gol și are cel mult 50 de caractere. Un titlu sosit mai lung, cum este
+numele unui fișier importat, trebuie scurtat înainte de a putea fi salvat.
+
+Redenumirea schimbă doar titlul. Fișierul stocat își păstrează numele și
+conținutul, așa că nimic nu este copiat din nou. Redenumirea este trecută în
+istoricul modificărilor, iar următoarea sincronizare o duce pe celelalte
+telefoane și pe serverul clubului, ca pe orice altă modificare a
+documentului.
+
 ### Reînregistrarea audio
 
 Deschiderea unui document audio în reportofon nu pornește de la zero. Redați
 înregistrarea existentă, trageți de forma de undă până în punctul dorit,
 apoi apăsați înregistrare: tot ce urmează după acel punct este înlocuit de
 noua preluare, iar tot ce este înainte se păstrează. Nu există funcție de
-tăiere, iar salvarea înlocuiește înregistrarea originală.
+tăiere, iar salvarea înlocuiește înregistrarea originală. Dacă schimbați
+doar titlul, salvarea redenumește înregistrarea și lasă sunetul neatins;
+la ieșirea cu titlul schimbat sunteți întrebat întâi, ca la o preluare nouă.
 
 Doar înregistrările WAV pot fi reînregistrate, adică exact formatul pe care îl
 produce reportofonul. Un fișier MP3, OGG, M4A sau FLAC importat nu are acțiunea
@@ -258,12 +312,9 @@ preluare separat.
 
 ## Ce nu puteți face
 
-Nu există nicăieri în SpeleoLoc vreo acțiune de redenumire, ștergere,
-desprindere, partajare sau deschidere în altă aplicație pentru documente.
-Odată atașat, un fișier rămâne atașat, iar singurul mod de a-i schimba
-titlul este să îl salvați din nou în editorul de text, de text formatat sau
-audio. Gândiți-vă din vreme la titluri — mai ales pentru fotografii și
-pentru fișierele importate, care nu pot fi redenumite deloc.
+Nu există nicăieri în SpeleoLoc vreo acțiune de ștergere, desprindere,
+partajare sau deschidere în altă aplicație pentru documente. Odată atașat,
+un fișier rămâne atașat; doar titlul i se poate schimba, cu **Redenumire**.
 
 ## Documentele și turele
 
@@ -294,17 +345,16 @@ ecrane. Pagina se numește **Documente** și listează fiecare document stocat
 în aplicație, indiferent cărei peșteri sau cărui loc îi aparține.
 
 Este o vedere doar pentru răsfoire. Puteți căuta, sorta, comuta
-aranjamentele, deschide documente și edita conținutul documentelor text,
-text formatat, fotografie și audio — dar nu puteți adăuga documente noi
-acolo și nu puteți schimba cărei peșteri sau cărui loc îi aparține un
-document.
+aranjamentele, deschide și redenumi documente și edita conținutul
+documentelor text, text formatat, fotografie și audio — dar nu puteți
+adăuga documente noi acolo și nu puteți schimba cărei peșteri sau cărui loc
+îi aparține un document.
 
 Fiindcă nu există o peșteră sau un loc în context, apăsarea aici pe un
 document text, text formatat sau audio deschide întâi **vizualizatorul**, cu
-un buton mic cu creion în colț pentru trecerea în editor. O ciudățenie: un
-document cu text formatat nu are vizualizator propriu, așa că arată aceeași
-pagină substitut ca un fișier nerecunoscut — folosiți butonul cu creion ca
-să-l citiți ca lumea.
+un buton mic cu creion în colț pentru trecerea în editor. Un document cu
+text formatat își arată textul formatat, doar pentru citire, iar un fișier
+Markdown apare ca text simplu.
 
 Un fișier text simplu sau CSV mai mare de 256 KB arată în vizualizator doar
 primii 256 KB, cu un rând deasupra care spune cât din fișier reprezintă

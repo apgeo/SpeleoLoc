@@ -181,9 +181,8 @@ class CavePlaceSaveCommand {
     }
 
     // --- 5. Entrance-detector + main-entrance prompts. Decisions are
-    // applied to the saved row but NOT written back to the form (mirrors
-    // the pre-PR-6 behaviour: the toggle row in the UI isn't flipped by
-    // these implicit decisions).
+    // applied to the saved row but NOT written back to the form: the toggle
+    // row in the UI isn't flipped by these implicit decisions.
     //
     // [askIsEntrance] receives the current title and returns true iff
     // the user agreed to mark the place as an entrance. The port owns

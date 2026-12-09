@@ -124,4 +124,32 @@ void main() {
     );
     expect(find.text('archive_decisions_none'), findsOneWidget);
   });
+
+  testWidgets(
+    'kept both under a new name, the area lands beside the local one',
+    (tester) async {
+      await pump(tester);
+
+      await tester.tap(find.text('archive_decision_keep_both'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hall (2)'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '  Hall East ');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('archive_decision_keep_both'),
+        ),
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final areas = await tester.runAsync(() => db.select(db.caveAreas).get());
+      expect(
+        areas!.map((a) => a.title),
+        containsAll(<String>['Hall', 'Hall East']),
+      );
+      expect(find.text('archive_decisions_none'), findsOneWidget);
+    },
+  );
 }

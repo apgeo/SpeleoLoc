@@ -98,6 +98,55 @@ void main() {
         expect(ModelViewerEvent.decode(text), isNull, reason: text);
       }
     });
+
+    test('reads a field of the wrong type as one left out', () {
+      final loaded = ModelViewerEvent.decode(
+        '{"v":1,"type":"loaded","stations":"12"}',
+      );
+      expect((loaded! as ModelViewerLoaded).stations, 0);
+      expect(
+        (ModelViewerEvent.decode('{"v":1,"type":"loaded","stations":1e400}')!
+                as ModelViewerLoaded)
+            .stations,
+        0,
+      );
+
+      final info =
+          ModelViewerEvent.decode(
+                '{"v":1,"type":"stationInfo","station":"a.3","x":"1",'
+                '"y":null,"z":[],"splays":{}}',
+              )
+              as ModelStationInfo;
+      expect(info.splays, isEmpty);
+      expect([info.x, info.y, info.z], [null, null, null]);
+
+      final tapped =
+          ModelViewerEvent.decode(
+                '{"v":1,"type":"stationTapped","station":"a.3","x":{}}',
+              )
+              as ModelViewerStationTapped;
+      expect(tapped.x, isNull);
+
+      final trail =
+          ModelViewerEvent.decode(
+                '{"v":1,"type":"trailInfo","id":"t","lengthM":"40",'
+                '"gaps":"1","atLength":"0,1"}',
+              )
+              as ModelTrailInfo;
+      expect(trail.lengthMetres, 0);
+      expect(trail.gaps, 0);
+      expect(trail.atLength, isEmpty);
+    });
+
+    test('drops a message whose station is not a name', () {
+      for (final text in [
+        '{"v":1,"type":"stationInfo","station":3}',
+        '{"v":1,"type":"splayPicked","station":[],"offset":[1,2,3]}',
+        '{"v":1,"type":"stationTapped","station":{"name":"a"}}',
+      ]) {
+        expect(ModelViewerEvent.decode(text), isNull, reason: text);
+      }
+    });
   });
 
   group('ModelViewerCommand.encode', () {

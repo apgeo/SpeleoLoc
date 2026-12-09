@@ -41,7 +41,7 @@ enum OverwriteAction {
   prompt,
 }
 
-/// State machine implementing the §5.4 overwrite-prompt semantics.
+/// State machine implementing the overwrite-prompt semantics of a batch run.
 ///
 /// The policy keeps per-field "blanket" decisions (replaceAll /
 /// keepAll) and applies them automatically on subsequent encounters.

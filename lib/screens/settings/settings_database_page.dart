@@ -38,12 +38,12 @@ class _SettingsDatabasePageState extends ConsumerState<SettingsDatabasePage>
   final TourKeySet tourKeys = TourKeySet();
   @override
   List<TourStepDef> get tourSteps => [
-    TourStepDef(
+    const TourStepDef(
       keyId: 'list',
       titleLocKey: 'tour_settings_db_list_title',
       bodyLocKey: 'tour_settings_db_list_body',
     ),
-    TourStepDef(
+    const TourStepDef(
       keyId: 'menu',
       titleLocKey: 'tour_settings_db_menu_title',
       bodyLocKey: 'tour_settings_db_menu_body',
@@ -287,11 +287,12 @@ class _SettingsDatabasePageState extends ConsumerState<SettingsDatabasePage>
 
   Future<void> _exportDatabase(BuildContext context) async {
     try {
-      final saved = await const DatabaseFileExportService().exportSnapshot(
-        ref.read(appDatabaseProvider),
-        folderDialogTitle: LocServ.inst.t('select_folder_save_database'),
-        saveDialogTitle: LocServ.inst.t('save_database_file'),
-      );
+      final saved = await ref
+          .read(databaseSnapshotExporterProvider)
+          .export(
+            folderDialogTitle: LocServ.inst.t('select_folder_save_database'),
+            saveDialogTitle: LocServ.inst.t('save_database_file'),
+          );
       if (saved != null && context.mounted) {
         SnackBarService.showSuccess(
           '${LocServ.inst.t('database_export_success')}: $saved',

@@ -13,7 +13,7 @@ class SilexgisFilesWaitingTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String line(String key, int count) =>
-        LocServ.inst.t(key, <String, String>{'count': '$count'});
+        LocServ.inst.plural(key, count, <String, String>{'count': '$count'});
     final reasons = <String>[
       if (files.waitingForNetwork > 0)
         line('silexgis_files_wifi', files.waitingForNetwork),

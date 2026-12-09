@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
@@ -52,7 +53,7 @@ void main() {
     final trip = await service.startTrip(caveUuid, 'Trip');
 
     expect(await service.recordPoint(place), TripRecordOutcome.recorded);
-    expect(await db.getTripPoints(trip), hasLength(1));
+    expect(await CaveTripStore(db).getTripPoints(trip), hasLength(1));
   });
 
   test('a scan while paused says paused and records nothing', () async {
@@ -60,7 +61,7 @@ void main() {
     await service.pauseTrip();
 
     expect(await service.recordPoint(place), TripRecordOutcome.paused);
-    expect(await db.getTripPoints(trip), isEmpty);
+    expect(await CaveTripStore(db).getTripPoints(trip), isEmpty);
   });
 
   test('a document made while paused says paused and is not linked', () async {

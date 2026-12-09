@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_place_item.dart';
 import 'package:speleoloc/utils/coordinate_formats.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/app_colors.dart';
 
 /// Bottom info card shown when a marker is tapped: place identity plus a
 /// button to open the cave-place page (hidden in pick mode, where the map
@@ -62,9 +63,12 @@ class CaveMapPlaceInfoCard extends StatelessWidget {
                     item.isMainEntrance
                         ? '${item.caveTitle} — ${loc.t('main_entrance')}'
                         : item.isEntrance
-                            ? '${item.caveTitle} — ${loc.t('entrance')}'
-                            : item.caveTitle,
-                    style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+                        ? '${item.caveTitle} — ${loc.t('entrance')}'
+                        : item.caveTitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.of(context).secondaryText,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),

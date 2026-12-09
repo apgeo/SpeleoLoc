@@ -15,16 +15,40 @@ always has the newest APK — see [Installing the Android APK](getting-started.m
 
 Already in the app's source, not yet in a published APK:
 
+- **Dark theme**: Settings → General → **App theme** offers light, dark,
+  or following the phone's own setting. Light stays the default. See
+  [Settings](features/settings.md#general).
+- **Map editor**: the buttons of the side toolbar have larger tap areas,
+  and each place in the place strip shows a pin (filled or outlined) and
+  is announced by screen readers as having or lacking a point on the map,
+  so the state no longer depends on telling colours apart.
+- **Documents**: photos and other documents can be renamed, from the
+  long-press menu or the photo gallery's header. Only the title changes,
+  and the rename syncs like any other edit. See
+  [Documents](features/documents.md#renaming-a-document).
 - **CSV import** reads files separated by semicolons, as spreadsheets set
   to Romanian write them, taking the separator from the header line. Place
   names now match whether they were typed with the cedilla (ş, ţ) or the
   comma-below (ș, ț) letters. See [CSV import](features/csv-import.md).
+- **Sorting by name**: cave, place, area and map names now sort in
+  Romanian alphabet order, so Ă, Â, Î, Ș and Ț fall beside A, I, S and T
+  instead of after Z.
+- **Exports**: a trip report saved on Android is no longer reported as
+  failed. **Export map** on a trip asks where to save the picture instead
+  of hiding it in the app's own folder. File names keep a title readable
+  (Peștera becomes Pestera, not Pe_tera). A data export's database is a
+  consistent copy even while the app writes, and a cancelled save no
+  longer moves the "changes only" baseline. **Export database** names
+  each copy with its time, so on iOS it no longer replaces the last one.
+  See [Database export, import and backup](features/database-export-import.md).
 - **Trips**: a trip can no longer be started while another one is
   recording on this phone.
 - **Sync and archives**: an archive entry that cannot be extracted is
   reported instead of failing the whole import; an FTP run that fails
   remembers the archives it had already imported, and cleans up after
-  itself however it ends. Large archives are handled with less memory.
+  itself however it ends. Large archives are handled with less memory. A
+  change to the place-code or QR code settings alone is now uploaded by
+  the next FTP sync.
 - **Restore**: copies of the database that failed replacements set aside
   are deleted after 30 days; the newest copy is always kept.
 - Missing Romanian labels added.
@@ -37,6 +61,24 @@ Already in the app's source, not yet in a published APK:
   outside what the server accepts stay on the phone instead of failing the
   whole upload; leftovers of interrupted map and document downloads are
   cleaned up.
+- **Offline maps (MBTiles)**: an imported file can be deleted from
+  **Settings → Map**, which also clears its role and its place in the
+  map's layer choice. An interrupted import no longer leaves a broken
+  file behind, and replacing a file shows the new tiles on the map
+  straight away. See [MBTiles layers](workflows/mbtiles-layers.md).
+- **QR codes**: the exported PNG images and PDF sheets paint the QR
+  background colour you chose behind the code, as the preview does, so a
+  light code on a dark colour stays scannable. See
+  [QR codes](features/qr-codes.md).
+- **Trips**: importing pictures as trip points shows progress while the
+  files are stored, not only while the points are added. See
+  [Trips](features/trips.md).
+- **Links**: `sp://` links also work written as `SP://`, and a link that
+  is too long or holds an invisible control character is refused instead
+  of searched for. See [Deep links](features/deep-links.md).
+- **Loading errors**: when a page cannot load its data (trips, beacons,
+  place codes, map and sync settings), it shows an error with a **Retry**
+  button instead of staying empty.
 
 ## 0.4.2-alpha — 9 November 2026
 
