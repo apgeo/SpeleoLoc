@@ -22,6 +22,7 @@ import 'package:speleoloc/services/documentation_repository.dart';
 import 'package:speleoloc/services/user_repository.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_controller.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_host.dart';
+import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// Mapping a cave's places to stations on the 3D screen, with the WebView
 /// replaced by a stand-in and the real repositories on a memory database.
@@ -114,7 +115,10 @@ void main() {
   Future<void> open(
     WidgetTester tester, {
     Uuid? focusPlaceUuid,
+    Uuid? replayTripUuid,
     bool refusingStore = false,
+    Set<String>? capabilities,
+    bool toasts = false,
   }) async {
     await tester.runAsync(() async {
       await tester.pumpWidget(
@@ -131,20 +135,32 @@ void main() {
               ),
             modelViewerBuilderProvider.overrideWithValue(viewer.build),
             modelViewerAssetServerFactoryProvider.overrideWithValue(
-              (file, format) => ModelViewerAssetServer(
+              (file, format, engine) => ModelViewerAssetServer(
                 loadAsset: (_) async => null,
                 modelFile: file,
                 format: format,
+                engine: engine,
               ),
             ),
           ],
           child: MaterialApp(
+            // A toast's timer outlives the screen; only a test that reads
+            // one shows them.
+            builder: toasts
+                ? (context, child) => Stack(
+                    children: [
+                      SizedBox.expand(child: child),
+                      const AppToastHost(),
+                    ],
+                  )
+                : null,
             home: CaveModelViewerPage(
               file: File('test_data/cave_models/test_cave.lox'),
               title: 'Test Cave',
               model: model,
               caveUuid: cave,
               focusPlaceUuid: focusPlaceUuid,
+              replayTripUuid: replayTripUuid,
             ),
           ),
         ),
@@ -153,6 +169,13 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 25));
         await tester.pump();
       }
+      viewer.report!(
+        ModelViewerReady(
+          engine: 'test',
+          engineVersion: '0',
+          capabilities: capabilities,
+        ),
+      );
       viewer.report!(const ModelViewerLoaded(stations: 11));
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
@@ -267,5 +290,19 @@ void main() {
       [saved.splayEast, saved.splayNorth, saved.splayUp],
       [1.5, -0.5, 2.25],
     );
+  });
+
+  flowTest('a trip replay on a page without trails says it cannot', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      replayTripUuid: Uuid.v7(),
+      capabilities: {SetModelView.kind, FocusModelStation.kind},
+      toasts: true,
+    );
+    expect(find.text('model_replay_not_in_viewer'), findsOneWidget);
+    expect(viewer.sent.whereType<SetModelTrail>(), isEmpty);
+    await tester.pump(const Duration(seconds: 3));
   });
 }

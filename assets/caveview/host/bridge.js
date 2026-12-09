@@ -333,10 +333,16 @@
       if (command.v !== PROTOCOL) return;
       const run = COMMANDS[command.type];
       if (run) run(command);
+      else post({ type: 'error', code: 'unsupported', message: String(command.type) });
     },
   };
 
-  post({ type: 'ready', engine: 'caveview', engineVersion: CV2.VERSION });
+  post({
+    type: 'ready',
+    engine: 'caveview',
+    engineVersion: CV2.VERSION,
+    capabilities: Object.keys(COMMANDS),
+  });
 
   const model = params.get('model');
   if (model) viewer.loadCave(model);

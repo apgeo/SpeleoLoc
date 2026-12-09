@@ -8,6 +8,9 @@ lib/data/source/database/app_database.g.dart linguist-generated=true -diff
 * text=auto eol=lf
 *.bat text eol=crlf
 *.ps1 text eol=crlf
+# A vendored viewer release is checked against its release's checksums, so
+# it is kept byte for byte, line endings included.
+assets/lochviewer/v*/** -text
 
 # Treat sqlite + zip + image assets as binary.
 *.db    binary

@@ -9,6 +9,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_mapping_controller.dart';
+import 'package:speleoloc/screens/cave_model/full_model_viewer.dart';
 import 'package:speleoloc/screens/cave_model/mapped_places_sheet.dart';
 import 'package:speleoloc/screens/cave_model/model_mode_banner.dart';
 import 'package:speleoloc/screens/cave_model/model_place_picker_sheet.dart';
@@ -21,6 +22,7 @@ import 'package:speleoloc/services/cave_model/model_mark_colours.dart';
 import 'package:speleoloc/services/cave_model/model_splay_offset.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_asset_server.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_command.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_engine.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_event.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_settings.dart';
 import 'package:speleoloc/services/cave_model/survey_model_format.dart';
@@ -39,6 +41,9 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 /// With [caveUuid] and [model] it also shows where the cave's places are in
 /// the model and lets the caver map them; [focusPlaceUuid] opens on that
 /// place (or asks for its station), [replayTripUuid] replays that trip.
+/// With [fullViewer] it shows the second viewer's whole interface instead of
+/// its compact strip, continuing from where the caver was; a tapped station
+/// does what it does on the usual screen.
 class CaveModelViewerPage extends ConsumerStatefulWidget {
   const CaveModelViewerPage({
     super.key,
@@ -48,6 +53,7 @@ class CaveModelViewerPage extends ConsumerStatefulWidget {
     this.caveUuid,
     this.focusPlaceUuid,
     this.replayTripUuid,
+    this.fullViewer,
   });
 
   final File file;
@@ -56,6 +62,7 @@ class CaveModelViewerPage extends ConsumerStatefulWidget {
   final Uuid? caveUuid;
   final Uuid? focusPlaceUuid;
   final Uuid? replayTripUuid;
+  final FullModelViewer? fullViewer;
 
   @override
   ConsumerState<CaveModelViewerPage> createState() =>
@@ -193,15 +200,19 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
       _fail(LocServ.inst.t('model_viewer_not_a_model'));
       return;
     }
+    final engine = await _engine();
+    if (!mounted) return;
     final server = ref.read(modelViewerAssetServerFactoryProvider)(
       widget.file,
       format,
+      engine,
     );
     _server = server;
     final Uri uri;
     try {
       uri = await server.start(
         language: LocServ.inst.locale == 'ro' ? 'ro' : 'en',
+        page: widget.fullViewer == null ? 'index.html' : FullModelViewer.page,
       );
     } on IOException catch (e) {
       _log.warning('viewer server did not start: $e');
@@ -229,6 +240,18 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     });
   }
 
+  /// The viewer chosen in the settings, which may not have been read yet
+  /// when the screen opens; the first one when they cannot be read.
+  Future<ModelViewerEngine> _engine() async {
+    if (widget.fullViewer != null) return FullModelViewer.engine;
+    try {
+      return (await ref.read(modelViewerSettingsProvider.future)).engine;
+    } on Exception catch (e, st) {
+      _log.warning('the viewer settings could not be read', e, st);
+      return const ModelViewerSettings().engine;
+    }
+  }
+
   void _fail(String message) {
     if (!mounted) return;
     _loadTimer?.cancel();
@@ -252,7 +275,14 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
 
   void _send(ModelViewerCommand command) => unawaited(_sendNow(command));
 
+  /// What the viewer page said it can do; null until it says, and from a
+  /// page that does not say, which can do everything.
+  Set<String>? _capabilities;
+
+  bool _can(String commandType) => _capabilities?.contains(commandType) ?? true;
+
   Future<void> _sendNow(ModelViewerCommand command) async {
+    if (!_can(command.type)) return;
     try {
       await _controller.send(command);
     } on Exception catch (e, st) {
@@ -268,7 +298,13 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     switch (event) {
       case ModelViewerReady():
         _log.info('viewer ${event.engine} ${event.engineVersion} ready');
+        _capabilities = event.capabilities;
         _loadTimer?.cancel();
+        // The full page opens the model only once it has where to continue
+        // from.
+        if (widget.fullViewer case final full?) {
+          _send(ResumeModelView(full.state));
+        }
       case ModelViewerLoaded():
         _log.info('model drawn, ${event.stations} stations');
         _loadTimer?.cancel();
@@ -284,6 +320,10 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
                 : 'model_viewer_cannot_show',
           ),
         );
+      case ModelViewerFailed(code: 'unsupported'):
+        // A viewer that has no counterpart for a command says so; the
+        // command was an extra the screen can do without.
+        _log.fine('the viewer cannot do "${event.message}"');
       case ModelViewerFailed(code: 'notFound'):
         SnackBarService.showWarning(
           LocServ.inst.t('model_station_not_found', {'station': event.message}),
@@ -307,6 +347,8 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
         SnackBarService.showInfo(LocServ.inst.t('model_no_splays'));
       case ModelTrailInfo():
         _onTrail(event);
+      case ModelViewerOpenFull():
+        unawaited(_openFullViewer(event.state));
     }
   }
 
@@ -606,17 +648,25 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
           for (final p in here)
             if (mapping!.mappingOf(p.uuid)?.needsReview == 1) p.uuid,
         },
+        // What the viewer has no counterpart for is not offered.
         actions: ModelStationActions(
-          onCentre: () => _send(
-            FocusModelStation(station.station, spanMetres: _focusSpanMetres),
-          ),
+          onCentre: _can(FocusModelStation.kind)
+              ? () => _send(
+                  FocusModelStation(
+                    station.station,
+                    spanMetres: _focusSpanMetres,
+                  ),
+                )
+              : null,
           onMapPlace: on ? () => _mapPlaceHere(station.station) : null,
-          onMapSplay: on ? () => _startSplayPick(station.station) : null,
+          onMapSplay: on && _can(ShowSplayPicker.kind)
+              ? () => _startSplayPick(station.station)
+              : null,
           onCreatePlace: on ? () => _createPlaceAt(station) : null,
           onOpenPlace: on ? _openPlace : null,
           onOpenOnMap: on ? _openOnMap : null,
           onUnmap: on ? _unmap : null,
-          onDistance: on ? _measureFrom : null,
+          onDistance: on && _can(SetModelTrail.kind) ? _measureFrom : null,
         ),
       ),
     );
@@ -706,6 +756,10 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   Future<void> _startReplay(Uuid trip) async {
     final mapping = _mapping;
     if (mapping == null) return;
+    if (!_can(SetModelTrail.kind)) {
+      SnackBarService.showInfo(LocServ.inst.t('model_replay_not_in_viewer'));
+      return;
+    }
     final points = await ref
         .read(caveTripRepositoryProvider)
         .getTripPoints(trip);
@@ -776,6 +830,31 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
 
   // ------------------------------------------------------------- the model
 
+  /// The full viewer is open, or opening: a second press on the strip while
+  /// the route is pushed must not stack another.
+  bool _fullViewerOpen = false;
+
+  Future<void> _openFullViewer(Map<String, Object?> state) async {
+    if (widget.fullViewer != null || _fullViewerOpen) return;
+    _fullViewerOpen = true;
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => CaveModelViewerPage(
+            file: widget.file,
+            title: widget.title,
+            model: widget.model,
+            caveUuid: widget.caveUuid,
+            fullViewer: FullModelViewer(state),
+          ),
+        ),
+      );
+    } finally {
+      _fullViewerOpen = false;
+    }
+  }
+
   Future<void> _switchModel(DocumentationFile model) async {
     final file = await getDocumentsFile(model.fileName);
     if (file == null || !mounted) return;
@@ -845,7 +924,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
               tooltip: LocServ.inst.t('model_mapped_places'),
               onPressed: _showMappedPlaces,
             ),
-          if (shown)
+          if (shown && _can(SetModelView.kind))
             ModelViewMenuButton(
               onSelected: (view) => _send(SetModelView(view)),
             ),
@@ -974,10 +1053,11 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
           ),
         if (_models.length > 1 || canMakeDefault || serverModels > 0)
           const PopupMenuDivider(),
-        PopupMenuItem(
-          value: () => _send(const ListModelStations()),
-          child: Text(LocServ.inst.t('model_search_station')),
-        ),
+        if (_can(ListModelStations.kind))
+          PopupMenuItem(
+            value: () => _send(const ListModelStations()),
+            child: Text(LocServ.inst.t('model_search_station')),
+          ),
         if (_hasContext)
           CheckedPopupMenuItem(
             checked: settings.stationMapping,

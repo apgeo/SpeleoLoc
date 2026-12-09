@@ -8,7 +8,10 @@ import 'package:integration_test/integration_test.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_viewer_page.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_command.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_engine.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_event.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_settings.dart';
+import 'package:speleoloc/state/model_viewer_settings_notifier.dart';
 import 'package:speleoloc/widgets/model_viewer/caveview_web_view.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_controller.dart';
 
@@ -26,9 +29,29 @@ const _extraModel = String.fromEnvironment('CAVE_MODEL_PATH');
 /// screen that long, for a look at the device.
 const _holdSeconds = int.fromEnvironment('CAVE_MODEL_HOLD_SECONDS');
 
+/// Where the second viewer's compact strip puts its last control on a
+/// phone, in logical pixels from the model's top right corner.
+const _openFullFromRight = 33.0;
+const _stripMiddle = 33.0;
+
+/// The viewer settings as the test sets them, never read from or written to
+/// the device's database.
+class _FixedSettings extends ModelViewerSettingsNotifier {
+  _FixedSettings(this._settings);
+
+  final ModelViewerSettings _settings;
+
+  @override
+  Future<ModelViewerSettings> build() async => _settings;
+}
+
 class _Seen {
   ModelViewerController? controller;
   final events = <ModelViewerEvent>[];
+
+  /// Each page built, by its file name: the full viewer is a second page on
+  /// a screen of its own.
+  final pages = <String, _Seen>{};
 
   T? first<T extends ModelViewerEvent>() => events.whereType<T>().firstOrNull;
 }
@@ -41,22 +64,34 @@ void main() {
     return File('${dir.path}/$name')..writeAsBytesSync(base64Decode(base64));
   }
 
-  Future<_Seen> open(WidgetTester tester, File file) async {
+  Future<_Seen> open(
+    WidgetTester tester,
+    File file, {
+    ModelViewerEngine engine = ModelViewerEngine.caveview,
+  }) async {
     final seen = _Seen();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          modelViewerSettingsProvider.overrideWith(
+            () => _FixedSettings(ModelViewerSettings(engine: engine)),
+          ),
           modelViewerBuilderProvider.overrideWithValue(({
             required pageUri,
             required controller,
             required onEvent,
           }) {
             seen.controller = controller;
+            final page = seen.pages.putIfAbsent(
+              pageUri.pathSegments.last,
+              _Seen.new,
+            )..controller = controller;
             return CaveViewWebView(
               pageUri: pageUri,
               controller: controller,
               onEvent: (event) {
                 seen.events.add(event);
+                page.events.add(event);
                 onEvent(event);
               },
             );
@@ -130,6 +165,195 @@ void main() {
     expect(await waitUntil(tester, () => settled(seen)), isTrue);
     expect(seen.first<ModelViewerLoaded>()?.stations, 10);
   });
+
+  testWidgets(
+    'the second viewer draws a .lox and answers under its page policy',
+    (tester) async {
+      final file = await fixture('test_cave.lox', testCaveLoxBase64);
+      final started = DateTime.now();
+      final seen = await open(
+        tester,
+        file,
+        engine: ModelViewerEngine.lochviewer,
+      );
+      expect(await waitUntil(tester, () => settled(seen)), isTrue);
+      final ready = seen.first<ModelViewerReady>();
+      expect(ready?.engine, 'dankez');
+      expect(ready?.capabilities, isNotNull);
+      expect(seen.first<ModelViewerLoaded>()?.stations, 11);
+      debugPrint(
+        'second viewer ${ready?.engineVersion}: drawn in '
+        '${DateTime.now().difference(started).inMilliseconds} ms; carries out '
+        '${ready?.capabilities}',
+      );
+      if (_holdSeconds > 0) {
+        await Future<void>.delayed(const Duration(seconds: _holdSeconds));
+      }
+
+      // A command reaches the page through the WebView's own channel, which
+      // the page's script policy must not block: it is either carried out or
+      // refused by name.
+      await seen.controller!.send(const SetModelView(ModelView.plan));
+      expect(
+        await waitUntil(
+          tester,
+          () =>
+              ready!.capabilities!.contains(SetModelView.kind) ||
+              seen.events.any(
+                (e) =>
+                    e is ModelViewerFailed &&
+                    e.code == 'unsupported' &&
+                    e.message == SetModelView.kind,
+              ),
+          timeout: const Duration(seconds: 10),
+        ),
+        isTrue,
+      );
+      // A question the page answers comes back over the same channel.
+      if (ready!.capabilities!.contains(ListModelStations.kind)) {
+        await seen.controller!.send(const ListModelStations());
+        expect(
+          await waitUntil(
+            tester,
+            () => seen.events.any(
+              (e) => e is ModelStationList && e.names.length == 11,
+            ),
+            timeout: const Duration(seconds: 10),
+          ),
+          isTrue,
+        );
+      }
+      expect(
+        seen.events.whereType<ModelViewerFailed>().where(
+          (e) => e.code != 'unsupported',
+        ),
+        isEmpty,
+      );
+    },
+  );
+
+  testWidgets(
+    'the second viewer opens its whole interface where the caver was',
+    (tester) async {
+      final file = await fixture('test_cave.lox', testCaveLoxBase64);
+      final seen = await open(
+        tester,
+        file,
+        engine: ModelViewerEngine.lochviewer,
+      );
+      expect(await waitUntil(tester, () => settled(seen)), isTrue);
+      final compact = seen.pages['index.html']!;
+      await compact.controller!.send(
+        const HighlightModelStation('test_cave.main.3'),
+      );
+      await compact.controller!.send(const SetModelView(ModelView.east));
+      await Future<void>.delayed(const Duration(seconds: 2));
+      await tester.pump();
+
+      // The strip's last control, "Open the full viewer", at the top right
+      // of the model.
+      final model = tester.getRect(find.byType(CaveViewWebView));
+      await tester.tapAt(
+        Offset(model.right - _openFullFromRight, model.top + _stripMiddle),
+      );
+      expect(
+        await waitUntil(
+          tester,
+          () => seen.first<ModelViewerOpenFull>() != null,
+          timeout: const Duration(seconds: 10),
+        ),
+        isTrue,
+      );
+      expect(
+        seen.first<ModelViewerOpenFull>()!.state['mark'],
+        'test_cave.main.3',
+      );
+
+      // Its own screen, which continues from there and then reports the
+      // model drawn.
+      expect(
+        await waitUntil(
+          tester,
+          () => seen.pages['full.html']?.first<ModelViewerLoaded>() != null,
+        ),
+        isTrue,
+      );
+      final full = seen.pages['full.html']!;
+      expect(
+        full.first<ModelViewerReady>()?.capabilities,
+        contains(ResumeModelView.kind),
+      );
+      expect(full.first<ModelViewerLoaded>()?.stations, 11);
+      if (_holdSeconds > 0) {
+        await Future<void>.delayed(const Duration(seconds: _holdSeconds));
+      }
+
+      // A station pressed there opens the app's sheet, as on the compact
+      // screen.
+      await full.controller!.send(
+        const FocusModelStation('test_cave.main.3', spanMetres: 20),
+      );
+      await Future<void>.delayed(const Duration(seconds: 3));
+      await tester.pump();
+      // The full interface's toolbar takes the top of the page, so the view
+      // the station is centred in lies lower than the page's middle.
+      final centre = tester.getCenter(find.byType(CaveViewWebView).last);
+      for (var dy = 0.0; dy <= 64; dy += 8) {
+        await tester.tapAt(centre + Offset(0, dy));
+        if (await waitUntil(
+          tester,
+          () => full.first<ModelViewerStationTapped>() != null,
+          timeout: const Duration(seconds: 2),
+        )) {
+          break;
+        }
+      }
+      expect(full.first<ModelViewerStationTapped>(), isNotNull);
+      await tester.pumpAndSettle();
+      expect(find.text('test_cave.main.3'), findsOneWidget);
+      expect(
+        seen.events.whereType<ModelViewerFailed>().where(
+          (e) => e.code != 'unsupported',
+        ),
+        isEmpty,
+      );
+    },
+  );
+
+  // A place is mapped to a station by its name, whichever viewer it was
+  // mapped in, and SilexGIS stores the same names: both viewers must offer
+  // exactly the same stations.
+  for (final (name, base64) in [
+    ('test_cave.lox', testCaveLoxBase64),
+    ('test_cave.3d', testCave3dBase64),
+  ]) {
+    testWidgets('both viewers name the same stations in $name', (tester) async {
+      final file = await fixture(name, base64);
+      final names = <ModelViewerEngine, Set<String>>{};
+      for (final engine in ModelViewerEngine.values) {
+        final seen = await open(tester, file, engine: engine);
+        expect(await waitUntil(tester, () => settled(seen)), isTrue);
+        expect(seen.first<ModelViewerLoaded>(), isNotNull, reason: '$engine');
+        await seen.controller!.send(const ListModelStations());
+        expect(
+          await waitUntil(
+            tester,
+            () => seen.first<ModelStationList>() != null,
+            timeout: const Duration(seconds: 10),
+          ),
+          isTrue,
+          reason: '$engine',
+        );
+        names[engine] = seen.first<ModelStationList>()!.names.toSet();
+        await tester.pumpWidget(const SizedBox());
+      }
+      expect(names[ModelViewerEngine.lochviewer], isNotEmpty);
+      expect(
+        names[ModelViewerEngine.lochviewer],
+        names[ModelViewerEngine.caveview],
+      );
+    });
+  }
 
   testWidgets('draws a model supplied by hand', (tester) async {
     // `flutter test` installs the app only for the run, so the file can only

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_engine.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_settings.dart';
 import 'package:speleoloc/state/model_viewer_settings_notifier.dart';
 import 'package:speleoloc/utils/build_config.dart';
@@ -61,6 +62,23 @@ class SettingsModelViewerPage extends ConsumerWidget {
             value: settings.autoDownloadModels,
             onChanged: (v) => unawaited(
               notifier.set(settings.copyWith(autoDownloadModels: v)),
+            ),
+          ),
+        // Offered to testers only until the second viewer has been tried on
+        // phones.
+        if (BuildConfig.devToolsEnabled)
+          SwitchListTile(
+            title: Text(LocServ.inst.t('model_setting_second_viewer')),
+            subtitle: Text(LocServ.inst.t('model_setting_second_viewer_desc')),
+            value: settings.engine == ModelViewerEngine.lochviewer,
+            onChanged: (v) => unawaited(
+              notifier.set(
+                settings.copyWith(
+                  engine: v
+                      ? ModelViewerEngine.lochviewer
+                      : ModelViewerEngine.caveview,
+                ),
+              ),
             ),
           ),
       ],

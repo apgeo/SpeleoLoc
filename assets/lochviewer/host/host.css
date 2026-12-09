@@ -1,0 +1,19 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  /* The app owns every gesture over the model; the WebView must not scroll,
+     zoom the page or show a text selection while the model is turned. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The viewer draws nothing into an element without a height. */
+#model {
+  position: absolute;
+  inset: 0;
+}

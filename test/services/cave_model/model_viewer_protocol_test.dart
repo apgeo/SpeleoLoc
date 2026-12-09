@@ -36,6 +36,36 @@ void main() {
       expect(tapped.y, -7.0);
     });
 
+    test('reads the commands a page says it carries out', () {
+      final listed =
+          ModelViewerEvent.decode(
+                '{"v":1,"type":"ready","engine":"dankez","engineVersion":"2",'
+                '"capabilities":["setView","listStations",7]}',
+              )
+              as ModelViewerReady;
+      expect(listed.capabilities, {'setView', 'listStations'});
+
+      final none =
+          ModelViewerEvent.decode(
+                '{"v":1,"type":"ready","engine":"dankez","engineVersion":"2",'
+                '"capabilities":[]}',
+              )
+              as ModelViewerReady;
+      expect(none.capabilities, isEmpty);
+
+      // A page that does not say carries out every command.
+      for (final text in [
+        '{"v":1,"type":"ready","engine":"caveview","engineVersion":"2"}',
+        '{"v":1,"type":"ready","engine":"caveview","engineVersion":"2",'
+            '"capabilities":"setView"}',
+      ]) {
+        expect(
+          (ModelViewerEvent.decode(text)! as ModelViewerReady).capabilities,
+          isNull,
+        );
+      }
+    });
+
     test('reads the marks, station, splay and trail answers', () {
       final info =
           ModelViewerEvent.decode(
@@ -149,6 +179,42 @@ void main() {
     });
   });
 
+  group('the full viewer', () {
+    test('reads the strip\'s request with the state it hands over', () {
+      final asked =
+          ModelViewerEvent.decode(
+                '{"v":1,"type":"openFullViewer","state":{"camera":'
+                '{"azimuth":1.5,"zoom":2},"mark":"a.3","options":{}}}',
+              )
+              as ModelViewerOpenFull;
+      expect(asked.state['mark'], 'a.3');
+      expect((asked.state['camera']! as Map)['zoom'], 2);
+    });
+
+    test('drops a request without a state to continue from', () {
+      for (final text in [
+        '{"v":1,"type":"openFullViewer"}',
+        '{"v":1,"type":"openFullViewer","state":[1,2]}',
+        '{"v":1,"type":"openFullViewer","state":"camera"}',
+      ]) {
+        expect(ModelViewerEvent.decode(text), isNull, reason: text);
+      }
+    });
+
+    test('hands the state on unchanged', () {
+      const state = {
+        'camera': {'azimuth': 1.5, 'zoom': 2},
+        'mark': null,
+        'options': {'stations': false},
+      };
+      expect(jsonDecode(const ResumeModelView(state).encode()), {
+        'v': 1,
+        'type': 'resumeView',
+        'state': state,
+      });
+    });
+  });
+
   group('ModelViewerCommand.encode', () {
     test('writes marks with their splay offsets', () {
       expect(
@@ -184,6 +250,20 @@ void main() {
           ],
         },
       );
+    });
+
+    test('names each command by the type it is sent as', () {
+      const commands = <ModelViewerCommand>[
+        SetModelView(ModelView.plan),
+        FocusModelStation('a.b.3'),
+        ListModelStations(),
+        HideSplayPicker(),
+      ];
+      for (final command in commands) {
+        expect(command.type, (jsonDecode(command.encode()) as Map)['type']);
+      }
+      expect(SetModelView.kind, 'setView');
+      expect(ListModelStations.kind, 'listStations');
     });
 
     test('writes the commands the page runs', () {
