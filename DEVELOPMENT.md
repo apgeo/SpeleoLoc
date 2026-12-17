@@ -11,8 +11,8 @@ libraries, so nothing here needs root beyond `apt-get`, and nothing collides wit
 
 | | Version installed | Size | Needed for |
 |---|---|---|---|
-| Flutter SDK (stable) | 3.47.2 | ~1.5 GB after first run | everything |
-| Dart 3.13.2 | bundled with Flutter | — | `dart format`, `dart test` |
+| Flutter SDK (stable) | 3.50.2 | ~1.5 GB after first run | everything |
+| Dart 3.14.2 | bundled with Flutter | — | `dart format`, `dart test` |
 | Linux desktop toolchain | clang, cmake, ninja, GTK 3 headers | ~400 MB | host tests (`flutter test`) and the Linux desktop build — see below |
 | OpenJDK | 17 | ~350 MB | Android Gradle builds only |
 | Android command-line tools | 22.0 | ~180 MB | Android builds only |
@@ -96,6 +96,15 @@ sudo apt-get install -y openjdk-17-jdk
 
 **Java 17 specifically** — `android/app/build.gradle.kts` pins `JavaVersion.VERSION_17` for source,
 target and JVM target. A newer JDK will fail the Gradle build with a version mismatch.
+
+Flutter 3.50 needs Gradle 9.3.1 or newer and Android Gradle plugin 9.1.1 or newer; the project uses
+Gradle 9.5, AGP 9.3.3 and Kotlin 2.4.20. Stay on AGP 9.3.3 or later while the build runs on JDK 17:
+AGP 9.3.1's release lint crashes there (`lintVitalAnalyzeRelease`, `NoSuchMethodError` in
+`JavaDocParser`), so `flutter build apk --release` fails while the debug build still works.
+
+Flutter 3.50 deprecates `package:flutter/material.dart` in favour of the `material_ui` package, so
+`flutter analyze` reports about 420 deprecation infos on 3.50. The lint workflow stays on 3.47.2,
+where the recorded analyzer baseline of 0 holds, until the app's Material imports are settled.
 
 Take the current "Command line tools only" Linux zip from
 <https://developer.android.com/studio#command-line-tools-only> (the build number changes; the one
