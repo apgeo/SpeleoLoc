@@ -103,8 +103,12 @@ AGP 9.3.1's release lint crashes there (`lintVitalAnalyzeRelease`, `NoSuchMethod
 `JavaDocParser`), so `flutter build apk --release` fails while the debug build still works.
 
 Flutter 3.50 deprecates `package:flutter/material.dart` in favour of the `material_ui` package, so
-`flutter analyze` reports about 420 deprecation infos on 3.50. The lint workflow stays on 3.47.2,
-where the recorded analyzer baseline of 0 holds, until the app's Material imports are settled.
+`flutter analyze` reports 421 deprecation infos on 3.50. They are held in the analyzer baseline
+(`tool/analyze_baseline.txt`) rather than fixed for now: none of the UI dependencies (flutter_quill,
+pro_image_editor, fl_chart, flutter_map, …) has moved to `material_ui` yet, and the compatibility
+bridge it offers carries only colours and text styles across to them. The baseline still fails any
+change that adds an issue. It comes back down when the imports go through one app file that
+re-exports Material, and the move to `material_ui` follows once those dependencies have made it.
 
 Take the current "Command line tools only" Linux zip from
 <https://developer.android.com/studio#command-line-tools-only> (the build number changes; the one
