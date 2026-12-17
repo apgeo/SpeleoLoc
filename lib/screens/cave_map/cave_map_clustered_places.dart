@@ -104,7 +104,8 @@ class CaveMapClusteredPlaces extends StatelessWidget {
     return _layers(markers, labelItems: singles);
   }
 
-  Widget _layers(List<Marker> markers, {
+  Widget _layers(
+    List<Marker> markers, {
     required List<CaveMapPlaceItem> labelItems,
   }) => Stack(
     children: [
@@ -144,9 +145,7 @@ class CaveMapClusteredPlaces extends StatelessWidget {
                 ? CaveMapMarkerStyle.placeDot
                 : CaveMapMarkerStyle.placeDotNonFocus,
             border: Border.all(color: Colors.white, width: 2),
-            boxShadow: const [
-              BoxShadow(color: Colors.black26, blurRadius: 4),
-            ],
+            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
           ),
           child: Center(
             child: Text(

@@ -96,8 +96,7 @@ class RuuviAdvertisement {
     return RuuviModel.ruuviTagPro2in1;
   }
 
-  bool get isLowBattery =>
-      batteryMv != null && batteryMv! < ruuviLowBatteryMv;
+  bool get isLowBattery => batteryMv != null && batteryMv! < ruuviLowBatteryMv;
 
   /// Parses the manufacturer-specific payload that follows the company ID —
   /// the byte list found under key [ruuviCompanyId] in a scan result's

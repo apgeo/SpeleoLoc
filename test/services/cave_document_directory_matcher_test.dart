@@ -41,14 +41,8 @@ void main() {
     });
 
     test('returns null when there is no hyphen in the first token', () {
-      expect(
-        CaveDocumentDirectoryMatcher.parseLeadingCode('Fisurii'),
-        isNull,
-      );
-      expect(
-        CaveDocumentDirectoryMatcher.parseLeadingCode('2046 18'),
-        isNull,
-      );
+      expect(CaveDocumentDirectoryMatcher.parseLeadingCode('Fisurii'), isNull);
+      expect(CaveDocumentDirectoryMatcher.parseLeadingCode('2046 18'), isNull);
     });
 
     test('returns null for empty or dash-only input', () {

@@ -23,15 +23,10 @@ class BeaconAlertSound {
   /// pipeline, so every error is only logged.
   Future<void> play() async {
     try {
-      _bytes ??= (await rootBundle.load(
-        _assetPath,
-      )).buffer.asUint8List();
+      _bytes ??= (await rootBundle.load(_assetPath)).buffer.asUint8List();
       if (!_player.isOpen()) await _player.openPlayer();
       if (_player.isPlaying) await _player.stopPlayer();
-      await _player.startPlayer(
-        fromDataBuffer: _bytes,
-        codec: Codec.pcm16WAV,
-      );
+      await _player.startPlayer(fromDataBuffer: _bytes, codec: Codec.pcm16WAV);
     } catch (e, st) {
       _log.warning('Beacon alert sound failed', e, st);
     }

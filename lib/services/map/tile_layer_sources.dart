@@ -38,7 +38,8 @@ const List<TileLayerSource> builtInTileSources = [
     name: 'OpenTopoMap',
     urlTemplate: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
     subdomains: ['a', 'b', 'c'],
-    attribution: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)',
+    attribution:
+        '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)',
     maxNativeZoom: 17,
   ),
   TileLayerSource(

@@ -23,29 +23,30 @@ void main() {
   });
 
   group('RuuviHistoryRepository', () {
-    test('merges per-sensor samples sharing a timestamp into one row',
-        () async {
-      final written = await repo.upsertSamples(mac.toLowerCase(), [
-        RuuviLogSample(measuredAt: epoch(1000), temperatureC: 4.2),
-        RuuviLogSample(measuredAt: epoch(1000), humidityPct: 98.5),
-        RuuviLogSample(measuredAt: epoch(1000), pressureHpa: 1000.44),
-        RuuviLogSample(measuredAt: epoch(1300), temperatureC: 4.3),
-      ]);
-      expect(written, 2);
+    test(
+      'merges per-sensor samples sharing a timestamp into one row',
+      () async {
+        final written = await repo.upsertSamples(mac.toLowerCase(), [
+          RuuviLogSample(measuredAt: epoch(1000), temperatureC: 4.2),
+          RuuviLogSample(measuredAt: epoch(1000), humidityPct: 98.5),
+          RuuviLogSample(measuredAt: epoch(1000), pressureHpa: 1000.44),
+          RuuviLogSample(measuredAt: epoch(1300), temperatureC: 4.3),
+        ]);
+        expect(written, 2);
 
-      final rows = await repo.getReadings(mac);
-      expect(rows, hasLength(2));
-      expect(rows.first.macAddress, mac); // normalised to uppercase
-      expect(rows.first.measuredAt, 1000);
-      expect(rows.first.temperatureC, 4.2);
-      expect(rows.first.humidityPct, 98.5);
-      expect(rows.first.pressureHpa, 1000.44);
-      expect(rows.last.measuredAt, 1300);
-      expect(rows.last.humidityPct, isNull);
-    });
+        final rows = await repo.getReadings(mac);
+        expect(rows, hasLength(2));
+        expect(rows.first.macAddress, mac); // normalised to uppercase
+        expect(rows.first.measuredAt, 1000);
+        expect(rows.first.temperatureC, 4.2);
+        expect(rows.first.humidityPct, 98.5);
+        expect(rows.first.pressureHpa, 1000.44);
+        expect(rows.last.measuredAt, 1300);
+        expect(rows.last.humidityPct, isNull);
+      },
+    );
 
-    test('re-download upserts without duplicating or erasing values',
-        () async {
+    test('re-download upserts without duplicating or erasing values', () async {
       await repo.upsertSamples(mac, [
         RuuviLogSample(measuredAt: epoch(1000), temperatureC: 4.2),
         RuuviLogSample(measuredAt: epoch(1000), humidityPct: 98.5),

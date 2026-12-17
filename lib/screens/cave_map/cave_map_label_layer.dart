@@ -16,11 +16,7 @@ class _LabelPlacement {
 /// on crowded views only the highest-priority labels survive — plain
 /// places drop out first, then secondary entrances.
 class CaveMapLabelLayer extends StatelessWidget {
-  const CaveMapLabelLayer({
-    super.key,
-    required this.items,
-    this.selectedUuid,
-  });
+  const CaveMapLabelLayer({super.key, required this.items, this.selectedUuid});
 
   final List<CaveMapPlaceItem> items;
 
@@ -89,9 +85,10 @@ class CaveMapLabelLayer extends StatelessWidget {
       final basePriority = item.isMainEntrance
           ? 3
           : item.isEntrance
-              ? 2
-              : 1;
-      final priority = (item.uuid == selectedUuid ? 1 << 20 : 0) +
+          ? 2
+          : 1;
+      final priority =
+          (item.uuid == selectedUuid ? 1 << 20 : 0) +
           (item.isFocus ? 10 : 0) +
           basePriority;
       candidates.add(

@@ -83,7 +83,10 @@ void main() {
     return uuid;
   }
 
-  Future<void> insertEntrance(Uuid caveUuid, {String title = 'Existing'}) async {
+  Future<void> insertEntrance(
+    Uuid caveUuid, {
+    String title = 'Existing',
+  }) async {
     await db
         .into(db.cavePlaces)
         .insert(
@@ -183,22 +186,25 @@ void main() {
       expect(area.generalAreaIdentifier, '007');
     });
 
-    test('unmatched identifier creates an area titled by the identifier', () async {
-      final rows = importer.parseRows(
-        csv([
-          ['Cave A', '', '', '', '005'],
-        ]),
-        config,
-      );
-      final result = await importer.importRows(rows, config);
+    test(
+      'unmatched identifier creates an area titled by the identifier',
+      () async {
+        final rows = importer.parseRows(
+          csv([
+            ['Cave A', '', '', '', '005'],
+          ]),
+          config,
+        );
+        final result = await importer.importRows(rows, config);
 
-      expect(result.surfaceAreasCreated, 1);
-      final area = await db.select(db.surfaceAreas).getSingle();
-      expect(area.title, '005');
-      expect(area.generalAreaIdentifier, '005');
-      final cave = await db.select(db.caves).getSingle();
-      expect(cave.surfaceAreaUuid, area.uuid);
-    });
+        expect(result.surfaceAreasCreated, 1);
+        final area = await db.select(db.surfaceAreas).getSingle();
+        expect(area.title, '005');
+        expect(area.generalAreaIdentifier, '005');
+        final cave = await db.select(db.caves).getSingle();
+        expect(cave.surfaceAreaUuid, area.uuid);
+      },
+    );
 
     test('unmatched identifier with title creates an area with both', () async {
       final rows = importer.parseRows(
@@ -375,27 +381,30 @@ void main() {
       expect(await importer.planCaveUpdates(rows, config), isEmpty);
     });
 
-    test('same title and local index in another area proposes a move', () async {
-      await insertArea('Padis', identifier: '005');
-      await insertCave('Cave A', localIndex: '042', description: 'old');
-      final rows = importer.parseRows(
-        csv([
-          ['Cave A', 'new', '042', '', '005'],
-        ]),
-        config,
-      );
+    test(
+      'same title and local index in another area proposes a move',
+      () async {
+        await insertArea('Padis', identifier: '005');
+        await insertCave('Cave A', localIndex: '042', description: 'old');
+        final rows = importer.parseRows(
+          csv([
+            ['Cave A', 'new', '042', '', '005'],
+          ]),
+          config,
+        );
 
-      final candidates = await importer.planCaveUpdates(rows, config);
+        final candidates = await importer.planCaveUpdates(rows, config);
 
-      expect(candidates, hasLength(1));
-      final fields = candidates.single.changes.map((c) => c.field).toSet();
-      expect(fields, {CSVCaveField.description, CSVCaveField.surfaceArea});
-      final areaChange = candidates.single.changes.firstWhere(
-        (c) => c.field == CSVCaveField.surfaceArea,
-      );
-      expect(areaChange.oldValue, isNull);
-      expect(areaChange.newValue, 'Padis');
-    });
+        expect(candidates, hasLength(1));
+        final fields = candidates.single.changes.map((c) => c.field).toSet();
+        expect(fields, {CSVCaveField.description, CSVCaveField.surfaceArea});
+        final areaChange = candidates.single.changes.firstWhere(
+          (c) => c.field == CSVCaveField.surfaceArea,
+        );
+        expect(areaChange.oldValue, isNull);
+        expect(areaChange.newValue, 'Padis');
+      },
+    );
 
     test('area move is suppressed when the slot is occupied', () async {
       final padis = await insertArea('Padis', identifier: '005');

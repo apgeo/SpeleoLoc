@@ -37,9 +37,7 @@ void main() {
     });
 
     test('withRole replaces a single file without touching the rest', () {
-      const config = MapMbTilesConfig(
-        roles: {'a.mbtiles': MbTilesRole.base},
-      );
+      const config = MapMbTilesConfig(roles: {'a.mbtiles': MbTilesRole.base});
       final updated = config.withRole('b.mbtiles', MbTilesRole.base);
       expect(updated.roleOf('a.mbtiles'), MbTilesRole.base);
       expect(updated.roleOf('b.mbtiles'), MbTilesRole.base);

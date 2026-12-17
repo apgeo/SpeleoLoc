@@ -56,7 +56,8 @@ class _IndexRangeDialogState extends State<_IndexRangeDialog> {
     }
     if (end - start + 1 > widget.maxSize) {
       setState(
-        () => _error = '${LocServ.inst.t('qr_range_too_large')} (${widget.maxSize})',
+        () => _error =
+            '${LocServ.inst.t('qr_range_too_large')} (${widget.maxSize})',
       );
       return;
     }
@@ -111,10 +112,7 @@ class _IndexRangeDialogState extends State<_IndexRangeDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(LocServ.inst.t('cancel')),
         ),
-        TextButton(
-          onPressed: _submit,
-          child: Text(LocServ.inst.t('ok')),
-        ),
+        TextButton(onPressed: _submit, child: Text(LocServ.inst.t('ok'))),
       ],
     );
   }

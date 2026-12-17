@@ -52,13 +52,10 @@ void main() {
       ]);
       expect(visible, {'a'});
 
-      final noPadding = selectVisibleLabels(
-        [
-          candidate('a', 0, 0, width: 50),
-          candidate('b', 51, 0, priority: 0),
-        ],
-        padding: 0,
-      );
+      final noPadding = selectVisibleLabels([
+        candidate('a', 0, 0, width: 50),
+        candidate('b', 51, 0, priority: 0),
+      ], padding: 0);
       expect(noPadding, {'a', 'b'});
     });
 

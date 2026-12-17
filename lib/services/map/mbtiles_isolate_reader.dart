@@ -11,7 +11,12 @@ import 'package:speleoloc/services/map/mbtiles_reader.dart';
 /// this side only shuttles `(id, z, x, y)` requests and `(id, bytes)`
 /// replies, so any number of tile fetches can be in flight at once.
 class MbTilesIsolateReader {
-  MbTilesIsolateReader._(this.path, this.metadata, this._commands, this._responses);
+  MbTilesIsolateReader._(
+    this.path,
+    this.metadata,
+    this._commands,
+    this._responses,
+  );
 
   final String path;
   final MbTilesMetadata metadata;
@@ -27,11 +32,10 @@ class MbTilesIsolateReader {
   static Future<MbTilesIsolateReader> open(String path) async {
     final responses = ReceivePort();
     try {
-      await Isolate.spawn(
-        _worker,
-        (responses.sendPort, path),
-        debugName: 'mbtiles-reader',
-      );
+      await Isolate.spawn(_worker, (
+        responses.sendPort,
+        path,
+      ), debugName: 'mbtiles-reader');
     } catch (_) {
       responses.close();
       rethrow;

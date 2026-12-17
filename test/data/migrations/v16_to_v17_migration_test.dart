@@ -45,7 +45,14 @@ void main() {
       '(uuid, title, cave_uuid, cave_area_uuid, is_entrance, '
       'is_main_entrance, created_at, updated_at) '
       'VALUES (?, ?, ?, ?, 0, 0, ?, ?)',
-      [uuid.bytes, title, caveUuid.bytes, areaUuid?.bytes, createdAt, createdAt],
+      [
+        uuid.bytes,
+        title,
+        caveUuid.bytes,
+        areaUuid?.bytes,
+        createdAt,
+        createdAt,
+      ],
     );
     return uuid;
   }

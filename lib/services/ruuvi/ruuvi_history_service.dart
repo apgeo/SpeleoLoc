@@ -84,7 +84,12 @@ class RuuviHistoryService {
       final tx = _requiredCharacteristic(nus, ruuviNusTxCharacteristicUuid);
       await tx.setNotifyValue(true);
 
-      final samples = await _readLog(rx: rx, tx: tx, mac: mac, onProgress: onProgress);
+      final samples = await _readLog(
+        rx: rx,
+        tx: tx,
+        mac: mac,
+        onProgress: onProgress,
+      );
       onProgress?.call(
         RuuviDownloadProgress(RuuviDownloadPhase.storing, samples.length),
       );
@@ -130,8 +135,7 @@ class RuuviHistoryService {
     try {
       return await completer.future.timeout(
         _findTimeout,
-        onTimeout: () =>
-            throw IoException('Ruuvi tag $mac not seen in a scan'),
+        onTimeout: () => throw IoException('Ruuvi tag $mac not seen in a scan'),
       );
     } finally {
       await sub.cancel();
@@ -221,7 +225,9 @@ class RuuviHistoryService {
     }
   }
 
-  Future<String?> _readFirmwareVersion(List<fbp.BluetoothService> services) async {
+  Future<String?> _readFirmwareVersion(
+    List<fbp.BluetoothService> services,
+  ) async {
     try {
       for (final s in services) {
         if (s.uuid != fbp.Guid(_disServiceUuid)) continue;

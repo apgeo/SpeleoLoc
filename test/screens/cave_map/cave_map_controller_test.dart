@@ -67,46 +67,52 @@ void main() {
     focusPlaceUuids: focusPlaceUuids,
   );
 
-  test('loadItems keeps only located places; no filter = all in focus', () async {
-    final cave = await caveRepo.addCave('Cave');
-    await insertPlace(cave, 'Entrance', lat: 45, lng: 22, isEntrance: true);
-    await insertPlace(cave, 'No coordinates');
+  test(
+    'loadItems keeps only located places; no filter = all in focus',
+    () async {
+      final cave = await caveRepo.addCave('Cave');
+      await insertPlace(cave, 'Entrance', lat: 45, lng: 22, isEntrance: true);
+      await insertPlace(cave, 'No coordinates');
 
-    final map = controller(focusCaveUuids: const {});
-    await map.loadItems();
+      final map = controller(focusCaveUuids: const {});
+      await map.loadItems();
 
-    expect(map.items, hasLength(1));
-    expect(map.items.single.isFocus, isTrue, reason: 'empty set = no filter');
-    expect(map.visibleItems, hasLength(1));
-  });
+      expect(map.items, hasLength(1));
+      expect(map.items.single.isFocus, isTrue, reason: 'empty set = no filter');
+      expect(map.visibleItems, hasLength(1));
+    },
+  );
 
-  test('toggles filter the visible items and clear a hidden selection', () async {
-    final focused = await caveRepo.addCave('Focused');
-    final other = await caveRepo.addCave('Other');
-    await insertPlace(focused, 'E', lat: 45, lng: 22, isEntrance: true);
-    await insertPlace(focused, 'P', lat: 45.1, lng: 22.1);
-    final otherPlace = await insertPlace(
-      other,
-      'X',
-      lat: 46,
-      lng: 23,
-      isEntrance: true,
-    );
+  test(
+    'toggles filter the visible items and clear a hidden selection',
+    () async {
+      final focused = await caveRepo.addCave('Focused');
+      final other = await caveRepo.addCave('Other');
+      await insertPlace(focused, 'E', lat: 45, lng: 22, isEntrance: true);
+      await insertPlace(focused, 'P', lat: 45.1, lng: 22.1);
+      final otherPlace = await insertPlace(
+        other,
+        'X',
+        lat: 46,
+        lng: 23,
+        isEntrance: true,
+      );
 
-    final map = controller(focusCaveUuids: {focused});
-    await map.loadItems();
-    expect(map.visibleItems, hasLength(3));
+      final map = controller(focusCaveUuids: {focused});
+      await map.loadItems();
+      expect(map.visibleItems, hasLength(3));
 
-    map.select(otherPlace);
-    expect(map.selectedItem?.uuid, otherPlace);
+      map.select(otherPlace);
+      expect(map.selectedItem?.uuid, otherPlace);
 
-    map.toggleOtherCaves();
-    expect(map.visibleItems.map((i) => i.place.title), ['E', 'P']);
-    expect(map.selectedUuid, isNull, reason: 'hidden selection is cleared');
+      map.toggleOtherCaves();
+      expect(map.visibleItems.map((i) => i.place.title), ['E', 'P']);
+      expect(map.selectedUuid, isNull, reason: 'hidden selection is cleared');
 
-    map.toggleNonEntrances();
-    expect(map.visibleItems.map((i) => i.place.title), ['E']);
-  });
+      map.toggleNonEntrances();
+      expect(map.visibleItems.map((i) => i.place.title), ['E']);
+    },
+  );
 
   test('reveal relaxes the toggles hiding the item and selects it', () async {
     final focused = await caveRepo.addCave('Focused');
@@ -175,9 +181,6 @@ void main() {
     map.addToFocus(placeUuid: created);
     await map.loadItems();
 
-    expect(
-      map.items.firstWhere((i) => i.uuid == created).isFocus,
-      isTrue,
-    );
+    expect(map.items.firstWhere((i) => i.uuid == created).isFocus, isTrue);
   });
 }

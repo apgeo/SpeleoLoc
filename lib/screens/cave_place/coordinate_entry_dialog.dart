@@ -47,7 +47,8 @@ class _CoordinateEntryDialogState extends State<_CoordinateEntryDialog> {
         autofocus: true,
         decoration: InputDecoration(
           labelText: loc.t('coord_enter_label'),
-          helperText: '45.359167, 22.714722\n'
+          helperText:
+              '45.359167, 22.714722\n'
               '45°21\'33.0"N 22°42\'53.0"E\n'
               '34T 634605 5023721',
           helperMaxLines: 3,
