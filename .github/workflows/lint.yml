@@ -17,7 +17,7 @@ jobs:
           # Pinned to the version the analyzer baseline and the golden
           # images were recorded with; a newer SDK brings new lints and
           # different glyph rasterisation, and both read as regressions.
-          flutter-version: 3.47.2
+          flutter-version: 3.50.2
           channel: stable
           cache: true
 

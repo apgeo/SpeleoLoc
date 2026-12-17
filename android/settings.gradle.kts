@@ -19,8 +19,10 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application") version "8.11.1" apply false
-    id("org.jetbrains.kotlin.android") version "2.2.20" apply false
+    // Flutter 3.50 refuses AGP below 9.1.1 and warns below 9.3.1; 9.3.1 itself
+    // crashes release lint on JDK 17 (its bundled parser calls a Java 21 API).
+    id("com.android.application") version "9.3.3" apply false
+    id("org.jetbrains.kotlin.android") version "2.4.20" apply false
 }
 
 include(":app")
