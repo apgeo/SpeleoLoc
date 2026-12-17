@@ -139,9 +139,11 @@ class RuuviLogMessage {
   /// buffers through this. Trailing partial data is ignored.
   static List<RuuviLogMessage> parseAll(List<int> data) {
     final messages = <RuuviLogMessage>[];
-    for (var i = 0;
-        i + ruuviLogMessageLength <= data.length;
-        i += ruuviLogMessageLength) {
+    for (
+      var i = 0;
+      i + ruuviLogMessageLength <= data.length;
+      i += ruuviLogMessageLength
+    ) {
       final message = parse(data.sublist(i, i + ruuviLogMessageLength));
       if (message != null) messages.add(message);
     }

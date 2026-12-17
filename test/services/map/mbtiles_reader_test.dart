@@ -28,10 +28,10 @@ void main() {
       'tile_row INTEGER, tile_data BLOB)',
     );
     for (final entry in metadata.entries) {
-      db.execute(
-        'INSERT INTO metadata (name, value) VALUES (?, ?)',
-        [entry.key, entry.value],
-      );
+      db.execute('INSERT INTO metadata (name, value) VALUES (?, ?)', [
+        entry.key,
+        entry.value,
+      ]);
     }
     for (final (z, col, row, data) in tiles) {
       db.execute(
@@ -90,7 +90,9 @@ void main() {
     test('reads XYZ tiles with the TMS y-flip', () {
       // XYZ (10, 590, 368) == TMS row 2^10 - 1 - 368 = 655.
       final path = createMbTiles(
-        tiles: [(10, 590, 655, [1, 2, 3])],
+        tiles: [
+          (10, 590, 655, [1, 2, 3]),
+        ],
       );
       final reader = MbTilesReader.open(path);
       addTearDown(reader.dispose);
@@ -114,9 +116,7 @@ void main() {
       final path = '${tempDir.path}${Platform.pathSeparator}meta_only.mbtiles';
       final db = sqlite3.open(path);
       db.execute('CREATE TABLE metadata (name TEXT, value TEXT)');
-      db.execute(
-        "INSERT INTO metadata (name, value) VALUES ('format', 'png')",
-      );
+      db.execute("INSERT INTO metadata (name, value) VALUES ('format', 'png')");
       db.close();
 
       expect(() => MbTilesReader.open(path), throwsA(anything));

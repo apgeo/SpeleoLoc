@@ -40,17 +40,19 @@ void main() {
       );
     });
 
-    test('entrance with zero recorded entrances falls back to cave - place',
-        () {
-      expect(
-        resolvePlaceLabel(
-          caveTitle: 'C',
-          placeTitle: 'P',
-          isEntrance: true,
-          caveEntranceCount: 0,
-        ),
-        'C - P',
-      );
-    });
+    test(
+      'entrance with zero recorded entrances falls back to cave - place',
+      () {
+        expect(
+          resolvePlaceLabel(
+            caveTitle: 'C',
+            placeTitle: 'P',
+            isEntrance: true,
+            caveEntranceCount: 0,
+          ),
+          'C - P',
+        );
+      },
+    );
   });
 }

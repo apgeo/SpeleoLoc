@@ -60,12 +60,15 @@ class DocumentImportSourcePicker {
       dialogTitle: dialogTitle,
     );
     if (path == null) return null;
-    final subdirs = Directory(path)
-        .listSync(followLinks: false)
-        .whereType<Directory>()
-        .map(_IoImportDirectory.new)
-        .toList()
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final subdirs =
+        Directory(path)
+            .listSync(followLinks: false)
+            .whereType<Directory>()
+            .map(_IoImportDirectory.new)
+            .toList()
+          ..sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          );
     return ImportRoot(name: path, directories: subdirs);
   }
 }
@@ -91,12 +94,15 @@ class _IoImportDirectory implements ImportDirectory {
   Future<List<ImportableFile>> listFiles() async {
     try {
       if (!_dir.existsSync()) return const [];
-      final files = _dir
-          .listSync(followLinks: false)
-          .whereType<File>()
-          .where((f) => !_baseName(f.path).startsWith('.'))
-          .toList()
-        ..sort((a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()));
+      final files =
+          _dir
+              .listSync(followLinks: false)
+              .whereType<File>()
+              .where((f) => !_baseName(f.path).startsWith('.'))
+              .toList()
+            ..sort(
+              (a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()),
+            );
       return [for (final f in files) _IoImportableFile(f)];
     } catch (e, st) {
       _log.warning('Could not list ${_dir.path}', e, st);

@@ -32,7 +32,11 @@ class RangeCodeResult {
   /// matching cave/place already exists.
   final int skipped;
 
-  const RangeCodeResult(this.status, {this.places = const [], this.skipped = 0});
+  const RangeCodeResult(
+    this.status, {
+    this.places = const [],
+    this.skipped = 0,
+  });
 }
 
 /// Builds QR-ready codes for a *range* of not-yet-recorded entries:

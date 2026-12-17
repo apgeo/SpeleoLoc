@@ -65,9 +65,9 @@ void main() {
             generalAreaIdentifier: Value(identifier),
           ),
         );
-    return (db.select(db.surfaceAreas)
-          ..where((a) => a.uuid.equalsValue(id)))
-        .getSingle();
+    return (db.select(
+      db.surfaceAreas,
+    )..where((a) => a.uuid.equalsValue(id))).getSingle();
   }
 
   Future<Cave> insertCave({
@@ -86,8 +86,9 @@ void main() {
             caveLocalIndex: Value(localIndex),
           ),
         );
-    return (db.select(db.caves)..where((c) => c.uuid.equalsValue(id)))
-        .getSingle();
+    return (db.select(
+      db.caves,
+    )..where((c) => c.uuid.equalsValue(id))).getSingle();
   }
 
   Future<void> insertCavePlace({required Uuid caveUuid, String? pci}) async {
@@ -104,30 +105,34 @@ void main() {
   }
 
   group('generateAreaEntranceCodes', () {
-    test('composes main-entrance codes for the whole range when empty', () async {
-      await configureHierarchical();
-      final area = await insertArea(title: 'Padis', identifier: '015');
+    test(
+      'composes main-entrance codes for the whole range when empty',
+      () async {
+        await configureHierarchical();
+        final area = await insertArea(title: 'Padis', identifier: '015');
 
-      final result = await generator.generateAreaEntranceCodes(
-        area: area,
-        start: 1,
-        end: 3,
-      );
+        final result = await generator.generateAreaEntranceCodes(
+          area: area,
+          start: 1,
+          end: 3,
+        );
 
-      expect(result.status, RangeCodeStatus.ok);
-      expect(result.skipped, 0);
-      expect(
-        result.places.map((p) => p.placeCodeIdentifier),
-        ['04150150010001', '04150150020001', '04150150030001'],
-      );
-      // Mirror mode: QCRI == PCI, and rows are flagged as main entrances.
-      for (final place in result.places) {
-        expect(place.qrCodeResourceIdentifier, place.placeCodeIdentifier);
-        expect(place.title, place.placeCodeIdentifier);
-        expect(place.isEntrance, 1);
-        expect(place.isMainEntrance, 1);
-      }
-    });
+        expect(result.status, RangeCodeStatus.ok);
+        expect(result.skipped, 0);
+        expect(result.places.map((p) => p.placeCodeIdentifier), [
+          '04150150010001',
+          '04150150020001',
+          '04150150030001',
+        ]);
+        // Mirror mode: QCRI == PCI, and rows are flagged as main entrances.
+        for (final place in result.places) {
+          expect(place.qrCodeResourceIdentifier, place.placeCodeIdentifier);
+          expect(place.title, place.placeCodeIdentifier);
+          expect(place.isEntrance, 1);
+          expect(place.isMainEntrance, 1);
+        }
+      },
+    );
 
     test('skips cave local indices already used in the area', () async {
       await configureHierarchical();
@@ -142,10 +147,10 @@ void main() {
 
       expect(result.status, RangeCodeStatus.ok);
       expect(result.skipped, 1);
-      expect(
-        result.places.map((p) => p.placeCodeIdentifier),
-        ['04150150010001', '04150150030001'],
-      );
+      expect(result.places.map((p) => p.placeCodeIdentifier), [
+        '04150150010001',
+        '04150150030001',
+      ]);
     });
 
     test('skips indices used in another area sharing the identifier', () async {
@@ -162,10 +167,10 @@ void main() {
 
       // Same area segment '015' → shared code space → index 2 is taken.
       expect(result.skipped, 1);
-      expect(
-        result.places.map((p) => p.placeCodeIdentifier),
-        ['04150150010001', '04150150030001'],
-      );
+      expect(result.places.map((p) => p.placeCodeIdentifier), [
+        '04150150010001',
+        '04150150030001',
+      ]);
     });
 
     test('returns empty when every index is already recorded', () async {
@@ -185,21 +190,24 @@ void main() {
       expect(result.skipped, 2);
     });
 
-    test('empty main-entrance suffix falls back to the first place index', () async {
-      // With no reserved suffix, generate() gives a main entrance the first
-      // allocated place index; the pre-generated code must match that, not a
-      // baseline with a missing/empty place segment.
-      await configureHierarchical(extra: {'main_entrance_suffix': ''});
-      final area = await insertArea(title: 'Padis', identifier: '015');
+    test(
+      'empty main-entrance suffix falls back to the first place index',
+      () async {
+        // With no reserved suffix, generate() gives a main entrance the first
+        // allocated place index; the pre-generated code must match that, not a
+        // baseline with a missing/empty place segment.
+        await configureHierarchical(extra: {'main_entrance_suffix': ''});
+        final area = await insertArea(title: 'Padis', identifier: '015');
 
-      final result = await generator.generateAreaEntranceCodes(
-        area: area,
-        start: 1,
-        end: 1,
-      );
+        final result = await generator.generateAreaEntranceCodes(
+          area: area,
+          start: 1,
+          end: 1,
+        );
 
-      expect(result.places.single.placeCodeIdentifier, '04150150010001');
-    });
+        expect(result.places.single.placeCodeIdentifier, '04150150010001');
+      },
+    );
 
     test('reports missing dataset config when country code is empty', () async {
       await configureHierarchical(country: '');
@@ -215,19 +223,22 @@ void main() {
       expect(result.places, isEmpty);
     });
 
-    test('reports unsupported strategy for a non-hierarchical strategy', () async {
-      await configureHierarchical();
-      await writeConfig('place_code_strategy', 'per_cave_sequential');
-      final area = await insertArea(title: 'Padis', identifier: '015');
+    test(
+      'reports unsupported strategy for a non-hierarchical strategy',
+      () async {
+        await configureHierarchical();
+        await writeConfig('place_code_strategy', 'per_cave_sequential');
+        final area = await insertArea(title: 'Padis', identifier: '015');
 
-      final result = await generator.generateAreaEntranceCodes(
-        area: area,
-        start: 1,
-        end: 3,
-      );
+        final result = await generator.generateAreaEntranceCodes(
+          area: area,
+          start: 1,
+          end: 3,
+        );
 
-      expect(result.status, RangeCodeStatus.unsupportedStrategy);
-    });
+        expect(result.status, RangeCodeStatus.unsupportedStrategy);
+      },
+    );
   });
 
   group('generateCavePlaceCodes', () {
@@ -243,10 +254,11 @@ void main() {
       );
 
       expect(result.status, RangeCodeStatus.ok);
-      expect(
-        result.places.map((p) => p.placeCodeIdentifier),
-        ['04150150050002', '04150150050003', '04150150050004'],
-      );
+      expect(result.places.map((p) => p.placeCodeIdentifier), [
+        '04150150050002',
+        '04150150050003',
+        '04150150050004',
+      ]);
       for (final place in result.places) {
         expect(place.caveUuid, cave.uuid);
         expect(place.qrCodeResourceIdentifier, place.placeCodeIdentifier);
@@ -268,10 +280,10 @@ void main() {
 
       // Index 1 == int('0001') is reserved for the main entrance.
       expect(result.skipped, 1);
-      expect(
-        result.places.map((p) => p.placeCodeIdentifier),
-        ['04150150050002', '04150150050003'],
-      );
+      expect(result.places.map((p) => p.placeCodeIdentifier), [
+        '04150150050002',
+        '04150150050003',
+      ]);
     });
 
     test('skips place codes already recorded on the cave', () async {
@@ -287,10 +299,10 @@ void main() {
       );
 
       expect(result.skipped, 1);
-      expect(
-        result.places.map((p) => p.placeCodeIdentifier),
-        ['04150150050002', '04150150050004'],
-      );
+      expect(result.places.map((p) => p.placeCodeIdentifier), [
+        '04150150050002',
+        '04150150050004',
+      ]);
     });
 
     test('reports missing cave index when the cave has none', () async {

@@ -21,7 +21,12 @@ enum CoordinateDisplayFormat {
 
 /// A WGS84 → UTM projection result. [band] is the MGRS latitude band
 /// letter (C–X, no I/O); bands N and above are the northern hemisphere.
-typedef UtmCoordinate = ({int zone, String band, double easting, double northing});
+typedef UtmCoordinate = ({
+  int zone,
+  String band,
+  double easting,
+  double northing,
+});
 
 typedef GeoPoint = ({double latitude, double longitude});
 
@@ -129,7 +134,8 @@ UtmCoordinate? latLngToUtm(double latitude, double longitude) {
   final bigA = cosPhi * dLambda;
 
   final e4 = _e2 * _e2, e6 = e4 * _e2;
-  final m = _a *
+  final m =
+      _a *
       ((1 - _e2 / 4 - 3 * e4 / 64 - 5 * e6 / 256) * phi -
           (3 * _e2 / 8 + 3 * e4 / 32 + 45 * e6 / 1024) * math.sin(2 * phi) +
           (15 * e4 / 256 + 45 * e6 / 1024) * math.sin(4 * phi) -
@@ -137,13 +143,15 @@ UtmCoordinate? latLngToUtm(double latitude, double longitude) {
 
   final a2 = bigA * bigA, a3 = a2 * bigA, a4 = a3 * bigA;
   final a5 = a4 * bigA, a6 = a5 * bigA;
-  final easting = _k0 *
+  final easting =
+      _k0 *
           n *
           (bigA +
               (1 - t + c) * a3 / 6 +
               (5 - 18 * t + t * t + 72 * c - 58 * _ep2) * a5 / 120) +
       500000.0;
-  var northing = _k0 *
+  var northing =
+      _k0 *
       (m +
           n *
               tanPhi *
@@ -172,7 +180,8 @@ GeoPoint utmToLatLng({
   final sqrt1e2 = math.sqrt(1 - _e2);
   final e1 = (1 - sqrt1e2) / (1 + sqrt1e2);
   final e1p2 = e1 * e1, e1p3 = e1p2 * e1, e1p4 = e1p3 * e1;
-  final phi1 = mu +
+  final phi1 =
+      mu +
       (3 * e1 / 2 - 27 * e1p3 / 32) * math.sin(2 * mu) +
       (21 * e1p2 / 16 - 55 * e1p4 / 32) * math.sin(4 * mu) +
       (151 * e1p3 / 96) * math.sin(6 * mu) +
@@ -188,15 +197,21 @@ GeoPoint utmToLatLng({
   final d = x / (n1 * _k0);
 
   final d2 = d * d, d3 = d2 * d, d4 = d3 * d, d5 = d4 * d, d6 = d5 * d;
-  final phi = phi1 -
+  final phi =
+      phi1 -
       (n1 * tanPhi1 / r1) *
           (d2 / 2 -
               (5 + 3 * t1 + 10 * c1 - 4 * c1 * c1 - 9 * _ep2) * d4 / 24 +
-              (61 + 90 * t1 + 298 * c1 + 45 * t1 * t1 - 252 * _ep2 -
+              (61 +
+                      90 * t1 +
+                      298 * c1 +
+                      45 * t1 * t1 -
+                      252 * _ep2 -
                       3 * c1 * c1) *
                   d6 /
                   720);
-  final lambda = (d -
+  final lambda =
+      (d -
           (1 + 2 * t1 + c1) * d3 / 6 +
           (5 - 2 * c1 + 28 * t1 - 3 * c1 * c1 + 8 * _ep2 + 24 * t1 * t1) *
               d5 /
@@ -322,9 +337,7 @@ GeoPoint? _parseDms(String text) {
   final isLat1 = hemisphere1 == 'N' || hemisphere1 == 'S';
   final isLat2 = hemisphere2 == 'N' || hemisphere2 == 'S';
   if (isLat1 == isLat2) return null;
-  return isLat1
-      ? _validated(value1, value2)
-      : _validated(value2, value1);
+  return isLat1 ? _validated(value1, value2) : _validated(value2, value1);
 }
 
 GeoPoint? _parseDecimal(String text) {
@@ -351,8 +364,8 @@ GeoPoint? _parseDecimal(String text) {
 // NaN comparison is false, so a plain range check would let it through.
 GeoPoint? _validated(double latitude, double longitude) =>
     (latitude.isFinite &&
-            longitude.isFinite &&
-            latitude.abs() <= 90 &&
-            longitude.abs() <= 180)
-        ? (latitude: latitude, longitude: longitude)
-        : null;
+        longitude.isFinite &&
+        latitude.abs() <= 90 &&
+        longitude.abs() <= 180)
+    ? (latitude: latitude, longitude: longitude)
+    : null;

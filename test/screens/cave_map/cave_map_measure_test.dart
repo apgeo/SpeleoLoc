@@ -7,10 +7,7 @@ void main() {
     test('empty and single-point paths have no legs', () {
       expect(const MeasurePath([]).totalMeters, 0);
       expect(const MeasurePath([]).lastLegMeters, isNull);
-      expect(
-        const MeasurePath([LatLng(45, 22)]).lastLegBearingDegrees,
-        isNull,
-      );
+      expect(const MeasurePath([LatLng(45, 22)]).lastLegBearingDegrees, isNull);
     });
 
     test('one degree of latitude is ~111 km due north', () {
