@@ -166,6 +166,18 @@ void main() {
         f.uri.pathSegments.last,
   ];
 
+  /// Saving copies the recording and writes its row in real time, which a
+  /// busy machine stretches past any fixed number of frames; wait for the
+  /// page to close instead, within a bound.
+  Future<void> settleUntilClosed(
+    WidgetTester tester,
+    List<Object?> popped,
+  ) async {
+    for (var i = 0; i < 250 && popped.isEmpty; i++) {
+      await settle(tester, 1);
+    }
+  }
+
   /// The page removes its scratch files after it has closed, in the
   /// background; give that a bounded time.
   Future<void> expectNoScratch(WidgetTester tester) async {
@@ -194,7 +206,7 @@ void main() {
     expect(await stored(), isEmpty, reason: 'Save must wait for the stop');
 
     recorder.stopGate!.complete();
-    await settle(tester, 20);
+    await settleUntilClosed(tester, popped);
 
     final rows = await stored();
     expect(rows, hasLength(1));
@@ -212,7 +224,7 @@ void main() {
     await record(tester);
 
     await tester.tap(find.byIcon(Icons.save));
-    await settle(tester, 20);
+    await settleUntilClosed(tester, popped);
 
     expect(recorder.stops, 1);
     expect(await stored(), hasLength(1));
@@ -231,7 +243,7 @@ void main() {
     await tester.tap(
       find.widgetWithText(ElevatedButton, LocServ.inst.t('save')),
     );
-    await settle(tester, 20);
+    await settleUntilClosed(tester, popped);
 
     expect(await stored(), hasLength(1));
     expect(popped, [true]);
@@ -249,7 +261,7 @@ void main() {
     await tester.tap(
       find.widgetWithText(ElevatedButton, LocServ.inst.t('save')),
     );
-    await settle(tester, 20);
+    await settleUntilClosed(tester, popped);
 
     expect(recorder.stops, 1);
     expect(await stored(), hasLength(1));
@@ -271,7 +283,7 @@ void main() {
     await tester.tap(
       find.widgetWithText(TextButton, LocServ.inst.t('discard')),
     );
-    await settle(tester, 20);
+    await settleUntilClosed(tester, popped);
 
     expect(await stored(), isEmpty);
     expect(popped, [null]);
@@ -358,7 +370,7 @@ void main() {
       await settle(tester);
 
       await tester.tap(find.byIcon(Icons.save));
-      await settle(tester, 20);
+      await settleUntilClosed(tester, popped);
 
       final row = (await stored()).single;
       expect(row.title, 'Invented new title');
@@ -377,7 +389,7 @@ void main() {
       await settle(tester);
 
       await tester.tap(find.byIcon(Icons.save));
-      await settle(tester, 20);
+      await settleUntilClosed(tester, popped);
 
       final row = (await stored()).single;
       expect(row.uuid, existing.uuid);
