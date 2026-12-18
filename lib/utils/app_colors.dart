@@ -1,6 +1,6 @@
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 
 /// The app's own colours that have no [ColorScheme] role, resolved per
 /// theme brightness.

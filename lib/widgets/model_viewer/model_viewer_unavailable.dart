@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 /// Shown where the platform has no WebView to draw the model in — the Linux

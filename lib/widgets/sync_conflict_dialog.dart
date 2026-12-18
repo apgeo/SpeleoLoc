@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/utils/localization.dart';
 

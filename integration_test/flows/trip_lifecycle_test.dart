@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_trip_list_page.dart';

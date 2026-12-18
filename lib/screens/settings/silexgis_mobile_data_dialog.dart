@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/services/silexgis/silexgis_files_network_gate.dart';
 import 'package:speleoloc/utils/format_bytes.dart';
 import 'package:speleoloc/utils/localization.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 
 /// Application-wide [NavigatorState] key.
 ///

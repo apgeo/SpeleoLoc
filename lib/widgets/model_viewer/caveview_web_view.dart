@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_command.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_event.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_controller.dart';

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/database_file_version.dart';
 import 'package:speleoloc/screens/startup/startup_failure_page.dart';

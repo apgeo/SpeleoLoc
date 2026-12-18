@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 /// Maps an app bundle code (`en`, `pt_BR`) to the locale handed to

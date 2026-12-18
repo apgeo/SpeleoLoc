@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:speleoloc/services/csv_text_decoder.dart';
 import 'package:speleoloc/services/csv_text_parser.dart';
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/widgets/filterable_list.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';

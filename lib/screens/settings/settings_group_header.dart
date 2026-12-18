@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 
 /// Heading above a group of entries on the main settings page. Announced as
 /// a heading to screen readers; [danger] marks the group that deletes or

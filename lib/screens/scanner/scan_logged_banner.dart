@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 
 /// Confirms over the camera that a point went into the trip, naming the
 /// place and its number, so the caver can move on to the next label

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/screens/settings/silexgis_served_parts_card.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';

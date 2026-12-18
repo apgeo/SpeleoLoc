@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/screens/documents/rename_document_dialog.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';

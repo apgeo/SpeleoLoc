@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 
 class IconActionButton extends StatelessWidget {
   final VoidCallback onPressed;

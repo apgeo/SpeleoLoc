@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_placement.dart';
 import 'package:speleoloc/services/location/gps_averaging_session.dart';

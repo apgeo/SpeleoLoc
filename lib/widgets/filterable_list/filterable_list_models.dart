@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 
 /// Theme data for [FilterableList]. All fields are optional; null means
 /// "fall back to the surrounding [Theme] / sensible defaults". The widget

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/screens/settings/settings_group_header.dart';
 import 'package:speleoloc/screens/settings/settings_model_viewer_page.dart';
 import 'package:speleoloc/utils/app_routes.dart';

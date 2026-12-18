@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:intl/intl.dart';
 import 'package:speleoloc/services/sync/ftp/sftp_host_key.dart';
 import 'package:speleoloc/utils/localization.dart';

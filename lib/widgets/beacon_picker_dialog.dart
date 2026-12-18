@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dchs_flutter_beacon/dchs_flutter_beacon.dart';
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flutter/services.dart';
 import 'package:speleoloc/services/beacon/beacon_repository.dart';
 import 'package:speleoloc/services/beacon/beacon_scan_helper.dart';

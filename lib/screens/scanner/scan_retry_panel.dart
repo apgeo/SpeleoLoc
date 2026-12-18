@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/screens/scanner/scan_verdict.dart';
 import 'package:speleoloc/utils/localization.dart';
 

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:speleoloc/screens/scanner/scan_logged_banner.dart';
 import 'package:speleoloc/screens/scanner/scan_retry_panel.dart';
