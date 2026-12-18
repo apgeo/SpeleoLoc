@@ -222,9 +222,9 @@ class FtpTransportFtp implements IFtpTransport {
       _log.fine('best-effort sizeFile failed for $remoteName', e, st);
       total = null;
     }
-    var stopping = false;
+    final stopped = Completer<bool>();
     try {
-      final ok = await _client!.downloadFile(
+      final download = _client!.downloadFile(
         remoteName,
         localFile,
         // Throwing from here does not stop ftpconnect: the error escapes its
@@ -232,8 +232,8 @@ class FtpTransportFtp implements IFtpTransport {
         // download goes on. Closing the connection is what ends it.
         onProgress: (progressInPercent, totalReceived, fileSize) {
           if (cancelToken?.cancelled ?? false) {
-            if (!stopping) {
-              stopping = true;
+            if (!stopped.isCompleted) {
+              stopped.complete(false);
               unawaited(disconnect());
             }
             return;
@@ -243,6 +243,10 @@ class FtpTransportFtp implements IFtpTransport {
           }
         },
       );
+      // ftpconnect reads the transfer's closing reply on the connection the
+      // goodbye also reads from; when the goodbye takes it, the download waits
+      // out the whole reply timeout. Once cancelled, its outcome is moot.
+      final ok = await Future.any([download, stopped.future]);
       cancelToken?.throwIfCancelled();
       if (!ok) {
         throw const FtpTransportException('FTP download returned false');
