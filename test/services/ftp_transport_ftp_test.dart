@@ -127,11 +127,15 @@ void main() {
       );
 
       await expectLater(
-        download.timeout(const Duration(seconds: 20)),
+        download.timeout(const Duration(seconds: 5)),
         throwsA(isA<TransferCancelledException>()),
       );
+      await ftp.quitAsked.future.timeout(const Duration(seconds: 10));
+      // The chunks already sent still arrive after the cancel; any report
+      // or stray error they caused would show by the end of the transfer.
+      await ftp.transferEnded.future.timeout(const Duration(seconds: 10));
+      await pumpEventQueue();
       expect(progressAfterCancel, 0);
-      expect(ftp.quitReceived, isTrue);
       await transport.disconnect();
     });
   });
@@ -195,7 +199,13 @@ class _FakeFtpServer {
   ServerSocket? _passive;
   Socket? _data;
   bool _controlGone = false;
-  bool quitReceived = false;
+  bool _quitReceived = false;
+
+  /// Completes when the client says goodbye.
+  final Completer<void> quitAsked = Completer<void>();
+
+  /// Completes once the last chunk has gone out or the transfer was cut.
+  final Completer<void> transferEnded = Completer<void>();
 
   /// When set, the answer to the password waits for it.
   Completer<void>? holdLogin;
@@ -205,7 +215,10 @@ class _FakeFtpServer {
   final Completer<void> sessionGone = Completer<void>();
 
   static const int chunkSize = 4096;
-  static const int chunkCount = 16;
+  // Enough chunks that a cancelled transfer goes on well past the client's
+  // goodbye, so the goodbye reads the transfer's last reply before the
+  // download can.
+  static const int chunkCount = 48;
   final List<int> payload = List<int>.generate(
     chunkSize * chunkCount,
     (i) => i % 251,
@@ -259,7 +272,8 @@ class _FakeFtpServer {
         control.write('150 Opening data connection\r\n');
         unawaited(_send(control));
       case 'QUIT':
-        quitReceived = true;
+        _quitReceived = true;
+        if (!quitAsked.isCompleted) quitAsked.complete();
         control.write('221 Bye\r\n');
         await control.close();
       default:
@@ -269,13 +283,17 @@ class _FakeFtpServer {
 
   Future<void> _send(Socket control) async {
     final data = _data = await _passive!.first;
-    for (var i = 0; i < chunkCount && !_controlGone; i++) {
-      data.add(payload.sublist(i * chunkSize, (i + 1) * chunkSize));
-      await data.flush();
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+    try {
+      for (var i = 0; i < chunkCount && !_controlGone; i++) {
+        data.add(payload.sublist(i * chunkSize, (i + 1) * chunkSize));
+        await data.flush();
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      }
+      await data.close();
+    } finally {
+      if (!transferEnded.isCompleted) transferEnded.complete();
     }
-    await data.close();
-    if (_controlGone || quitReceived) return;
+    if (_controlGone || _quitReceived) return;
     control.write('226 Transfer complete\r\n');
   }
 
