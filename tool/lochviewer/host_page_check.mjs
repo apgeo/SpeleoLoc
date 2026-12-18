@@ -202,6 +202,10 @@ async function run(which) {
     step = 'loaded';
     console.log(`${which}: loaded: ${settled.stations} stations`);
     if (!(settled.stations > 0)) fail('loaded with no stations');
+    // The model opens without the station squares and names.
+    const opened = (await page.evaluate(() => window.speleolocViewer.view()))?.options;
+    console.log(`${which}: opening layers: stations ${opened?.stations}, station names ${opened?.stationLabels}`);
+    if (opened?.stations !== false || opened?.stationLabels !== false) fail('opened with the station squares or names on');
   } else {
     fail(settled ? `load: error ${settled.code}` : 'loaded: never');
   }

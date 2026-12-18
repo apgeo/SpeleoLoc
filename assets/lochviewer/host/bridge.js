@@ -215,8 +215,9 @@ function mountViewer(lochviewer, element, options) {
   return lochviewer.mount(element, {
     language: params.get('lang') || 'en',
     // Coloured by height, as the first viewer draws a cave: the viewer alone
-    // would start in one colour.
-    view: { shading: 'height' },
+    // would start in one colour. Without the station squares and names,
+    // which crowd the cave; a station is tapped without them all the same.
+    view: { shading: 'height', stations: false, stationLabels: false },
     // At a phone's ratio of 3 the viewer would draw nine times the pixels of
     // a ratio of 1; past 2 a cave's lines get no sharper under a finger,
     // only slower.
