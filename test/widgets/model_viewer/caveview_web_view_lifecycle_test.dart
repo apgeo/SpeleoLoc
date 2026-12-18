@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/widgets/model_viewer/caveview_web_view.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_controller.dart';

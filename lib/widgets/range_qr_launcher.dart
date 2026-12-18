@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/screens/generated_qr_code_viewer.dart';
 import 'package:speleoloc/services/range_code_generator.dart';
 import 'package:speleoloc/utils/localization.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 
 /// A line of instruction over the bottom of the model while the screen waits
 /// for a particular tap — the station for a place, a splay end — or shows a

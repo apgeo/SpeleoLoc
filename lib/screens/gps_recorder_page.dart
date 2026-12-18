@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/services/location/gps_averaging_session.dart';
 import 'package:speleoloc/services/location/gps_quality.dart';
 import 'package:speleoloc/services/location/gps_running_average.dart';

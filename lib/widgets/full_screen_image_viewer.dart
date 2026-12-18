@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:photo_view/photo_view.dart';
 
 /// A full-screen image viewer with pinch-to-zoom and pan support.

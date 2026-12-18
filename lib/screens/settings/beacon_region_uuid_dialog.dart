@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/services/beacon/bp1003_advertisement_parser.dart';
 import 'package:speleoloc/utils/localization.dart';
 

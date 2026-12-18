@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/screens/settings/change_log_page.dart';
 import 'package:speleoloc/screens/settings/sync_page.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_place_item.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/map/cave_map_marker_icons.dart';

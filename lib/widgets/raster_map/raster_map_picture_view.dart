@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:speleoloc/widgets/raster_map/raster_map_picture_size.dart';
 

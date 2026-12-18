@@ -1,5 +1,5 @@
 import 'package:intl/intl.dart';
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/utils/build_config.dart';
 
 // Re-export moved ValueNotifiers so existing import of `constants.dart`

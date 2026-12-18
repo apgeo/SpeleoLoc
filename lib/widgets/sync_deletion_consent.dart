@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 /// The question asked before an imported archive deletes records on this

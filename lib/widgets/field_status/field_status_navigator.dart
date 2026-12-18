@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/screens/settings/settings_beacons_page.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/uuid.dart';

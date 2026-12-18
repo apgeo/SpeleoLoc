@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 /// Asks before ending the trip recording at [caveTitle]. Every path that

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 /// Asks for one line of text. Resolves to the trimmed text when confirmed

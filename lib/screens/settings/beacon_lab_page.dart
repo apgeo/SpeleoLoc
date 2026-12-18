@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:dchs_flutter_beacon/dchs_flutter_beacon.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart' as fbp;
 import 'package:speleoloc/screens/settings/beacon_region_uuid_dialog.dart';

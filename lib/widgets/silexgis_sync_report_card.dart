@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/screens/settings/silexgis_decisions_page.dart';
 import 'package:speleoloc/screens/settings/silexgis_sync_settings_page.dart'
     show SilexgisActionLabel;

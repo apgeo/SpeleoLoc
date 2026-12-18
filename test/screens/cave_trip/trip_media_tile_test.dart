@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/screens/cave_trip/trip_media_tile.dart';
 import 'package:speleoloc/services/trip_media/trip_media_item.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 
 /// Shared marker palette and sizes. The map's markers and the list-panel
 /// legend both draw from here so the two cannot drift apart.

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/screens/ruuvi_live_page.dart';
 import 'package:speleoloc/services/ruuvi/ruuvi_scan_service.dart';

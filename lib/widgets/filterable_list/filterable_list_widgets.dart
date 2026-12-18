@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/widgets/filterable_list/filterable_list_models.dart';
 
 /// Internal row that listens only to the bits of state it needs (its own

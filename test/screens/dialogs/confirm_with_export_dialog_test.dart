@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/screens/dialogs/confirm_with_export_dialog.dart';
 import 'package:speleoloc/utils/localization.dart';

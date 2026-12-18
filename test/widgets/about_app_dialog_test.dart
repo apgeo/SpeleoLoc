@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/about_app_dialog.dart';

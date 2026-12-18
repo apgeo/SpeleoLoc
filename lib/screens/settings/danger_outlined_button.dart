@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 
 /// An outlined button in the error colour, for actions that delete or
 /// replace data. The outline and colour set it apart from the plain filled

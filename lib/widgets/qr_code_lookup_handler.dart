@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/services/location/last_located_place.dart';
 import 'package:speleoloc/services/map/best_raster_map_finder.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';

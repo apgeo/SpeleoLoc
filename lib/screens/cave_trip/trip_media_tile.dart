@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:intl/intl.dart';
 import 'package:speleoloc/screens/cave_trip/trip_media_assignment.dart';
 import 'package:speleoloc/services/trip_media/trip_media_item.dart';

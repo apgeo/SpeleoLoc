@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/state/raster_map_sort_options.dart';
 import 'package:speleoloc/utils/localization.dart';
 

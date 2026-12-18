@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/services/location/gps_averaging_session.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/app_colors.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 
 /// How a readiness line reads at a glance. The icon carries it as much as
 /// the colour, and the line's words say it outright.

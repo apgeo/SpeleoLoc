@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:speleoloc/services/qr_scan_service.dart';
 import 'package:speleoloc/utils/constants.dart';

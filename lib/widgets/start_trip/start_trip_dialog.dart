@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/start_trip/trip_readiness_card.dart';
 

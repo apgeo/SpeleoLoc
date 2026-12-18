@@ -102,13 +102,14 @@ Gradle 9.5, AGP 9.3.3 and Kotlin 2.4.20. Stay on AGP 9.3.3 or later while the bu
 AGP 9.3.1's release lint crashes there (`lintVitalAnalyzeRelease`, `NoSuchMethodError` in
 `JavaDocParser`), so `flutter build apk --release` fails while the debug build still works.
 
-Flutter 3.50 deprecates `package:flutter/material.dart` in favour of the `material_ui` package, so
-`flutter analyze` reports 421 deprecation infos on 3.50. They are held in the analyzer baseline
-(`tool/analyze_baseline.txt`) rather than fixed for now: none of the UI dependencies (flutter_quill,
-pro_image_editor, fl_chart, flutter_map, …) has moved to `material_ui` yet, and the compatibility
-bridge it offers carries only colours and text styles across to them. The baseline still fails any
-change that adds an issue. It comes back down when the imports go through one app file that
-re-exports Material, and the move to `material_ui` follows once those dependencies have made it.
+Flutter 3.50 deprecates `package:flutter/material.dart` in favour of the `material_ui` package. The
+app imports Material only through `lib/material.dart`, which re-exports it, so new code and tests
+import `package:speleoloc/material.dart` instead. `flutter analyze` then reports the deprecation once,
+on that file, plus 8 infos for the deprecated Material and Cupertino localization delegates; those 9
+are held in the analyzer baseline (`tool/analyze_baseline.txt`), which still fails any change that
+adds an issue. The move to `material_ui` waits for the UI dependencies (flutter_quill,
+pro_image_editor, fl_chart, flutter_map, …): none has moved yet, and the compatibility bridge it
+offers carries only colours and text styles across to them.
 
 Take the current "Command line tools only" Linux zip from
 <https://developer.android.com/studio#command-line-tools-only> (the build number changes; the one

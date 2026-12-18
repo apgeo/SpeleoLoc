@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:speleoloc/material.dart';
 import 'package:speleoloc/utils/app_colors.dart';
 import 'package:speleoloc/utils/constants.dart';
 
