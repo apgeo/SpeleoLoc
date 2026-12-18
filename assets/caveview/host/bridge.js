@@ -52,6 +52,11 @@
     // The survey's coordinate system is only needed to place it on terrain,
     // which this page never shows; null keeps CaveView off epsg.io.
     crsLookup: function () { return Promise.resolve(null); },
+    // Where the model opens from. The passage walls and the drawn passage
+    // volumes give the cave its shape; the station squares and names crowd
+    // it, and a station is tapped without them all the same. Set here, not
+    // once the model is in: the viewer puts this view on again after.
+    view: { walls: true, scraps: true, stations: false, stationLabels: false },
   });
 
   // On a narrow viewer a row of finger-sized controls holds four; the app bar
@@ -334,6 +339,15 @@
       const run = COMMANDS[command.type];
       if (run) run(command);
       else post({ type: 'error', code: 'unsupported', message: String(command.type) });
+    },
+    // Read by tool/caveview/host_page_check.mjs, to see what the model
+    // opened with.
+    view: function () {
+      return {
+        walls: viewer.walls, hasWalls: viewer.hasWalls,
+        scraps: viewer.scraps, hasScraps: viewer.hasScraps,
+        stations: viewer.stations, stationLabels: viewer.stationLabels,
+      };
     },
   };
 

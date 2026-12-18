@@ -6,7 +6,7 @@ class ModelViewerSettings {
     this.stationMapping = true,
     this.markColourByArea = false,
     this.autoDownloadModels = true,
-    this.engine = ModelViewerEngine.caveview,
+    this.defaultEngine = ModelViewerEngine.caveview,
   });
 
   /// Configuration key the settings are stored under, as JSON.
@@ -23,20 +23,20 @@ class ModelViewerSettings {
   /// demand.
   final bool autoDownloadModels;
 
-  /// The viewer models are drawn with. The second one is chosen here only
-  /// until it has been tried on phones.
-  final ModelViewerEngine engine;
+  /// The viewer a model opens in; the other is one press away on the
+  /// model's screen.
+  final ModelViewerEngine defaultEngine;
 
   ModelViewerSettings copyWith({
     bool? stationMapping,
     bool? markColourByArea,
     bool? autoDownloadModels,
-    ModelViewerEngine? engine,
+    ModelViewerEngine? defaultEngine,
   }) => ModelViewerSettings(
     stationMapping: stationMapping ?? this.stationMapping,
     markColourByArea: markColourByArea ?? this.markColourByArea,
     autoDownloadModels: autoDownloadModels ?? this.autoDownloadModels,
-    engine: engine ?? this.engine,
+    defaultEngine: defaultEngine ?? this.defaultEngine,
   );
 
   factory ModelViewerSettings.fromJson(Map<String, dynamic> json) {
@@ -50,7 +50,10 @@ class ModelViewerSettings {
         'autoDownloadModels',
         defaults.autoDownloadModels,
       ),
-      engine: ModelViewerEngine.byName(json['engine']) ?? defaults.engine,
+      // Stored under the key of the time when the setting chose the one
+      // viewer there was, so that choice carries over.
+      defaultEngine:
+          ModelViewerEngine.byName(json['engine']) ?? defaults.defaultEngine,
     );
   }
 
@@ -58,6 +61,6 @@ class ModelViewerSettings {
     'stationMapping': stationMapping,
     'markColourByArea': markColourByArea,
     'autoDownloadModels': autoDownloadModels,
-    'engine': engine.name,
+    'engine': defaultEngine.name,
   };
 }

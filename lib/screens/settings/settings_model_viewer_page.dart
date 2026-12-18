@@ -8,6 +8,7 @@ import 'package:speleoloc/state/model_viewer_settings_notifier.dart';
 import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
+import 'package:speleoloc/widgets/model_viewer/model_viewer_engine_text.dart';
 
 /// This device's settings for 3D survey models.
 class SettingsModelViewerPage extends ConsumerWidget {
@@ -64,23 +65,27 @@ class SettingsModelViewerPage extends ConsumerWidget {
               notifier.set(settings.copyWith(autoDownloadModels: v)),
             ),
           ),
-        // Offered to testers only until the second viewer has been tried on
-        // phones.
-        if (BuildConfig.devToolsEnabled)
-          SwitchListTile(
-            title: Text(LocServ.inst.t('model_setting_second_viewer')),
-            subtitle: Text(LocServ.inst.t('model_setting_second_viewer_desc')),
-            value: settings.engine == ModelViewerEngine.lochviewer,
-            onChanged: (v) => unawaited(
-              notifier.set(
-                settings.copyWith(
-                  engine: v
-                      ? ModelViewerEngine.lochviewer
-                      : ModelViewerEngine.caveview,
+        ListTile(
+          title: Text(LocServ.inst.t('model_setting_default_viewer')),
+          subtitle: Text(LocServ.inst.t('model_setting_default_viewer_desc')),
+        ),
+        RadioGroup<ModelViewerEngine>(
+          groupValue: settings.defaultEngine,
+          onChanged: (engine) {
+            if (engine == null) return;
+            unawaited(notifier.set(settings.copyWith(defaultEngine: engine)));
+          },
+          child: Column(
+            children: [
+              for (final engine in ModelViewerEngine.values)
+                RadioListTile<ModelViewerEngine>(
+                  title: Text(engine.title),
+                  subtitle: Text(engine.description),
+                  value: engine,
                 ),
-              ),
-            ),
+            ],
           ),
+        ),
       ],
     );
   }

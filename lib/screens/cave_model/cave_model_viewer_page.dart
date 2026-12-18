@@ -33,6 +33,7 @@ import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_controller.dart';
+import 'package:speleoloc/widgets/model_viewer/model_viewer_engine_text.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_unavailable.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -44,6 +45,8 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 /// With [fullViewer] it shows the second viewer's whole interface instead of
 /// its compact strip, continuing from where the caver was; a tapped station
 /// does what it does on the usual screen.
+/// [engine] opens it in that viewer instead of the one the settings choose;
+/// the app bar opens the same model in the other one.
 class CaveModelViewerPage extends ConsumerStatefulWidget {
   const CaveModelViewerPage({
     super.key,
@@ -54,6 +57,7 @@ class CaveModelViewerPage extends ConsumerStatefulWidget {
     this.focusPlaceUuid,
     this.replayTripUuid,
     this.fullViewer,
+    this.engine,
   });
 
   final File file;
@@ -63,6 +67,7 @@ class CaveModelViewerPage extends ConsumerStatefulWidget {
   final Uuid? focusPlaceUuid;
   final Uuid? replayTripUuid;
   final FullModelViewer? fullViewer;
+  final ModelViewerEngine? engine;
 
   @override
   ConsumerState<CaveModelViewerPage> createState() =>
@@ -119,6 +124,9 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   String? _failure;
   Timer? _loadTimer;
   _Mode _mode = const _Browse();
+
+  /// The viewer the page was served for; null until that is known.
+  ModelViewerEngine? _shownEngine;
 
   CaveModelMappingController? _mapping;
   List<DocumentationFile> _models = const [];
@@ -202,6 +210,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     }
     final engine = await _engine();
     if (!mounted) return;
+    setState(() => _shownEngine = engine);
     final server = ref.read(modelViewerAssetServerFactoryProvider)(
       widget.file,
       format,
@@ -240,15 +249,17 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     });
   }
 
-  /// The viewer chosen in the settings, which may not have been read yet
-  /// when the screen opens; the first one when they cannot be read.
+  /// The viewer asked for, or else the one chosen in the settings, which may
+  /// not have been read yet when the screen opens; the first one when they
+  /// cannot be read.
   Future<ModelViewerEngine> _engine() async {
     if (widget.fullViewer != null) return FullModelViewer.engine;
+    if (widget.engine case final asked?) return asked;
     try {
-      return (await ref.read(modelViewerSettingsProvider.future)).engine;
+      return (await ref.read(modelViewerSettingsProvider.future)).defaultEngine;
     } on Exception catch (e, st) {
       _log.warning('the viewer settings could not be read', e, st);
-      return const ModelViewerSettings().engine;
+      return const ModelViewerSettings().defaultEngine;
     }
   }
 
@@ -865,10 +876,34 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
           title: model.title,
           model: model,
           caveUuid: widget.caveUuid,
+          engine: _shownEngine,
         ),
       ),
     );
   }
+
+  /// The viewer the app bar offers to open the model in: the other one,
+  /// once the page knows which it shows. The full viewer's screen is the
+  /// second viewer's own and offers none.
+  ModelViewerEngine? get _otherEngine =>
+      widget.fullViewer == null ? _shownEngine?.other : null;
+
+  /// The same screen in [engine]: a fresh page, as the two viewers share no
+  /// view to carry over.
+  Future<void> _openIn(ModelViewerEngine engine) =>
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => CaveModelViewerPage(
+            file: widget.file,
+            title: widget.title,
+            model: widget.model,
+            caveUuid: widget.caveUuid,
+            focusPlaceUuid: widget.focusPlaceUuid,
+            replayTripUuid: widget.replayTripUuid,
+            engine: engine,
+          ),
+        ),
+      );
 
   Future<void> _fetchServerModel() async {
     final cave = widget.caveUuid;
@@ -918,6 +953,12 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
       appBar: AppBar(
         title: Text(widget.title, overflow: TextOverflow.ellipsis),
         actions: [
+          if (_otherEngine case final other?)
+            IconButton(
+              icon: const Icon(Icons.swap_horiz),
+              tooltip: other.openIn,
+              onPressed: () => unawaited(_openIn(other)),
+            ),
           if (shown && mappingOn)
             IconButton(
               icon: const Icon(Icons.format_list_bulleted),
