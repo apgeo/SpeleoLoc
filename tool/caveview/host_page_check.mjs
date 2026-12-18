@@ -115,6 +115,14 @@ console.log(ready ? `ready: ${ready.engine} ${ready.engineVersion}` : 'ready: ne
 const settled = await waitFor((m) => m.type === 'loaded' || m.type === 'error', 60000);
 if (settled?.type === 'loaded') {
   console.log(`loaded: ${settled.stations} stations`);
+  // The model opens with its walls and drawn passages, without the station
+  // squares and names.
+  const shown = await page.evaluate(() => window.speleolocViewer.view?.() ?? null);
+  const layersOk = shown !== null && !shown.stations && !shown.stationLabels
+    && (shown.walls || !shown.hasWalls) && (shown.scraps || !shown.hasScraps);
+  console.log(shown === null ? 'opening layers: the page does not say'
+    : `opening layers: walls ${shown.walls} (has ${shown.hasWalls}), scraps ${shown.scraps} (has ${shown.hasScraps}), stations ${shown.stations}, station names ${shown.stationLabels}`);
+  if (!layersOk) failed = true;
 } else {
   failed = true;
   console.log(settled ? `error: ${settled.code}` : 'loaded: never');
