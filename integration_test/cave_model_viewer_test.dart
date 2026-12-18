@@ -74,7 +74,7 @@ void main() {
       ProviderScope(
         overrides: [
           modelViewerSettingsProvider.overrideWith(
-            () => _FixedSettings(ModelViewerSettings(engine: engine)),
+            () => _FixedSettings(ModelViewerSettings(defaultEngine: engine)),
           ),
           modelViewerBuilderProvider.overrideWithValue(({
             required pageUri,

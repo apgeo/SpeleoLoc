@@ -8,6 +8,7 @@ import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/settings_model_viewer_page.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_engine.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_settings.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
@@ -87,6 +88,33 @@ void main() {
     expect(isOn(tester, 'model_setting_mapping'), isTrue);
     expect(isOn(tester, 'model_setting_colour_by_area'), isTrue);
     expect(isOn(tester, 'model_setting_auto_download'), isFalse);
+  });
+
+  testWidgets('the viewer a model opens in is chosen here and stored at '
+      'once', (tester) async {
+    await tester.runAsync(
+      () => store(const ModelViewerSettings(autoDownloadModels: false)),
+    );
+    await open(tester);
+
+    Finder choice(String key) =>
+        find.widgetWithText(RadioListTile<ModelViewerEngine>, t(key));
+    await tester.scrollUntilVisible(choice('model_viewer_lochviewer'), 100);
+    expect(
+      tester
+          .widget<RadioGroup<ModelViewerEngine>>(
+            find.byType(RadioGroup<ModelViewerEngine>),
+          )
+          .groupValue,
+      ModelViewerEngine.caveview,
+    );
+    expect(choice('model_viewer_caveview'), findsOneWidget);
+
+    await tester.tap(choice('model_viewer_lochviewer'));
+    await realTime(tester);
+    final now = await tester.runAsync(stored);
+    expect(now!.defaultEngine, ModelViewerEngine.lochviewer);
+    expect(now.autoDownloadModels, isFalse);
   });
 
   testWidgets('colouring by area waits for station mapping', (tester) async {

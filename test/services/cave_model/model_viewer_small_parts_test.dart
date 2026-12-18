@@ -21,17 +21,24 @@ void main() {
     expect(junk.stationMapping, isTrue);
   });
 
-  test('the viewer is CaveView unless the second one was chosen', () {
+  test('models open in CaveView unless the second viewer was chosen', () {
     const defaults = ModelViewerSettings();
-    expect(defaults.engine, ModelViewerEngine.caveview);
-    final chosen = defaults.copyWith(engine: ModelViewerEngine.lochviewer);
+    expect(defaults.defaultEngine, ModelViewerEngine.caveview);
+    final chosen = defaults.copyWith(
+      defaultEngine: ModelViewerEngine.lochviewer,
+    );
     expect(
-      ModelViewerSettings.fromJson(chosen.toJson()).engine,
+      ModelViewerSettings.fromJson(chosen.toJson()).defaultEngine,
+      ModelViewerEngine.lochviewer,
+    );
+    // What the earlier on/off switch stored is read as the choice.
+    expect(
+      ModelViewerSettings.fromJson({'engine': 'lochviewer'}).defaultEngine,
       ModelViewerEngine.lochviewer,
     );
     for (final stored in <Object?>['nextgen', 3, null]) {
       expect(
-        ModelViewerSettings.fromJson({'engine': stored}).engine,
+        ModelViewerSettings.fromJson({'engine': stored}).defaultEngine,
         ModelViewerEngine.caveview,
       );
     }

@@ -160,12 +160,66 @@ void main() {
       () => ConfigurationRepository(db).writeJson(
         ModelViewerSettings.storageKey,
         const ModelViewerSettings(
-          engine: ModelViewerEngine.lochviewer,
+          defaultEngine: ModelViewerEngine.lochviewer,
         ).toJson(),
       ),
     );
     await open(tester, 'test_data/cave_models/test_cave.lox');
     expect(servedEngine, ModelViewerEngine.lochviewer);
+  });
+
+  group('the two viewers', () {
+    /// Presses the app bar's other-viewer button and waits for the page the
+    /// replacing screen serves.
+    Future<void> openInOther(WidgetTester tester, String tooltip) async {
+      final before = viewer.pages.length;
+      await tester.tap(find.byTooltip(tooltip));
+      await tester.runAsync(() async {
+        for (var i = 0; i < 40 && viewer.pages.length == before; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+          await tester.pump();
+        }
+      });
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('the app bar opens the model in the other viewer and back', (
+      tester,
+    ) async {
+      await open(tester, 'test_data/cave_models/test_cave.lox');
+      expect(servedEngines, [ModelViewerEngine.caveview]);
+      // Offered while the model is still being read, so a viewer that cannot
+      // show it is no dead end.
+      expect(find.byTooltip('model_open_in_lochviewer'), findsOneWidget);
+
+      await openInOther(tester, 'model_open_in_lochviewer');
+      expect(servedEngines.last, ModelViewerEngine.lochviewer);
+      expect(viewer.pages.last.uri.pathSegments.last, 'index.html');
+      expect(viewer.pages.last.uri.queryParameters['model'], 'model.lox');
+      // It replaced the screen rather than stacking another.
+      expect(find.byType(CaveModelViewerPage), findsOneWidget);
+      expect(find.byTooltip('model_open_in_lochviewer'), findsNothing);
+
+      await openInOther(tester, 'model_open_in_caveview');
+      expect(servedEngines.last, ModelViewerEngine.caveview);
+      expect(find.byType(CaveModelViewerPage), findsOneWidget);
+    });
+
+    testWidgets('the settings choose only where a model opens', (tester) async {
+      await tester.runAsync(
+        () => ConfigurationRepository(db).writeJson(
+          ModelViewerSettings.storageKey,
+          const ModelViewerSettings(
+            defaultEngine: ModelViewerEngine.lochviewer,
+          ).toJson(),
+        ),
+      );
+      await open(tester, 'test_data/cave_models/test_cave.lox');
+      expect(servedEngines, [ModelViewerEngine.lochviewer]);
+
+      await openInOther(tester, 'model_open_in_caveview');
+      expect(servedEngines.last, ModelViewerEngine.caveview);
+    });
   });
 
   testWidgets('offers only what the page says it can do', (tester) async {
@@ -317,6 +371,9 @@ void main() {
       expect(full.uri.queryParameters['model'], 'model.lox');
       expect(servedEngines.last, ModelViewerEngine.lochviewer);
       expect(find.text('model_viewer_loading'), findsOneWidget);
+      // It is the second viewer's own screen: no other viewer to go to.
+      expect(find.byTooltip('model_open_in_caveview'), findsNothing);
+      expect(find.byTooltip('model_open_in_lochviewer'), findsNothing);
     });
 
     testWidgets('hands the page the state once it is ready, then shows it', (
