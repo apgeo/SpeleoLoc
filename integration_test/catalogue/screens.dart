@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_viewer_page.dart';
+import 'package:speleoloc/screens/search/search_page.dart';
 import 'package:speleoloc/screens/settings/settings_model_viewer_page.dart';
 import 'package:speleoloc/screens/user_setup/user_setup_page.dart';
 import 'package:speleoloc/services/user_identity/current_user_resolver.dart';
@@ -57,7 +58,6 @@ import 'package:speleoloc/screens/settings/settings_image_compression_page.dart'
 import 'package:speleoloc/screens/settings/settings_main_page.dart';
 import 'package:speleoloc/screens/settings/settings_map_page.dart';
 import 'package:speleoloc/screens/settings/settings_pdf_output_page.dart';
-import 'package:speleoloc/screens/search/search_page.dart';
 import 'package:speleoloc/screens/settings/settings_place_codes_page.dart';
 import 'package:speleoloc/screens/settings/settings_qr_generation_page.dart';
 import 'package:speleoloc/screens/settings/settings_trip_log_page.dart';
