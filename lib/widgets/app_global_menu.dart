@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/screens/search/search_page.dart';
 import 'package:speleoloc/screens/settings/settings_main_page.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/screens/settings/sync_dashboard_page.dart';
@@ -249,6 +250,12 @@ mixin AppBarMenuMixin<T extends StatefulWidget> on State<T> {
       case '_nav_scan':
         _navigateToScanner();
         return true;
+      case '_nav_search':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SearchPage()),
+        );
+        return true;
       case '_nav_documents':
         Navigator.push(
           context,
@@ -327,6 +334,11 @@ class _GlobalNavRowState extends State<_GlobalNavRow> {
             Icons.description,
             LocServ.inst.t('documentation'),
             () => _go('_nav_documents'),
+          ),
+          _navIconWithLabel(
+            Icons.search,
+            LocServ.inst.t('search'),
+            () => _go('_nav_search'),
           ),
           _navIconWithLabel(
             Icons.settings,
@@ -459,6 +471,20 @@ class _AppMenuDrawer extends StatelessWidget {
                                 MaterialPageRoute(
                                   builder: (_) =>
                                       const DocumentationFilesPage(),
+                                ),
+                              );
+                            },
+                          ),
+                          _navIconWithLabel(
+                            context,
+                            Icons.search,
+                            LocServ.inst.t('search'),
+                            () {
+                              Navigator.pop(context);
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const SearchPage(),
                                 ),
                               );
                             },

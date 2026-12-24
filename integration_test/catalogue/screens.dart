@@ -57,6 +57,7 @@ import 'package:speleoloc/screens/settings/settings_image_compression_page.dart'
 import 'package:speleoloc/screens/settings/settings_main_page.dart';
 import 'package:speleoloc/screens/settings/settings_map_page.dart';
 import 'package:speleoloc/screens/settings/settings_pdf_output_page.dart';
+import 'package:speleoloc/screens/search/search_page.dart';
 import 'package:speleoloc/screens/settings/settings_place_codes_page.dart';
 import 'package:speleoloc/screens/settings/settings_qr_generation_page.dart';
 import 'package:speleoloc/screens/settings/settings_trip_log_page.dart';
@@ -119,6 +120,7 @@ final List<ScreenEntry> screenCatalogue = [
     'home',
     (fx) => fx.cave == null ? null : CaveFormPage(cave: fx.cave),
   ),
+  ScreenEntry('search', 'home', (fx) => const SearchPage(), core: true),
   ScreenEntry('surface_areas', 'home', (fx) => const SurfaceAreasPage()),
   ScreenEntry('csv_caves_import', 'home', (fx) => const CSVCavesImportPage()),
   // Opens the system folder picker as soon as it appears and waits on it.

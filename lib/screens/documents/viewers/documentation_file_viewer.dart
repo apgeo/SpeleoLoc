@@ -17,11 +17,15 @@ class DocumentationFileViewer extends StatefulWidget {
     super.key,
     required this.file,
     required this.doc,
+    this.initialPage = 1,
     this.copySaver = const FileCopySaver(),
   });
 
   final File file;
   final DocumentationFile doc;
+
+  /// The page a PDF opens on, from 1.
+  final int initialPage;
   final FileCopySaver copySaver;
 
   @override
@@ -62,7 +66,10 @@ class _DocumentationFileViewerState extends State<DocumentationFileViewer>
     } else if (['txt', 'md', 'csv', 'rtf'].contains(ext)) {
       body = TextFileView(path: widget.file.path);
     } else if (ext == 'pdf') {
-      body = PdfFileView(path: widget.file.path);
+      body = PdfFileView(
+        path: widget.file.path,
+        initialPage: widget.initialPage,
+      );
     } else {
       body = Center(
         child: Column(
