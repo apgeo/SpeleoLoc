@@ -177,7 +177,7 @@ Future<int> _writeArchive(
   );
   archive.addFile(ArchiveFile('manifest.json', manifest.length, manifest));
 
-  final zip = ZipEncoder().encode(archive)!;
+  final zip = ZipEncoder().encode(archive);
   final outFile = File(out);
   await outFile.parent.create(recursive: true);
   await outFile.writeAsBytes(zip);

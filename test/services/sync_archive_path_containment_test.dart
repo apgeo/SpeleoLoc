@@ -186,7 +186,7 @@ Future<String> _withExtraEntries(
     out.addFile(ArchiveFile(key, bytes.length, bytes));
   }
   final destPath = p.join(destDir, 'crafted.zip');
-  await File(destPath).writeAsBytes(ZipEncoder().encode(out)!);
+  await File(destPath).writeAsBytes(ZipEncoder().encode(out));
   return destPath;
 }
 

@@ -136,8 +136,8 @@ void main() {
 
     final zip = await a.sync.exportToZip(root.path, filenameHint: 'a.zip');
 
-    final decoded = ZipDecoder().decodeBuffer(
-      InputStream(await zip.readAsBytes()),
+    final decoded = ZipDecoder().decodeStream(
+      InputMemoryStream(await zip.readAsBytes()),
       verify: true,
     );
     final names = decoded.files.map((f) => f.name).toList();
@@ -274,6 +274,6 @@ Future<String> _asOlderAppsWroteIt(String zipPath, String destDir) async {
     }
   }
   final path = p.join(destDir, 'older_app.zip');
-  await File(path).writeAsBytes(ZipEncoder().encode(out)!);
+  await File(path).writeAsBytes(ZipEncoder().encode(out));
   return path;
 }

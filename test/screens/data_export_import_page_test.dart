@@ -178,7 +178,7 @@ void main() {
       archive.addFile(ArchiveFile(name, bytes.length, bytes));
     });
     final file = File(p.join(root.path, 'invented.zip'))
-      ..writeAsBytesSync(ZipEncoder().encode(archive)!);
+      ..writeAsBytesSync(ZipEncoder().encode(archive));
     return file.path;
   }
 
