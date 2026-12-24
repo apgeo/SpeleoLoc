@@ -50,7 +50,8 @@ in place while you scroll.
   are already sorted by reverses the order; the arrow beside a field
   shows the current direction.
 - **Search documents...** — matches the document title, its file name
-  and its description. It does not search inside the files themselves.
+  and its description. To look inside the files too, use the app's
+  [Search](search.md).
 
 In list mode each row shows a thumbnail, the title, and the category and
 file size underneath. In the grid modes you get a large thumbnail with

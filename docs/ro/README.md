@@ -52,6 +52,7 @@ preferați să vedeți aplicația în loc să citiți despre ea.
 - [Locuri din peșteră](features/cave-places.md)
 - [Arii de suprafață](features/surface-areas.md)
 - [Filtrare, sortare și selecție](features/lists-filter-sort-select.md)
+- [Căutare](features/search.md)
 
 **Orientarea**
 
