@@ -165,6 +165,7 @@ async function run(which) {
   let step = 'loading';
   const consoleErrors = [];
   page.on('console', (m) => {
+    if (which === 'webkit' && WEBKIT_SELECT_LINE.test(m.text())) return;
     if (m.type() === 'error' || /Content Security Policy|Refused to/.test(m.text())) {
       consoleErrors.push(`${step}: ${m.text()}`);
     }
@@ -176,6 +177,7 @@ async function run(which) {
   await page.addInitScript(() => {
     window.SpeleoLocViewer = { postMessage: (text) => window.__report(text) };
   });
+  await page.addInitScript(recordPolicyViolations);
   const waitFor = async (predicate, ms, from = 0) => {
     const until = Date.now() + ms;
     while (Date.now() < until) {
@@ -327,6 +329,10 @@ async function run(which) {
   // The strip's "open the full viewer": the page hands the app the reader's
   // state, and the full page, given it, opens the model where the reader was.
   if (settled?.type === 'loaded') {
+    console.log(`${which}: page policy refusals: ${await judgePolicy(page, which, 'page', fail)}`);
+  }
+
+  if (settled?.type === 'loaded') {
     step = 'open the full viewer';
     const full = await checkFullViewer(context, page, messages, waitFor, send, consoleErrors, fail, which);
     if (full) console.log(`${which}: full viewer: ${full}`);
@@ -429,6 +435,39 @@ async function run(which) {
 // Presses the compact strip's control and plays the app's part: opens
 // full.html in a page of its own and hands it the state with `resumeView`.
 // Returns a one-line summary; failures go to [fail].
+// WebKit (an iPhone's WebView) reports each <select> under a style-src
+// without 'unsafe-inline' as a refused inline style attribute, in a console
+// line that speaks of a stylesheet, though the control is drawn as it should
+// be; the viewer's full interface has some. On WebKit those reports are
+// allowed, one per <select>, and read from the policy's own events rather
+// than the console; any other refusal of the page's policy fails.
+const WEBKIT_SELECT_LINE = /^Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline'/;
+
+function recordPolicyViolations() {
+  window.__violations = [];
+  document.addEventListener('securitypolicyviolation', (e) => {
+    window.__violations.push({ directive: e.effectiveDirective, blocked: e.blockedURI });
+  }, true);
+}
+
+async function judgePolicy(pg, which, label, fail) {
+  const { violations, selects } = await pg.evaluate(() => {
+    let selects = 0;
+    const walk = (root) => {
+      selects += root.querySelectorAll('select').length;
+      for (const e of root.querySelectorAll('*')) if (e.shadowRoot) walk(e.shadowRoot);
+    };
+    walk(document);
+    return { violations: window.__violations ?? [], selects };
+  });
+  const forSelects = violations.filter((v) => which === 'webkit'
+    && v.directive === 'style-src-attr' && v.blocked === 'inline');
+  const other = violations.filter((v) => !forSelects.includes(v));
+  if (forSelects.length > selects) fail(`${label}: ${forSelects.length} inline style refusals for ${selects} selects`);
+  for (const v of other) fail(`${label}: policy refused ${v.directive} ${v.blocked}`);
+  return `${forSelects.length} for ${selects} selects, ${other.length} other`;
+}
+
 async function checkFullViewer(context, page, messages, waitFor, send, consoleErrors, fail, which) {
   const listed = messages.find((m) => m.type === 'stations');
   const known = listed?.names?.[listed.names.length - 1];
@@ -456,6 +495,7 @@ async function checkFullViewer(context, page, messages, waitFor, send, consoleEr
   const full = await context.newPage();
   const fullMessages = [];
   full.on('console', (m) => {
+    if (which === 'webkit' && WEBKIT_SELECT_LINE.test(m.text())) return;
     if (m.type() === 'error' || /Content Security Policy|Refused to/.test(m.text())) {
       consoleErrors.push(`full viewer: ${m.text()}`);
     }
@@ -465,6 +505,7 @@ async function checkFullViewer(context, page, messages, waitFor, send, consoleEr
   await full.addInitScript(() => {
     window.SpeleoLocViewer = { postMessage: (text) => window.__report(text) };
   });
+  await full.addInitScript(recordPolicyViolations);
   const fullWait = async (predicate, ms) => {
     const until = Date.now() + ms;
     while (Date.now() < until) {
@@ -552,9 +593,10 @@ async function checkFullViewer(context, page, messages, waitFor, send, consoleEr
     .map((e) => e.name)
     .filter((n) => !n.startsWith(location.origin) && !n.startsWith('blob:') && !n.startsWith('data:')).length);
   if (offRecord > 0) fail('the full page loaded something off its origin');
+  const policy = await judgePolicy(full, which, 'full page', fail);
   if (screenshot) await full.screenshot({ path: screenshot.replace(/(\.png)?$/, `-full-${which}.png`) });
   await full.close();
-  return `${loaded.stations} stations, ${buttons} controls, mark and `
+  return `${loaded.stations} stations, ${buttons} controls, policy refusals ${policy}, mark and `
     + `${Object.keys(state.options ?? {}).length} options carried over, camera within `
     + `${off.azimuth.toFixed(5)} rad / ${(off.zoom * 100).toFixed(2)} % zoom / ${(off.target * 100).toFixed(1)} cm, `
     + `a press ${tapped ? 'reported a station' : 'reported none'}`;
