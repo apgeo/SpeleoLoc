@@ -2,17 +2,16 @@ import 'dart:async';
 import 'dart:io';
 import 'package:speleoloc/material.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
-import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
-import 'package:pdfx/pdfx.dart';
 import 'package:speleoloc/screens/documents/viewers/file_copy_saver.dart';
 import 'package:speleoloc/screens/documents/viewers/text_file_view.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/pdf_file_view.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// Lightweight viewer that handles common file types inline (images, text)
-/// and embeds PDF rendering for `.pdf` files using `pdfx`.
+/// and shows `.pdf` files page by page.
 class DocumentationFileViewer extends StatefulWidget {
   const DocumentationFileViewer({
     super.key,
@@ -52,33 +51,6 @@ class _DocumentationFileViewerState extends State<DocumentationFileViewer>
     ),
   ];
 
-  PdfControllerPinch? _pdfController;
-
-  @override
-  void initState() {
-    super.initState();
-    final name = widget.file.path.split(Platform.pathSeparator).last;
-    final ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';
-    if (ext == 'pdf') {
-      try {
-        _pdfController = PdfControllerPinch(
-          document: PdfDocument.openFile(widget.file.path),
-        );
-      } catch (e, st) {
-        AppLogger.of(
-          'DocFileViewer',
-        ).warning('Failed to open PDF ${widget.file.path}', e, st);
-        _pdfController = null;
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _pdfController?.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final name = widget.file.path.split(Platform.pathSeparator).last;
@@ -90,15 +62,7 @@ class _DocumentationFileViewerState extends State<DocumentationFileViewer>
     } else if (['txt', 'md', 'csv', 'rtf'].contains(ext)) {
       body = TextFileView(path: widget.file.path);
     } else if (ext == 'pdf') {
-      if (_pdfController == null) {
-        body = Center(child: Text(LocServ.inst.t('pdf')));
-      } else {
-        body = PdfViewPinch(
-          controller: _pdfController!,
-          scrollDirection: Axis.vertical,
-          onDocumentLoaded: (doc) {},
-        );
-      }
+      body = PdfFileView(path: widget.file.path);
     } else {
       body = Center(
         child: Column(

@@ -15,9 +15,6 @@ enum Need {
   microphone,
   network,
 
-  /// Rendering a PDF on screen; the PDF plugin has no Linux implementation.
-  pdf,
-
   /// Someone to answer a system dialog the screen opens on arrival, such as
   /// a folder picker. No automated run has that, on any platform: the
   /// dialog belongs to another process and stays over the app.

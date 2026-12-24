@@ -36,9 +36,12 @@ dependencies:
   archive: ^4.0.9
   qr_flutter: ^4.0.0
   photo_view: ^0.14.0
-  # Pinned with a caret rather than `any` so a breaking pdfx release can't be
-  # silently pulled in by `pub upgrade`.
-  pdfx: ^2.6.0
+  # Shows PDFs and reads their text for search, with its own copy of PDFium.
+  # Exact pin: from 2.5.0 it is built on material_ui, which this app has not
+  # moved to, and later releases need iOS 15 and an archive newer than pdf
+  # 3.12 allows. The phone's updates do not reach the PDFium it ships
+  # (chromium/7811, May 2026), so move this forward when those allow it.
+  pdfrx: 2.4.8
   restart_app: ^1.3.2
   crypto: ^3.0.2
   csv: ^6.0.0
