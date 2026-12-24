@@ -31,7 +31,13 @@ void main() {
     await driver.launch();
     await tester.runAsync(_addGuide);
 
-    await tester.tap(find.byTooltip(t('search')).first);
+    final open = find.byTooltip(t('search'));
+    await driver.pumpUntil(
+      () => open.evaluate().isNotEmpty,
+      reason: 'the home screen to show its buttons',
+      timeout: const Duration(seconds: 30),
+    );
+    await tester.tap(open.first);
     await driver.settle();
     await tester.enterText(find.byType(TextField).first, 'stalagmitei');
     final result = find.widgetWithText(SearchResultTile, _title);
