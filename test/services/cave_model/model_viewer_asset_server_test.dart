@@ -27,6 +27,7 @@ void main() {
     '${LochViewerAssets.libraryDir}/lochviewer.js': '// library',
     '${LochViewerAssets.libraryDir}/assets/Inter-x.woff2': 'font',
     '${LochViewerAssets.libraryDir}/assets/wall.png': 'png',
+    '${LochViewerAssets.libraryDir}/assets/cave_limestone.webp': 'webp',
   };
 
   Future<ByteData?> loadAsset(String key) async {
@@ -165,6 +166,10 @@ void main() {
         expect(
           (await get(on('/$t/lochviewer/assets/wall.png'))).$3,
           'image/png',
+        );
+        expect(
+          (await get(on('/$t/lochviewer/assets/cave_limestone.webp'))).$3,
+          'image/webp',
         );
         expect((await get(on('/$t/model/model.lox'))).$1, 200);
 

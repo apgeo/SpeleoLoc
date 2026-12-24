@@ -97,6 +97,7 @@ class ModelViewerAssetServer {
     'mjs': 'text/javascript; charset=utf-8',
     'woff2': 'font/woff2',
     'png': 'image/png',
+    'webp': 'image/webp',
   };
 
   Future<void> _answer(HttpRequest request) async {
