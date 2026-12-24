@@ -63,7 +63,7 @@ void main() {
       zip.addFile(ArchiveFile(name, bytes.length, bytes));
     }
     final zipPath = p.join(tempDir.path, 'export.zip');
-    await File(zipPath).writeAsBytes(ZipEncoder().encode(zip)!);
+    await File(zipPath).writeAsBytes(ZipEncoder().encode(zip));
     await sourceFile.delete();
     return zipPath;
   }

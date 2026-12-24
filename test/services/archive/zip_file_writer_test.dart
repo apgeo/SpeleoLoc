@@ -99,7 +99,7 @@ void main() {
       ..addFile(ArchiveFile('documentation_files/a.bin', body.length, body))
       ..addFile(ArchiveFile.string('manifest.json', '{}'));
     final zipPath = p.join(dir.path, 'old.zip');
-    await File(zipPath).writeAsBytes(ZipEncoder().encode(archive)!);
+    await File(zipPath).writeAsBytes(ZipEncoder().encode(archive));
 
     final out = await Directory(p.join(dir.path, 'out')).create();
     await extractZipFileInto(zipPath, out.path);

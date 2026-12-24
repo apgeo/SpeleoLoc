@@ -91,7 +91,7 @@ void main() {
   test('an entry whose data is damaged leaves no half-written file', () async {
     final archive = Archive()
       ..addFile(ArchiveFile('assets/a.bin', 1 << 20, pattern(1 << 20)));
-    final bytes = Uint8List.fromList(ZipEncoder().encode(archive)!);
+    final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
     // Past the local header, inside the deflated data.
     bytes.fillRange(80, 4000, 0xff);
     final zip = p.join(dir.path, 'damaged.zip');
@@ -106,11 +106,32 @@ void main() {
     expect(File('$out.part').existsSync(), isFalse);
   });
 
+  test('an entry packed by a method the reader does not know fails instead '
+      'of being written packed', () async {
+    final archive = Archive()
+      ..addFile(ArchiveFile('assets/a.bin', 4096, pattern(4096)));
+    final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
+    // The method field of the local header, then of the directory entry.
+    final directory = _indexOf(bytes, const [0x50, 0x4b, 0x01, 0x02]);
+    bytes[8] = 93;
+    bytes[directory + 10] = 93;
+    final zip = p.join(dir.path, 'zstd.zip');
+    await File(zip).writeAsBytes(bytes);
+    final out = p.join(dir.path, 'a.bin');
+
+    final result = await extractZipEntriesTo(zip, {'assets/a.bin': out});
+
+    expect(result.written, 0);
+    expect(result.failures['assets/a.bin'], contains('compression 93'));
+    expect(File(out).existsSync(), isFalse);
+    await expectLater(readZipEntries(zip, {'assets/a.bin'}), throwsA(anything));
+  });
+
   test('a damaged entry over an existing file keeps the existing file and '
       'leaves no partial one', () async {
     final archive = Archive()
       ..addFile(ArchiveFile('assets/a.bin', 1 << 20, pattern(1 << 20)));
-    final bytes = Uint8List.fromList(ZipEncoder().encode(archive)!);
+    final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
     bytes.fillRange(80, 4000, 0xff);
     final zip = p.join(dir.path, 'damaged.zip');
     await File(zip).writeAsBytes(bytes);
@@ -138,4 +159,15 @@ void main() {
     expect(await File(out).readAsBytes(), body);
     expect(File('$out.part').existsSync(), isFalse);
   });
+}
+
+int _indexOf(List<int> bytes, List<int> wanted) {
+  for (var i = 0; i <= bytes.length - wanted.length; i++) {
+    if (Iterable<int>.generate(
+      wanted.length,
+    ).every((j) => bytes[i + j] == wanted[j])) {
+      return i;
+    }
+  }
+  return -1;
 }

@@ -37,12 +37,10 @@ ArchiveExtraction extractArchiveInto(Archive archive, Directory destDir) {
       outside.add(entry.name);
       continue;
     }
-    final raw = entry.rawContent;
-    if (raw == null) continue;
     final outFile = File(destPath);
     try {
       outFile.parent.createSync(recursive: true);
-      _writeEntry(entry, raw, outFile);
+      _writeEntry(entry, outFile);
     } on FileSystemException catch (e) {
       failures[entry.name] = '$e';
     }
@@ -97,13 +95,12 @@ Future<ZipEntriesExtraction> extractZipEntriesTo(
     final missing = <String>[];
     for (final MapEntry(key: name, value: destPath) in destinations.entries) {
       final entry = archive.findFile(name);
-      final raw = entry?.rawContent;
-      if (entry == null || raw == null) {
+      if (entry == null || entry.rawContent == null) {
         missing.add(name);
         continue;
       }
       try {
-        _writeEntry(entry, raw, File(destPath));
+        _writeEntry(entry, File(destPath));
         written++;
       } catch (e) {
         failures[name] = '$e';
@@ -141,10 +138,10 @@ readZipEntries(String zipPath, Set<String> wanted) => Isolate.run(
       fileNames.add(entry.name);
       sizes[entry.name] = entry.size;
       if (wanted.contains(entry.name)) {
-        final content = entry.content as List<int>;
-        contents[entry.name] = content is Uint8List
-            ? content
-            : Uint8List.fromList(content);
+        if (entry.rawContent case final ZipFile file) {
+          _checkMethod(entry.name, file);
+        }
+        contents[entry.name] = entry.content;
       }
     }
     return (fileNames: fileNames, sizes: sizes, contents: contents);
@@ -156,7 +153,7 @@ readZipEntries(String zipPath, Set<String> wanted) => Isolate.run(
 T _withZip<T>(String zipPath, T Function(Archive archive) read) {
   final input = InputFileStream(zipPath);
   try {
-    return read(ZipDecoder().decodeBuffer(input));
+    return read(ZipDecoder().decodeStream(input));
   } finally {
     input.closeSync();
   }
@@ -166,20 +163,21 @@ const int _chunkBytes = 1 << 20;
 
 /// Writes [entry] to [dest] through [writeThroughPartSync], so [dest] holds
 /// either what it held before or the whole entry.
-void _writeEntry(ArchiveFile entry, InputStreamBase raw, File dest) {
-  final method = entry.compressionType;
-  final whole = method != ArchiveFile.STORE && method != ArchiveFile.DEFLATE
-      // Methods this app never writes (bzip2 from another tool) go through
-      // the package, whole.
-      ? entry.content as List<int>
+void _writeEntry(ArchiveFile entry, File dest) {
+  final content = entry.rawContent!;
+  if (content is ZipFile) _checkMethod(entry.name, content);
+  // Bzip2, which this app never writes, goes through the package, whole.
+  final whole = entry.compression == CompressionType.bzip2
+      ? entry.content
       : null;
   writeThroughPartSync(dest, (out) {
     if (whole != null) {
       out.writeFromSync(whole);
       return;
     }
+    final raw = content.getStream(decompress: false);
     final sink = _FileSink(out);
-    final Sink<List<int>> target = method == ArchiveFile.DEFLATE
+    final Sink<List<int>> target = entry.compression == CompressionType.deflate
         ? ZLibDecoder(raw: true).startChunkedConversion(sink)
         : sink;
     raw.reset();
@@ -188,6 +186,21 @@ void _writeEntry(ArchiveFile entry, InputStreamBase raw, File dest) {
     }
     target.close();
   });
+}
+
+/// Throws when [file] is packed by a method the `archive` package does not
+/// know. The package takes such an entry for a stored one, which would write
+/// its packed bytes as if they were the file.
+void _checkMethod(String name, ZipFile file) {
+  const known = {
+    ZipFile.zipCompressionStore,
+    ZipFile.zipCompressionDeflate,
+    ZipFile.zipCompressionBZip2,
+  };
+  final method = file.header?.compressionMethod;
+  if (method != null && !known.contains(method)) {
+    throw FileSystemException('unsupported zip compression $method', name);
+  }
 }
 
 class _FileSink implements Sink<List<int>> {

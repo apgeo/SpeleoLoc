@@ -27,10 +27,13 @@ dependencies:
   path_provider: ^2.1.5
   intl: ^0.20.2  
   file_picker: ^10.3.8
-  image: ^4.0.17
+  # Below 4.11: 4.11.0 calls an archive method that archive 4.0 lacks, and
+  # later releases ask for an archive newer than pdf 3.12 allows.
+  image: ">=4.10.2 <4.11.0"
   #qr: ^3.0.2
   pdf: ^3.11.0
-  archive: ^3.4.0
+  # pdf 3.12 holds this below 4.1.
+  archive: ^4.0.9
   qr_flutter: ^4.0.0
   photo_view: ^0.14.0
   # Pinned with a caret rather than `any` so a breaking pdfx release can't be

@@ -80,7 +80,7 @@ void main() {
 
     final input = InputFileStream(zipPath);
     try {
-      expect(ZipDecoder().decodeBuffer(input).files.map((f) => f.name), {
+      expect(ZipDecoder().decodeStream(input).files.map((f) => f.name), {
         'speleo_loc.sqlite',
         'documentation_files/note.txt',
         'documentation_files/video.mp4',

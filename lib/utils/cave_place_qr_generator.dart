@@ -580,9 +580,7 @@ class CavePlaceQRCodePDFGenerator {
     for (final f in files) {
       archive.addFile(ArchiveFile(f.name, f.bytes.length, f.bytes));
     }
-    final encoded = ZipEncoder().encode(archive);
-    if (encoded == null) throw StateError('Failed to encode ZIP archive');
-    return Uint8List.fromList(encoded);
+    return ZipEncoder().encodeBytes(archive);
   }
 
   static BarcodeQRCorrectionLevel _pdfEcLevel(String level) {

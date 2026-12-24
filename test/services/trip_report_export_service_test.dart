@@ -41,7 +41,7 @@ void main() {
     final xml = utf8.encode('<office:text></office:text>');
     final archive = Archive()
       ..addFile(ArchiveFile('content.xml', xml.length, xml));
-    return ZipEncoder().encode(archive)!;
+    return ZipEncoder().encode(archive);
   }
 
   test('deletes a template that sits in the templates folder', () async {
@@ -156,7 +156,7 @@ void main() {
       await File(p.join(await service.getTemplatesDir(), 'a.odt')).writeAsBytes(
         ZipEncoder().encode(
           Archive()..addFile(ArchiveFile('content.xml', xml.length, xml)),
-        )!,
+        ),
       );
       final bytes = await service.buildReportBytes(
         templateFileName: 'a.odt',
@@ -238,7 +238,7 @@ void main() {
       );
       final archive = Archive()
         ..addFile(ArchiveFile('word/document.xml', xml.length, xml));
-      return ZipEncoder().encode(archive)!;
+      return ZipEncoder().encode(archive);
     }
 
     Future<XmlElement> builtBody(String text, {String? tail}) async {

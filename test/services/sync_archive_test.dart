@@ -973,7 +973,7 @@ Future<String> _rewriteSchemaVersion(
       out.addFile(ArchiveFile(f.name, content.length, content));
     }
   }
-  final data = ZipEncoder().encode(out)!;
+  final data = ZipEncoder().encode(out);
   final destPath = p.join(destDir, 'relabeled_$newSchema.zip');
   await File(destPath).writeAsBytes(data);
   return destPath;
@@ -1003,7 +1003,7 @@ Future<String> _appendRowsToTable(
     }
   }
   final destPath = p.join(destDir, 'appended_rows.zip');
-  await File(destPath).writeAsBytes(ZipEncoder().encode(out)!);
+  await File(destPath).writeAsBytes(ZipEncoder().encode(out));
   return destPath;
 }
 
@@ -1031,7 +1031,7 @@ Future<String> _injectBadLineIntoTable(
       out.addFile(ArchiveFile(f.name, content.length, content));
     }
   }
-  final data = ZipEncoder().encode(out)!;
+  final data = ZipEncoder().encode(out);
   final destPath = p.join(destDir, 'corrupted_line.zip');
   await File(destPath).writeAsBytes(data);
   return destPath;

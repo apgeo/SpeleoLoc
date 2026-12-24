@@ -127,7 +127,7 @@ void main() {
     final pair = await setUpPair(whole);
     final zip = ZipDecoder().decodeBytes(await File(pair.zip).readAsBytes())
       ..addFile(ArchiveFile('assets/$unrecorded', whole.length, whole));
-    await File(pair.zip).writeAsBytes(ZipEncoder().encode(zip)!);
+    await File(pair.zip).writeAsBytes(ZipEncoder().encode(zip));
     final short = whole.sublist(0, 1000);
     final mine = File(
       p.join(p.dirname(p.dirname(pair.local.path)), unrecorded),
