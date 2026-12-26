@@ -1,0 +1,72 @@
+import 'package:speleoloc/material.dart';
+import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/terrain_areas/terrain_area_texts.dart';
+
+/// How many squares are chosen on the map and what they would take.
+class TerrainSelectionBar extends StatelessWidget {
+  const TerrainSelectionBar({
+    required this.selected,
+    required this.again,
+    required this.onClear,
+    required this.onDownload,
+    super.key,
+  });
+
+  final int selected;
+
+  /// How many of them are on the phone already.
+  final int again;
+  final VoidCallback onClear;
+  final VoidCallback onDownload;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = LocServ.inst;
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                selected == 0
+                    ? loc.t('terrain_picker_tap')
+                    : loc.plural('terrain_picker_selected', selected, {
+                        'count': '$selected',
+                        'download': TerrainAreaTexts.downloadSize(selected),
+                        'kept': TerrainAreaTexts.keptSize(selected),
+                      }),
+              ),
+              if (again > 0)
+                Text(
+                  loc.plural('terrain_picker_again', again, {
+                    'count': '$again',
+                  }),
+                ),
+              if (selected > 0)
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  children: [
+                    TextButton(
+                      onPressed: onClear,
+                      child: Text(loc.t('terrain_picker_clear')),
+                    ),
+                    FilledButton.icon(
+                      onPressed: onDownload,
+                      icon: const Icon(Icons.download),
+                      label: Text(loc.t('terrain_download')),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
