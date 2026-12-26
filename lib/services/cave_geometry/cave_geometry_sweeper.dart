@@ -67,7 +67,10 @@ class CaveGeometrySweeper {
   }
 
   Future<Set<String>> _withoutDocument(Set<String> hashes) async {
-    final documents = await _db.select(_db.documentationFiles).get();
+    // A row a peer deleted may stay, marked, and its file with it.
+    final documents = await (_db.select(
+      _db.documentationFiles,
+    )..where((d) => d.deletedAt.isNull())).get();
     final left = {...hashes};
     for (final document in documents) {
       left.remove(document.fileHash?.toLowerCase());

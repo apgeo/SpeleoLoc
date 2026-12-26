@@ -48,6 +48,8 @@ interface Wanted {
   area: Bounds;
   quality: Quality;
   cave: Cave | null;
+  /** Of that cave, which may not be there yet. */
+  correction: Correction;
   entrances: Entrance[];
   surface: 'overlay' | 'cutaway';
   walls: boolean;
@@ -59,6 +61,8 @@ export class TerrainScene {
   private wanted: Wanted | undefined;
   /** What is given before `open`, or while no scene stands, waits in `wanted`. */
   private groundAttached = false;
+  /** Whoever attaches ground looks at the end whether other ground was asked for meanwhile. */
+  private attaching = false;
   /** Told apart by number: whoever waited for an earlier scene must not go on in this one. */
   private build = 0;
   private suspended = false;
@@ -70,6 +74,7 @@ export class TerrainScene {
   private marks: Scene3DVectorSource<Scene3DMarker> | undefined;
 
   private loaded: LoadedCave | undefined;
+  /** Of the loaded cave, as it is drawn. */
   private correction: Correction = NO_CORRECTION;
   private correctionDue = false;
   /** The height the cave's altitudes count from, and how near the camera was when it was read. */
@@ -98,7 +103,8 @@ export class TerrainScene {
     const { terrain, layer, area, quality } = open;
     const again = this.wanted;
     this.wanted = {
-      cave: null, entrances: [], surface: 'overlay', walls: true, line: true, ...again, terrain, layer, area, quality,
+      cave: null, correction: NO_CORRECTION, entrances: [], surface: 'overlay', walls: true, line: true,
+      ...again, terrain, layer, area, quality,
     };
     if (!this.session) {
       if (again) return;
@@ -107,6 +113,7 @@ export class TerrainScene {
       return;
     }
     this.engine.setGroundDetail(DETAIL[quality]);
+    if (this.attaching) return;
     if (await this.attachGround()) {
       this.readFromM = Infinity;
       void this.reportGround();
@@ -115,7 +122,7 @@ export class TerrainScene {
   }
 
   async setCave(cave: Cave | null): Promise<void> {
-    this.want().cave = cave;
+    Object.assign(this.want(), { cave, correction: NO_CORRECTION });
     if (this.groundAttached) await this.showCave();
   }
 
@@ -143,6 +150,11 @@ export class TerrainScene {
 
   /** At most once a frame: a finger reports far more often than a big cave can be moved. */
   setCorrection(correction: Correction): void {
+    const wanted = this.want();
+    wanted.correction = correction;
+    // Meant for a cave still on its way, it waits for that one.
+    if (!this.loaded || this.loaded.cave.id !== wanted.cave?.id) return;
+    // At once, for a flight to the cave that is asked for next.
     this.correction = correction;
     if (this.correctionDue) return;
     this.correctionDue = true;
@@ -232,27 +244,42 @@ export class TerrainScene {
     else engine.fitBounds(wanted.area);
 
     if (!(await this.attachGround())) return;
-    engine.setSurfaceMode(wanted.surface);
+    // Not as it was wanted when this began: the ground took a while.
+    const { surface, entrances, cave } = this.want();
+    engine.setSurfaceMode(surface);
     tell('surfaceState', engine.getSurfaceState());
-    this.setEntrances(wanted.entrances);
+    this.setEntrances(entrances);
     void this.reportGround();
-    if (wanted.cave) await this.showCave();
+    if (cave) await this.showCave();
     if (build === this.build) this.built++;
   }
 
   /** False when there is no ground, or a later scene has taken over. */
   private async attachGround(): Promise<boolean> {
     const build = this.build;
-    const { terrain } = this.want();
-    try {
-      await this.engine.setTerrainSource({
-        url: terrain.url, attribution: terrain.credits.map(asText).join(' · ') || undefined,
-      });
-    } catch (error) {
-      if (build === this.build) fail('ground', error);
-      return false;
-    }
-    if (build !== this.build) return false;
+    const replaced = () => this.want().terrain.url !== url;
+    let url: string;
+    this.attaching = true;
+    do {
+      const { terrain } = this.want();
+      url = terrain.url;
+      let failure: unknown;
+      try {
+        await this.engine.setTerrainSource({
+          url, attribution: terrain.credits.map(asText).join(' · ') || undefined,
+        });
+      } catch (error) {
+        failure = error;
+      }
+      if (build !== this.build) return false;
+      // The app stops serving ground it has replaced, which is no failure.
+      if (failure !== undefined && !replaced()) {
+        this.attaching = false;
+        fail('ground', failure);
+        return false;
+      }
+    } while (replaced());
+    this.attaching = false;
     this.groundAttached = true;
     this.showPictures();
     return true;
@@ -345,12 +372,12 @@ export class TerrainScene {
       } catch (error) {
         if (superseded()) return;
         this.clearCave();
-        fail('cave', error);
+        fail('cave', error, { cave: cave.id });
         return;
       }
       if (superseded()) return;
       this.loaded = new LoadedCave(cave, lines);
-      this.correction = NO_CORRECTION;
+      this.correction = this.want().correction;
       this.groundM = this.groundUnderCave();
       this.readFromM = Infinity;
     }

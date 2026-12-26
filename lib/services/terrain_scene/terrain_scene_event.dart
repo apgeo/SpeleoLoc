@@ -76,6 +76,10 @@ sealed class TerrainSceneEvent {
         TerrainSceneFailure.page,
       ),
       message: _string(json['message']),
+      cave: switch (json['cave']) {
+        final String cave => cave,
+        _ => null,
+      },
     ),
     _ => null,
   };
@@ -195,9 +199,13 @@ enum TerrainSceneFailure {
 /// Except for [TerrainSceneFailure.cave], nothing is drawn after this, and
 /// only a new view can try again.
 final class TerrainSceneFailed extends TerrainSceneEvent {
-  const TerrainSceneFailed(this.failure, {this.message = ''});
+  const TerrainSceneFailed(this.failure, {this.message = '', this.cave});
 
   final TerrainSceneFailure failure;
+
+  /// The name the cave is served under that [TerrainSceneFailure.cave] is
+  /// about.
+  final String? cave;
 
   /// For the log, never for the caver.
   final String message;

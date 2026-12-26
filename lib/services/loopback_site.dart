@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:logging/logging.dart';
+
 /// Reads one bundled asset by its key, or answers null when the app bundles
 /// no asset of that name.
 typedef AssetBytesLoader = Future<ByteData?> Function(String key);
@@ -27,10 +29,17 @@ class LoopbackSite {
        _route = route,
        _token = _newToken(random ?? Random.secure());
 
+  // Not through AppLogger, which needs Flutter: the terrain page's check
+  // serves its page from plain Dart.
+  static final _log = Logger('LoopbackSite');
+
   final AssetBytesLoader _loadAsset;
   final LoopbackRoute _route;
   final String _token;
-  HttpServer? _server;
+
+  /// From the moment its port is being opened: a second start, or a stop,
+  /// that did not know of it would leave a server that nobody can close.
+  Future<HttpServer>? _server;
 
   static String _newToken(Random random) => List.generate(
     16,
@@ -38,13 +47,17 @@ class LoopbackSite {
   ).join();
 
   /// Starts serving and returns the address of [path], which is given
-  /// without the token.
+  /// without the token. While it serves already, it goes on at its port.
   Future<Uri> start(String path, {Map<String, String>? query}) async {
-    final server = _server ??= await HttpServer.bind(
-      InternetAddress.loopbackIPv4,
-      0,
-    );
-    server.listen((request) => unawaited(_answer(request)));
+    final opening = _server ??= _listen();
+    final HttpServer server;
+    try {
+      server = await opening;
+    } on SocketException {
+      // The next start is to try again.
+      if (identical(_server, opening)) _server = null;
+      rethrow;
+    }
     return Uri(
       scheme: 'http',
       host: server.address.address,
@@ -54,10 +67,20 @@ class LoopbackSite {
     );
   }
 
+  Future<HttpServer> _listen() async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) => unawaited(_answer(request)));
+    return server;
+  }
+
   Future<void> stop() async {
     final server = _server;
     _server = null;
-    await server?.close(force: true);
+    try {
+      await (await server)?.close(force: true);
+    } on SocketException {
+      // The port was never opened, which whoever started it is told.
+    }
   }
 
   // A segment of a served path: no `..`, no hidden files, nothing a bundled
@@ -86,9 +109,25 @@ class LoopbackSite {
       _types[name.substring(name.lastIndexOf('.') + 1)];
 
   Future<void> _answer(HttpRequest request) async {
+    final response = request.response;
     try {
       await _respond(request);
-      await request.response.close();
+    } catch (e, st) {
+      // Whatever it was: left without an answer, the page waits for ever.
+      if (e is! SocketException && e is! HttpException) {
+        _log.warning('a request could not be answered', e, st);
+      }
+      try {
+        response
+          ..statusCode = HttpStatus.internalServerError
+          ..contentLength = 0;
+      } catch (_) {
+        // Part of the answer is out. Closed short of its length, it fails in
+        // the page.
+      }
+    }
+    try {
+      await response.close();
     } on IOException {
       // The WebView went away mid-answer; there is nobody left to answer.
     }

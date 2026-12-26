@@ -91,6 +91,17 @@ void main() {
     );
 
     test(
+      'a document only marked as deleted',
+      () => goesBy((hash) async {
+        final uuid = await document(other, hash);
+        await phone.documents.updateDocumentationFile(
+          uuid: uuid,
+          companion: const DocumentationFilesCompanion(deletedAt: Value(1)),
+        );
+      }),
+    );
+
+    test(
       'a model the server withdrew',
       () => goesBy((hash) async {
         final cave = await phone.caves.addCave('Invented cave');

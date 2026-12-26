@@ -63,9 +63,10 @@ void main() {
         clock: d.clock,
       );
 
+  late String fileSha256;
   Future<EntrancePlacements> find([SyncTestDevice? on]) => repositoryOf(
     on ?? phone,
-  ).find(caveUuid: cave, modelUuid: model, line: line);
+  ).find(caveUuid: cave, modelUuid: model, line: line, fileSha256: fileSha256);
   Future<bool> save(PlacementEntrance entrance, PlacementCorrection by) {
     clock.advance(const Duration(seconds: 1));
     return repositoryOf(phone).save(entrance, by);
@@ -109,6 +110,7 @@ void main() {
   late Uuid main;
 
   setUp(() async {
+    fileSha256 = 'of the first file';
     clock = FakeClock(DateTime.now());
     phone = await SyncTestDevice.create(clock: clock);
     cave = await phone.caves.addCave('Invented Cave');
@@ -171,6 +173,14 @@ void main() {
       expect(await needsCheck(), isFalse);
     });
 
+    test('asks for a check once the model has another file', () async {
+      fileSha256 = 'of the file that replaced it';
+      expect(await needsCheck(), isTrue);
+      expect((await find()).chosen!.correction, turned);
+      await save((await find()).chosen!, turned);
+      expect(await needsCheck(), isFalse);
+    });
+
     test('asks for a check once it is mapped to another station', () async {
       await map(main, station: '2');
       expect(await needsCheck(), isTrue);
@@ -209,9 +219,12 @@ void main() {
       await save((await find()).chosen!, turned);
       otherModel = await addModel('Invented other model');
       await map(main, to: otherModel);
-      final other = await repositoryOf(
-        phone,
-      ).find(caveUuid: cave, modelUuid: otherModel, line: line);
+      final other = await repositoryOf(phone).find(
+        caveUuid: cave,
+        modelUuid: otherModel,
+        line: line,
+        fileSha256: fileSha256,
+      );
       await save(other.chosen!, turned);
       expect(await rows(), hasLength(2));
     });
@@ -358,9 +371,12 @@ void main() {
           sha256: '0' * 64,
         );
         await map(main, to: fetched);
-        final found = await repositoryOf(
-          phone,
-        ).find(caveUuid: cave, modelUuid: fetched, line: line);
+        final found = await repositoryOf(phone).find(
+          caveUuid: cave,
+          modelUuid: fetched,
+          line: line,
+          fileSha256: fileSha256,
+        );
         await save(found.chosen!, turned);
         await expectLeft({model, otherModel, fetched});
 
@@ -398,9 +414,12 @@ void main() {
       await map(side, to: other);
       const own = PlacementCorrection(turnDegrees: -1);
       await save(
-        (await repositoryOf(
-          phone,
-        ).find(caveUuid: cave, modelUuid: other, line: line)).chosen!,
+        (await repositoryOf(phone).find(
+          caveUuid: cave,
+          modelUuid: other,
+          line: line,
+          fileSha256: fileSha256,
+        )).chosen!,
         own,
       );
 

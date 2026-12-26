@@ -370,6 +370,85 @@ const checks = {
     return [view];
   },
 
+  /** What the app asks for while the ground, or a cave's line, is still on its way is not lost, and not taken for the wrong cave. */
+  async early({ browser, name, expect, facts }) {
+    const views = [];
+    const real = await ask({ do: 'expected', cave: LOX });
+    const whole = ({ walls, legs }) => walls > 0.9 && /^(\d+)\/\1$/.test(legs);
+    // The ground replaced meanwhile is answered late, or, asked for too late, not at all.
+    for (const served of [true, false]) {
+      const view = await app(browser);
+      views.push(view);
+      await view.open();
+      let release, asked;
+      const held = new Promise((done) => { release = done; }), begun = new Promise((done) => { asked = done; });
+      await view.page.route('**/layer.json', async (route) => {
+        const answer = served ? await route.fetch() : undefined;
+        asked();
+        await held;
+        await (answer ? route.fulfill({ response: answer }) : route.continue());
+      });
+      await view.say('open', { terrain: 'whole' });
+      await begun;
+      await view.say('open', { terrain: 'holes' });
+      await view.say('setCave', { ...BIG, altitude: 1500 });
+      await view.say('setCorrection', { up: 25 });
+      await view.say('setEntrances', { cave: LOX });
+      await view.say('flyTo', { to: 'cave' });
+      release();
+      await view.event('caveDrawn');
+      await view.event('groundDrawn');
+      const which = served ? 'late' : 'refused';
+      facts[which] = await coverage(view, await ask({ do: 'expected', ...BIG, altitude: 1525 }), 0);
+      expect(whole(facts[which]), `${which}: the cave is not where its early correction puts it`);
+      // What the replaced ground leaves behind: CesiumJS takes a 404 for
+      // ground of an older kind, and looks for the picture of its water.
+      view.missing.length = 0;
+      if (!served) view.errors.splice(0, view.errors.length, ...view.errors.filter((e) => !/Event\]?$/.test(e)));
+
+      if (served) {
+        // A correction for the cave on its way leaves the one still drawn alone.
+        let arrive;
+        const lines = new Promise((done) => { arrive = done; });
+        await view.page.route('**/lines.json', async (route) => { await lines; await route.continue(); });
+        view.forget();
+        await view.say('setCave', { ...BIG, altitude: 1700 });
+        await view.say('setCorrection', { up: 50 });
+        await view.settled();
+        facts.before = await coverage(view, await ask({ do: 'expected', ...BIG, altitude: 1525 }), 0);
+        expect(whole(facts.before), 'the cave still drawn was moved by the correction of the next');
+        arrive();
+        await view.event('caveDrawn');
+        await view.say('flyTo', { to: 'cave' });
+        await view.page.waitForTimeout(3000);
+        facts.after = await coverage(view, await ask({ do: 'expected', ...BIG, altitude: 1750 }), 0);
+        expect(whole(facts.after), 'the next cave is not where its early correction puts it');
+      }
+
+      // A cave that cannot be read is named: the app may have gone on to another.
+      await view.page.route('**/lines.json', (route) => route.abort());
+      view.forget();
+      await view.say('setCave', { cave: LOX, onGround: true });
+      const current = await view.page.evaluate(() => window.speleolocTerrain.scene.wanted.cave.id);
+      for (let i = 0; i < 100 && view.events.length === 0; i++) await view.page.waitForTimeout(100);
+      const failed = view.events.find((e) => e.type === 'failed');
+      expect(failed?.code === 'cave' && failed.cave === current, `an unreadable cave: ${JSON.stringify(failed)}, not ${current}`);
+
+      // The entrances given early are there to be tapped.
+      const [longitude, latitude] = real.pivot;
+      await view.camera({ longitude, latitude, height: real.ground + 1500, heading: 0, pitch: -90, roll: 0 });
+      const entrance = await view.page.evaluate(([lon, lat]) => {
+        const { engine } = window.speleolocTerrain.scene;
+        return engine.positionToScreen({ longitude: lon, latitude: lat, height: engine.groundHeight(lon, lat) });
+      }, real.pivot);
+      view.forget();
+      await view.page.touchscreen.tap(entrance.x, entrance.y);
+      expect((await view.event('entranceTapped', 10)).id === 'main', 'another entrance was tapped');
+      await view.shot(`${name}-early-${which}`);
+    }
+    return views;
+  },
+
   /** Tiles that are missing give way to coarser ground, whether the area says so or not. */
   async holes({ browser, name, expect, facts }) {
     const real = await ask({ do: 'expected', cave: LOX });

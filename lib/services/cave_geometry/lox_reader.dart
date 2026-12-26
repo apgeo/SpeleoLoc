@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:speleoloc/services/cave_geometry/packed_survey_line.dart';
 import 'package:speleoloc/services/cave_geometry/survey_byte_reader.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry_exception.dart';
@@ -28,30 +29,40 @@ class _LoxReader {
   int? _lastSurveyId;
   String _lastSurveyPath = '';
 
-  final List<SurveyStation> _stations = [];
+  final PackedSurveyStations _stations = PackedSurveyStations();
   final Map<int, int> _stationIndex = {};
-  final List<_Shot> _shots = [];
+  final PackedSurveyLegs _legs = PackedSurveyLegs();
 
-  final List<Float64List> _positions = [];
+  /// Legs and walls are read last, straight to where they stay: a leg needs
+  /// its stations, and the walls are sized before they are filled. Held
+  /// twice, those of a big cave would not fit a phone's memory.
+  final List<void Function()> _readShots = [];
+  final List<_ScrapChunk> _scraps = [];
+
+  Float64List _positions = Float64List(0);
   int _vertexCount = 0;
-  final List<Uint32List> _triangles = [];
+  Uint32List _corners = Uint32List(0);
+  int _cornerCount = 0;
 
   SurveyGeometry _read() {
     while (_file.remaining > 0) {
       _readChunk();
     }
-    final legs = [for (final shot in _shots) _leg(shot)];
-    if (legs.isEmpty) {
+    for (final read in _readShots) {
+      read();
+    }
+    _readScraps();
+    if (_legs.isEmpty) {
       throw const SurveyGeometryException(
         SurveyGeometryFailure.empty,
         'the file holds no legs',
       );
     }
     return SurveyGeometry(
-      centreline: SurveyCentreline(stations: _stations, legs: legs),
+      centreline: SurveyCentreline(stations: _stations, legs: _legs),
       walls: SurveyWalls(
-        positions: _joined(Float64List.new, _positions),
-        triangles: _joined(Uint32List.new, _triangles),
+        positions: _positions,
+        triangles: Uint32List.sublistView(_corners, 0, _cornerCount),
       ),
     );
   }
@@ -69,9 +80,9 @@ class _LoxReader {
       case 2:
         _readRecords(records, count, 52, (r) => _readStation(r, data));
       case 3:
-        _readRecords(records, count, 92, _readShot);
+        _readShots.add(() => _readRecords(records, count, 92, _readShot));
       case 4:
-        _readRecords(records, count, 32, (r) => _readScrap(r, data));
+        _scraps.add((records: records, count: count, data: data));
       default:
       // The surface grid (5), its picture (6), or something a newer Therion
       // adds: none of it is the cave.
@@ -156,12 +167,10 @@ class _LoxReader {
     record.skip(8 * 8); // passage dimensions at both ends
     final flags = record.u32();
     record.skip(4 + 4 + 8); // section type, survey, threshold
-    _shots.add(_Shot(from, to, flags));
+    _legs.add(_leg(_stationIndex[from], _stationIndex[to], flags));
   }
 
-  SurveyLeg _leg(_Shot shot) {
-    final from = _stationIndex[shot.from];
-    final to = _stationIndex[shot.to];
+  SurveyLeg _leg(int? from, int? to, int flags) {
     if (from == null || to == null) {
       throw const SurveyGeometryException.damaged('a leg to no station');
     }
@@ -170,28 +179,57 @@ class _LoxReader {
     return SurveyLeg(
       from: a.position,
       to: b.position,
-      isSurface: shot.flags & 1 != 0,
-      isDuplicate: shot.flags & 2 != 0,
+      isSurface: flags & 1 != 0,
+      isDuplicate: flags & 2 != 0,
       // Some files leave the flag off every wall shot; the point it ends at
       // says so all the same.
-      isSplay: shot.flags & 16 != 0 || a.isAnonymous || b.isAnonymous,
+      isSplay: flags & 16 != 0 || a.isAnonymous || b.isAnonymous,
     );
   }
+
+  void _readScraps() {
+    var points = 0, triangles = 0;
+    for (final (:records, :count, :data) in _scraps) {
+      var bytes = 0;
+      _readRecords(records, count, 32, (record) {
+        record.skip(4 + 4); // id, survey
+        final pointCount = record.u32();
+        record.skip(4 + 4); // where they are
+        final triangleCount = record.u32();
+        record.skip(4 + 4);
+        points += pointCount;
+        triangles += triangleCount;
+        bytes += pointCount * _pointBytes + triangleCount * _triangleBytes;
+      });
+      // Before anything is made of a size the file only states.
+      if (bytes > data.length) {
+        throw SurveyGeometryException.damaged(
+          '$bytes bytes of wall in a ${data.length} byte data area',
+        );
+      }
+    }
+    _positions = Float64List(points * 3);
+    _corners = Uint32List(triangles * 3);
+    for (final (:records, :count, :data) in _scraps) {
+      _readRecords(records, count, 32, (record) => _readScrap(record, data));
+    }
+  }
+
+  static const _pointBytes = 3 * 8;
+  static const _triangleBytes = 3 * 4;
 
   void _readScrap(SurveyByteReader record, _ChunkData data) {
     record.skip(4 + 4); // id, survey
     final pointCount = record.u32();
-    final points = data.block(record, pointCount * 24);
+    final points = data.block(record, pointCount * _pointBytes);
     final triangleCount = record.u32();
-    final corners = data.block(record, triangleCount * 12);
+    final corners = data.block(record, triangleCount * _triangleBytes);
 
-    final positions = Float64List(pointCount * 3);
-    for (var i = 0; i < positions.length; i++) {
-      positions[i] = points.coordinate();
+    final start = _vertexCount * 3;
+    for (var i = 0; i < pointCount * 3; i++) {
+      _positions[start + i] = points.coordinate();
     }
 
-    final triangles = Uint32List(triangleCount * 3);
-    var used = 0;
     int? lastA, lastB, lastC;
     for (var i = 0; i < triangleCount; i++) {
       var a = corners.u32();
@@ -215,39 +253,18 @@ class _LoxReader {
         }
       }
       (lastA, lastB, lastC) = (a, b, c);
-      triangles[used++] = _vertexCount + a;
-      triangles[used++] = _vertexCount + b;
-      triangles[used++] = _vertexCount + c;
+      _corners[_cornerCount++] = _vertexCount + a;
+      _corners[_cornerCount++] = _vertexCount + b;
+      _corners[_cornerCount++] = _vertexCount + c;
     }
-    _positions.add(positions);
     _vertexCount += pointCount;
-    _triangles.add(Uint32List.sublistView(triangles, 0, used));
   }
 
   static String _joinedName(String path, String name) =>
       path.isEmpty ? name : '$path.$name';
-
-  static T _joined<T extends List<num>>(
-    T Function(int length) create,
-    List<T> parts,
-  ) {
-    final whole = create(parts.fold(0, (sum, part) => sum + part.length));
-    var at = 0;
-    for (final part in parts) {
-      whole.setAll(at, part);
-      at += part.length;
-    }
-    return whole;
-  }
 }
 
-class _Shot {
-  const _Shot(this.from, this.to, this.flags);
-
-  final int from;
-  final int to;
-  final int flags;
-}
+typedef _ScrapChunk = ({Uint8List records, int count, _ChunkData data});
 
 /// A chunk's data area, which its records point into.
 class _ChunkData {
@@ -255,6 +272,8 @@ class _ChunkData {
 
   final Uint8List _bytes;
   int _handedOut = 0;
+
+  int get length => _bytes.length;
 
   /// The text [record] points to, or null when it points to none.
   String? text(SurveyByteReader record) {

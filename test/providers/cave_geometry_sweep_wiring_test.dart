@@ -13,6 +13,7 @@ import 'package:speleoloc/services/silexgis/silexgis_sync_controller.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_controller.dart';
 
 import '../support/counting_geometry_sweeper.dart';
+import '../support/sync_device.dart';
 
 mixin _Runs on ChangeNotifier {
   bool isRunning = false;
@@ -40,13 +41,59 @@ class _Silexgis extends ChangeNotifier
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'when a document is deleted here, in whichever database is open',
+    () async {
+      final sweeper = CountingGeometrySweeper();
+      final first = await SyncTestDevice.create();
+      addTearDown(first.dispose);
+      final second = await SyncTestDevice.create();
+      addTearDown(second.dispose);
+      var open = first;
+      final container = ProviderContainer(
+        overrides: [
+          caveGeometrySweeperProvider.overrideWithValue(sweeper),
+          appDatabaseProvider.overrideWith((ref) => open.db),
+          ftpSyncControllerProvider.overrideWith((ref) => _Ftp()),
+          silexgisSyncControllerProvider.overrideWith((ref) => _Silexgis()),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(caveGeometrySyncSweepProvider);
+
+      var expected = 0;
+      for (final phone in [first, second]) {
+        open = phone;
+        container.invalidate(appDatabaseProvider);
+        await container.pump();
+        final document = await phone.documents.insertDocumentationFile(
+          companion: DocumentationFilesCompanion.insert(
+            uuid: Uuid.v7(),
+            title: 'Invented model',
+            fileName: 'invented.lox',
+            fileSize: 1,
+            fileType: 'survey_model',
+          ),
+        );
+        await tick();
+        expect(sweeper.sweeps, expected, reason: 'nothing has gone');
+        await phone.documents.deleteDocumentationFile(document);
+        await tick();
+        expect(sweeper.sweeps, ++expected);
+      }
+    },
+  );
+
   test('once after each sync run, of either kind', () async {
+    final phone = await SyncTestDevice.create();
+    addTearDown(phone.dispose);
     final sweeper = CountingGeometrySweeper();
     final ftp = _Ftp();
     final silexgis = _Silexgis();
     final container = ProviderContainer(
       overrides: [
         caveGeometrySweeperProvider.overrideWithValue(sweeper),
+        appDatabaseProvider.overrideWithValue(phone.db),
         ftpSyncControllerProvider.overrideWith((ref) => ftp),
         silexgisSyncControllerProvider.overrideWith((ref) => silexgis),
       ],

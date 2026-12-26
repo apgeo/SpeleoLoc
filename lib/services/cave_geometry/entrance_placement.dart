@@ -30,7 +30,8 @@ enum EntrancePlacementProblem {
 class PlacementEntrance {
   PlacementEntrance._(
     this._place,
-    this._mapping, {
+    this._mapping,
+    this._fileSha256, {
     required this.filePoint,
     required CaveModelPlacementData? saved,
   }) : longitude = _place.longitude!,
@@ -39,6 +40,7 @@ class PlacementEntrance {
 
   final CavePlace _place;
   final CavePlaceModelStation _mapping;
+  final String _fileSha256;
   final CaveModelPlacementData? _saved;
 
   Uuid get placeUuid => _place.uuid;
@@ -66,13 +68,16 @@ class PlacementEntrance {
     null => PlacementCorrection.none,
   };
 
-  /// Whether the entrance's coordinates, or the station it is mapped to,
-  /// are others than when [correction] was saved. Saving again settles it.
+  /// Whether the entrance's coordinates, the station it is mapped to or the
+  /// model's file are others than when [correction] was saved. The
+  /// correction still counts; saving it again settles it.
   bool get needsCheck =>
       correction != PlacementCorrection.none &&
       _saved!.entranceCheck != entranceCheck;
 
-  /// A check value over the entrance's coordinates and its station.
+  /// A check value over the entrance's coordinates, its station and the
+  /// content of the model's file: the same station can lie elsewhere, or the
+  /// whole cave be turned, in a file that took the place of another.
   ///
   /// The rows' change stamps would not do: a new title moves them, and so do
   /// a sync and the renumbering of a cave sent again to a server. Kept to
@@ -80,9 +85,13 @@ class PlacementEntrance {
   /// correction stays, and a longer value could be tried against every spot
   /// of a hillside until one fits. The price is that one change in 65,536
   /// goes unnoticed.
-  late final int entranceCheck = _checkOf(_place, _mapping);
+  late final int entranceCheck = _checkOf(_place, _mapping, _fileSha256);
 
-  static int _checkOf(CavePlace place, CavePlaceModelStation mapping) {
+  static int _checkOf(
+    CavePlace place,
+    CavePlaceModelStation mapping,
+    String fileSha256,
+  ) {
     // To the centimetre: a value that went through a server and back may
     // differ in its last digits.
     int degrees(double value) => (value * 1e7).round();
@@ -96,6 +105,7 @@ class PlacementEntrance {
           metres(mapping.splayEast),
           metres(mapping.splayNorth),
           metres(mapping.splayUp),
+          fileSha256,
         ]),
       ),
     );
@@ -133,12 +143,14 @@ class EntrancePlacements {
   const EntrancePlacements._(this.entrances, this.chosen, this.problem);
 
   /// Works them out from the cave's [places], the [mappings] of the model,
-  /// what was [saved] for it and its [line].
+  /// what was [saved] for it, its [line] and the SHA-256 of the file that
+  /// line was read from.
   factory EntrancePlacements.of({
     required Iterable<CavePlace> places,
     required Iterable<CavePlaceModelStation> mappings,
     required Iterable<CaveModelPlacementData> saved,
     required SurveyCentreline line,
+    required String fileSha256,
   }) {
     final mappingOf = {for (final m in mappings) m.cavePlaceUuid: m};
     final savedOf = {for (final s in saved) s.cavePlaceUuid: s};
@@ -168,6 +180,7 @@ class EntrancePlacements {
         PlacementEntrance._(
           place,
           mapping,
+          fileSha256,
           filePoint: SurveyPoint(
             station.x + (mapping.splayEast ?? 0),
             station.y + (mapping.splayNorth ?? 0),
