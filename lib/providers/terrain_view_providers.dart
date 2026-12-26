@@ -3,7 +3,13 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
+import 'package:speleoloc/providers/cave_geometry_providers.dart';
+import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/services/device_version.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_server.dart';
+import 'package:speleoloc/utils/build_config.dart';
+import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/widgets/terrain_view/terrain_view.dart';
 import 'package:speleoloc/widgets/terrain_view/terrain_view_builder.dart';
 import 'package:speleoloc/widgets/terrain_view/terrain_web_view.dart';
@@ -35,3 +41,23 @@ final terrainViewBuilderProvider = Provider<TerrainViewBuilder?>((ref) {
         ),
   );
 });
+
+/// Whether the app offers the 3D terrain view: the build has it switched on,
+/// the platform has a WebView, and the system is not too old for it. Before
+/// Android 8 a view whose process dies cannot be guarded, and the app would
+/// end with it; before iOS 15 its browser cannot run the page.
+final terrainViewOfferedProvider = FutureProvider<bool>((ref) async {
+  if (!BuildConfig.terrain3dEnabled) return false;
+  if (ref.watch(terrainViewBuilderProvider) == null) return false;
+  return const DeviceVersion().isAtLeast(androidApi: 26, ios: 15);
+});
+
+final terrainCaveLoaderProvider = Provider<TerrainCaveLoader>(
+  (ref) => TerrainCaveLoader(
+    models: ref.watch(caveModelLocatorProvider),
+    places: ref.watch(cavePlaceRepositoryProvider),
+    geometry: ref.watch(caveGeometryCacheProvider),
+    placements: ref.watch(entrancePlacementRepositoryProvider),
+    findFile: getDocumentsFile,
+  ),
+);

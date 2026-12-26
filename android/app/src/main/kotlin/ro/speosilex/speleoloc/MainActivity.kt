@@ -1,6 +1,7 @@
 package ro.speosilex.speleoloc
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import com.pravera.flutter_foreground_task.service.ForegroundServiceManager
 import io.flutter.embedding.android.FlutterActivity
@@ -48,6 +49,14 @@ class MainActivity : FlutterActivity() {
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, StorageBridge.CHANNEL)
             .setMethodCallHandler(StorageBridge(this))
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "speleoloc/device")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "sdkInt") {
+                    result.success(Build.VERSION.SDK_INT)
+                } else {
+                    result.notImplemented()
+                }
+            }
         flutterEngine.plugins.add(WebViewCrashGuard())
     }
 

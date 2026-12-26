@@ -153,6 +153,8 @@ void main() {
     'databaseFileRestoreProvider': databaseFileRestoreProvider,
     'modelViewerBuilderProvider': modelViewerBuilderProvider,
     'terrainViewBuilderProvider': terrainViewBuilderProvider,
+    'terrainViewOfferedProvider': terrainViewOfferedProvider,
+    'terrainCaveLoaderProvider': terrainCaveLoaderProvider,
     'bundledAssetLoaderProvider': bundledAssetLoaderProvider,
     'modelViewerLoadTimeoutProvider': modelViewerLoadTimeoutProvider,
     'modelViewerAssetServerFactoryProvider':
