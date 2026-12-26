@@ -10,8 +10,18 @@ class FakeTerrainDownloader implements TerrainAreaDownloader {
   final List<GroundTileId> begun = [];
   late Completer<void> _current;
   late void Function(int done, int total) _onProgress;
+  Future<void> Function()? _mayFetch;
 
   void progress(int done, int total) => _onProgress(done, total);
+
+  /// Asks whether more may be fetched, as before a tile. A no ends it.
+  Future<void> fetch() async {
+    try {
+      await _mayFetch?.call();
+    } on TerrainDownloadException catch (e) {
+      _current.completeError(e);
+    }
+  }
 
   void finish() => _current.complete();
 
@@ -22,10 +32,12 @@ class FakeTerrainDownloader implements TerrainAreaDownloader {
   Future<void> download(
     GroundTileId cell, {
     required DownloadCancel cancel,
+    Future<void> Function()? mayFetch,
     void Function(int done, int total)? onProgress,
   }) {
     begun.add(cell);
     final current = _current = Completer<void>();
+    _mayFetch = mayFetch;
     _onProgress = onProgress ?? (_, _) {};
     unawaited(
       cancel.whenCancelled.then((_) {

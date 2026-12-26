@@ -223,6 +223,41 @@ void main() {
     });
   });
 
+  test('a no to fetching more ends it, and keeps what was fetched', () async {
+    var asked = 0, left = false;
+    service.answer = (_) {
+      left = left || service.tiles.length >= 20;
+      return null;
+    };
+    await expectLater(
+      downloader().download(
+        cell,
+        cancel: DownloadCancel(),
+        mayFetch: () async {
+          asked++;
+          if (left) {
+            throw const TerrainDownloadException(
+              TerrainDownloadProblem.needsWifi,
+            );
+          }
+        },
+      ),
+      fails(TerrainDownloadProblem.needsWifi),
+    );
+    final first = service.tiles.length;
+    expect(first, inInclusiveRange(20, 32));
+    expect(asked, lessThanOrEqualTo(4));
+    expect(names(), ['mapterhorn_13_426_384.area.tiles.part']);
+
+    service.answer = null;
+    await download(cell);
+    // Four were under way when it stopped.
+    expect(
+      service.tiles.length,
+      inInclusiveRange(plan.sources.length, plan.sources.length + 4),
+    );
+  });
+
   group('the service', () {
     test('asking for a rest stops the download at once', () async {
       service.answer = (uri) =>
