@@ -46,6 +46,7 @@ class MainActivity : FlutterActivity() {
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SafBridge.CHANNEL)
                 .setMethodCallHandler(it)
         }
+        flutterEngine.plugins.add(WebViewCrashGuard())
     }
 
     override fun onDestroy() {
