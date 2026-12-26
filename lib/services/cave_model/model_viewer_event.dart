@@ -147,8 +147,10 @@ final class ModelViewerLoaded extends ModelViewerEvent {
 
 /// Something failed: `load` (the file could not be read), `notFound` (a
 /// command named a station the model does not have), `unsupported` (the
-/// page's viewer has no counterpart for the command named in [message]) or
-/// `script`.
+/// page's viewer has no counterpart for the command named in [message]),
+/// `script`, `page` (the WebView could not open the page) or `renderer` (the
+/// process drawing the page died, and the page with it). The last two come
+/// from the app's side; a page cannot report them.
 final class ModelViewerFailed extends ModelViewerEvent {
   const ModelViewerFailed({required this.code, required this.message});
 

@@ -217,6 +217,31 @@ void main() {
     expect(viewer.lastMarks?.single.label, 'Chamber');
   });
 
+  flowTest('a viewer opened again after its renderer died is told of the '
+      'marks again', (tester) async {
+    await open(tester, focusPlaceUuid: chamber.uuid);
+    viewer.report!(const ModelViewerStationTapped(station: 'test_cave.main.3'));
+    await settle(tester);
+    expect(viewer.lastMarks?.single.label, 'Chamber');
+
+    viewer.report!(const ModelViewerFailed(code: 'renderer', message: 'x'));
+    await tester.pump();
+    viewer
+      ..sent.clear()
+      ..report = null;
+    await tester.runAsync(() async {
+      await tester.tap(find.text('retry'));
+      for (var i = 0; i < 40 && viewer.report == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        await tester.pump();
+      }
+    });
+    viewer.report!(const ModelViewerLoaded(stations: 11));
+    await settle(tester);
+
+    expect(viewer.lastMarks?.single.label, 'Chamber');
+  });
+
   flowTest('an unmapped place opens asking for its station', (tester) async {
     await open(tester, focusPlaceUuid: chamber.uuid);
     expect(find.text('model_pick_station_for'), findsOneWidget);

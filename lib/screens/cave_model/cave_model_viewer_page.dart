@@ -132,7 +132,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   List<DocumentationFile> _models = const [];
   Uuid? _defaultModel;
   String? _pushedMarks;
-  final _servedMedia = <String, String>{};
+  Map<String, String> _servedMedia = {};
   final _stationInfo = <String, Completer<ModelStationInfo?>>{};
   List<String>? _replayStations;
   List<String>? _replayLabels;
@@ -272,7 +272,9 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     });
   }
 
-  /// Starts over after a failure, with a fresh server and page.
+  /// Starts over after a failure, with a fresh server and page. The page may
+  /// have been lost after the model was drawn, so what it was given and what
+  /// it said are forgotten: the new one is to be told everything again.
   void _retry() {
     unawaited(_server?.stop());
     _server = null;
@@ -280,7 +282,13 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
       _pageUri = null;
       _failure = null;
       _phase = _Phase.starting;
+      _mode = const _Browse();
     });
+    _capabilities = null;
+    _pushedMarks = null;
+    _servedMedia = {};
+    _replayStations = null;
+    _replayLabels = null;
     unawaited(_start());
   }
 
@@ -331,6 +339,11 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
                 : 'model_viewer_cannot_show',
           ),
         );
+      case ModelViewerFailed(code: 'renderer'):
+        // Whatever was drawn is gone with it, unlike an error the page
+        // itself reports.
+        _log.warning('the viewer was lost: ${event.message}');
+        _fail(LocServ.inst.t('model_viewer_cannot_show'));
       case ModelViewerFailed(code: 'unsupported'):
         // A viewer that has no counterpart for a command says so; the
         // command was an extra the screen can do without.
@@ -414,6 +427,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     final server = _server;
     if (_phase != _Phase.shown || mapping == null || server == null) return;
     final generation = ++_mediaGeneration;
+    final served = _servedMedia;
     final documents = ref.read(documentationRepositoryProvider);
     final media = <String, List<ModelStationPhoto>>{};
     if (_mappingOn) {
@@ -431,7 +445,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
         for (final photo in photos) {
           final file = await getDocumentsFile(photo.fileName);
           if (file == null) continue;
-          final url = _servedMedia[file.path] ??= server.serveMedia(file);
+          final url = served[file.path] ??= server.serveMedia(file);
           media
               .putIfAbsent(station, () => [])
               .add(ModelStationPhoto(url: url, caption: photo.title));
