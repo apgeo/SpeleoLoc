@@ -1,3 +1,4 @@
+import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/ground_grid.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 
@@ -9,12 +10,15 @@ import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 /// above those nine, up to both halves of the world. That makes each area
 /// drawable alone.
 ///
+/// Finer ground for a [part] of a cell is a plan of its own, holding only the
+/// levels below [standardLevel]: it is drawn together with the cell's area.
+///
 /// Two areas share tiles, and either copy may be used. So a tile must come
 /// out the same whichever area it was made for: it depends on its own source
 /// tiles only, and all of those are fetched even where they reach outside
 /// the area.
 class TerrainAreaPlan {
-  TerrainAreaPlan(this.cell, {this.fullLevel = standardLevel}) {
+  TerrainAreaPlan(this.cell, {this.fullLevel = standardLevel}) : part = null {
     if (cell.z != cellLevel ||
         cell.x < 0 ||
         cell.x >= GroundTileId.columnsAt(cellLevel) ||
@@ -25,6 +29,19 @@ class TerrainAreaPlan {
     if (fullLevel < surroundingsLevel) {
       throw ArgumentError.value(fullLevel, 'fullLevel');
     }
+    _addTiles();
+  }
+
+  TerrainAreaPlan.fine(FineGroundPart this.part)
+    : cell = part.cell,
+      fullLevel = FineGroundPart.fullLevel {
+    if (cell.z != cellLevel || !part!.isValid) {
+      throw ArgumentError.value(part, 'part');
+    }
+    _addTiles();
+  }
+
+  void _addTiles() {
     for (final tile in _groundTiles()) {
       final grid = GroundGrid(tile);
       final zoom = grid.sourceZoom;
@@ -41,12 +58,15 @@ class TerrainAreaPlan {
   final GroundTileId cell;
   final int fullLevel;
 
+  /// The rectangle of finer ground; null for a cell's own area.
+  final FineGroundPart? part;
+
   final Map<int, List<GroundTileId>> _ground = {};
   final Map<int, Set<SourceTileId>> _sources = {};
   final Map<int, Set<SourceTileId>> _pictures = {};
 
-  /// Every source tile, coarsest first. Fetching in this order lets the
-  /// conversion let go of one zoom's heights before the next one's arrive.
+  /// Every source tile, coarsest first and, within a zoom, near ones after
+  /// one another. In this order the conversion can let go of heights early.
   late final List<SourceTileId> sources = [
     for (final zoom in _sources.keys.toList()..sort()) ..._sources[zoom]!,
   ];
@@ -56,8 +76,6 @@ class TerrainAreaPlan {
   /// The ground tiles that are made from the source tiles of [zoom].
   List<GroundTileId> groundFrom(int zoom) => _ground[zoom] ?? const [];
 
-  int sourceCount(int zoom) => _sources[zoom]?.length ?? 0;
-
   /// Whether a picture is made of [source]. The tiles read only for the
   /// heights beyond an edge get none.
   bool hasPicture(SourceTileId source) =>
@@ -65,6 +83,12 @@ class TerrainAreaPlan {
 
   /// Coarsest first.
   Iterable<GroundTileId> _groundTiles() {
+    if (part case final part?) {
+      return [
+        for (var z = FineGroundPart.unitLevel + 1; z <= fullLevel; z++)
+          for (final tile in part.tiles) ..._descendants(tile, z),
+      ];
+    }
     final columns = GroundTileId.columnsAt(cellLevel);
     final rows = GroundTileId.rowsAt(cellLevel);
     final cells = {

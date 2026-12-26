@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
 import 'package:speleoloc/services/terrain/convert/area_plan.dart';
 import 'package:speleoloc/services/terrain/convert/converted_tile.dart';
 import 'package:speleoloc/services/terrain/convert/ground_grid.dart';
@@ -32,18 +33,24 @@ class AreaConversion {
   final QuantizedMeshWriter _writer = QuantizedMeshWriter();
   final ShadingTile _shading = ShadingTile();
 
+  /// How many source tiles' heights are held now, a megabyte each.
+  @visibleForTesting
+  int get heldTiles =>
+      _zooms.values.fold(0, (n, zoom) => n + zoom.sampler.heldTiles);
+
   /// How many steps [add] yields over the whole area.
   static int stepCount(TerrainAreaPlan plan) =>
       plan.sources.length + plan.groundCount;
 
   /// Takes one of the plan's source tiles, or null when the source has none
-  /// there. Yields one step for the tile itself and, once a zoom is complete,
-  /// one for each ground tile made from it; a step without a result is null.
+  /// there. Yields one step for the tile itself and one for each ground tile
+  /// that waited for nothing else; a step without a result is null.
   ///
-  /// The tiles may come in any order, each once. Heights are held until their
-  /// zoom is complete, so coarsest first needs the least memory.
+  /// The tiles may come in any order, each once. Heights are held for as long
+  /// as a ground tile still needs them, so the plan's order needs the least
+  /// memory.
   Iterable<ConvertedTile?> add(SourceTileId id, Uint8List? bytes) sync* {
-    final zoom = _zooms[id.z] ??= _Zoom(id.z, plan.sourceCount(id.z));
+    final zoom = _zooms[id.z] ??= _Zoom(plan, id.z);
     final sea = bytes == null && id.z <= worldwideZoom;
     Uint8List? picture;
     if (bytes != null) {
@@ -56,11 +63,11 @@ class AreaConversion {
     }
     yield picture == null ? null : ConvertedPicture(id, picture);
 
-    if (--zoom.missing > 0) return;
-    for (final tile in plan.groundFrom(id.z)) {
+    for (final tile in zoom.arrived(id)) {
       yield _ground(tile, zoom.sampler);
+      zoom.done(tile);
     }
-    _zooms.remove(id.z);
+    if (zoom.isDone) _zooms.remove(id.z);
   }
 
   ConvertedGround? _ground(GroundTileId tile, HeightSampler sampler) {
@@ -73,11 +80,43 @@ class AreaConversion {
   }
 }
 
+/// The heights of one source zoom, and which ground tiles wait for which.
 class _Zoom {
-  _Zoom(int zoom, this.missing) : sampler = HeightSampler(zoom);
+  _Zoom(TerrainAreaPlan plan, int zoom) : sampler = HeightSampler(zoom) {
+    for (final tile in plan.groundFrom(zoom)) {
+      // A set: around the whole earth a tile reads the same source twice.
+      final read = _reads[tile] = GroundGrid(tile).sourcesRead.toSet();
+      _missing[tile] = read.length;
+      for (final id in read) {
+        (_readers[id] ??= {}).add(tile);
+      }
+    }
+  }
 
   final HeightSampler sampler;
 
-  /// Source tiles still to come.
-  int missing;
+  /// By ground tile: the source tiles it reads, and how many of them are
+  /// still to come.
+  final Map<GroundTileId, Set<SourceTileId>> _reads = {};
+  final Map<GroundTileId, int> _missing = {};
+
+  /// By source tile: the ground tiles not made yet that read it.
+  final Map<SourceTileId, Set<GroundTileId>> _readers = {};
+
+  bool get isDone => _reads.isEmpty;
+
+  /// The ground tiles that waited for [id] alone.
+  List<GroundTileId> arrived(SourceTileId id) => [
+    for (final tile in _readers[id]!)
+      if ((_missing[tile] = _missing[tile]! - 1) == 0) tile,
+  ];
+
+  /// Lets go of the heights that only [tile] still needed.
+  void done(GroundTileId tile) {
+    _missing.remove(tile);
+    for (final id in _reads.remove(tile)!) {
+      final readers = _readers[id]!..remove(tile);
+      if (readers.isEmpty) sampler.remove(id);
+    }
+  }
 }

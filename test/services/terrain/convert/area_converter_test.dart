@@ -7,6 +7,7 @@ import 'package:speleoloc/services/terrain/convert/area_conversion.dart';
 import 'package:speleoloc/services/terrain/convert/area_converter.dart';
 import 'package:speleoloc/services/terrain/convert/area_plan.dart';
 import 'package:speleoloc/services/terrain/convert/converted_tile.dart';
+import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 
 import 'flat_tile.dart';
@@ -75,6 +76,64 @@ void main() {
       isNot(contains(gone)),
     );
   });
+
+  test('a slow listener holds the loads back', () async {
+    var loads = 0;
+    var tiles = 0;
+    final first = Completer<void>(), goOn = Completer<void>();
+    final ended = Completer<void>();
+    late final StreamSubscription<ConvertedTile> subscription;
+    subscription = const AreaConverter()
+        .convert(plan, (_) async {
+          loads++;
+          return flatTile;
+        })
+        .listen((_) {
+          tiles++;
+          if (tiles == 1) {
+            subscription.pause(goOn.future);
+            first.complete();
+          }
+        }, onDone: ended.complete);
+    await first.future;
+    await Future<void>.delayed(const Duration(seconds: 1));
+    // Four on their way, four at the worker, and those before the first tile.
+    expect(loads, lessThan(14));
+    expect(plan.sources.length, greaterThan(40));
+    expect(tiles, 1);
+
+    goOn.complete();
+    await ended.future;
+    expect(loads, plan.sources.length);
+    expect(
+      tiles,
+      plan.groundCount + plan.sources.where(plan.hasPicture).length,
+    );
+  });
+
+  test('heights are let go of as soon as no ground tile needs them', () {
+    const units = 1 << 4;
+    // All of a cell: 18 source tiles a row, some 27 rows, at zoom 14.
+    final fine = TerrainAreaPlan.fine(
+      const FineGroundPart(
+        cell: cell,
+        startX: 426 * units,
+        startY: 384 * units,
+        endX: 426 * units + 15,
+        endY: 384 * units + 15,
+      ),
+    );
+    final conversion = AreaConversion(fine);
+    var most = 0;
+    for (final id in fine.sources) {
+      for (final _ in conversion.add(id, flatTile)) {
+        if (conversion.heldTiles > most) most = conversion.heldTiles;
+      }
+    }
+    expect(fine.sources.length, greaterThan(400));
+    expect(most, lessThan(90));
+    expect(conversion.heldTiles, 0);
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('a failed load ends the stream with its error', () async {
     var loads = 0;
