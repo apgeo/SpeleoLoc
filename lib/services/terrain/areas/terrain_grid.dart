@@ -18,6 +18,10 @@ abstract final class TerrainGrid {
   static const double maxLatitude = 85;
 
   /// The cell a point lies in, or null too near a pole for any ground.
+  ///
+  /// All a download may be offered for a cave: the ground service sees which
+  /// cells are asked for, and a neighbour offered along because the cave is
+  /// near an edge would tell where in its cell the cave lies.
   static GroundTileId? cellAt(double latitude, double longitude) {
     if (latitude.abs() > maxLatitude) return null;
     final x = ((longitude + 180) / cellDegrees).floor() % columns;
@@ -31,24 +35,6 @@ abstract final class TerrainGrid {
     east: (cell.x + 1) * cellDegrees - 180,
     north: (cell.y + 1) * cellDegrees - 90,
   );
-
-  /// The cell of a point and those less than [withinKm] away, its own first:
-  /// a cave near an edge needs the hillside beyond it too.
-  static List<GroundTileId> cellsNear(
-    double latitude,
-    double longitude, {
-    double withinKm = 3,
-  }) {
-    const kmPerDegree = 111.2;
-    final up = withinKm / kmPerDegree;
-    final across = up / math.cos(latitude * math.pi / 180);
-    return {
-      ?cellAt(latitude, longitude),
-      for (final dy in [0.0, up, -up])
-        for (final dx in [0.0, across, -across])
-          ?cellAt(latitude + dy, longitude + dx),
-    }.toList();
-  }
 
   /// The smallest range that holds [cells] and [margin] more on every side.
   /// It may cross the date line. Null for no cells.

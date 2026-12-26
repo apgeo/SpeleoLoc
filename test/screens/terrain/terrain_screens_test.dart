@@ -332,6 +332,27 @@ void main() {
   });
 
   group('the download question', () {
+    testWidgets('says what the site sees and what it is not told', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        container,
+        const TerrainDownloadDialog(areas: 1, mayCost: false),
+      );
+      expect(
+        find.textContaining(
+          'sees which squares are asked for and, like any website, the '
+          'internet address of this device',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('not told your name, or where in a square'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('warns when it may use mobile data', (tester) async {
       network.kind = NetworkKind.mobile;
       await pumpScreen(tester, container, const TerrainAreaPickerPage());
