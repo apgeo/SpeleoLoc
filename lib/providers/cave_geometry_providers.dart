@@ -1,0 +1,54 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/services/cave_geometry/cave_geometry_cache.dart';
+import 'package:speleoloc/services/cave_geometry/cave_geometry_sweeper.dart';
+
+/// Finds the folder cached cave geometry is kept in.
+///
+/// Never under the documents folder: exports and archives take their files
+/// from there, and these draw a whole cave.
+final caveGeometryDirectoryProvider = Provider<Future<Directory> Function()>(
+  (ref) => () async {
+    final support = await getApplicationSupportDirectory();
+    return Directory(p.join(support.path, 'cave_geometry'));
+  },
+);
+
+/// One for the app: it keeps two reads of one file apart.
+final caveGeometryCacheProvider = Provider<CaveGeometryCache>(
+  (ref) =>
+      CaveGeometryCache(directory: ref.watch(caveGeometryDirectoryProvider)),
+);
+
+final caveGeometrySweeperProvider = Provider<CaveGeometrySweeper>(
+  (ref) => CaveGeometrySweeper(
+    db: ref.watch(appDatabaseProvider),
+    directory: ref.watch(caveGeometryDirectoryProvider),
+    documentsDirectory: getApplicationDocumentsDirectory,
+  ),
+);
+
+/// Sweeps the cached geometry after every FTP or SilexGIS sync run, either of
+/// which can take survey models away. Read once at start to keep it
+/// listening.
+final caveGeometrySyncSweepProvider = Provider<void>((ref) {
+  void afterRun(bool? wasRunning, bool running) {
+    if (wasRunning == true && !running) {
+      unawaited(ref.read(caveGeometrySweeperProvider).sweep());
+    }
+  }
+
+  ref.listen<bool>(
+    ftpSyncControllerProvider.select((c) => c.isRunning),
+    afterRun,
+  );
+  ref.listen<bool>(
+    silexgisSyncControllerProvider.select((c) => c.isRunning),
+    afterRun,
+  );
+});

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:speleoloc/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:speleoloc/app.dart';
 import 'package:speleoloc/app_bootstrap.dart';
 import 'package:speleoloc/providers/active_trip_reconciler_provider.dart';
+import 'package:speleoloc/providers/cave_geometry_providers.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/ftp_sync_attendance_provider.dart';
 import 'package:speleoloc/providers/providers.dart';
@@ -165,6 +168,9 @@ Future<void> _startDatabaseServices(ProviderContainer container) async {
   await container.read(caveTripServiceProvider).initActiveTrip();
   container.read(activeTripSyncReconcilerProvider);
   container.read(ftpSyncAttendanceProvider);
+  container.read(caveGeometrySyncSweepProvider);
+  // Not waited for: it may have files to hash, and nothing needs it done.
+  unawaited(container.read(caveGeometrySweeperProvider).sweep());
 
   // Builds that bake in a shared sync endpoint install it here; a build
   // without one does nothing. Failure must not block startup — the user can

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/providers/cave_geometry_providers.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/archive_progress_dialog.dart';
@@ -22,6 +23,7 @@ import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 import '../support/cave_repository_fixture.dart';
+import '../support/counting_geometry_sweeper.dart';
 import '../support/fake_file_picker.dart';
 import '../support/layout_harness.dart';
 import '../support/pump_app.dart';
@@ -88,9 +90,11 @@ void main() {
   late Directory out;
   late FakeFilePicker picker;
   late bool syncRunning;
+  late CountingGeometrySweeper sweeper;
 
   setUp(() {
     syncRunning = false;
+    sweeper = CountingGeometrySweeper();
     root = Directory.systemTemp.createTempSync('data_export_page_test');
     final docs = Directory(p.join(root.path, 'docs'))..createSync();
     out = Directory(p.join(root.path, 'out'))..createSync();
@@ -110,6 +114,7 @@ void main() {
         liveDatabaseSwapProvider.overrideWith(
           (ref) => LiveDatabaseSwap(isSyncRunning: () => syncRunning),
         ),
+        caveGeometrySweeperProvider.overrideWithValue(sweeper),
       ],
     );
     initRootContainer(container);
@@ -474,6 +479,7 @@ void main() {
         expect(find.byType(ArchiveProgressDialog), findsNothing);
         final titles = (await db.select(db.caves).get()).map((c) => c.title);
         expect(titles, containsAll(['Gamma Cave', 'Delta Pit']));
+        expect(sweeper.sweeps, 1);
 
         await tapLabel(tester, 'ok');
         expect(find.text(LocServ.inst.t('import_result_title')), findsNothing);

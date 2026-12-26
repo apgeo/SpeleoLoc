@@ -7,6 +7,7 @@ import 'package:speleoloc/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/providers/cave_geometry_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/sync_dashboard_page.dart';
 import 'package:speleoloc/screens/settings/sync_page.dart';
@@ -15,6 +16,7 @@ import 'package:speleoloc/services/sync/archive_held_row_repository.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/utils/localization.dart';
 
+import '../support/counting_geometry_sweeper.dart';
 import '../support/fake_file_picker.dart';
 import '../support/pump_app.dart';
 
@@ -32,6 +34,7 @@ void main() {
   late _FakeArchives archives;
   late _FakeHeldRows held;
   late FakeFilePicker picker;
+  late CountingGeometrySweeper sweeper;
   late ProviderContainer container;
 
   String t(String key) => LocServ.inst.t(key);
@@ -42,11 +45,13 @@ void main() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     archives = _FakeArchives();
     held = _FakeHeldRows();
+    sweeper = CountingGeometrySweeper();
     container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         syncArchiveServiceProvider.overrideWithValue(archives),
         archiveHeldRowRepositoryProvider.overrideWithValue(held),
+        caveGeometrySweeperProvider.overrideWithValue(sweeper),
       ],
     );
     initRootContainer(container);
@@ -247,6 +252,7 @@ void main() {
       expect(archives.imports.single.path, '/invented/in/archive.zip');
       expect(archives.imports.single.hadResolver, isFalse);
       expect(archives.imports.single.heldBack, isTrue);
+      expect(sweeper.sweeps, 1);
       expect(
         find.textContaining(
           '${t('sync_import_success')}: +4 / ~2 / -1 '

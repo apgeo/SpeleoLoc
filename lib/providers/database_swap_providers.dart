@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speleoloc/providers/cave_geometry_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/database_swap/database_file_restore.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
@@ -14,7 +17,12 @@ final liveDatabaseSwapProvider = Provider<LiveDatabaseSwap>(
         ref.read(silexgisSyncControllerProvider).isRunning,
     // The trip service is rebuilt on the new database with no trip active;
     // its stored trip is read once the device's own settings are back.
-    onSettled: () => ref.read(caveTripServiceProvider).initActiveTrip(),
+    onSettled: () {
+      // Here and not when the new database is installed: its files are copied
+      // in only after that. Not waited for: it may have files to hash.
+      unawaited(ref.read(caveGeometrySweeperProvider).sweep());
+      return ref.read(caveTripServiceProvider).initActiveTrip();
+    },
   ),
 );
 

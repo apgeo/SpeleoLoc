@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/active_trip_reconciler_provider.dart';
+import 'package:speleoloc/providers/cave_geometry_providers.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/document_format_providers.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
@@ -135,6 +136,10 @@ void main() {
     'networkKindProbeProvider': networkKindProbeProvider,
     'locationServiceProvider': locationServiceProvider,
     'activeTripSyncReconcilerProvider': activeTripSyncReconcilerProvider,
+    'caveGeometryDirectoryProvider': caveGeometryDirectoryProvider,
+    'caveGeometryCacheProvider': caveGeometryCacheProvider,
+    'caveGeometrySweeperProvider': caveGeometrySweeperProvider,
+    'caveGeometrySyncSweepProvider': caveGeometrySyncSweepProvider,
     'liveDatabaseSwapProvider': liveDatabaseSwapProvider,
     'databaseFileRestoreProvider': databaseFileRestoreProvider,
     'modelViewerBuilderProvider': modelViewerBuilderProvider,
@@ -233,6 +238,7 @@ void main() {
       'lib/providers/document_format_providers.dart',
       'lib/providers/active_trip_reconciler_provider.dart',
       'lib/providers/trip_readiness_providers.dart',
+      'lib/providers/cave_geometry_providers.dart',
     ]) {
       for (final m in RegExp(
         r'^final (\w+Provider)\b',

@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:speleoloc/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:speleoloc/providers/cave_geometry_providers.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/dialogs/confirm_dialog.dart';
@@ -437,9 +438,10 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       final service = DataArchiveService(
         ref.read(dataExportImportRepositoryProvider),
       );
-      // Read before the merge: the trip still needs reconciling when the
-      // page has closed by the time the merge ends, and ref is gone then.
+      // Read before the merge: what follows it is still needed when the page
+      // has closed by the time the merge ends, and ref is gone then.
       final trips = ref.read(caveTripServiceProvider);
+      final cachedGeometry = ref.read(caveGeometrySweeperProvider);
       final importResult = await service.importArchiveMerge(
         zipPath: zipPath,
         merger: ref.read(syncArchiveServiceProvider),
@@ -448,6 +450,8 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       );
       // The archive can delete or end the trip running here.
       await trips.reconcileActiveTrip();
+      // It can delete survey models as well.
+      unawaited(cachedGeometry.sweep());
 
       if (context.mounted) {
         Navigator.pop(context); // close progress
