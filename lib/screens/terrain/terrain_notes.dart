@@ -19,7 +19,8 @@ typedef _Note = ({
 /// the cave is placed only roughly, which of its models is drawn, what is
 /// missing, what is going on.
 ///
-/// A note can be put away, and comes back when it says something else.
+/// A note can be put away, and comes back when it says something else. One
+/// that offers a way to put things right leaves a small button for it.
 class TerrainNotes extends StatefulWidget {
   const TerrainNotes({
     super.key,
@@ -97,10 +98,8 @@ class _TerrainNotesState extends State<TerrainNotes> {
 
   @override
   Widget build(BuildContext context) {
-    final notes = [
-      for (final note in _notes())
-        if (_putAway[note.kind] != note.text) note,
-    ];
+    final notes = _notes();
+    bool isPutAway(_Note note) => _putAway[note.kind] == note.text;
     final cave = widget.scene.cave;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(8),
@@ -130,10 +129,19 @@ class _TerrainNotesState extends State<TerrainNotes> {
               ),
           ],
           for (final note in notes)
-            _NoteCard(
-              note: note,
-              onPutAway: () => setState(() => _putAway[note.kind] = note.text),
-            ),
+            if (!isPutAway(note))
+              _NoteCard(
+                note: note,
+                onPutAway: () =>
+                    setState(() => _putAway[note.kind] = note.text),
+              )
+            else if (note.action case final action?)
+              ActionChip(
+                avatar: const Icon(Icons.error_outline, size: 18),
+                label: Text(action),
+                tooltip: note.text,
+                onPressed: note.onAction,
+              ),
         ],
       ),
     );

@@ -16,6 +16,7 @@ import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
+import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_unavailable.dart';
@@ -424,6 +425,45 @@ void main() {
         await leave(tester);
       });
     }
+  });
+
+  testWidgets('a note put away still leads to what puts it right', (
+    tester,
+  ) async {
+    use(TerrainViewFixture());
+    late Uuid entrance;
+    await tester.runAsync(() async {
+      await phone.addCave();
+      await phone.addModel('test_cave.lox');
+      entrance = await phone.addEntrance(latitude: null, longitude: null);
+      phone.addGround();
+    });
+    Object? opened;
+    await show(
+      tester,
+      spot: const WorldPoint(
+        longitude: TerrainViewFixture.longitude,
+        latitude: TerrainViewFixture.latitude,
+      ),
+      routes: {
+        cavePlaceRoute: (context) {
+          opened = ModalRoute.of(context)!.settings.arguments;
+          return const Scaffold(body: Text('the entrance'));
+        },
+      },
+    );
+    await until(tester, () => phone.view.pages.isNotEmpty);
+    page()
+      ..say(const TerrainSceneReady())
+      ..say(const TerrainGroundDrawn());
+    await tester.pump();
+    await tester.tap(find.byTooltip(t('close')));
+    await tester.pump();
+    expect(find.text(t('terrain_view_no_coordinates')), findsNothing);
+    await tester.tap(find.text(t('terrain_view_fix_entrance')));
+    await settle(tester);
+    expect((opened! as CavePlaceRouteArgs).cavePlaceUuid, entrance);
+    await leave(tester);
   });
 
   testWidgets('a cave without any coordinates says so instead of the view', (
