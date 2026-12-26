@@ -104,8 +104,9 @@ export function tell(type: EventName, data: object = {}): void {
   window.SpeleoLocTerrain?.postMessage(JSON.stringify({ v: PROTOCOL, type, ...data }));
 }
 
-export function fail(code: Failure, error: unknown): void {
-  tell('failed', { code, message: error instanceof Error ? error.message : String(error) });
+/** `about` says what else the app must know: which cave could not be drawn. */
+export function fail(code: Failure, error: unknown, about: { cave?: string } = {}): void {
+  tell('failed', { code, message: error instanceof Error ? error.message : String(error), ...about });
 }
 
 // A command the type lists and COMMANDS does not, or the other way round, does not compile.

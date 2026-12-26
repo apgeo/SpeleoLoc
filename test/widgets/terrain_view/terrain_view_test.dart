@@ -4,11 +4,14 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_cave.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_server.dart';
 import 'package:speleoloc/widgets/terrain_view/terrain_view.dart';
 import 'package:speleoloc/widgets/terrain_view/terrain_view_controller.dart';
+
+import '../../services/terrain_scene/scene_fixtures.dart';
 
 /// The page as the view sees it, without a WebView.
 class _Page {
@@ -143,6 +146,35 @@ void main() {
       TerrainEntranceTapped,
       TerrainSceneFailed,
     ]);
+    await close(tester);
+  });
+
+  testWidgets('passes on that a cave cannot be drawn only for the one it was '
+      'given last', (tester) async {
+    await show(tester);
+    pages.single.tell('ready');
+    final cave = await tester.runAsync(() async {
+      final folder = await Directory.systemTemp.createTemp('terrain_view_');
+      addTearDown(() => folder.delete(recursive: true));
+      return inventedCave(folder, 'test_cave.3d');
+    });
+    Future<String> give() async {
+      await controller.send(
+        SetTerrainCave(TerrainCave(cave!, placed(cave.centreline))),
+      );
+      final sent = jsonDecode(pages.single.received.last) as Map;
+      return (sent['cave'] as Map)['id'] as String;
+    }
+
+    final first = await give();
+    final second = await give();
+    events.clear();
+    pages.single.tell('failed', {'code': 'cave', 'cave': first});
+    expect(events, isEmpty);
+    pages.single.tell('failed', {'code': 'cave', 'cave': second});
+    expect((events.single as TerrainSceneFailed).cave, second);
+    pages.single.tell('failed', {'code': 'ground'});
+    expect(events, hasLength(2));
     await close(tester);
   });
 

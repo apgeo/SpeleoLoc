@@ -345,7 +345,7 @@ export class TerrainScene {
       } catch (error) {
         if (superseded()) return;
         this.clearCave();
-        fail('cave', error);
+        fail('cave', error, { cave: cave.id });
         return;
       }
       if (superseded()) return;

@@ -184,6 +184,11 @@ void main() {
         event({'type': 'failed', 'code': 'graphicsLost', 'message': 'x'})!
             as TerrainSceneFailed;
     expect(failed.failure, TerrainSceneFailure.graphicsLost);
+    expect(failed.cave, isNull);
+    final unread =
+        event({'type': 'failed', 'code': 'cave', 'message': '', 'cave': 'c4'})!
+            as TerrainSceneFailed;
+    expect(unread.cave, 'c4');
     expect(
       (event({'type': 'failed', 'code': 'new'})! as TerrainSceneFailed).failure,
       TerrainSceneFailure.page,

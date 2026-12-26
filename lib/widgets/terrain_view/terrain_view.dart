@@ -97,7 +97,8 @@ class _TerrainViewState extends State<TerrainView>
       case TerrainSceneReady():
         _ready = true;
         if (_away) unawaited(send(const SuspendTerrain()));
-      case TerrainCaveDrawn(:final cave) when !_server.isCurrentCave(cave):
+      case TerrainCaveDrawn(:final cave) || TerrainSceneFailed(:final cave?)
+          when !_server.isCurrentCave(cave):
         // Said just before the page was given another cave.
         return;
       default:
