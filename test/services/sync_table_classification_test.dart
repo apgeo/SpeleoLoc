@@ -13,6 +13,8 @@ const _localOnlyTables = <String>{
   // Caches and sensor logs rebuilt on the device.
   'media_qr_scan_cache',
   'ruuvi_sensor_history',
+  // How this phone's caver moved a survey model on the terrain.
+  'cave_model_placement',
   // Change tracking and archive bookkeeping.
   'change_log',
   'change_log_field',

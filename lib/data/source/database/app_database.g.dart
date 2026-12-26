@@ -12520,6 +12520,565 @@ class CaveDefaultSurveyModelsCompanion
   }
 }
 
+class CaveModelPlacement extends Table
+    with TableInfo<CaveModelPlacement, CaveModelPlacementData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  CaveModelPlacement(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumnWithTypeConverter<Uuid, Uint8List>
+  documentationFileUuid = GeneratedColumn<Uint8List>(
+    'documentation_file_uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  ).withConverter<Uuid>(CaveModelPlacement.$converterdocumentationFileUuid);
+  late final GeneratedColumnWithTypeConverter<Uuid, Uint8List> cavePlaceUuid =
+      GeneratedColumn<Uint8List>(
+        'cave_place_uuid',
+        aliasedName,
+        false,
+        type: DriftSqlType.blob,
+        requiredDuringInsert: true,
+        $customConstraints: 'NOT NULL',
+      ).withConverter<Uuid>(CaveModelPlacement.$convertercavePlaceUuid);
+  static const VerificationMeta _turnDegreesMeta = const VerificationMeta(
+    'turnDegrees',
+  );
+  late final GeneratedColumn<double> turnDegrees = GeneratedColumn<double>(
+    'turn_degrees',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _shiftEastMeta = const VerificationMeta(
+    'shiftEast',
+  );
+  late final GeneratedColumn<double> shiftEast = GeneratedColumn<double>(
+    'shift_east',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _shiftNorthMeta = const VerificationMeta(
+    'shiftNorth',
+  );
+  late final GeneratedColumn<double> shiftNorth = GeneratedColumn<double>(
+    'shift_north',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _shiftUpMeta = const VerificationMeta(
+    'shiftUp',
+  );
+  late final GeneratedColumn<double> shiftUp = GeneratedColumn<double>(
+    'shift_up',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _entranceCheckMeta = const VerificationMeta(
+    'entranceCheck',
+  );
+  late final GeneratedColumn<int> entranceCheck = GeneratedColumn<int>(
+    'entrance_check',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    documentationFileUuid,
+    cavePlaceUuid,
+    turnDegrees,
+    shiftEast,
+    shiftNorth,
+    shiftUp,
+    entranceCheck,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cave_model_placement';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CaveModelPlacementData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('turn_degrees')) {
+      context.handle(
+        _turnDegreesMeta,
+        turnDegrees.isAcceptableOrUnknown(
+          data['turn_degrees']!,
+          _turnDegreesMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_turnDegreesMeta);
+    }
+    if (data.containsKey('shift_east')) {
+      context.handle(
+        _shiftEastMeta,
+        shiftEast.isAcceptableOrUnknown(data['shift_east']!, _shiftEastMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_shiftEastMeta);
+    }
+    if (data.containsKey('shift_north')) {
+      context.handle(
+        _shiftNorthMeta,
+        shiftNorth.isAcceptableOrUnknown(data['shift_north']!, _shiftNorthMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_shiftNorthMeta);
+    }
+    if (data.containsKey('shift_up')) {
+      context.handle(
+        _shiftUpMeta,
+        shiftUp.isAcceptableOrUnknown(data['shift_up']!, _shiftUpMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_shiftUpMeta);
+    }
+    if (data.containsKey('entrance_check')) {
+      context.handle(
+        _entranceCheckMeta,
+        entranceCheck.isAcceptableOrUnknown(
+          data['entrance_check']!,
+          _entranceCheckMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_entranceCheckMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {
+    documentationFileUuid,
+    cavePlaceUuid,
+  };
+  @override
+  CaveModelPlacementData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CaveModelPlacementData(
+      documentationFileUuid: CaveModelPlacement.$converterdocumentationFileUuid
+          .fromSql(
+            attachedDatabase.typeMapping.read(
+              DriftSqlType.blob,
+              data['${effectivePrefix}documentation_file_uuid'],
+            )!,
+          ),
+      cavePlaceUuid: CaveModelPlacement.$convertercavePlaceUuid.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.blob,
+          data['${effectivePrefix}cave_place_uuid'],
+        )!,
+      ),
+      turnDegrees: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}turn_degrees'],
+      )!,
+      shiftEast: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}shift_east'],
+      )!,
+      shiftNorth: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}shift_north'],
+      )!,
+      shiftUp: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}shift_up'],
+      )!,
+      entranceCheck: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}entrance_check'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  CaveModelPlacement createAlias(String alias) {
+    return CaveModelPlacement(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Uuid, Uint8List> $converterdocumentationFileUuid =
+      const UuidConverter();
+  static TypeConverter<Uuid, Uint8List> $convertercavePlaceUuid =
+      const UuidConverter();
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(documentation_file_uuid, cave_place_uuid)',
+    'FOREIGN KEY(documentation_file_uuid, cave_place_uuid)REFERENCES cave_place_model_stations(documentation_file_uuid, cave_place_uuid)ON UPDATE CASCADE ON DELETE CASCADE',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class CaveModelPlacementData extends DataClass
+    implements Insertable<CaveModelPlacementData> {
+  final Uuid documentationFileUuid;
+  final Uuid cavePlaceUuid;
+  final double turnDegrees;
+
+  /// clockwise seen from above
+  final double shiftEast;
+
+  /// metres
+  final double shiftNorth;
+  final double shiftUp;
+  final int entranceCheck;
+  final int updatedAt;
+  const CaveModelPlacementData({
+    required this.documentationFileUuid,
+    required this.cavePlaceUuid,
+    required this.turnDegrees,
+    required this.shiftEast,
+    required this.shiftNorth,
+    required this.shiftUp,
+    required this.entranceCheck,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    {
+      map['documentation_file_uuid'] = Variable<Uint8List>(
+        CaveModelPlacement.$converterdocumentationFileUuid.toSql(
+          documentationFileUuid,
+        ),
+      );
+    }
+    {
+      map['cave_place_uuid'] = Variable<Uint8List>(
+        CaveModelPlacement.$convertercavePlaceUuid.toSql(cavePlaceUuid),
+      );
+    }
+    map['turn_degrees'] = Variable<double>(turnDegrees);
+    map['shift_east'] = Variable<double>(shiftEast);
+    map['shift_north'] = Variable<double>(shiftNorth);
+    map['shift_up'] = Variable<double>(shiftUp);
+    map['entrance_check'] = Variable<int>(entranceCheck);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  CaveModelPlacementCompanion toCompanion(bool nullToAbsent) {
+    return CaveModelPlacementCompanion(
+      documentationFileUuid: Value(documentationFileUuid),
+      cavePlaceUuid: Value(cavePlaceUuid),
+      turnDegrees: Value(turnDegrees),
+      shiftEast: Value(shiftEast),
+      shiftNorth: Value(shiftNorth),
+      shiftUp: Value(shiftUp),
+      entranceCheck: Value(entranceCheck),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory CaveModelPlacementData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CaveModelPlacementData(
+      documentationFileUuid: serializer.fromJson<Uuid>(
+        json['documentation_file_uuid'],
+      ),
+      cavePlaceUuid: serializer.fromJson<Uuid>(json['cave_place_uuid']),
+      turnDegrees: serializer.fromJson<double>(json['turn_degrees']),
+      shiftEast: serializer.fromJson<double>(json['shift_east']),
+      shiftNorth: serializer.fromJson<double>(json['shift_north']),
+      shiftUp: serializer.fromJson<double>(json['shift_up']),
+      entranceCheck: serializer.fromJson<int>(json['entrance_check']),
+      updatedAt: serializer.fromJson<int>(json['updated_at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'documentation_file_uuid': serializer.toJson<Uuid>(documentationFileUuid),
+      'cave_place_uuid': serializer.toJson<Uuid>(cavePlaceUuid),
+      'turn_degrees': serializer.toJson<double>(turnDegrees),
+      'shift_east': serializer.toJson<double>(shiftEast),
+      'shift_north': serializer.toJson<double>(shiftNorth),
+      'shift_up': serializer.toJson<double>(shiftUp),
+      'entrance_check': serializer.toJson<int>(entranceCheck),
+      'updated_at': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  CaveModelPlacementData copyWith({
+    Uuid? documentationFileUuid,
+    Uuid? cavePlaceUuid,
+    double? turnDegrees,
+    double? shiftEast,
+    double? shiftNorth,
+    double? shiftUp,
+    int? entranceCheck,
+    int? updatedAt,
+  }) => CaveModelPlacementData(
+    documentationFileUuid: documentationFileUuid ?? this.documentationFileUuid,
+    cavePlaceUuid: cavePlaceUuid ?? this.cavePlaceUuid,
+    turnDegrees: turnDegrees ?? this.turnDegrees,
+    shiftEast: shiftEast ?? this.shiftEast,
+    shiftNorth: shiftNorth ?? this.shiftNorth,
+    shiftUp: shiftUp ?? this.shiftUp,
+    entranceCheck: entranceCheck ?? this.entranceCheck,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  CaveModelPlacementData copyWithCompanion(CaveModelPlacementCompanion data) {
+    return CaveModelPlacementData(
+      documentationFileUuid: data.documentationFileUuid.present
+          ? data.documentationFileUuid.value
+          : this.documentationFileUuid,
+      cavePlaceUuid: data.cavePlaceUuid.present
+          ? data.cavePlaceUuid.value
+          : this.cavePlaceUuid,
+      turnDegrees: data.turnDegrees.present
+          ? data.turnDegrees.value
+          : this.turnDegrees,
+      shiftEast: data.shiftEast.present ? data.shiftEast.value : this.shiftEast,
+      shiftNorth: data.shiftNorth.present
+          ? data.shiftNorth.value
+          : this.shiftNorth,
+      shiftUp: data.shiftUp.present ? data.shiftUp.value : this.shiftUp,
+      entranceCheck: data.entranceCheck.present
+          ? data.entranceCheck.value
+          : this.entranceCheck,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CaveModelPlacementData(')
+          ..write('documentationFileUuid: $documentationFileUuid, ')
+          ..write('cavePlaceUuid: $cavePlaceUuid, ')
+          ..write('turnDegrees: $turnDegrees, ')
+          ..write('shiftEast: $shiftEast, ')
+          ..write('shiftNorth: $shiftNorth, ')
+          ..write('shiftUp: $shiftUp, ')
+          ..write('entranceCheck: $entranceCheck, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    documentationFileUuid,
+    cavePlaceUuid,
+    turnDegrees,
+    shiftEast,
+    shiftNorth,
+    shiftUp,
+    entranceCheck,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CaveModelPlacementData &&
+          other.documentationFileUuid == this.documentationFileUuid &&
+          other.cavePlaceUuid == this.cavePlaceUuid &&
+          other.turnDegrees == this.turnDegrees &&
+          other.shiftEast == this.shiftEast &&
+          other.shiftNorth == this.shiftNorth &&
+          other.shiftUp == this.shiftUp &&
+          other.entranceCheck == this.entranceCheck &&
+          other.updatedAt == this.updatedAt);
+}
+
+class CaveModelPlacementCompanion
+    extends UpdateCompanion<CaveModelPlacementData> {
+  final Value<Uuid> documentationFileUuid;
+  final Value<Uuid> cavePlaceUuid;
+  final Value<double> turnDegrees;
+  final Value<double> shiftEast;
+  final Value<double> shiftNorth;
+  final Value<double> shiftUp;
+  final Value<int> entranceCheck;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const CaveModelPlacementCompanion({
+    this.documentationFileUuid = const Value.absent(),
+    this.cavePlaceUuid = const Value.absent(),
+    this.turnDegrees = const Value.absent(),
+    this.shiftEast = const Value.absent(),
+    this.shiftNorth = const Value.absent(),
+    this.shiftUp = const Value.absent(),
+    this.entranceCheck = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CaveModelPlacementCompanion.insert({
+    required Uuid documentationFileUuid,
+    required Uuid cavePlaceUuid,
+    required double turnDegrees,
+    required double shiftEast,
+    required double shiftNorth,
+    required double shiftUp,
+    required int entranceCheck,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : documentationFileUuid = Value(documentationFileUuid),
+       cavePlaceUuid = Value(cavePlaceUuid),
+       turnDegrees = Value(turnDegrees),
+       shiftEast = Value(shiftEast),
+       shiftNorth = Value(shiftNorth),
+       shiftUp = Value(shiftUp),
+       entranceCheck = Value(entranceCheck),
+       updatedAt = Value(updatedAt);
+  static Insertable<CaveModelPlacementData> custom({
+    Expression<Uint8List>? documentationFileUuid,
+    Expression<Uint8List>? cavePlaceUuid,
+    Expression<double>? turnDegrees,
+    Expression<double>? shiftEast,
+    Expression<double>? shiftNorth,
+    Expression<double>? shiftUp,
+    Expression<int>? entranceCheck,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (documentationFileUuid != null)
+        'documentation_file_uuid': documentationFileUuid,
+      if (cavePlaceUuid != null) 'cave_place_uuid': cavePlaceUuid,
+      if (turnDegrees != null) 'turn_degrees': turnDegrees,
+      if (shiftEast != null) 'shift_east': shiftEast,
+      if (shiftNorth != null) 'shift_north': shiftNorth,
+      if (shiftUp != null) 'shift_up': shiftUp,
+      if (entranceCheck != null) 'entrance_check': entranceCheck,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CaveModelPlacementCompanion copyWith({
+    Value<Uuid>? documentationFileUuid,
+    Value<Uuid>? cavePlaceUuid,
+    Value<double>? turnDegrees,
+    Value<double>? shiftEast,
+    Value<double>? shiftNorth,
+    Value<double>? shiftUp,
+    Value<int>? entranceCheck,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return CaveModelPlacementCompanion(
+      documentationFileUuid:
+          documentationFileUuid ?? this.documentationFileUuid,
+      cavePlaceUuid: cavePlaceUuid ?? this.cavePlaceUuid,
+      turnDegrees: turnDegrees ?? this.turnDegrees,
+      shiftEast: shiftEast ?? this.shiftEast,
+      shiftNorth: shiftNorth ?? this.shiftNorth,
+      shiftUp: shiftUp ?? this.shiftUp,
+      entranceCheck: entranceCheck ?? this.entranceCheck,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (documentationFileUuid.present) {
+      map['documentation_file_uuid'] = Variable<Uint8List>(
+        CaveModelPlacement.$converterdocumentationFileUuid.toSql(
+          documentationFileUuid.value,
+        ),
+      );
+    }
+    if (cavePlaceUuid.present) {
+      map['cave_place_uuid'] = Variable<Uint8List>(
+        CaveModelPlacement.$convertercavePlaceUuid.toSql(cavePlaceUuid.value),
+      );
+    }
+    if (turnDegrees.present) {
+      map['turn_degrees'] = Variable<double>(turnDegrees.value);
+    }
+    if (shiftEast.present) {
+      map['shift_east'] = Variable<double>(shiftEast.value);
+    }
+    if (shiftNorth.present) {
+      map['shift_north'] = Variable<double>(shiftNorth.value);
+    }
+    if (shiftUp.present) {
+      map['shift_up'] = Variable<double>(shiftUp.value);
+    }
+    if (entranceCheck.present) {
+      map['entrance_check'] = Variable<int>(entranceCheck.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CaveModelPlacementCompanion(')
+          ..write('documentationFileUuid: $documentationFileUuid, ')
+          ..write('cavePlaceUuid: $cavePlaceUuid, ')
+          ..write('turnDegrees: $turnDegrees, ')
+          ..write('shiftEast: $shiftEast, ')
+          ..write('shiftNorth: $shiftNorth, ')
+          ..write('shiftUp: $shiftUp, ')
+          ..write('entranceCheck: $entranceCheck, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class MediaQrScanCache extends Table
     with TableInfo<MediaQrScanCache, MediaQrScanCacheData> {
   @override
@@ -25859,6 +26418,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       CavePlaceModelStations(this);
   late final CaveDefaultSurveyModels caveDefaultSurveyModels =
       CaveDefaultSurveyModels(this);
+  late final CaveModelPlacement caveModelPlacement = CaveModelPlacement(this);
   late final MediaQrScanCache mediaQrScanCache = MediaQrScanCache(this);
   late final CavePlaceBeacons cavePlaceBeacons = CavePlaceBeacons(this);
   late final Index idxCavePlaceBeaconsIbeacon = Index(
@@ -25989,6 +26549,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxDocFilesToTripPointsPoint,
     cavePlaceModelStations,
     caveDefaultSurveyModels,
+    caveModelPlacement,
     mediaQrScanCache,
     cavePlaceBeacons,
     idxCavePlaceBeaconsIbeacon,
@@ -26030,6 +26591,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'cave_place_model_stations',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('cave_model_placement', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'cave_place_model_stations',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('cave_model_placement', kind: UpdateKind.update)],
+    ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'change_log',
@@ -39859,6 +40434,285 @@ typedef $CaveDefaultSurveyModelsProcessedTableManager =
         bool lastModifiedByUserUuid,
       })
     >;
+typedef $CaveModelPlacementCreateCompanionBuilder =
+    CaveModelPlacementCompanion Function({
+      required Uuid documentationFileUuid,
+      required Uuid cavePlaceUuid,
+      required double turnDegrees,
+      required double shiftEast,
+      required double shiftNorth,
+      required double shiftUp,
+      required int entranceCheck,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $CaveModelPlacementUpdateCompanionBuilder =
+    CaveModelPlacementCompanion Function({
+      Value<Uuid> documentationFileUuid,
+      Value<Uuid> cavePlaceUuid,
+      Value<double> turnDegrees,
+      Value<double> shiftEast,
+      Value<double> shiftNorth,
+      Value<double> shiftUp,
+      Value<int> entranceCheck,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+class $CaveModelPlacementFilterComposer
+    extends Composer<_$AppDatabase, CaveModelPlacement> {
+  $CaveModelPlacementFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<Uuid, Uuid, Uint8List>
+  get documentationFileUuid => $composableBuilder(
+    column: $table.documentationFileUuid,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Uuid, Uuid, Uint8List> get cavePlaceUuid =>
+      $composableBuilder(
+        column: $table.cavePlaceUuid,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<double> get turnDegrees => $composableBuilder(
+    column: $table.turnDegrees,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get shiftEast => $composableBuilder(
+    column: $table.shiftEast,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get shiftNorth => $composableBuilder(
+    column: $table.shiftNorth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get shiftUp => $composableBuilder(
+    column: $table.shiftUp,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get entranceCheck => $composableBuilder(
+    column: $table.entranceCheck,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $CaveModelPlacementOrderingComposer
+    extends Composer<_$AppDatabase, CaveModelPlacement> {
+  $CaveModelPlacementOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<Uint8List> get documentationFileUuid => $composableBuilder(
+    column: $table.documentationFileUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get cavePlaceUuid => $composableBuilder(
+    column: $table.cavePlaceUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get turnDegrees => $composableBuilder(
+    column: $table.turnDegrees,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get shiftEast => $composableBuilder(
+    column: $table.shiftEast,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get shiftNorth => $composableBuilder(
+    column: $table.shiftNorth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get shiftUp => $composableBuilder(
+    column: $table.shiftUp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get entranceCheck => $composableBuilder(
+    column: $table.entranceCheck,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $CaveModelPlacementAnnotationComposer
+    extends Composer<_$AppDatabase, CaveModelPlacement> {
+  $CaveModelPlacementAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<Uuid, Uint8List> get documentationFileUuid =>
+      $composableBuilder(
+        column: $table.documentationFileUuid,
+        builder: (column) => column,
+      );
+
+  GeneratedColumnWithTypeConverter<Uuid, Uint8List> get cavePlaceUuid =>
+      $composableBuilder(
+        column: $table.cavePlaceUuid,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<double> get turnDegrees => $composableBuilder(
+    column: $table.turnDegrees,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get shiftEast =>
+      $composableBuilder(column: $table.shiftEast, builder: (column) => column);
+
+  GeneratedColumn<double> get shiftNorth => $composableBuilder(
+    column: $table.shiftNorth,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get shiftUp =>
+      $composableBuilder(column: $table.shiftUp, builder: (column) => column);
+
+  GeneratedColumn<int> get entranceCheck => $composableBuilder(
+    column: $table.entranceCheck,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $CaveModelPlacementTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          CaveModelPlacement,
+          CaveModelPlacementData,
+          $CaveModelPlacementFilterComposer,
+          $CaveModelPlacementOrderingComposer,
+          $CaveModelPlacementAnnotationComposer,
+          $CaveModelPlacementCreateCompanionBuilder,
+          $CaveModelPlacementUpdateCompanionBuilder,
+          (
+            CaveModelPlacementData,
+            BaseReferences<
+              _$AppDatabase,
+              CaveModelPlacement,
+              CaveModelPlacementData
+            >,
+          ),
+          CaveModelPlacementData,
+          PrefetchHooks Function()
+        > {
+  $CaveModelPlacementTableManager(_$AppDatabase db, CaveModelPlacement table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $CaveModelPlacementFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $CaveModelPlacementOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $CaveModelPlacementAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<Uuid> documentationFileUuid = const Value.absent(),
+                Value<Uuid> cavePlaceUuid = const Value.absent(),
+                Value<double> turnDegrees = const Value.absent(),
+                Value<double> shiftEast = const Value.absent(),
+                Value<double> shiftNorth = const Value.absent(),
+                Value<double> shiftUp = const Value.absent(),
+                Value<int> entranceCheck = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CaveModelPlacementCompanion(
+                documentationFileUuid: documentationFileUuid,
+                cavePlaceUuid: cavePlaceUuid,
+                turnDegrees: turnDegrees,
+                shiftEast: shiftEast,
+                shiftNorth: shiftNorth,
+                shiftUp: shiftUp,
+                entranceCheck: entranceCheck,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required Uuid documentationFileUuid,
+                required Uuid cavePlaceUuid,
+                required double turnDegrees,
+                required double shiftEast,
+                required double shiftNorth,
+                required double shiftUp,
+                required int entranceCheck,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CaveModelPlacementCompanion.insert(
+                documentationFileUuid: documentationFileUuid,
+                cavePlaceUuid: cavePlaceUuid,
+                turnDegrees: turnDegrees,
+                shiftEast: shiftEast,
+                shiftNorth: shiftNorth,
+                shiftUp: shiftUp,
+                entranceCheck: entranceCheck,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $CaveModelPlacementProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      CaveModelPlacement,
+      CaveModelPlacementData,
+      $CaveModelPlacementFilterComposer,
+      $CaveModelPlacementOrderingComposer,
+      $CaveModelPlacementAnnotationComposer,
+      $CaveModelPlacementCreateCompanionBuilder,
+      $CaveModelPlacementUpdateCompanionBuilder,
+      (
+        CaveModelPlacementData,
+        BaseReferences<
+          _$AppDatabase,
+          CaveModelPlacement,
+          CaveModelPlacementData
+        >,
+      ),
+      CaveModelPlacementData,
+      PrefetchHooks Function()
+    >;
 typedef $MediaQrScanCacheCreateCompanionBuilder =
     MediaQrScanCacheCompanion Function({
       required String mediaKey,
@@ -47368,6 +48222,8 @@ class $AppDatabaseManager {
       $CavePlaceModelStationsTableManager(_db, _db.cavePlaceModelStations);
   $CaveDefaultSurveyModelsTableManager get caveDefaultSurveyModels =>
       $CaveDefaultSurveyModelsTableManager(_db, _db.caveDefaultSurveyModels);
+  $CaveModelPlacementTableManager get caveModelPlacement =>
+      $CaveModelPlacementTableManager(_db, _db.caveModelPlacement);
   $MediaQrScanCacheTableManager get mediaQrScanCache =>
       $MediaQrScanCacheTableManager(_db, _db.mediaQrScanCache);
   $CavePlaceBeaconsTableManager get cavePlaceBeacons =>
