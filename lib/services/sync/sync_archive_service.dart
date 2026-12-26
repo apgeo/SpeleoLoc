@@ -10,6 +10,7 @@ import 'package:speleoloc/services/archive/cut_short_file.dart';
 import 'package:speleoloc/services/archive/zip_file_writer.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/data_export_import_repository.dart';
+import 'package:speleoloc/services/protected_caves/location_protection_repository.dart';
 import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_map_picture_copies.dart';
@@ -35,6 +36,11 @@ import 'package:sqlite3/sqlite3.dart' show OpenMode, sqlite3;
 ///     range, and hardens delete/LWW merge semantics. Older archives lack
 ///     the configurations entry and its absence is tolerated on import, so
 ///     v3 archives still merge into a v4 reader.
+///
+/// Archives also carry `location_protection.jsonl`, which SilexGIS positions
+/// are guarded. It came without a new version: an app that does not know the
+/// entry never looks at it, and an archive without it says nothing of any
+/// mark.
 const int kSyncArchiveVersion = 4;
 
 /// The database schema version whose archived tables an exported archive
@@ -271,6 +277,7 @@ class SyncArchiveService {
        _registry = SyncTableRegistry(_db),
        _engine = SyncMergeEngine(_db, logger, clock: clock),
        _fileRecords = DataExportImportRepository(_db),
+       _protection = LocationProtectionRepository(_db),
        _pictures = RasterMapPictureFiles(
          _db,
          baseDir: assetsBaseDirResolver ?? getApplicationDocumentsDirectory,
@@ -282,6 +289,7 @@ class SyncArchiveService {
   final SyncTableRegistry _registry;
   final SyncMergeEngine _engine;
   final DataExportImportRepository _fileRecords;
+  final LocationProtectionRepository _protection;
   final RasterMapPictureFiles _pictures;
   final _log = AppLogger.of('SyncArchiveService');
 
@@ -290,6 +298,7 @@ class SyncArchiveService {
   static const _manifestEntry = 'manifest.json';
   static const _changeLogEntry = 'change_log.jsonl';
   static const _changeLogFieldEntry = 'change_log_field.jsonl';
+  static const _protectionEntry = 'location_protection.jsonl';
   static String _tableEntry(String table) => 'tables/$table.jsonl';
 
   /// Ordered list of synced tables — delegates to [SyncTableRegistry] so
@@ -433,6 +442,8 @@ class SyncArchiveService {
         .toList();
     jsonlEntries.add(('change_log_field.jsonl', _jsonlBytes(fieldRows)));
 
+    jsonlEntries.add((_protectionEntry, _jsonlBytes(await _protection.dump())));
+
     // Resolve the asset relative paths; the zip writer reads the files
     // itself.
     final assetRelPaths = <String>[];
@@ -561,6 +572,7 @@ class SyncArchiveService {
       _manifestEntry,
       _changeLogEntry,
       _changeLogFieldEntry,
+      _protectionEntry,
       for (final t in _syncedTables()) _tableEntry(t.name),
     });
     if (!contents.containsKey(_manifestEntry)) {
@@ -661,6 +673,9 @@ class SyncArchiveService {
       final fieldRows = (await source.select(source.changeLogField).get())
           .map((r) => r.toJson(serializer: _serializer))
           .toList();
+      await _protection.mergeReceived(
+        await LocationProtectionRepository(source).dump(),
+      );
       return await _engine.merge(
         tableRows: tableRows,
         logRows: logRows,
@@ -825,6 +840,12 @@ class SyncArchiveService {
     final fieldRows = fieldBytes != null
         ? _readJsonl(_changeLogFieldEntry, fieldBytes)
         : <Map<String, dynamic>>[];
+
+    // Before the records they are about, so a merge cut short leaves marks
+    // without records rather than records without their marks.
+    if (contents.remove(_protectionEntry) case final bytes?) {
+      await _protection.mergeReceived(_readJsonl(_protectionEntry, bytes));
+    }
 
     Future<SyncImportReport> merge() => _engine.merge(
       tableRows: tableRows,
