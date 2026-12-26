@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:speleoloc/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:speleoloc/providers/cave_geometry_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/archive_sync_decisions_page.dart';
 import 'package:speleoloc/services/storage/saf_storage_service.dart';
@@ -295,6 +297,8 @@ class _SyncPageState extends ConsumerState<SyncPage>
 
     try {
       final service = ref.read(syncArchiveServiceProvider);
+      // Read before the import: the page may have closed by its end.
+      final cachedGeometry = ref.read(caveGeometrySweeperProvider);
       final resolver = _conflictMode == _ConflictMode.manual
           ? _rememberingAnswers(promptingConflictResolver(context))
           : null;
@@ -324,6 +328,8 @@ class _SyncPageState extends ConsumerState<SyncPage>
         }
         report = await service.importFromZip(path, conflictResolver: resolver);
       }
+      // The archive can delete survey models.
+      unawaited(cachedGeometry.sweep());
       if (!mounted) return;
       setState(() {
         _lastMessage =
