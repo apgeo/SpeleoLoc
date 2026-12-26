@@ -84,6 +84,7 @@ class CaveMapPlaceInfoCard extends StatelessWidget {
               ),
             ),
             Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
                   icon: const Icon(Icons.close, size: 20),

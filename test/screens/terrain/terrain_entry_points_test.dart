@@ -2,11 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/material.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/terrain_view_providers.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_page.dart';
+import 'package:speleoloc/screens/cave_map/cave_map_place_info_card.dart';
+import 'package:speleoloc/screens/cave_map/cave_map_place_item.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_viewer_page.dart';
 import 'package:speleoloc/screens/cave_places_list_page.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_page.dart';
@@ -90,6 +93,43 @@ void main() {
         expect(page.caveUuid, isNull);
         expect(page.spot, isNotNull);
       }
+      await leave(tester);
+    });
+
+    testWidgets('the card of a place on the map $how it', (tester) async {
+      final container = await start(tester, offered: offered);
+      final place = await tester.runAsync(
+        () => phone.db.select(phone.db.cavePlaces).getSingle(),
+      );
+      await pumpScreen(
+        tester,
+        container,
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: CaveMapPlaceInfoCard(
+            item: CaveMapPlaceItem(
+              place: place!,
+              caveTitle: 'Invented cave',
+              point: const LatLng(
+                TerrainViewFixture.latitude,
+                TerrainViewFixture.longitude,
+              ),
+              label: 'Invented cave',
+              isEntrance: true,
+              isMainEntrance: true,
+              isFocus: false,
+            ),
+            onClose: () {},
+            terrainPage: () => TerrainViewPage(caveUuid: phone.cave),
+          ),
+        ),
+      );
+      expect(button(), offered ? findsOneWidget : findsNothing);
+      expect(
+        tester.getSize(find.byType(CaveMapPlaceInfoCard)).height,
+        lessThan(250),
+        reason: 'the map behind it stays in sight',
+      );
       await leave(tester);
     });
 
