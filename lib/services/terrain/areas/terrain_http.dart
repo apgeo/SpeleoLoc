@@ -12,9 +12,9 @@ class TerrainHttp {
   TerrainHttp(
     this._client, {
     Future<void> Function(Duration) wait = Future<void>.delayed,
-    Duration timeout = const Duration(seconds: 30),
+    Duration longestSilence = const Duration(seconds: 30),
   }) : _wait = wait,
-       _timeout = timeout;
+       _longestSilence = longestSilence;
 
   static const String userAgent = 'SpeleoLoc';
 
@@ -27,10 +27,13 @@ class TerrainHttp {
 
   final http.Client _client;
   final Future<void> Function(Duration) _wait;
-  final Duration _timeout;
 
-  /// The file at [uri], or null when the service has none there. Tries again
-  /// when the network or the server fails, but not when the server asks for
+  /// How long the server may send nothing. Not a limit on the whole file:
+  /// on a slow network that would end the same file again and again.
+  final Duration _longestSilence;
+
+  /// The file at [uri], or null when the service has none there; empty when
+  /// the service has it and there is nothing in it. Tries again when the network or the server fails, but not when the server asks for
   /// a rest. Throws a [TerrainDownloadException].
   Future<Uint8List?> get(Uri uri, DownloadCancel cancel) async {
     for (var attempt = 0; ; attempt++) {
@@ -40,20 +43,20 @@ class TerrainHttp {
       Object failure;
       var problem = TerrainDownloadProblem.offline;
       try {
-        final response = await _send(uri, cancel);
-        switch (response.statusCode) {
-          case HttpStatus.ok:
-            return response.bodyBytes;
+        final (:status, :body) = await _send(uri, cancel);
+        switch (status) {
+          case HttpStatus.ok || HttpStatus.noContent:
+            return body;
           case HttpStatus.notFound:
             return null;
           case HttpStatus.tooManyRequests:
             throw const TerrainDownloadException(TerrainDownloadProblem.busy);
-          case final status when status < 500:
+          case < 500:
             throw TerrainDownloadException(
               TerrainDownloadProblem.service,
               'HTTP $status',
             );
-          case final status:
+          default:
             failure = 'HTTP $status';
             problem = TerrainDownloadProblem.service;
         }
@@ -71,25 +74,29 @@ class TerrainHttp {
     }
   }
 
-  Future<http.Response> _send(Uri uri, DownloadCancel cancel) async {
+  Future<({int status, Uint8List body})> _send(
+    Uri uri,
+    DownloadCancel cancel,
+  ) async {
     final abort = Completer<void>();
-    unawaited(
-      cancel.whenCancelled.then((_) {
-        if (!abort.isCompleted) abort.complete();
-      }),
-    );
+    void end() {
+      if (!abort.isCompleted) abort.complete();
+    }
+
+    unawaited(cancel.whenCancelled.then((_) => end()));
     final request = http.AbortableRequest(
       'GET',
       uri,
       abortTrigger: abort.future,
     )..headers[HttpHeaders.userAgentHeader] = userAgent;
     try {
-      return await _client
-          .send(request)
-          .then(http.Response.fromStream)
-          .timeout(_timeout);
+      final response = await _client.send(request).timeout(_longestSilence);
+      final body = await http.ByteStream(
+        response.stream.timeout(_longestSilence),
+      ).toBytes();
+      return (status: response.statusCode, body: body);
     } on TimeoutException {
-      abort.complete();
+      end();
       rethrow;
     }
   }

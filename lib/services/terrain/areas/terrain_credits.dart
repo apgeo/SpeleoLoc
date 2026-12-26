@@ -33,7 +33,7 @@ class TerrainCredits {
       for (final MapEntry(key: name, value: credit) in surveys.entries)
         // Where the service does not say which ones, all are named: one too
         // many does no harm, one too few breaks its licence.
-        if (here.isEmpty || here.contains(name)) credit,
+        if (here == null || here.contains(name)) credit,
     ];
   }
 
@@ -72,18 +72,20 @@ class TerrainCredits {
     }
   }
 
-  /// Empty when the service does not say, for any tile of the area.
-  Future<Set<String>> _surveysAt(
+  /// Null when the service does not say, for any tile of the area. Empty in
+  /// the open sea, where there are none.
+  Future<Set<String>?> _surveysAt(
     GroundTileId cell,
     DownloadCancel cancel,
   ) async {
     final names = <String>{};
     for (final tile in _tilesAround(cell)) {
       final bytes = await _http.get(TerrainSource.surveysAt(tile), cancel);
-      final here = bytes == null
-          ? const <String>{}
-          : CoverageTile.surveysIn(bytes);
-      if (here.isEmpty) return const {};
+      if (bytes == null) return null;
+      // How the service says that no survey lies there.
+      if (bytes.isEmpty) continue;
+      final here = CoverageTile.surveysIn(bytes);
+      if (here.isEmpty) return null;
       names.addAll(here);
     }
     return names;

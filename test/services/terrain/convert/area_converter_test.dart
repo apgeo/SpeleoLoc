@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -96,7 +97,17 @@ void main() {
     final result = const AreaConverter()
         .convert(plan, (_) async => Uint8List.fromList([1, 2, 3]))
         .drain<void>();
-    await expectLater(result, throwsA(isA<Object>()));
+    // The worker's own error, which reaches this isolate as text.
+    await expectLater(
+      result,
+      throwsA(
+        isA<RemoteError>().having(
+          (e) => '$e',
+          'text',
+          contains('FormatException'),
+        ),
+      ),
+    );
   });
 
   test('cancelling stops the loads and the tiles', () async {

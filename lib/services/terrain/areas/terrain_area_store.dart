@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
+import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
 import 'package:speleoloc/services/terrain/areas/source_tile_cache.dart';
 import 'package:speleoloc/services/terrain/areas/stored_terrain_tiles.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
@@ -68,16 +69,47 @@ class TerrainAreaStore {
 
   /// The usable areas of one source as one set of tiles, or null when there
   /// are none. The caller closes it, and opens another after [changes].
+  ///
+  /// An area found to be damaged while it is read is listed as damaged from
+  /// then on, which is a change too, but one that leaves the set, and its id,
+  /// as they are.
   Future<StoredTerrainTiles?> open({String sourceId = TerrainSource.id}) async {
     final areas = [
       for (final area in await list())
         if (area.isUsable && area.key.sourceId == sourceId) area,
     ];
-    return areas.isEmpty ? null : StoredTerrainTiles.open(areas);
+    if (areas.isEmpty) return null;
+    return StoredTerrainTiles.open(
+      areas,
+      onDamaged: (area) => unawaited(_markDamaged(area)),
+    );
   }
 
+  Future<void> _markDamaged(TerrainArea area) async {
+    _log.warning('A tile of a terrain area could not be read');
+    try {
+      if (await _markFile(area.key, area.path, area.info!.created)) _emit();
+    } catch (e, st) {
+      _log.warning('A damaged terrain area could not be marked', e, st);
+    }
+  }
+
+  /// False when it is marked already, or when another file has taken the
+  /// place of the one that was read.
+  static Future<bool> _markFile(
+    TerrainAreaKey key,
+    String path,
+    DateTime created,
+  ) => Isolate.run(() {
+    final now = TerrainAreaFile.inspect(path, key);
+    if (now == null || now.damaged || now.created != created) return false;
+    TerrainAreaFile.markDamaged(path);
+    return true;
+  });
+
   /// Deletes an area. A view that has it open goes on reading it until it
-  /// closes. One that is already gone is not an error.
+  /// closes. One that is already gone is not an error. One that is being
+  /// downloaded again comes back unless that download is cancelled first.
   Future<void> delete(TerrainAreaKey key) async {
     final file = File(p.join((await _ensureDirectory()).path, key.fileName));
     if (await file.exists()) await file.delete();
@@ -174,13 +206,28 @@ class TerrainAreaDraft {
   final SourceTileCache tiles;
 
   /// Puts the finished and closed file in the area's place. False when it
-  /// does not read back whole; nothing has changed then.
-  Future<bool> publish() async {
+  /// does not read back whole, or [cancel] came first; nothing has changed
+  /// then.
+  Future<bool> publish(DownloadCancel cancel) async {
     if (!await TerrainAreaStore._isWhole(areaPath, key)) return false;
-    await File(areaPath).rename(p.join(p.dirname(areaPath), key.fileName));
-    await tiles.delete();
+    // Nothing may come between these two: an area deleted by the caver, who
+    // cancels its download first, would come back.
+    if (cancel.isCancelled) return false;
+    File(areaPath).renameSync(p.join(p.dirname(areaPath), key.fileName));
+    // The area is there from here on, whatever becomes of its tiles.
     _store._emit();
+    await discardTiles();
     return true;
+  }
+
+  /// Deletes the fetched tiles. Never throws: what cannot be deleted now is
+  /// swept later.
+  Future<void> discardTiles() async {
+    try {
+      await tiles.delete();
+    } on FileSystemException catch (e) {
+      TerrainAreaStore._log.warning('could not delete fetched tiles', e);
+    }
   }
 
   /// To be called in every case, after [publish] or instead of it. Leaves

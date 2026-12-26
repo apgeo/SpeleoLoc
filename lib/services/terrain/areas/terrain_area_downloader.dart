@@ -50,9 +50,14 @@ class TerrainAreaDownloader {
   /// [TerrainDownloadException]. An area being replaced stays as it is until
   /// the new one is whole. What was fetched before a failure, or before
   /// [cancel], is used by the next attempt.
+  ///
+  /// [mayFetch] is asked now and then before tiles are fetched, so that never
+  /// more than about a megabyte comes after its answer has changed. It says no
+  /// by throwing, which ends the download like any other failure.
   Future<void> download(
     GroundTileId cell, {
     required DownloadCancel cancel,
+    Future<void> Function()? mayFetch,
     void Function(int done, int total)? onProgress,
   }) async {
     final plan = TerrainAreaPlan(cell);
@@ -68,7 +73,7 @@ class TerrainAreaDownloader {
       }
       final draft = await _store.beginDraft(key);
       try {
-        await _make(draft, plan, cancel, onProgress);
+        await _make(draft, plan, cancel, mayFetch, onProgress);
       } finally {
         await draft.end();
       }
@@ -91,6 +96,10 @@ class TerrainAreaDownloader {
     }
   }
 
+  /// How many tiles may be fetched on one answer. Asking costs a call to the
+  /// platform and a look into the database.
+  static const int _tilesPerAnswer = 8;
+
   static const int _sqliteFull = 13;
 
   /// The same number on Android, iOS and Linux.
@@ -100,12 +109,20 @@ class TerrainAreaDownloader {
     TerrainAreaDraft draft,
     TerrainAreaPlan plan,
     DownloadCancel cancel,
+    Future<void> Function()? mayFetch,
     void Function(int done, int total)? onProgress,
   ) async {
     final credits = await _credits.of(plan.cell, cancel);
     final file = await _createFile(draft.areaPath);
     try {
-      final counts = await _convert(draft, plan, file, cancel, onProgress);
+      final counts = await _convert(
+        draft,
+        plan,
+        file,
+        cancel,
+        mayFetch,
+        onProgress,
+      );
       await _finish(
         file,
         draft.key,
@@ -119,11 +136,12 @@ class TerrainAreaDownloader {
     } finally {
       await file.close();
     }
-    if (cancel.isCancelled) {
-      throw const TerrainDownloadException(TerrainDownloadProblem.cancelled);
-    }
-    if (!await draft.publish()) {
-      throw const TerrainDownloadException(TerrainDownloadProblem.storage);
+    if (!await draft.publish(cancel)) {
+      throw TerrainDownloadException(
+        cancel.isCancelled
+            ? TerrainDownloadProblem.cancelled
+            : TerrainDownloadProblem.storage,
+      );
     }
   }
 
@@ -133,9 +151,14 @@ class TerrainAreaDownloader {
     TerrainAreaPlan plan,
     IsolateWorker<TerrainAreaFile> file,
     DownloadCancel cancel,
+    Future<void> Function()? mayFetch,
     void Function(int done, int total)? onProgress,
   ) async {
-    var ground = 0, pictures = 0;
+    var ground = 0, pictures = 0, fetched = 0;
+    Future<void> beforeFetch() async {
+      if (++fetched % _tilesPerAnswer == 0) await mayFetch?.call();
+    }
+
     final over = Completer<void>();
     void fail(Object error, [StackTrace? stack]) {
       if (!over.isCompleted) over.completeError(error, stack);
@@ -153,7 +176,7 @@ class TerrainAreaDownloader {
     tiles = _converter
         .convert(
           plan,
-          (id) => _height(draft, id, requests),
+          (id) => _height(draft, id, requests, beforeFetch),
           onProgress: onProgress,
         )
         .listen(
@@ -180,7 +203,9 @@ class TerrainAreaDownloader {
     } on TerrainDownloadException catch (e) {
       // It does not say which tile it was, so all are fetched again.
       if (e.problem == TerrainDownloadProblem.damaged) {
-        await draft.tiles.delete();
+        // First, so that none of the requests under way adds another.
+        requests.cancel();
+        await draft.discardTiles();
       }
       rethrow;
     } finally {
@@ -195,9 +220,11 @@ class TerrainAreaDownloader {
     TerrainAreaDraft draft,
     SourceTileId id,
     DownloadCancel cancel,
+    Future<void> Function() beforeFetch,
   ) async {
     final kept = await draft.tiles.read(id);
     if (kept.held) return kept.bytes;
+    await beforeFetch();
     final bytes = await _http.get(TerrainSource.tile(id), cancel);
     // The conversion takes a missing tile for sea. The tile of the whole
     // world is never missing, so then it is the service that has gone; and

@@ -18,6 +18,7 @@ import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
 import 'package:speleoloc/services/network/network_kind_probe.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_file.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_store.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
@@ -332,6 +333,27 @@ void main() {
   });
 
   group('the download question', () {
+    testWidgets('says what the site sees and what it is not told', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        container,
+        const TerrainDownloadDialog(areas: 1, mayCost: false),
+      );
+      expect(
+        find.textContaining(
+          'sees which squares are asked for and, like any website, the '
+          'internet address of this device',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('not told your name, or where in a square'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('warns when it may use mobile data', (tester) async {
       network.kind = NetworkKind.mobile;
       await pumpScreen(tester, container, const TerrainAreaPickerPage());
@@ -386,6 +408,47 @@ void main() {
       await settleWithRealTime(tester, rounds: 12);
       expect(areas.listSync(), isEmpty);
       expect(find.text(t('terrain_areas_empty')), findsOneWidget);
+    });
+
+    testWidgets('deleting an area stops its new download', (tester) async {
+      writeInventedArea(areas, home);
+      await pumpScreen(tester, container, const TerrainAreasPage());
+      await settleWithRealTime(tester);
+      final downloads = container.read(terrainAreaDownloadsProvider)
+        ..start([home], mayCost: false);
+      await settleWithRealTime(tester);
+      expect(downloader.begun, [home]);
+      await tester.tap(find.byIcon(Icons.terrain));
+      await settleWithRealTime(tester);
+      await tester.tap(find.text(t('terrain_areas_delete')));
+      await settleWithRealTime(tester);
+      expect(downloads.items, isNotEmpty);
+      await tester.tap(find.text(t('delete')));
+      await settleWithRealTime(tester, rounds: 12);
+      expect(downloads.items, isEmpty);
+      expect(downloads.isRunning, isFalse);
+      expect(areas.listSync(), isEmpty);
+    });
+
+    testWidgets('an area with a damaged part says so and can be fetched', (
+      tester,
+    ) async {
+      writeInventedArea(areas, home);
+      TerrainAreaFile.markDamaged(areas.listSync().single.path);
+      await pumpScreen(tester, container, const TerrainAreasPage());
+      await settleWithRealTime(tester);
+      expect(
+        find.textContaining(
+          'Part of this area is damaged. '
+          'Download it again when you have a connection.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining(t('terrain_areas_outdated')), findsNothing);
+      await tester.tap(find.byIcon(Icons.warning_amber));
+      await tester.pumpAndSettle();
+      expect(find.text(t('terrain_areas_download_again')), findsOneWidget);
+      expect(find.text(t('terrain_areas_credits')), findsOneWidget);
     });
 
     testWidgets('an unusable area can only be fetched again', (tester) async {
