@@ -1,0 +1,12 @@
+{
+  "name": "speleoloc-terrain-viewer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "types": "tsc -p .",
+    "build": "node build.mjs",
+    "check": "node page_check.mjs"
+  },
+  "dependencies": { "cesium": "1.148.1" },
+  "devDependencies": { "esbuild": "^0.25.0", "typescript": "~5.9.0" }
+}

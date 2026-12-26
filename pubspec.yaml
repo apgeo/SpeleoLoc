@@ -195,3 +195,12 @@ flutter:
     - assets/lochviewer/v2.5.28-slx.13/
     - assets/lochviewer/v2.5.28-slx.13/assets/
     - assets/lochviewer/v2.5.28-slx.13/licenses/
+    # The 3D terrain view: our page built with the SilexGIS 3D engine
+    # (AGPL-3.0-or-later) and CesiumJS (Apache-2.0), their licences beside it.
+    # Written by tool/terrain_viewer/build.mjs, one engine release at a time.
+    - assets/terrain_viewer/1.0.0/page/
+    - assets/terrain_viewer/1.0.0/licenses/
+    - assets/terrain_viewer/1.0.0/cesium/Workers/
+    - assets/terrain_viewer/1.0.0/cesium/Assets/
+    - assets/terrain_viewer/1.0.0/cesium/Assets/Images/
+    - assets/terrain_viewer/1.0.0/cesium/Assets/IAU2006_XYS/
