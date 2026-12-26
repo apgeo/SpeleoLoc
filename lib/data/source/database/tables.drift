@@ -382,9 +382,10 @@ CREATE TABLE IF NOT EXISTS cave_default_survey_models (
 -- It has no `uuid` column, which keeps it out of the sync merge: there a
 -- correction newer than a peer's deletion would bring the cave back.
 --
--- entrance_check is a 16-bit check value over what the mapping and the
--- entrance's coordinates were when the correction was saved: enough to see
--- that they changed, too little to work a position out of.
+-- entrance_check is a 16-bit check value over what the mapping, the
+-- entrance's coordinates and the model's file were when the correction was
+-- saved: enough to see that they changed, too little to work a position out
+-- of.
 CREATE TABLE IF NOT EXISTS cave_model_placement (
     documentation_file_uuid     BLOB NOT NULL MAPPED BY `const UuidConverter()`,
     cave_place_uuid             BLOB NOT NULL MAPPED BY `const UuidConverter()`,

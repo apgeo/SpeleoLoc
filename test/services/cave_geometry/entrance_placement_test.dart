@@ -56,11 +56,13 @@ void main() {
     List<CavePlace> places,
     List<CavePlaceModelStation> mappings, [
     List<CaveModelPlacementData> saved = const [],
+    String fileSha256 = 'a file',
   ]) => EntrancePlacements.of(
     places: places,
     mappings: mappings,
     saved: saved,
     line: line,
+    fileSha256: fileSha256,
   );
 
   CaveModelPlacementData savedFor(
@@ -266,6 +268,14 @@ void main() {
       for (final MapEntry(key: what, value: (now, m)) in changed.entries) {
         expect(asks(now, m), isTrue, reason: what);
       }
+    });
+
+    test('after the file of the model was replaced, and still stands', () {
+      final found = of([place], [mapped], [
+        savedFor(place, turn: 5, check: check),
+      ], 'another file').chosen!;
+      expect(found.needsCheck, isTrue);
+      expect(found.placement().turnDegrees, 5);
     });
 
     test('not after anything else changed', () {
