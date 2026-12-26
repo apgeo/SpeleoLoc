@@ -1,0 +1,99 @@
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/services/loopback_site.dart';
+
+void main() {
+  late LoopbackSite site;
+  late Uri page;
+  final client = HttpClient();
+  final asked = <String>[];
+
+  setUp(() async {
+    asked.clear();
+    site = LoopbackSite(
+      loadAsset: (key) async =>
+          key == 'a.wasm' ? ByteData.sublistView(Uint8List(3)) : null,
+      route: (request, area, rest) async {
+        asked.add('$area:${rest.join('/')}');
+        switch (area) {
+          case 'asset':
+            await site.sendAsset(request, rest.single);
+          case 'bytes':
+            site.sendBytes(
+              request,
+              gzip.encode([1, 2, 3]),
+              LoopbackSite.typeOf('x.terrain'),
+              gzipped: true,
+            );
+          default:
+            site.notFound(request);
+        }
+      },
+      random: Random(1),
+    );
+    page = await site.start('area/page.html', query: {'q': '1'});
+  });
+  tearDown(() => site.stop());
+
+  Future<HttpClientResponse> get(String path, {String method = 'GET'}) async {
+    final token = page.pathSegments.first;
+    final request = await client.openUrl(
+      method,
+      page.replace(path: '/$token/$path', query: ''),
+    );
+    return request.close();
+  }
+
+  test('the address holds the token, the path and the query', () {
+    expect(page.host, '127.0.0.1');
+    expect(page.path, matches(RegExp(r'^/[0-9a-f]{32}/area/page\.html$')));
+    expect(page.queryParameters, {'q': '1'});
+  });
+
+  test('hands on only paths below the token without tricks in them', () async {
+    for (final path in [
+      'area/%2E%2E/secret',
+      'area/.hidden',
+      'area/a%2Fb',
+      'area',
+    ]) {
+      expect((await get(path)).statusCode, 404, reason: path);
+    }
+    final wrong = await client.getUrl(page.replace(path: '/x/area/page.html'));
+    expect((await wrong.close()).statusCode, 404);
+    expect(asked, isEmpty);
+
+    expect((await get('area/b/c.d')).statusCode, 404);
+    expect(asked, ['area:b/c.d']);
+  });
+
+  test('sends compressed bytes as such, and HEAD without them', () async {
+    final whole = await get('bytes/x');
+    expect(
+      whole.headers.contentType?.mimeType,
+      'application/vnd.quantized-mesh',
+    );
+    expect(await whole.expand((b) => b).toList(), [1, 2, 3]);
+
+    final head = await get('bytes/x', method: 'HEAD');
+    expect(head.statusCode, 200);
+    expect(await head.expand((b) => b).toList(), isEmpty);
+
+    expect(
+      (await get('asset/a.wasm')).headers.contentType?.mimeType,
+      'application/wasm',
+    );
+    expect((await get('asset/b.wasm')).statusCode, 404);
+    expect((await get('bytes/x', method: 'POST')).statusCode, 405);
+  });
+
+  test('can be started again after it was stopped', () async {
+    await site.stop();
+    await expectLater(get('area/x'), throwsA(isA<SocketException>()));
+    page = await site.start('area/page.html');
+    expect((await get('asset/a.wasm')).statusCode, 200);
+  });
+}
