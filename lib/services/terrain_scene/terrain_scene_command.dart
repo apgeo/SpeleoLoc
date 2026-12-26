@@ -15,12 +15,19 @@ sealed class TerrainSceneCommand {
 /// How much the ground may ask of the phone.
 enum TerrainQuality { standard, reduced }
 
-/// Draws the ground of [source] and, over it, the area. Given again with
+/// Draws the ground of [source] and, over it, [lookAt]. Given again with
 /// another source it changes the ground and leaves the camera where it is.
 final class OpenTerrain extends TerrainSceneCommand {
-  const OpenTerrain(this.source, {this.quality = TerrainQuality.standard});
+  const OpenTerrain(
+    this.source, {
+    this.lookAt,
+    this.quality = TerrainQuality.standard,
+  });
 
   final TerrainTileSource source;
+
+  /// What the camera first looks down on; the source's first area when null.
+  final GeoBounds? lookAt;
   final TerrainQuality quality;
 }
 

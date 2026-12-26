@@ -85,6 +85,13 @@ void main() {
       'credits': ['Invented ground <of no place>'],
     });
     expect(open['area'], [20.0, 40.0, 20.5, 40.5]);
+    final aimed = message(
+      OpenTerrain(
+        fewTiles('a'),
+        lookAt: (west: 20.1, south: 40.1, east: 20.2, north: 40.2),
+      ),
+    );
+    expect(aimed['area'], [20.1, 40.1, 20.2, 40.2]);
     expect(open['quality'], 'standard');
     final layer = open['layer'] as Map;
     expect(layer['maximumLevel'], 2);
