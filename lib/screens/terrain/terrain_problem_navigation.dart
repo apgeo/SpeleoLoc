@@ -43,6 +43,7 @@ Future<void> openTerrainProblemFix(
         TerrainCaveProblem.damaged ||
         TerrainCaveProblem.unsupported ||
         TerrainCaveProblem.empty ||
+        TerrainCaveProblem.tooLarge ||
         TerrainCaveProblem.notShown:
   }
 }

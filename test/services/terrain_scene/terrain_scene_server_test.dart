@@ -132,6 +132,17 @@ void main() {
     expect(await status('${ground.terrain}0/0/0.terrain'), 500);
   });
 
+  test('says so too when the ground was closed under it', () async {
+    final ground = server.serveGround(ClosedTerrain());
+    expect(await status('${ground.terrain}layer.json'), 500);
+  }, timeout: const Timeout(Duration(seconds: 10)));
+
+  test('has no ground before it was given one', () async {
+    expect(await status('../terrain/g0/layer.json'), 404);
+    expect(await status('../terrain/g0/0/0/0.terrain'), 404);
+    expect(await status('../pictures/shading-g0/2/1/3'), 404);
+  }, timeout: const Timeout(Duration(seconds: 10)));
+
   test('places the line and turns the walls as it answers', () async {
     final placement = placed(cave.centreline, turnDegrees: 37, altitudeM: 800);
     final served = server.serveCave(TerrainCave(cave, placement));
@@ -200,6 +211,14 @@ void main() {
     page = await server.start();
     expect(page, isNot(before));
     expect(await status('index.html'), 200);
+  });
+
+  test('started twice at once, it leaves no port open behind it', () async {
+    final pages = await Future.wait([server.start(), server.start()]);
+    await server.stop();
+    for (final left in pages) {
+      await expectLater(client.headUrl(left), throwsA(isA<SocketException>()));
+    }
   });
 
   test('a cave needs altitudes', () {

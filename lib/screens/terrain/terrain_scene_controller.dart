@@ -398,6 +398,7 @@ class TerrainSceneController extends ChangeNotifier {
       caveUuid: caveUuid!,
       modelUuid: _subject!.model!.uuid,
       line: cave.geometry.centreline,
+      fileSha256: cave.geometry.sha256Hex,
     );
     if (_disposed || !identical(cave, _cave)) return kept;
     if (found.chosen == null) {

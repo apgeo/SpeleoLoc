@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry.dart';
 
@@ -11,17 +13,32 @@ Map<String, Object?> caveLinesJson(
   SurveyCentreline line,
   CavePlacement placement,
 ) {
-  final underground = <num>[];
-  final surface = <num>[];
+  var undergroundCount = 0, surfaceCount = 0;
   for (final leg in line.legs) {
     if (leg.isSplay) continue;
-    final list = leg.isSurface ? surface : underground;
-    _add(list, placement.toWorld(leg.from));
-    _add(list, placement.toWorld(leg.to));
+    leg.isSurface ? surfaceCount++ : undergroundCount++;
+  }
+  // As plain numbers: in a growing list each is an object of its own.
+  final underground = Float64List(undergroundCount * 6);
+  final surface = Float64List(surfaceCount * 6);
+  var undergroundAt = 0, surfaceAt = 0;
+  for (final leg in line.legs) {
+    if (leg.isSplay) continue;
+    final from = placement.toWorld(leg.from);
+    final to = placement.toWorld(leg.to);
+    if (leg.isSurface) {
+      _put(surface, surfaceAt, from);
+      _put(surface, surfaceAt + 3, to);
+      surfaceAt += 6;
+    } else {
+      _put(underground, undergroundAt, from);
+      _put(underground, undergroundAt + 3, to);
+      undergroundAt += 6;
+    }
   }
   final perMetre = degreesPerMetreAt(placement.latitude);
-  final anchor = <num>[];
-  _add(anchor, placement.wallsAnchor(line));
+  final anchor = Float64List(3);
+  _put(anchor, 0, placement.wallsAnchor(line));
   return {
     'legs': underground,
     'surfaceLegs': surface,
@@ -38,10 +55,11 @@ Map<String, Object?> caveLinesJson(
 
 /// Rounded to a tenth of a millimetre, or a file would be mostly digits that
 /// say nothing.
-void _add(List<num> list, WorldPoint point) => list
-  ..add(_round(point.longitude, _degreeSteps))
-  ..add(_round(point.latitude, _degreeSteps))
-  ..add(_round(point.altitudeM!, _altitudeSteps));
+void _put(Float64List list, int at, WorldPoint point) {
+  list[at] = _round(point.longitude, _degreeSteps);
+  list[at + 1] = _round(point.latitude, _degreeSteps);
+  list[at + 2] = _round(point.altitudeM!, _altitudeSteps);
+}
 
 const _degreeSteps = 1e9;
 const _altitudeSteps = 1e4;

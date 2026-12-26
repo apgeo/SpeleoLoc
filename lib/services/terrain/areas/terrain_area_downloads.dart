@@ -99,6 +99,13 @@ class TerrainAreaDownloads extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Stops the download of [cell], if it is waiting or under way. Before its
+  /// area is deleted, which would otherwise come back.
+  void cancelCell(GroundTileId cell) {
+    final item = of(cell);
+    if (item != null && item.isPending) cancel(item);
+  }
+
   void cancelAll() {
     for (final item in _items) {
       if (item.isPending) item._cancel.cancel();
@@ -147,20 +154,16 @@ class TerrainAreaDownloads extends ChangeNotifier {
     item._state = TerrainDownloadState.running;
     _notify();
     try {
-      // Before each one: the phone may have left the Wi-Fi meanwhile.
-      switch (await _network.current()) {
-        case TerrainNetwork.none:
-          throw const TerrainDownloadException(TerrainDownloadProblem.offline);
-        case TerrainNetwork.ask when !_mayCost:
-          throw const TerrainDownloadException(
-            TerrainDownloadProblem.needsWifi,
-          );
-        case TerrainNetwork.ask || TerrainNetwork.open:
-          break;
+      if (await _network.current() == TerrainNetwork.none) {
+        throw const TerrainDownloadException(TerrainDownloadProblem.offline);
       }
+      await _checkCost();
       await _downloader.download(
         item.cell,
         cancel: item._cancel,
+        // The phone may leave the Wi-Fi at any time. That there is no network
+        // for a moment does not end the download: it tries again.
+        mayFetch: _checkCost,
         onProgress: (done, total) {
           final percent = done * 100 ~/ total;
           if (percent == item._percent) return;
@@ -181,6 +184,12 @@ class TerrainAreaDownloads extends ChangeNotifier {
       _log.warning('A terrain area was not downloaded', e, st);
       _fail(item, problem);
       return problem;
+    }
+  }
+
+  Future<void> _checkCost() async {
+    if (await _network.current() == TerrainNetwork.ask && !_mayCost) {
+      throw const TerrainDownloadException(TerrainDownloadProblem.needsWifi);
     }
   }
 

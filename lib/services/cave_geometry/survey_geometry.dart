@@ -125,11 +125,14 @@ class SurveyCentreline {
 
   /// The station a place mapping names, or null. Of two with one name the
   /// last counts, as in the 3D viewer's page.
-  SurveyStation? stationNamed(String name) => _byName[name];
+  SurveyStation? stationNamed(String name) => switch (_byName[name]) {
+    final index? => stations[index],
+    null => null,
+  };
 
-  late final Map<String, SurveyStation> _byName = {
-    for (final station in stations)
-      if (!station.isAnonymous) station.name: station,
+  late final Map<String, int> _byName = {
+    for (final (index, station) in stations.indexed)
+      if (!station.isAnonymous) station.name: index,
   };
 }
 

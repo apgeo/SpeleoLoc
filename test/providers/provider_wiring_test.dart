@@ -151,6 +151,7 @@ void main() {
     'terrainAreaDownloadsProvider': terrainAreaDownloadsProvider,
     'liveDatabaseSwapProvider': liveDatabaseSwapProvider,
     'databaseFileRestoreProvider': databaseFileRestoreProvider,
+    'webViewCrashGuardProvider': webViewCrashGuardProvider,
     'modelViewerBuilderProvider': modelViewerBuilderProvider,
     'terrainViewBuilderProvider': terrainViewBuilderProvider,
     'terrainViewOfferedProvider': terrainViewOfferedProvider,

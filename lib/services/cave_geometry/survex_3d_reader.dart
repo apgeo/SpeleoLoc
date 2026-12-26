@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:speleoloc/services/cave_geometry/packed_survey_line.dart';
 import 'package:speleoloc/services/cave_geometry/survey_byte_reader.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry_exception.dart';
@@ -19,8 +20,8 @@ class _Survex3dReader {
   final SurveyByteReader _file;
   final SurveyNameBudget _names = SurveyNameBudget();
   final _Label _label = _Label();
-  final List<SurveyStation> _stations = [];
-  final List<SurveyLeg> _legs = [];
+  final PackedSurveyStations _stations = PackedSurveyStations();
+  final PackedSurveyLegs _legs = PackedSurveyLegs();
 
   SurveyGeometry _read() {
     _readHeader();

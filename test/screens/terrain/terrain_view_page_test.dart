@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/material.dart';
 import 'package:speleoloc/providers/terrain_view_providers.dart';
@@ -340,6 +343,16 @@ void main() {
       },
       'terrain_view_file_damaged': () async {
         await phone.addModel('test_cave.lox', content: 'no survey at all');
+        await phone.addEntrance();
+      },
+      'terrain_view_file_too_large': () async {
+        final model = await phone.addModel('test_cave.lox');
+        // Holds nothing, and takes no space on the disk either.
+        File(
+            p.join(phone.documents.path, model.fileName),
+          ).openSync(mode: FileMode.append)
+          ..truncateSync(200 << 20)
+          ..closeSync();
         await phone.addEntrance();
       },
       'terrain_view_no_entrance': () => phone.addModel('test_cave.lox'),

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -145,6 +147,24 @@ void main() {
     expect((await store.list()).single.info!.credits, hasLength(4));
   });
 
+  test('beside the open sea, the surveys of the land are named', () async {
+    var asked = 0;
+    service.answer = (uri) => uri.path.endsWith('.mvt') && asked++ == 0
+        ? http.Response('', 204)
+        : null;
+    // Its surroundings reach over a border of the tiles that say which.
+    await download(const GroundTileId(9, 424, 384));
+    expect(asked, greaterThan(1));
+    expect((await store.list()).single.info!.credits, hasLength(3));
+  });
+
+  test('in the open sea no survey is named', () async {
+    service.answer = (uri) =>
+        uri.path.endsWith('.mvt') ? http.Response('', 204) : null;
+    await download(cell);
+    expect((await store.list()).single.info!.credits, hasLength(1));
+  });
+
   group('cancelled', () {
     test('leaves no area, and goes on from what was fetched', () async {
       final cancel = DownloadCancel();
@@ -173,6 +193,20 @@ void main() {
       );
     });
 
+    test('while its file is read back, does not come any more', () async {
+      await download(cell);
+      final whole = File((await store.list()).single.path);
+      final draft = await store.beginDraft((await store.list()).single.key);
+      whole.copySync(draft.areaPath);
+      final cancel = DownloadCancel();
+      final published = draft.publish(cancel);
+      cancel.cancel();
+      await store.delete(draft.key);
+      expect(await published, isFalse);
+      await draft.end();
+      expect(names(), isEmpty);
+    });
+
     test('its tiles go when another area is begun', () async {
       final cancel = DownloadCancel();
       service.answer = (uri) {
@@ -187,6 +221,41 @@ void main() {
       await download(other);
       expect(names(), ['mapterhorn_13_427_384.area']);
     });
+  });
+
+  test('a no to fetching more ends it, and keeps what was fetched', () async {
+    var asked = 0, left = false;
+    service.answer = (_) {
+      left = left || service.tiles.length >= 20;
+      return null;
+    };
+    await expectLater(
+      downloader().download(
+        cell,
+        cancel: DownloadCancel(),
+        mayFetch: () async {
+          asked++;
+          if (left) {
+            throw const TerrainDownloadException(
+              TerrainDownloadProblem.needsWifi,
+            );
+          }
+        },
+      ),
+      fails(TerrainDownloadProblem.needsWifi),
+    );
+    final first = service.tiles.length;
+    expect(first, inInclusiveRange(20, 32));
+    expect(asked, lessThanOrEqualTo(4));
+    expect(names(), ['mapterhorn_13_426_384.area.tiles.part']);
+
+    service.answer = null;
+    await download(cell);
+    // Four were under way when it stopped.
+    expect(
+      service.tiles.length,
+      inInclusiveRange(plan.sources.length, plan.sources.length + 4),
+    );
   });
 
   group('the service', () {
@@ -259,6 +328,42 @@ void main() {
     service.answer = null;
     await download(cell);
     expect((await store.list()).single.isUsable, isTrue);
+  });
+
+  group('fetched tiles that cannot be deleted', () {
+    // A folder that may not be written to keeps its files.
+    void hold() {
+      for (final entity in folder.listSync().whereType<Directory>()) {
+        Process.runSync('chmod', ['555', entity.path]);
+        addTearDown(() => Process.runSync('chmod', ['755', entity.path]));
+      }
+    }
+
+    test('leave a damaged tile called damaged', () async {
+      // Kept from an earlier attempt, so that nothing has to be written.
+      final kept = Directory(
+        p.join(folder.path, 'mapterhorn_13_426_384.area.tiles.part'),
+      )..createSync();
+      File(p.join(kept.path, '0_0_0')).writeAsStringSync('RIFF1234WEBP');
+      hold();
+      service.answer = (uri) =>
+          uri.path.endsWith('.webp') ? Completer<http.Response>().future : null;
+      await expectLater(download(cell), fails(TerrainDownloadProblem.damaged));
+    });
+
+    test('leave a finished area finished, and told of', () async {
+      var changes = 0;
+      store.changes.listen((_) => changes++);
+      await downloader().download(
+        cell,
+        cancel: DownloadCancel(),
+        onProgress: (done, total) {
+          if (done == total) hold();
+        },
+      );
+      expect((await store.list()).single.isUsable, isTrue);
+      expect(changes, 1);
+    });
   });
 
   group('disk full', () {
@@ -353,6 +458,147 @@ void main() {
       },
     );
 
+    /// Overwrites [length] bytes from [start] with noise, in place, as a
+    /// failing memory card would.
+    void spoil(String path, int start, [int? length]) {
+      final file = File(path);
+      final bytes = Uint8List(length ?? file.lengthSync() - start)
+        ..fillRange(0, length ?? file.lengthSync() - start, 0x5a);
+      file.openSync(mode: FileMode.append)
+        ..setPositionSync(start)
+        ..writeFromSync(bytes)
+        ..closeSync();
+    }
+
+    /// Spoils the pages that hold tiles, but nothing of what tells which
+    /// tiles there are.
+    void spoilTiles(String path) {
+      const page = 4096, tableLeaf = 0x0d, firstTables = 7;
+      final bytes = File(path).readAsBytesSync();
+      for (var at = firstTables * page; at < bytes.length; at += page) {
+        if (bytes[at] == tableLeaf) spoil(path, at, page);
+      }
+    }
+
+    /// Reads every ground tile there should be; how many are missing.
+    Future<int> readAll(StoredTerrainTiles tiles) async {
+      var missing = 0;
+      for (final (z, ranges) in (await tiles.groundAvailable()).indexed) {
+        for (final r in ranges) {
+          for (var x = r.startX; x <= r.endX; x++) {
+            for (var y = r.startY; y <= r.endY; y++) {
+              if (await tiles.ground(GroundTileId(z, x, y)) == null) missing++;
+            }
+          }
+        }
+      }
+      return missing;
+    }
+
+    test('leaves out a damaged area, and lists it as such', () async {
+      await download(cell);
+      await download(other);
+      spoil((await store.list()).first.path, 8192);
+
+      expect(
+        {for (final a in await store.list()) a.key.cell: a.isUsable},
+        {cell: false, other: true},
+      );
+      final tiles = await openAll();
+      expect(tiles.areas, hasLength(1));
+      expect(
+        await tiles.ground(const GroundTileId(13, 427 * 16, 384 * 16)),
+        isNotNull,
+      );
+      expect(
+        await tiles.ground(const GroundTileId(13, 426 * 16, 384 * 16)),
+        isNull,
+      );
+
+      spoil((await store.list()).last.path, 8192);
+      expect(await store.open(), isNull);
+    });
+
+    test('leaves out an area damaged since it was listed', () async {
+      await download(cell);
+      await download(other);
+      final listed = await store.list();
+      spoil(listed.first.path, 0);
+      final tiles = await StoredTerrainTiles.open(listed, onDamaged: (_) {});
+      addTearDown(tiles!.close);
+      expect(tiles.areas, hasLength(1));
+      expect(tiles.setId, (await openAll()).setId);
+
+      spoil(listed.last.path, 0);
+      expect(await StoredTerrainTiles.open(listed, onDamaged: (_) {}), isNull);
+    });
+
+    test('keeps an area with a damaged tile, and lists it as such', () async {
+      await download(cell);
+      final path = (await store.list()).single.path;
+      final tiles = await openAll();
+      final whole = await readAll(tiles);
+      expect(whole, 0);
+      expect((await store.list()).single.info!.damaged, isFalse);
+      await tiles.close();
+
+      spoilTiles(path);
+      var changes = 0;
+      store.changes.listen((_) => changes++);
+      final holed = await openAll();
+      final told = store.changes.first;
+      final missing = await readAll(holed);
+      expect(missing, greaterThan(0));
+      await told;
+
+      // As after a restart: nothing but the file says so.
+      final later = TerrainAreaStore(() async => folder);
+      addTearDown(later.dispose);
+      final area = (await later.list()).single;
+      expect(area.isUsable, isTrue);
+      expect(area.info!.damaged, isTrue);
+
+      // Opened again it serves the same, and is not told of once more, which
+      // would have its reader open it for ever.
+      final again = await openAll();
+      expect(again.setId, holed.setId);
+      expect(await again.groundAvailable(), await holed.groundAvailable());
+      expect(await readAll(again), missing);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(changes, 1);
+
+      await download(cell);
+      expect((await store.list()).single.info!.damaged, isFalse);
+    });
+
+    test(
+      'does not blame a new area for the damage of the one before',
+      () async {
+        await download(cell);
+        final before = await openAll();
+        spoilTiles((await store.list()).single.path);
+        clock.advance(const Duration(hours: 1));
+        await download(cell);
+        expect(await readAll(before), greaterThan(0));
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        expect((await store.list()).single.info!.damaged, isFalse);
+      },
+    );
+
+    test('lists an area with a gap in what it says of itself', () async {
+      await download(cell);
+      await download(other);
+      for (final (area, change) in [
+        (0, "UPDATE meta SET value = NULL WHERE key = 'created'"),
+        (1, "UPDATE meta SET value = '[{\"text\":1}]' WHERE key = 'credits'"),
+      ]) {
+        sqlite3.open((await store.list())[area].path)
+          ..execute(change)
+          ..close();
+      }
+      expect([for (final a in await store.list()) a.isUsable], [false, false]);
+    });
+
     test('takes no other file for an area', () async {
       for (final name in [
         'notes.txt',
@@ -375,7 +621,7 @@ void main() {
       sqlite3.open(draft.areaPath)
         ..execute('DELETE FROM ground WHERE z = 13 AND x = ${426 * 16}')
         ..close();
-      expect(await draft.publish(), isFalse);
+      expect(await draft.publish(DownloadCancel()), isFalse);
       await draft.end();
       expect(names(), [key.fileName]);
     });

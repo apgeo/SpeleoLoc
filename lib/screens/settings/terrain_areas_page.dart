@@ -102,6 +102,7 @@ class _TerrainAreasPageState extends ConsumerState<TerrainAreasPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    ref.read(terrainAreaDownloadsProvider).cancelCell(area.key.cell);
     try {
       await ref.read(terrainAreaStoreProvider).delete(area.key);
     } catch (e, st) {
@@ -190,7 +191,9 @@ class _AreaTile extends StatelessWidget {
     final size = formatByteSize(area.sizeBytes);
     final names = caves.take(_named).join(', ');
     return ExpansionTile(
-      leading: Icon(info == null ? Icons.warning_amber : Icons.terrain),
+      leading: Icon(
+        info == null || info.damaged ? Icons.warning_amber : Icons.terrain,
+      ),
       title: Text(TerrainAreaTexts.cell(area.key.cell)),
       subtitle: Text(
         [
@@ -208,6 +211,7 @@ class _AreaTile extends StatelessWidget {
               'size': size,
               'date': dateFormat.format(info.created.toLocal()),
             }),
+          if (info != null && info.damaged) loc.t('terrain_areas_damaged'),
         ].join('\n'),
       ),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,

@@ -23,11 +23,14 @@ class EntrancePlacementRepository {
   final Clock _clock;
 
   /// The entrances of [caveUuid] that say where the model in [modelUuid],
-  /// whose survey line is [line], stands.
+  /// whose survey line is [line], stands. [fileSha256] is of the very file
+  /// the line was read from (`CaveGeometry.sha256Hex`), which the hash kept
+  /// with the document need not be.
   Future<EntrancePlacements> find({
     required Uuid caveUuid,
     required Uuid modelUuid,
     required SurveyCentreline line,
+    required String fileSha256,
   }) async => EntrancePlacements.of(
     places: await _places.getCavePlaces(caveUuid),
     mappings: await _mappings.mappingsForModel(modelUuid),
@@ -35,6 +38,7 @@ class EntrancePlacementRepository {
       _db.caveModelPlacement,
     )..where((t) => t.documentationFileUuid.equalsValue(modelUuid))).get(),
     line: line,
+    fileSha256: fileSha256,
   );
 
   /// Keeps [correction] for [entrance] and makes it the one its model stands

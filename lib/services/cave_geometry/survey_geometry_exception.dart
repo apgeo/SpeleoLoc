@@ -8,14 +8,22 @@ enum SurveyGeometryFailure {
 
   /// A well-formed file without a single survey leg.
   empty,
+
+  /// More than a phone has the memory to read and draw. Nothing says that
+  /// the file is not a good one.
+  tooLarge,
 }
 
-/// Thrown instead of a geometry that would hold only part of the cave.
+/// Thrown instead of a geometry that would hold only part of the cave, or
+/// that would take the app down with it.
 class SurveyGeometryException implements Exception {
   const SurveyGeometryException(this.failure, this.detail);
 
   const SurveyGeometryException.damaged(this.detail)
     : failure = SurveyGeometryFailure.damaged;
+
+  const SurveyGeometryException.tooLarge(this.detail)
+    : failure = SurveyGeometryFailure.tooLarge;
 
   final SurveyGeometryFailure failure;
 

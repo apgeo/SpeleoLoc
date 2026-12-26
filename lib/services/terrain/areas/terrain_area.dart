@@ -58,12 +58,17 @@ class TerrainAreaInfo {
     required this.credits,
     required this.groundTiles,
     required this.pictureTiles,
+    this.damaged = false,
   });
 
   final DateTime created;
   final List<GroundCredit> credits;
   final int groundTiles;
   final int pictureTiles;
+
+  /// Whether a tile in it could not be read. The rest is still drawn: far
+  /// from any network a hole is better than no ground.
+  final bool damaged;
 }
 
 /// An area on this phone.
@@ -80,7 +85,8 @@ class TerrainArea {
   final int sizeBytes;
 
   /// Null when the file cannot be used and must be downloaded again: another
-  /// version of the app laid it out differently, or it is damaged.
+  /// version of the app laid it out differently, or it is damaged so far that
+  /// it does not tell which tiles it has.
   final TerrainAreaInfo? info;
 
   bool get isUsable => info != null;

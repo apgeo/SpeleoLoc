@@ -24,6 +24,7 @@ abstract final class TerrainViewTexts {
         TerrainCaveProblem.damaged => 'terrain_view_file_damaged',
         TerrainCaveProblem.unsupported => 'terrain_view_file_unsupported',
         TerrainCaveProblem.empty => 'terrain_view_file_empty',
+        TerrainCaveProblem.tooLarge => 'terrain_view_file_too_large',
         TerrainCaveProblem.notShown => 'terrain_view_file_not_shown',
         TerrainCaveProblem.noEntrance => 'terrain_view_no_entrance',
         TerrainCaveProblem.noCoordinates => 'terrain_view_no_coordinates',
@@ -45,6 +46,7 @@ abstract final class TerrainViewTexts {
     TerrainCaveProblem.damaged ||
     TerrainCaveProblem.unsupported ||
     TerrainCaveProblem.empty ||
+    TerrainCaveProblem.tooLarge ||
     TerrainCaveProblem.notShown => null,
   };
 }

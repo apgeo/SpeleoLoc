@@ -90,6 +90,20 @@ void main() {
     expect(states(), [TerrainDownloadState.running]);
   });
 
+  test('a square is cancelled wherever it is in the list', () async {
+    downloads.start([a, b, c], mayCost: false);
+    await pumpEventQueue();
+    downloader.finish();
+    await pumpEventQueue();
+    downloads
+      ..cancelCell(a)
+      ..cancelCell(b)
+      ..cancelCell(const GroundTileId(9, 7, 7));
+    await pumpEventQueue();
+    expect(downloader.begun, [a, b, c]);
+    expect([for (final item in downloads.items) item.cell], [a, c]);
+  });
+
   test('cancelling all stops', () async {
     downloads.start([a, b], mayCost: false);
     await pumpEventQueue();
@@ -138,6 +152,35 @@ void main() {
       await pumpEventQueue();
       expect(downloader.begun, [a]);
       expect(downloads.items.last.problem, TerrainDownloadProblem.needsWifi);
+    });
+
+    test('leaving the Wi-Fi stops the area under way', () async {
+      downloads.start([a, b], mayCost: false);
+      await pumpEventQueue();
+      await downloader.fetch();
+      // Between two networks there is none for a moment.
+      network.kind = NetworkKind.none;
+      await downloader.fetch();
+      await pumpEventQueue();
+      expect(states().first, TerrainDownloadState.running);
+
+      network.kind = NetworkKind.mobile;
+      await downloader.fetch();
+      await pumpEventQueue();
+      expect(downloader.begun, [a]);
+      expect(
+        [for (final i in downloads.items) i.problem],
+        [TerrainDownloadProblem.needsWifi, TerrainDownloadProblem.needsWifi],
+      );
+    });
+
+    test('that may cost is used on, once agreed to', () async {
+      downloads.start([a], mayCost: true);
+      await pumpEventQueue();
+      network.kind = NetworkKind.mobile;
+      await downloader.fetch();
+      await pumpEventQueue();
+      expect(states(), [TerrainDownloadState.running]);
     });
 
     test('that may cost is used once agreed to', () async {

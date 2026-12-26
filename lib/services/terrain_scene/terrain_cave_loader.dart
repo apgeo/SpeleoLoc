@@ -26,6 +26,9 @@ enum TerrainCaveProblem {
   /// The survey file has no survey line.
   empty,
 
+  /// More of a survey than the 3D view on a phone can hold.
+  tooLarge,
+
   /// The survey gave nothing to draw for any other reason.
   notShown,
 
@@ -154,6 +157,7 @@ class TerrainCaveLoader {
               SurveyGeometryFailure.damaged: TerrainCaveProblem.damaged,
               SurveyGeometryFailure.unsupported: TerrainCaveProblem.unsupported,
               SurveyGeometryFailure.empty: TerrainCaveProblem.empty,
+              SurveyGeometryFailure.tooLarge: TerrainCaveProblem.tooLarge,
             }[e.failure] ??
             TerrainCaveProblem.notShown,
       );
@@ -162,6 +166,7 @@ class TerrainCaveLoader {
       caveUuid: caveUuid,
       modelUuid: model.uuid,
       line: geometry.centreline,
+      fileSha256: geometry.sha256Hex,
     );
     return subject(
       geometry: geometry,

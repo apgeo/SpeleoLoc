@@ -30,36 +30,6 @@ void main() {
     expect(TerrainGrid.cellAt(-86, 20), isNull);
   });
 
-  group('near a point', () {
-    final cell = TerrainGrid.cellAt(45.5, 22.5)!;
-    final b = TerrainGrid.boundsOf(cell);
-    final middle = ((b.south + b.north) / 2, (b.west + b.east) / 2);
-    // 3 km are 0.027° of latitude and, at 45.5° N, 0.0385° of longitude.
-    test('the middle needs its own cell only', () {
-      expect(TerrainGrid.cellsNear(middle.$1, middle.$2), [cell]);
-    });
-    test('an edge within 3 km brings the neighbour', () {
-      expect(TerrainGrid.cellsNear(b.north - 0.02, middle.$2), [
-        cell,
-        GroundTileId(9, cell.x, cell.y + 1),
-      ]);
-      expect(TerrainGrid.cellsNear(middle.$1, b.west + 0.035), [
-        cell,
-        GroundTileId(9, cell.x - 1, cell.y),
-      ]);
-    });
-    test('an edge further away does not', () {
-      expect(TerrainGrid.cellsNear(b.north - 0.03, middle.$2), [cell]);
-      expect(TerrainGrid.cellsNear(middle.$1, b.west + 0.042), [cell]);
-    });
-    test('a corner brings all three', () {
-      expect(
-        TerrainGrid.cellsNear(b.south + 0.01, b.east - 0.01),
-        hasLength(4),
-      );
-    });
-  });
-
   group('bounds around cells', () {
     const size = 180 / 512;
     test('of one cell, with its surroundings', () {

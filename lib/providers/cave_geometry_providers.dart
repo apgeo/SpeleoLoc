@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show TableUpdateQuery, UpdateKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/device_storage_providers.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
@@ -40,14 +42,29 @@ final caveGeometrySweeperProvider = Provider<CaveGeometrySweeper>(
 );
 
 /// Sweeps the cached geometry after every FTP or SilexGIS sync run, either of
-/// which can take survey models away. Read once at start to keep it
-/// listening.
+/// which can take survey models away, and when a document is deleted here.
+/// Read once at start to keep it listening.
 final caveGeometrySyncSweepProvider = Provider<void>((ref) {
+  void sweep() => unawaited(ref.read(caveGeometrySweeperProvider).sweep());
   void afterRun(bool? wasRunning, bool running) {
-    if (wasRunning == true && !running) {
-      unawaited(ref.read(caveGeometrySweeperProvider).sweep());
-    }
+    if (wasRunning == true && !running) sweep();
   }
+
+  // From the database and not from whoever deletes, which are several. Sweeps
+  // asked for in a burst are folded into two at most.
+  StreamSubscription<void>? deletions;
+  ref.onDispose(() => deletions?.cancel());
+  ref.listen<AppDatabase>(appDatabaseProvider, (_, db) {
+    unawaited(deletions?.cancel());
+    deletions = db
+        .tableUpdates(
+          TableUpdateQuery.onTable(
+            db.documentationFiles,
+            limitUpdateKind: UpdateKind.delete,
+          ),
+        )
+        .listen((_) => sweep());
+  }, fireImmediately: true);
 
   ref.listen<bool>(
     ftpSyncControllerProvider.select((c) => c.isRunning),

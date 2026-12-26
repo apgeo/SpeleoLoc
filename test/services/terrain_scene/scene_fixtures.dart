@@ -46,6 +46,13 @@ class BrokenTerrain extends InventedTerrain {
       throw const FileSystemException('gone');
 }
 
+/// Ground that was let go of while the page still asked for it.
+class ClosedTerrain extends BrokenTerrain {
+  @override
+  Future<List<List<GroundTileRange>>> groundAvailable() =>
+      throw StateError('closed');
+}
+
 /// One of the invented surveys of test_data/cave_models/.
 Future<CaveGeometry> inventedCave(Directory folder, String name) =>
     CaveGeometryCache(directory: () async => folder).open(
