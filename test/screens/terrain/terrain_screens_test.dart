@@ -409,6 +409,26 @@ void main() {
       expect(find.text(t('terrain_areas_empty')), findsOneWidget);
     });
 
+    testWidgets('deleting an area stops its new download', (tester) async {
+      writeInventedArea(areas, home);
+      await pumpScreen(tester, container, const TerrainAreasPage());
+      await settleWithRealTime(tester);
+      final downloads = container.read(terrainAreaDownloadsProvider)
+        ..start([home], mayCost: false);
+      await settleWithRealTime(tester);
+      expect(downloader.begun, [home]);
+      await tester.tap(find.byIcon(Icons.terrain));
+      await settleWithRealTime(tester);
+      await tester.tap(find.text(t('terrain_areas_delete')));
+      await settleWithRealTime(tester);
+      expect(downloads.items, isNotEmpty);
+      await tester.tap(find.text(t('delete')));
+      await settleWithRealTime(tester, rounds: 12);
+      expect(downloads.items, isEmpty);
+      expect(downloads.isRunning, isFalse);
+      expect(areas.listSync(), isEmpty);
+    });
+
     testWidgets('an unusable area can only be fetched again', (tester) async {
       File(
         p.join(areas.path, 'mapterhorn_13_${home.x}_${home.y}.area'),

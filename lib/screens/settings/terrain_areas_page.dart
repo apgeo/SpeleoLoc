@@ -101,6 +101,7 @@ class _TerrainAreasPageState extends ConsumerState<TerrainAreasPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    ref.read(terrainAreaDownloadsProvider).cancelCell(area.key.cell);
     try {
       await ref.read(terrainAreaStoreProvider).delete(area.key);
     } catch (e, st) {

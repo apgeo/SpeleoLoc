@@ -193,6 +193,20 @@ void main() {
       );
     });
 
+    test('while its file is read back, does not come any more', () async {
+      await download(cell);
+      final whole = File((await store.list()).single.path);
+      final draft = await store.beginDraft((await store.list()).single.key);
+      whole.copySync(draft.areaPath);
+      final cancel = DownloadCancel();
+      final published = draft.publish(cancel);
+      cancel.cancel();
+      await store.delete(draft.key);
+      expect(await published, isFalse);
+      await draft.end();
+      expect(names(), isEmpty);
+    });
+
     test('its tiles go when another area is begun', () async {
       final cancel = DownloadCancel();
       service.answer = (uri) {
@@ -552,7 +566,7 @@ void main() {
       sqlite3.open(draft.areaPath)
         ..execute('DELETE FROM ground WHERE z = 13 AND x = ${426 * 16}')
         ..close();
-      expect(await draft.publish(), isFalse);
+      expect(await draft.publish(DownloadCancel()), isFalse);
       await draft.end();
       expect(names(), [key.fileName]);
     });

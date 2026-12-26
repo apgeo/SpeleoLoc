@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
+import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
 import 'package:speleoloc/services/terrain/areas/source_tile_cache.dart';
 import 'package:speleoloc/services/terrain/areas/stored_terrain_tiles.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
@@ -104,7 +105,8 @@ class TerrainAreaStore {
   });
 
   /// Deletes an area. A view that has it open goes on reading it until it
-  /// closes. One that is already gone is not an error.
+  /// closes. One that is already gone is not an error. One that is being
+  /// downloaded again comes back unless that download is cancelled first.
   Future<void> delete(TerrainAreaKey key) async {
     final file = File(p.join((await _ensureDirectory()).path, key.fileName));
     if (await file.exists()) await file.delete();
@@ -201,10 +203,14 @@ class TerrainAreaDraft {
   final SourceTileCache tiles;
 
   /// Puts the finished and closed file in the area's place. False when it
-  /// does not read back whole; nothing has changed then.
-  Future<bool> publish() async {
+  /// does not read back whole, or [cancel] came first; nothing has changed
+  /// then.
+  Future<bool> publish(DownloadCancel cancel) async {
     if (!await TerrainAreaStore._isWhole(areaPath, key)) return false;
-    await File(areaPath).rename(p.join(p.dirname(areaPath), key.fileName));
+    // Nothing may come between these two: an area deleted by the caver, who
+    // cancels its download first, would come back.
+    if (cancel.isCancelled) return false;
+    File(areaPath).renameSync(p.join(p.dirname(areaPath), key.fileName));
     // The area is there from here on, whatever becomes of its tiles.
     _store._emit();
     await discardTiles();

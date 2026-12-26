@@ -99,6 +99,13 @@ class TerrainAreaDownloads extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Stops the download of [cell], if it is waiting or under way. Before its
+  /// area is deleted, which would otherwise come back.
+  void cancelCell(GroundTileId cell) {
+    final item = of(cell);
+    if (item != null && item.isPending) cancel(item);
+  }
+
   void cancelAll() {
     for (final item in _items) {
       if (item.isPending) item._cancel.cancel();

@@ -119,11 +119,12 @@ class TerrainAreaDownloader {
     } finally {
       await file.close();
     }
-    if (cancel.isCancelled) {
-      throw const TerrainDownloadException(TerrainDownloadProblem.cancelled);
-    }
-    if (!await draft.publish()) {
-      throw const TerrainDownloadException(TerrainDownloadProblem.storage);
+    if (!await draft.publish(cancel)) {
+      throw TerrainDownloadException(
+        cancel.isCancelled
+            ? TerrainDownloadProblem.cancelled
+            : TerrainDownloadProblem.storage,
+      );
     }
   }
 
