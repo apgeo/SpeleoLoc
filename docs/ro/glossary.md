@@ -134,8 +134,8 @@ de suprafață*.
 Vedeți [Harta peșterilor](features/surface-map.md).
 
 ### Strat de bază
-Singura hartă de fundal pe care desenează harta peșterilor — una dintre cele
-zece surse publice online sau unul dintre fișierele dumneavoastră MBTiles
+Singura hartă de fundal pe care desenează harta peșterilor — una dintre
+sursele publice online sau unul dintre fișierele dumneavoastră MBTiles
 cărora le-ați dat rolul **Hartă de bază**. Se alege din **Straturi hartă**.
 Vedeți [Harta peșterilor](features/surface-map.md).
 
