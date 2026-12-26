@@ -133,37 +133,38 @@ class TerrainSceneServer {
     request.response.headers
       ..set('Content-Security-Policy', _policy)
       ..set('X-Content-Type-Options', 'nosniff');
+    final source = _source;
     switch ([area, ...rest]) {
       case ['page' || 'cesium', ...]:
         await _site.sendAsset(
           request,
           '${TerrainViewerAssets.dir}/$area/${rest.join('/')}',
         );
-      case ['terrain', final set, 'layer.json'] when set == _groundId:
+      case ['terrain', final set, 'layer.json']
+          when source != null && set == _groundId:
         await _sendMade(request, 'layer.json', () async {
-          final available = await _source!.groundAvailable();
+          final available = await source.groundAvailable();
           return _json(terrainLayerJson(available));
         });
       case ['terrain', final set, final z, final x, final name]
-          when set == _groundId && name.endsWith('.terrain'):
+          when source != null && set == _groundId && name.endsWith('.terrain'):
         final id = _tile(z, x, name.substring(0, name.length - 8));
         await _sendMade(
           request,
           name,
-          () async => id == null
-              ? null
-              : _source!.ground(GroundTileId(id.z, id.x, id.y)),
+          () async =>
+              id == null ? null : source.ground(GroundTileId(id.z, id.x, id.y)),
           gzipped: true,
         );
       case ['pictures', final layer, final z, final x, final y]
-          when layer == _shadingId:
+          when source != null && layer == _shadingId:
         final id = _tile(z, x, y);
         await _sendMade(
           request,
           '.png',
           () async => id == null
               ? null
-              : _source!.picture(SourceTileId(id.z, id.x, id.y)),
+              : source.picture(SourceTileId(id.z, id.x, id.y)),
         );
       case ['cave', final id, 'lines.json'] when isCurrentCave(id):
         final cave = _cave!;
@@ -220,7 +221,9 @@ class TerrainSceneServer {
     final Uint8List? data;
     try {
       data = await make();
-    } on Exception catch (e, st) {
+    } catch (e, st) {
+      // An error as much as an exception: ground may be closed while the page
+      // still asks for it.
       _log.warning('$name could not be served', e, st);
       request.response.statusCode = HttpStatus.internalServerError;
       return;
