@@ -33,6 +33,7 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_routes.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/route_uncovered.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_controller.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_engine_text.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_unavailable.dart';
@@ -913,8 +914,10 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
       );
 
   /// Opens the 3D terrain with the model taken off this screen: two 3D views
-  /// at once are more than a phone's graphics memory may hold.
+  /// at once are more than a phone's graphics memory may hold. The model
+  /// comes back once the terrain has gone for good.
   Future<void> _leaveForTerrain(Future<void> Function() open) async {
+    final route = ModalRoute.of(context);
     _loadTimer?.cancel();
     unawaited(_server?.stop());
     _server = null;
@@ -926,6 +929,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     await open();
+    if (route != null) await untilUncovered(route);
     if (mounted) _retry();
   }
 

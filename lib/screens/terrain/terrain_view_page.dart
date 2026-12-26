@@ -24,6 +24,7 @@ import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/utils/route_uncovered.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_unavailable.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
@@ -96,13 +97,16 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
   // ------------------------------------------------------------ other screens
 
   /// Opens another screen with the view taken down: it may be a 3D view too,
-  /// and may change what is drawn here.
+  /// and may change what is drawn here. The view comes back once that screen
+  /// has gone for good, so that the two are never up together.
   Future<void> _leaveFor(Future<void> Function() open) async {
+    final route = ModalRoute.of(context);
     setState(() => _adjusting = false);
     _scene.park();
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     await open();
+    if (route != null) await untilUncovered(route);
     if (mounted) await _scene.load();
   }
 
