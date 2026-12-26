@@ -16,6 +16,16 @@ final Uint8List _webpRamp = base64Decode(
   '/af/9J/+03/6T//pP30EAA==',
 );
 
+/// Lossless WebP tiles with one and two colours: open sea, and sea
+/// level beside 5 m. Few colours take a path of their own through the reader.
+final Uint8List _webpSea = base64Decode(
+  'UklGRiwAAABXRUJQVlA4TCAAAAAv/8F/AAcQBYz+BwQCyf7eMxTR/4z//Oc///nPf/7zfw==',
+);
+final Uint8List _webpTwoHeights = base64Decode(
+  'UklGRjoAAABXRUJQVlA4TC4AAAAv/8F/AA+gIG0DFrY7AxjzH3xAJm0z/6Z3V0Ei+j8Bz5fzH/'
+  '/xH//xH//xH+MB',
+);
+
 void main() {
   img.Image picture({int size = sourceTileSize, int channels = 3}) =>
       img.Image(width: size, height: size, numChannels: channels);
@@ -38,6 +48,14 @@ void main() {
     final heights = decodeTerrariumTile(_webpRamp);
     for (var i = 0; i < heights.length; i++) {
       expect(heights[i], 100 + (i % sourceTileSize) ~/ 8);
+    }
+  });
+
+  test('a WebP tile of one or two heights is read', () {
+    expect(decodeTerrariumTile(_webpSea), everyElement(0));
+    final heights = decodeTerrariumTile(_webpTwoHeights);
+    for (var i = 0; i < heights.length; i++) {
+      expect(heights[i], i % sourceTileSize < sourceTileSize ~/ 2 ? 5 : 0);
     }
   });
 
