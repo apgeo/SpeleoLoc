@@ -549,6 +549,25 @@ void main() {
       expect(find.text(t('terrain_view_failed_page')), findsOneWidget);
       await leave(tester);
     });
+
+    testWidgets('so is one opened anew after the app was away', (tester) async {
+      use(TerrainViewFixture(pageTimeout: const Duration(seconds: 30)));
+      await tester.runAsync(phone.complete);
+      await showDrawn(tester);
+      await tester.pump(const Duration(seconds: 31));
+      expect(phone.view.shown, 1);
+      page().say(const TerrainPageReopened());
+      await tester.pump(const Duration(seconds: 29));
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      page().say(const TerrainSceneReady());
+      await tester.pump(const Duration(seconds: 31));
+      expect(phone.view.shown, 1, reason: 'it came up in time');
+
+      page().say(const TerrainPageReopened());
+      await tester.pump(const Duration(seconds: 31));
+      expect(find.text(t('terrain_view_failed_page')), findsOneWidget);
+      await leave(tester);
+    });
   });
 
   group('placing by hand', () {

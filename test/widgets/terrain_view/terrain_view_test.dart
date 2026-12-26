@@ -212,8 +212,10 @@ void main() {
     pages.single.tell('ready');
     lifecycle(tester, leaving);
     server.closedBySystem = true;
+    events.clear();
     lifecycle(tester, returning);
     await letServerWork(tester);
+    expect(events.single, isA<TerrainPageReopened>());
     expect(pages, hasLength(2));
     expect(pages.last.uri, isNot(pages.first.uri));
 

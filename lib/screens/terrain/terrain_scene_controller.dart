@@ -199,7 +199,13 @@ class TerrainSceneController extends ChangeNotifier {
   void _openView() {
     _leaveView(TerrainScenePhase.open);
     _viewNumber++;
-    // A page whose script does not even start can report nothing.
+    _timePage();
+    notifyListeners();
+  }
+
+  /// A page whose script does not even start can report nothing.
+  void _timePage() {
+    _pageTimer?.cancel();
     _pageTimer = Timer(pageTimeout, () {
       _fail(
         const TerrainSceneFailed(
@@ -208,7 +214,6 @@ class TerrainSceneController extends ChangeNotifier {
         ),
       );
     });
-    notifyListeners();
   }
 
   void _leaveView(TerrainScenePhase phase) {
@@ -247,6 +252,9 @@ class TerrainSceneController extends ChangeNotifier {
   void onEvent(TerrainSceneEvent event) {
     if (_phase != TerrainScenePhase.open) return;
     switch (event) {
+      case TerrainPageReopened():
+        _groundDrawn = false;
+        _timePage();
       case TerrainSceneReady():
         _pageTimer?.cancel();
         _sendScene();
