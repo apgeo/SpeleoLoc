@@ -11,6 +11,8 @@ class SourceTileCache {
 
   final Directory folder;
 
+  final Set<Future<void>> _writing = {};
+
   File _file(SourceTileId id) =>
       File(p.join(folder.path, '${id.z}_${id.x}_${id.y}'));
 
@@ -25,7 +27,14 @@ class SourceTileCache {
 
   /// An empty file remembers that the source has no such tile. The rename
   /// keeps a write cut short from passing for a tile.
-  Future<void> write(SourceTileId id, Uint8List? bytes) async {
+  Future<void> write(SourceTileId id, Uint8List? bytes) {
+    late final Future<void> writing;
+    writing = _write(id, bytes).whenComplete(() => _writing.remove(writing));
+    _writing.add(writing);
+    return writing;
+  }
+
+  Future<void> _write(SourceTileId id, Uint8List? bytes) async {
     final file = _file(id);
     final part = File('${file.path}.part');
     await part.writeAsBytes(bytes ?? const []);
@@ -38,7 +47,12 @@ class SourceTileCache {
     }
   }
 
+  /// Lets the writes under way end first: a file that comes while the folder
+  /// is being emptied would keep it from being deleted.
   Future<void> delete() async {
+    await Future.wait([
+      for (final writing in _writing) writing.catchError((Object _) {}),
+    ]);
     if (await folder.exists()) await folder.delete(recursive: true);
   }
 }

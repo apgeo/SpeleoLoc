@@ -180,7 +180,9 @@ class TerrainAreaDownloader {
     } on TerrainDownloadException catch (e) {
       // It does not say which tile it was, so all are fetched again.
       if (e.problem == TerrainDownloadProblem.damaged) {
-        await draft.tiles.delete();
+        // First, so that none of the requests under way adds another.
+        requests.cancel();
+        await draft.discardTiles();
       }
       rethrow;
     } finally {

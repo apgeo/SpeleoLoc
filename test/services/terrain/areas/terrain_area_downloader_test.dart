@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -278,6 +279,42 @@ void main() {
     service.answer = null;
     await download(cell);
     expect((await store.list()).single.isUsable, isTrue);
+  });
+
+  group('fetched tiles that cannot be deleted', () {
+    // A folder that may not be written to keeps its files.
+    void hold() {
+      for (final entity in folder.listSync().whereType<Directory>()) {
+        Process.runSync('chmod', ['555', entity.path]);
+        addTearDown(() => Process.runSync('chmod', ['755', entity.path]));
+      }
+    }
+
+    test('leave a damaged tile called damaged', () async {
+      // Kept from an earlier attempt, so that nothing has to be written.
+      final kept = Directory(
+        p.join(folder.path, 'mapterhorn_13_426_384.area.tiles.part'),
+      )..createSync();
+      File(p.join(kept.path, '0_0_0')).writeAsStringSync('RIFF1234WEBP');
+      hold();
+      service.answer = (uri) =>
+          uri.path.endsWith('.webp') ? Completer<http.Response>().future : null;
+      await expectLater(download(cell), fails(TerrainDownloadProblem.damaged));
+    });
+
+    test('leave a finished area finished, and told of', () async {
+      var changes = 0;
+      store.changes.listen((_) => changes++);
+      await downloader().download(
+        cell,
+        cancel: DownloadCancel(),
+        onProgress: (done, total) {
+          if (done == total) hold();
+        },
+      );
+      expect((await store.list()).single.isUsable, isTrue);
+      expect(changes, 1);
+    });
   });
 
   group('disk full', () {

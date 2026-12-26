@@ -205,9 +205,20 @@ class TerrainAreaDraft {
   Future<bool> publish() async {
     if (!await TerrainAreaStore._isWhole(areaPath, key)) return false;
     await File(areaPath).rename(p.join(p.dirname(areaPath), key.fileName));
-    await tiles.delete();
+    // The area is there from here on, whatever becomes of its tiles.
     _store._emit();
+    await discardTiles();
     return true;
+  }
+
+  /// Deletes the fetched tiles. Never throws: what cannot be deleted now is
+  /// swept later.
+  Future<void> discardTiles() async {
+    try {
+      await tiles.delete();
+    } on FileSystemException catch (e) {
+      TerrainAreaStore._log.warning('could not delete fetched tiles', e);
+    }
   }
 
   /// To be called in every case, after [publish] or instead of it. Leaves
