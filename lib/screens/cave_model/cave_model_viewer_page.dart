@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:speleoloc/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +17,8 @@ import 'package:speleoloc/screens/cave_model/model_station_sheet.dart';
 import 'package:speleoloc/screens/cave_model/model_view_menu_button.dart';
 import 'package:speleoloc/screens/cave_model/server_models_sheet.dart';
 import 'package:speleoloc/screens/cave_model/trip_replay_panel.dart';
+import 'package:speleoloc/screens/terrain/terrain_view_button.dart';
+import 'package:speleoloc/screens/terrain/terrain_view_page.dart';
 import 'package:speleoloc/services/cave_model/model_mark_colours.dart';
 import 'package:speleoloc/services/cave_model/model_splay_offset.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_asset_server.dart';
@@ -186,18 +187,10 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     });
   }
 
-  Future<SurveyModelFormat?> _formatOf(File file) async {
-    final head = await file
-        .openRead(0, 32)
-        .fold<BytesBuilder>(BytesBuilder(), (b, chunk) => b..add(chunk));
-    return SurveyModelFormat.sniff(head.takeBytes()) ??
-        SurveyModelFormat.fromFileName(file.path);
-  }
-
   Future<void> _start() async {
     final SurveyModelFormat? format;
     try {
-      format = await _formatOf(widget.file);
+      format = await SurveyModelFormat.of(widget.file);
     } on FileSystemException catch (e, st) {
       _log.warning('model file not readable', e, st);
       _fail(LocServ.inst.t('model_file_unreadable'));
@@ -919,6 +912,23 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
         ),
       );
 
+  /// Opens the 3D terrain with the model taken off this screen: two 3D views
+  /// at once are more than a phone's graphics memory may hold.
+  Future<void> _leaveForTerrain(Future<void> Function() open) async {
+    _loadTimer?.cancel();
+    unawaited(_server?.stop());
+    _server = null;
+    setState(() {
+      _pageUri = null;
+      _phase = _Phase.starting;
+      _mode = const _Browse();
+    });
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    await open();
+    if (mounted) _retry();
+  }
+
   Future<void> _fetchServerModel() async {
     final cave = widget.caveUuid;
     if (cave == null) return;
@@ -972,6 +982,17 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
               icon: const Icon(Icons.swap_horiz),
               tooltip: other.openIn,
               onPressed: () => unawaited(_openIn(other)),
+            ),
+          if (_hasContext &&
+              widget.fullViewer == null &&
+              (shown || _phase == _Phase.failed))
+            TerrainViewButton(
+              page: () => TerrainViewPage(
+                title: widget.title,
+                caveUuid: widget.caveUuid,
+                model: widget.model,
+              ),
+              leaveFor: _leaveForTerrain,
             ),
           if (shown && mappingOn)
             IconButton(

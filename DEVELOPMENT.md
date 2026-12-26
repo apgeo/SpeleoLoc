@@ -214,7 +214,7 @@ so a build that turns a feature back on loses nothing.
 | `FEATURE_SILEXGIS` | `true` | The club-server settings and every SilexGIS entry point. |
 | `FEATURE_BEACONS` | `true` | Beacon settings, the drawer's detection toggle, per-place and per-cave beacon screens, background detection. Detection never starts when off. |
 | `FEATURE_MODEL_3D` | `true` | "3D model" / "View in 3D" buttons and the viewer's settings page. |
-| `FEATURE_TERRAIN_3D` | `false` | Settings -> Terrain areas (downloaded ground for the 3D terrain view). In development. |
+| `FEATURE_TERRAIN_3D` | `false` | The 3D terrain view (buttons on the surface map, the 3D model and the cave's places) and Settings -> Terrain areas, its downloaded ground. In development. |
 | `DEFAULT_LOCALE` | `ro` | Language until the user picks one; a language already saved on the device wins. |
 
 The define files in the repository root:

@@ -67,6 +67,7 @@ import 'package:speleoloc/screens/settings/sync_page.dart';
 import 'package:speleoloc/screens/settings/terrain_areas_page.dart';
 import 'package:speleoloc/screens/settings/users_page.dart';
 import 'package:speleoloc/screens/terrain/terrain_area_picker_page.dart';
+import 'package:speleoloc/screens/terrain/terrain_view_page.dart';
 import 'package:speleoloc/screens/trip_report_templates_page.dart';
 import 'package:speleoloc/services/documents_controller.dart';
 
@@ -163,6 +164,13 @@ final List<ScreenEntry> screenCatalogue = [
     'cave_model_viewer',
     'cave',
     (fx) => CaveModelViewerPage(file: _testCaveModel(), title: 'Test Cave'),
+  ),
+  // The desktop build shows the viewer's placeholder; a phone without the
+  // cave's ground offers to download it.
+  ScreenEntry(
+    'terrain_view',
+    'cave',
+    (fx) => fx.cave == null ? null : TerrainViewPage(caveUuid: fx.cave!.uuid),
   ),
   ScreenEntry(
     'generated_qr_codes',

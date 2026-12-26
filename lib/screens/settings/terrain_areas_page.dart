@@ -16,6 +16,7 @@ import 'package:speleoloc/utils/name_order.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/terrain_areas/terrain_area_texts.dart';
+import 'package:speleoloc/widgets/terrain_areas/terrain_credits_list.dart';
 import 'package:speleoloc/widgets/terrain_areas/terrain_download_dialog.dart';
 import 'package:speleoloc/widgets/terrain_areas/terrain_downloads_card.dart';
 
@@ -221,18 +222,7 @@ class _AreaTile extends StatelessWidget {
             loc.t('terrain_areas_credits'),
             style: Theme.of(context).textTheme.titleSmall,
           ),
-          for (final credit in info.credits)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: SelectableText(
-                [
-                  credit.text,
-                  if (credit.licence case final licence?)
-                    loc.t('terrain_areas_licence', {'licence': licence}),
-                  ?credit.link,
-                ].join('\n'),
-              ),
-            ),
+          TerrainCreditsList(credits: info.credits),
         ],
         Wrap(
           alignment: WrapAlignment.end,

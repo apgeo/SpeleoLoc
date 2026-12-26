@@ -1,0 +1,176 @@
+import 'package:speleoloc/material.dart';
+import 'package:speleoloc/screens/terrain/terrain_scene_controller.dart';
+import 'package:speleoloc/screens/terrain/terrain_view_texts.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
+import 'package:speleoloc/utils/localization.dart';
+
+enum _Kind { graphicsLost, caveProblem, caveFailed, needsCheck, cutaway, walls }
+
+typedef _Note = ({
+  _Kind kind,
+  String text,
+  String? action,
+  VoidCallback? onAction,
+});
+
+/// What the caver should know about the picture, over its upper edge: that
+/// the cave is placed only roughly, what is missing, what is going on.
+///
+/// A note can be put away, and comes back when it says something else.
+class TerrainNotes extends StatefulWidget {
+  const TerrainNotes({
+    super.key,
+    required this.scene,
+    required this.onFixProblem,
+    required this.onExplainPlacement,
+    required this.onAdjust,
+  });
+
+  final TerrainSceneController scene;
+
+  /// Opens the screen that puts the cave's problem right.
+  final ValueChanged<TerrainCaveProblem> onFixProblem;
+  final VoidCallback onExplainPlacement;
+  final VoidCallback onAdjust;
+
+  @override
+  State<TerrainNotes> createState() => _TerrainNotesState();
+}
+
+class _TerrainNotesState extends State<TerrainNotes> {
+  final _putAway = <_Kind, String>{};
+
+  List<_Note> _notes() {
+    final loc = LocServ.inst;
+    final scene = widget.scene;
+    final cave = scene.cave;
+    _Note plain(_Kind kind, String key) =>
+        (kind: kind, text: loc.t(key), action: null, onAction: null);
+
+    final cut = scene.surfaceMode == TerrainSurfaceMode.cutaway && cave != null
+        ? scene.surface
+        : null;
+    final cutText = switch (cut) {
+      null => null,
+      TerrainSurfaceChanged(cutawayAvailable: false) =>
+        'terrain_view_cut_unavailable',
+      TerrainSurfaceChanged(pausedBy: CutawayPause.angle) =>
+        'terrain_view_cut_angle',
+      TerrainSurfaceChanged(pausedBy: CutawayPause.belowSurface) =>
+        'terrain_view_cut_below',
+      TerrainSurfaceChanged() => null,
+    };
+    final wallsText = cave == null || scene.caveFailed
+        ? null
+        : cave.geometry.wallsTooLarge
+        ? 'terrain_view_walls_too_many'
+        : cave.geometry.wallTriangles == 0
+        ? 'terrain_view_no_walls'
+        : scene.walls == TerrainWallsState.failed
+        ? 'terrain_view_walls_failed'
+        : null;
+    return [
+      if (scene.isRebuilding)
+        plain(_Kind.graphicsLost, 'terrain_view_graphics_lost'),
+      if (scene.subject?.problem case final problem?)
+        (
+          kind: _Kind.caveProblem,
+          text: TerrainViewTexts.problem(problem),
+          action: TerrainViewTexts.fix(problem),
+          onAction: () => widget.onFixProblem(problem),
+        ),
+      if (scene.caveFailed) plain(_Kind.caveFailed, 'terrain_view_cave_failed'),
+      if (cave != null && cave.entrance.needsCheck)
+        (
+          kind: _Kind.needsCheck,
+          text: loc.t('terrain_view_needs_check'),
+          action: loc.t('terrain_view_adjust'),
+          onAction: widget.onAdjust,
+        ),
+      if (cutText != null) plain(_Kind.cutaway, cutText),
+      if (wallsText != null) plain(_Kind.walls, wallsText),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final notes = [
+      for (final note in _notes())
+        if (_putAway[note.kind] != note.text) note,
+    ];
+    final cave = widget.scene.cave;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          if (cave != null && !widget.scene.caveFailed)
+            ActionChip(
+              avatar: const Icon(Icons.info_outline, size: 18),
+              label: Text(LocServ.inst.t('terrain_view_approximate')),
+              onPressed: widget.onExplainPlacement,
+            ),
+          for (final note in notes)
+            _NoteCard(
+              note: note,
+              onPutAway: () => setState(() => _putAway[note.kind] = note.text),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoteCard extends StatelessWidget {
+  const _NoteCard({required this.note, required this.onPutAway});
+
+  final _Note note;
+  final VoidCallback onPutAway;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 420),
+    child: Material(
+      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.94),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.only(left: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(note.text),
+                  ),
+                  if (note.action case final action?)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        alignment: Alignment.centerLeft,
+                      ),
+                      onPressed: note.onAction,
+                      child: Text(action),
+                    ),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.close, size: 20),
+              tooltip: LocServ.inst.t('close'),
+              onPressed: onPutAway,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

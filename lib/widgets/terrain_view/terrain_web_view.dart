@@ -5,9 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:speleoloc/material.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
+import 'package:speleoloc/services/web_view_crash_guard.dart';
 import 'package:speleoloc/widgets/model_viewer/caveview_web_view.dart'
     show allowsViewerNavigation;
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 /// Gives a message to the terrain page.
 typedef PostToTerrainPage = Future<void> Function(String message);
@@ -21,6 +23,7 @@ class TerrainWebView extends StatefulWidget {
     required this.onPage,
     required this.onMessage,
     required this.onFailed,
+    required this.crashGuard,
   });
 
   final Uri pageUri;
@@ -29,6 +32,7 @@ class TerrainWebView extends StatefulWidget {
 
   /// What the page cannot say itself: it did not open, or its process died.
   final ValueChanged<TerrainSceneFailed> onFailed;
+  final WebViewCrashGuard crashGuard;
 
   @override
   State<TerrainWebView> createState() => _TerrainWebViewState();
@@ -46,10 +50,21 @@ class _TerrainWebViewState extends State<TerrainWebView> {
   /// The process that drew the page died. The view must not be called again.
   bool _gone = false;
 
+  /// The view as the crash guard knows it; null where the platform needs no
+  /// guard.
+  int? _identifier;
+  late final StreamSubscription<int> _goneViews;
+
   @override
   void initState() {
     super.initState();
     _web = WebViewController();
+    if (_web.platform case final AndroidWebViewController android) {
+      _identifier = android.webViewIdentifier;
+    }
+    _goneViews = widget.crashGuard.rendererGone
+        .where((identifier) => identifier == _identifier)
+        .listen((_) => _onProcessGone());
     widget.onPage(_post);
     unawaited(_open());
   }
@@ -57,6 +72,7 @@ class _TerrainWebViewState extends State<TerrainWebView> {
   /// Everything that is set on a new WebView, in this order.
   Future<void> _open() async {
     for (final step in <Future<void> Function()>[
+      _guard,
       () => _web.setJavaScriptMode(JavaScriptMode.unrestricted),
       () => _web.setBackgroundColor(Colors.black),
       () => _web.addJavaScriptChannel(
@@ -66,10 +82,18 @@ class _TerrainWebViewState extends State<TerrainWebView> {
         },
       ),
       () => _web.setNavigationDelegate(_navigationDelegate()),
+      // The delegate took the guard's place.
+      _guard,
       () => _web.loadRequest(widget.pageUri),
     ]) {
       if (_closed || _gone) return;
       await step();
+    }
+  }
+
+  Future<void> _guard() async {
+    if (_identifier case final identifier?) {
+      await widget.crashGuard.install(identifier);
     }
   }
 
@@ -84,6 +108,7 @@ class _TerrainWebViewState extends State<TerrainWebView> {
       onWebResourceError: (error) {
         if (error.errorType ==
             WebResourceErrorType.webContentProcessTerminated) {
+          // How iOS says it; Android goes through the crash guard.
           _onProcessGone();
         } else if (error.isForMainFrame != false) {
           _fail(TerrainSceneFailure.page, error.description);
@@ -117,6 +142,7 @@ class _TerrainWebViewState extends State<TerrainWebView> {
   @override
   void dispose() {
     _closed = true;
+    unawaited(_goneViews.cancel());
     if (!_gone) unawaited(_release());
     super.dispose();
   }

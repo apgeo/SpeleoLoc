@@ -1,0 +1,52 @@
+import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
+import 'package:speleoloc/utils/localization.dart';
+
+/// How the 3D terrain screen puts into words what stands in its way.
+abstract final class TerrainViewTexts {
+  static String failure(TerrainSceneFailure failure) =>
+      LocServ.inst.t(switch (failure) {
+        TerrainSceneFailure.page => 'terrain_view_failed_page',
+        TerrainSceneFailure.tooOld => 'terrain_view_failed_too_old',
+        TerrainSceneFailure.graphicsUnsupported =>
+          'terrain_view_failed_unsupported',
+        TerrainSceneFailure.graphicsLost => 'terrain_view_failed_graphics',
+        TerrainSceneFailure.drawing => 'terrain_view_failed_drawing',
+        TerrainSceneFailure.ground => 'terrain_view_failed_ground',
+        TerrainSceneFailure.cave => 'terrain_view_cave_failed',
+        TerrainSceneFailure.renderer => 'terrain_view_failed_renderer',
+      });
+
+  static String problem(TerrainCaveProblem problem) =>
+      LocServ.inst.t(switch (problem) {
+        TerrainCaveProblem.noModel => 'terrain_view_no_model',
+        TerrainCaveProblem.fileMissing => 'terrain_view_file_missing',
+        TerrainCaveProblem.damaged => 'terrain_view_file_damaged',
+        TerrainCaveProblem.unsupported => 'terrain_view_file_unsupported',
+        TerrainCaveProblem.empty => 'terrain_view_file_empty',
+        TerrainCaveProblem.tooLarge => 'terrain_view_file_too_large',
+        TerrainCaveProblem.notShown => 'terrain_view_file_not_shown',
+        TerrainCaveProblem.noEntrance => 'terrain_view_no_entrance',
+        TerrainCaveProblem.noCoordinates => 'terrain_view_no_coordinates',
+        TerrainCaveProblem.notMapped => 'terrain_view_not_mapped',
+        TerrainCaveProblem.stationNotInFile => 'terrain_view_station_missing',
+      });
+
+  /// What the button that puts [problem] right says; null when there is
+  /// nothing the app can open for it.
+  static String? fix(TerrainCaveProblem problem) => switch (problem) {
+    TerrainCaveProblem.noEntrance => LocServ.inst.t('terrain_view_fix_places'),
+    TerrainCaveProblem.noCoordinates => LocServ.inst.t(
+      'terrain_view_fix_entrance',
+    ),
+    TerrainCaveProblem.notMapped || TerrainCaveProblem.stationNotInFile =>
+      LocServ.inst.t('terrain_view_fix_station'),
+    TerrainCaveProblem.noModel ||
+    TerrainCaveProblem.fileMissing ||
+    TerrainCaveProblem.damaged ||
+    TerrainCaveProblem.unsupported ||
+    TerrainCaveProblem.empty ||
+    TerrainCaveProblem.tooLarge ||
+    TerrainCaveProblem.notShown => null,
+  };
+}

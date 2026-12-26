@@ -154,6 +154,8 @@ void main() {
     'webViewCrashGuardProvider': webViewCrashGuardProvider,
     'modelViewerBuilderProvider': modelViewerBuilderProvider,
     'terrainViewBuilderProvider': terrainViewBuilderProvider,
+    'terrainViewOfferedProvider': terrainViewOfferedProvider,
+    'terrainCaveLoaderProvider': terrainCaveLoaderProvider,
     'bundledAssetLoaderProvider': bundledAssetLoaderProvider,
     'modelViewerLoadTimeoutProvider': modelViewerLoadTimeoutProvider,
     'modelViewerAssetServerFactoryProvider':

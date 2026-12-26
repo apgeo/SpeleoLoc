@@ -1,0 +1,473 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/material.dart';
+import 'package:speleoloc/providers/cave_geometry_providers.dart';
+import 'package:speleoloc/providers/model_viewer_providers.dart';
+import 'package:speleoloc/providers/terrain_area_providers.dart';
+import 'package:speleoloc/providers/terrain_view_providers.dart';
+import 'package:speleoloc/screens/settings/terrain_areas_page.dart';
+import 'package:speleoloc/screens/terrain/terrain_area_picker_page.dart';
+import 'package:speleoloc/screens/terrain/terrain_controls_bar.dart';
+import 'package:speleoloc/screens/terrain/terrain_correction_panel.dart';
+import 'package:speleoloc/screens/terrain/terrain_message.dart';
+import 'package:speleoloc/screens/terrain/terrain_notes.dart';
+import 'package:speleoloc/screens/terrain/terrain_problem_navigation.dart';
+import 'package:speleoloc/screens/terrain/terrain_scene_controller.dart';
+import 'package:speleoloc/screens/terrain/terrain_view_texts.dart';
+import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
+import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
+import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
+import 'package:speleoloc/widgets/model_viewer/model_viewer_unavailable.dart';
+import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/terrain_areas/terrain_credits_list.dart';
+import 'package:speleoloc/widgets/terrain_areas/terrain_download_dialog.dart';
+import 'package:speleoloc/widgets/terrain_areas/terrain_downloads_card.dart';
+import 'package:speleoloc/widgets/terrain_view/terrain_view_builder.dart';
+
+/// The hillside in 3D with a cave inside it, from the ground and the survey
+/// file on this phone.
+///
+/// Shows [caveUuid] with [model], or with the cave's own choice of model.
+/// Without a cave, or for one that cannot be placed, it shows the ground at
+/// [spot].
+class TerrainViewPage extends ConsumerStatefulWidget {
+  const TerrainViewPage({
+    super.key,
+    this.title,
+    this.caveUuid,
+    this.model,
+    this.spot,
+  });
+
+  final String? title;
+  final Uuid? caveUuid;
+  final DocumentationFile? model;
+  final WorldPoint? spot;
+
+  @override
+  ConsumerState<TerrainViewPage> createState() => _TerrainViewPageState();
+}
+
+class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
+  static final _log = AppLogger.of('TerrainViewPage');
+
+  late final TerrainSceneController _scene;
+  bool _adjusting = false;
+  bool _saving = false;
+  bool _asking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scene = TerrainSceneController(
+      areas: ref.read(terrainAreaStoreProvider),
+      caves: ref.read(terrainCaveLoaderProvider),
+      placements: ref.read(entrancePlacementRepositoryProvider),
+      pageTimeout: ref.read(modelViewerLoadTimeoutProvider),
+      caveUuid: widget.caveUuid,
+      model: widget.model,
+      spot: widget.spot,
+    );
+    if (ref.read(terrainViewBuilderProvider) != null) unawaited(_scene.load());
+  }
+
+  @override
+  void dispose() {
+    _scene.dispose();
+    super.dispose();
+  }
+
+  void _onEvent(TerrainSceneEvent event) {
+    _scene.onEvent(event);
+    if (event case TerrainEntranceTapped(:final id)) {
+      final title = _scene.entranceTitle(id);
+      if (title != null) SnackBarService.showInfo(title);
+    }
+  }
+
+  // ------------------------------------------------------------ other screens
+
+  /// Opens another screen with the view taken down: it may be a 3D view too,
+  /// and may change what is drawn here.
+  Future<void> _leaveFor(Future<void> Function() open) async {
+    setState(() => _adjusting = false);
+    _scene.park();
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    await open();
+    if (mounted) await _scene.load();
+  }
+
+  void _fix(TerrainCaveProblem problem) {
+    final subject = _scene.subject!;
+    unawaited(
+      _leaveFor(
+        () => openTerrainProblemFix(
+          context,
+          caveUuid: widget.caveUuid!,
+          subject: subject,
+          problem: problem,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _download(GroundTileId square) async {
+    if (_asking) return;
+    _asking = true;
+    try {
+      await offerTerrainDownload(context, ref, {square});
+    } finally {
+      _asking = false;
+    }
+  }
+
+  /// The squares map, for ground beyond the cave's own square. The view stays
+  /// up behind it and takes up what arrives.
+  void _openSquares() => unawaited(
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TerrainAreaPickerPage(lookAt: _scene.spot),
+      ),
+    ),
+  );
+
+  // --------------------------------------------------------------- placement
+
+  void _beginAdjusting() {
+    setState(() => _adjusting = true);
+    // The pad has north at its top.
+    _scene.turnNorthUp();
+  }
+
+  void _stopAdjusting() {
+    if (_saving) return;
+    setState(() => _adjusting = false);
+    _scene.changeCave((cave) => cave.backToSaved());
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      final kept = await _scene.savePlacement();
+      if (kept) {
+        SnackBarService.showSuccess(LocServ.inst.t('terrain_adjust_saved'));
+      } else {
+        SnackBarService.showWarning(
+          LocServ.inst.t('terrain_adjust_not_mapped'),
+        );
+      }
+      if (mounted) setState(() => _adjusting = false);
+    } catch (e, st) {
+      _log.warning('the placement of a cave was not saved', e, st);
+      SnackBarService.showError(LocServ.inst.t('terrain_adjust_failed'));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _explainPlacement() async {
+    final entrance = _scene.cave?.entrance;
+    if (entrance == null) return;
+    final loc = LocServ.inst;
+    final adjust = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(loc.t('terrain_view_approximate')),
+        content: Text(
+          loc.t('terrain_view_approximate_text', {'entrance': entrance.title}),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(loc.t('close')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(loc.t('terrain_view_adjust')),
+          ),
+        ],
+      ),
+    );
+    if (adjust == true && mounted && _scene.cave != null) _beginAdjusting();
+  }
+
+  void _showCredits() => unawaited(
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(LocServ.inst.t('terrain_areas_credits')),
+        content: TerrainCreditsList(credits: _scene.credits),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(LocServ.inst.t('close')),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  // ------------------------------------------------------------------- build
+
+  @override
+  Widget build(BuildContext context) {
+    final builder = ref.watch(terrainViewBuilderProvider);
+    return ListenableBuilder(
+      listenable: _scene,
+      builder: (context, _) => PopScope(
+        // Back first gives up moving the cave.
+        canPop: !_adjusting,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) _stopAdjusting();
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(
+              widget.title ?? LocServ.inst.t('terrain_view_title'),
+              overflow: TextOverflow.ellipsis,
+            ),
+            actions: [
+              if (_scene.phase == TerrainScenePhase.open) ...[
+                IconButton(
+                  icon: const Icon(Icons.grid_on),
+                  tooltip: LocServ.inst.t('terrain_picker_title'),
+                  onPressed: _openSquares,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.copyright),
+                  tooltip: LocServ.inst.t('terrain_areas_credits'),
+                  onPressed: _showCredits,
+                ),
+              ],
+            ],
+          ),
+          body: builder == null
+              ? const ModelViewerUnavailable()
+              : _body(context, builder),
+        ),
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context, TerrainViewBuilder builder) {
+    final loc = LocServ.inst;
+    switch (_scene.phase) {
+      case TerrainScenePhase.loading:
+        return const _Opening();
+      case TerrainScenePhase.unreadable:
+        return LoadErrorView(
+          message: loc.t('terrain_view_unreadable'),
+          onRetry: () => unawaited(_scene.load()),
+        );
+      case TerrainScenePhase.noPlace:
+        // Whatever else is wrong with the cave, this comes first.
+        final problem = _scene.subject!.entrances.isEmpty
+            ? TerrainCaveProblem.noEntrance
+            : TerrainCaveProblem.noCoordinates;
+        return TerrainMessage(
+          icon: Icons.wrong_location_outlined,
+          title: loc.t('terrain_view_no_place_title'),
+          text: TerrainViewTexts.problem(problem),
+          actions: [
+            FilledButton(
+              onPressed: () => _fix(problem),
+              child: Text(TerrainViewTexts.fix(problem)!),
+            ),
+          ],
+        );
+      case TerrainScenePhase.noGround:
+        final square = _scene.square;
+        final downloads = ref.watch(terrainAreaDownloadsProvider);
+        return TerrainMessage(
+          icon: Icons.landscape_outlined,
+          title: loc.t('terrain_view_no_ground_title'),
+          text: loc.t(
+            square == null
+                ? 'terrain_view_no_ground_exists'
+                : 'terrain_view_no_ground',
+          ),
+          actions: [
+            if (square != null)
+              OutlinedButton.icon(
+                onPressed: _openSquares,
+                icon: const Icon(Icons.grid_on),
+                label: Text(loc.t('terrain_areas_choose')),
+              ),
+            if (square != null && !(downloads.of(square)?.isPending ?? false))
+              FilledButton.icon(
+                onPressed: () => unawaited(_download(square)),
+                icon: const Icon(Icons.download),
+                label: Text(loc.t('terrain_view_download')),
+              ),
+          ],
+          below: const TerrainDownloadsCard(),
+        );
+      case TerrainScenePhase.failed:
+        return _failed(_scene.failure!);
+      case TerrainScenePhase.open:
+        return _open(context, builder);
+    }
+  }
+
+  Widget _failed(TerrainSceneFailure failure) => TerrainMessage(
+    icon: Icons.error_outline,
+    isError: true,
+    title: LocServ.inst.t('terrain_view_failed_title'),
+    text: TerrainViewTexts.failure(failure),
+    actions: [
+      if (failure == TerrainSceneFailure.ground)
+        OutlinedButton(
+          onPressed: () => unawaited(
+            _leaveFor(
+              () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const TerrainAreasPage(),
+                ),
+              ),
+            ),
+          ),
+          child: Text(LocServ.inst.t('settings_terrain_areas')),
+        ),
+      // The same WebView would refuse again.
+      if (failure != TerrainSceneFailure.tooOld)
+        FilledButton(
+          onPressed: () => unawaited(_scene.load()),
+          child: Text(LocServ.inst.t('retry')),
+        ),
+    ],
+  );
+
+  Widget _open(BuildContext context, TerrainViewBuilder builder) {
+    final downloads = ref.watch(terrainAreaDownloadsProvider);
+    final cave = _scene.cave;
+    final size = MediaQuery.sizeOf(context);
+    final wide = size.width > size.height;
+    final view = ColoredBox(
+      color: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          KeyedSubtree(
+            key: ValueKey(_scene.viewNumber),
+            child: builder(controller: _scene.view, onEvent: _onEvent),
+          ),
+          Align(
+            alignment: Alignment.topLeft,
+            // The lower half stays free, whatever there is to say.
+            child: FractionallySizedBox(
+              heightFactor: 0.5,
+              alignment: Alignment.topLeft,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: TerrainNotes(
+                  scene: _scene,
+                  onFixProblem: _fix,
+                  onExplainPlacement: () => unawaited(_explainPlacement()),
+                  onAdjust: _beginAdjusting,
+                ),
+              ),
+            ),
+          ),
+          if (_scene.isBusy)
+            const Align(
+              alignment: Alignment.topCenter,
+              child: LinearProgressIndicator(),
+            ),
+        ],
+      ),
+    );
+    final below = [
+      // Those that arrived need no word here: their ground is drawn.
+      if (!_adjusting &&
+          downloads.items.any((i) => i.state != TerrainDownloadState.done))
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: size.height * 0.35),
+          child: const SingleChildScrollView(
+            child: TerrainDownloadsCard(maxListHeight: 80),
+          ),
+        ),
+    ];
+    final controls = _adjusting && cave != null
+        ? TerrainCorrectionPanel(
+            cave: cave,
+            onChange: _scene.changeCave,
+            onSave: _saving ? null : () => unawaited(_save()),
+            onCancel: _stopAdjusting,
+          )
+        : TerrainControlsBar(
+            scene: _scene,
+            vertical: wide,
+            onAdjust: _beginAdjusting,
+          );
+    // One Flex for both shapes, so that turning the phone moves the view
+    // instead of building another.
+    return SafeArea(
+      top: false,
+      child: Flex(
+        direction: wide ? Axis.horizontal : Axis.vertical,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: view),
+          if (wide)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: math.min(size.width * 0.45, 340),
+              ),
+              child: below.isEmpty
+                  ? controls
+                  : SizedBox(
+                      width: 260,
+                      child: Column(
+                        children: [
+                          ...below,
+                          Expanded(child: controls),
+                        ],
+                      ),
+                    ),
+            )
+          else ...[
+            ...below,
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: size.height * 0.5),
+              child: controls,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Opening extends StatelessWidget {
+  const _Opening();
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Colors.black,
+    child: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const CircularProgressIndicator(),
+          const SizedBox(height: 16),
+          Text(
+            LocServ.inst.t('terrain_view_loading'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white),
+          ),
+        ],
+      ),
+    ),
+  );
+}

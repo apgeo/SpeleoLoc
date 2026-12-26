@@ -12,6 +12,7 @@ import 'package:speleoloc/screens/cave_map/cave_map_controller.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_layers_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_selection_bar.dart';
 import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
+import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -27,7 +28,10 @@ import 'package:speleoloc/widgets/terrain_areas/terrain_downloads_card.dart';
 /// about them. Without any map picture the squares and the cave entrances
 /// still show where is where.
 class TerrainAreaPickerPage extends ConsumerStatefulWidget {
-  const TerrainAreaPickerPage({super.key});
+  const TerrainAreaPickerPage({super.key, this.lookAt});
+
+  /// Where the map opens; around all the cave entrances when null.
+  final WorldPoint? lookAt;
 
   @override
   ConsumerState<TerrainAreaPickerPage> createState() =>
@@ -213,9 +217,12 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
       mapController: _map,
       options: MapOptions(
         backgroundColor: const Color(0xFFE0E0E0),
-        initialCenter: _fallbackCenter,
+        initialCenter: switch (widget.lookAt) {
+          final at? => LatLng(at.latitude, at.longitude),
+          null => _fallbackCenter,
+        },
         initialZoom: TerrainSquaresLayer.gridZoom,
-        initialCameraFit: entrances.isEmpty
+        initialCameraFit: entrances.isEmpty || widget.lookAt != null
             ? null
             : CameraFit.coordinates(
                 coordinates: entrances,

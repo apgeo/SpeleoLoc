@@ -8,7 +8,8 @@ import 'package:speleoloc/services/terrain_scene/terrain_scene_message.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_server.dart';
 import 'package:speleoloc/widgets/terrain_view/terrain_view_controller.dart';
 import 'package:speleoloc/widgets/terrain_view/terrain_view_host.dart';
-import 'package:speleoloc/widgets/terrain_view/terrain_web_view.dart';
+import 'package:speleoloc/widgets/terrain_view/terrain_web_view.dart'
+    show PostToTerrainPage;
 
 /// Builds what shows the page at [pageUri]. It hands over the way to post to
 /// that page through [onPage], once, before the page can say anything.
@@ -33,7 +34,7 @@ class TerrainView extends StatefulWidget {
     required this.createServer,
     required this.controller,
     required this.onEvent,
-    this.buildPage = TerrainWebView.new,
+    required this.buildPage,
   });
 
   final TerrainSceneServer Function() createServer;

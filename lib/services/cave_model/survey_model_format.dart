@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 /// The survey-model files the 3D viewer reads.
@@ -50,5 +51,14 @@ enum SurveyModelFormat {
       if (chunkType >= 1 && chunkType <= 6) return lox;
     }
     return null;
+  }
+
+  /// The format of [file], by its content or else by its name; null when it
+  /// is no survey model.
+  static Future<SurveyModelFormat?> of(File file) async {
+    final head = await file
+        .openRead(0, 32)
+        .fold<BytesBuilder>(BytesBuilder(), (b, chunk) => b..add(chunk));
+    return sniff(head.takeBytes()) ?? fromFileName(file.path);
   }
 }

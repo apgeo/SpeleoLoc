@@ -1,5 +1,7 @@
 import 'package:speleoloc/material.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_panel.dart';
+import 'package:speleoloc/screens/terrain/terrain_view_button.dart';
+import 'package:speleoloc/screens/terrain/terrain_view_page.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 /// Compact horizontal toolbar pinned to the top of the surface map (the
@@ -21,6 +23,7 @@ class CaveMapToolbar extends StatelessWidget {
     this.measureActive = false,
     this.onMeasure,
     this.onAdd,
+    this.terrainPage,
   });
 
   final bool showOtherCaves;
@@ -41,6 +44,9 @@ class CaveMapToolbar extends StatelessWidget {
   /// Opens the create-point menu. Null hides the button (e.g. while the map
   /// is being used as an external coordinate picker).
   final VoidCallback? onAdd;
+
+  /// The 3D terrain of what the map shows. Null hides the button.
+  final TerrainViewPage Function()? terrainPage;
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +140,12 @@ class CaveMapToolbar extends StatelessWidget {
                   tooltip: loc.t('map_measure'),
                   active: measureActive,
                   onPressed: onMeasure,
+                ),
+              if (terrainPage case final page?)
+                TerrainViewButton(
+                  page: page,
+                  color: inactiveColor,
+                  visualDensity: VisualDensity.compact,
                 ),
               if (onAdd != null) ...[
                 const SizedBox(width: 4),

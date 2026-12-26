@@ -21,7 +21,7 @@ class TerrainSceneMessages {
   String of(TerrainSceneCommand command) => jsonEncode({
     'v': TerrainSceneEvent.protocol,
     ...switch (command) {
-      OpenTerrain(:final source, :final quality) => _open(source, quality),
+      final OpenTerrain open => _open(open),
       SetTerrainCave(:final cave) => {'type': 'setCave', 'cave': _cave(cave)},
       SetTerrainEntrances(:final entrances) => {
         'type': 'setEntrances',
@@ -68,7 +68,8 @@ class TerrainSceneMessages {
     },
   });
 
-  Map<String, Object?> _open(TerrainTileSource source, TerrainQuality quality) {
+  Map<String, Object?> _open(OpenTerrain open) {
+    final source = open.source;
     final served = _server.serveGround(source);
     return {
       'type': 'open',
@@ -81,8 +82,10 @@ class TerrainSceneMessages {
         'maximumLevel': source.picturesToZoom,
         'bounds': _bounds(source.pictureBounds),
       },
-      'area': _bounds(source.areas.firstOrNull ?? source.pictureBounds),
-      'quality': quality.name,
+      'area': _bounds(
+        open.lookAt ?? source.areas.firstOrNull ?? source.pictureBounds,
+      ),
+      'quality': open.quality.name,
     };
   }
 

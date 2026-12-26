@@ -1,0 +1,782 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/material.dart';
+import 'package:speleoloc/providers/terrain_view_providers.dart';
+import 'package:speleoloc/screens/terrain/terrain_controls_bar.dart';
+import 'package:speleoloc/screens/terrain/terrain_correction_panel.dart';
+import 'package:speleoloc/screens/terrain/terrain_move_pad.dart';
+import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
+import 'package:speleoloc/screens/terrain/terrain_view_page.dart';
+import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
+import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
+import 'package:speleoloc/utils/constants.dart';
+import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/model_viewer/model_viewer_unavailable.dart';
+import 'package:speleoloc/widgets/terrain_areas/terrain_download_dialog.dart';
+
+import '../../support/device_profiles.dart';
+import '../../support/fake_terrain_view.dart';
+import '../../support/layout_harness.dart';
+import '../../support/pump_app.dart';
+import '../../support/terrain_view_fixture.dart';
+import '../../support/toast_host.dart';
+
+const _drawn = TerrainCaveDrawn(cave: 'c1', walls: TerrainWallsState.drawn);
+
+/// The screen around the 3D terrain, with the view replaced by a stand-in.
+/// Every cave and place is invented.
+void main() {
+  useLayoutHarness();
+
+  late TerrainViewFixture phone;
+
+  void use(TerrainViewFixture fixture) {
+    phone = fixture;
+    addTearDown(() async {
+      await phone.dispose();
+    });
+  }
+
+  String t(String key, [Map<String, String>? params]) =>
+      LocServ.inst.t(key, params);
+
+  FakeTerrainPage page() => phone.view.page;
+
+  Future<void> show(
+    WidgetTester tester, {
+    WorldPoint? spot,
+    Map<String, WidgetBuilder> routes = const {},
+  }) => pumpScreenWithToasts(
+    tester,
+    phone.container,
+    TerrainViewPage(
+      title: 'Invented cave',
+      caveUuid: phone.cave,
+      model: phone.model,
+      spot: spot,
+    ),
+    routes: routes,
+  );
+
+  /// Opens the page up to a drawn cave.
+  Future<void> showDrawn(WidgetTester tester) async {
+    await show(tester);
+    await until(tester, () => phone.view.pages.isNotEmpty, what: 'a view');
+    page()
+      ..say(const TerrainSceneReady())
+      ..say(const TerrainGroundDrawn())
+      ..say(_drawn);
+    await tester.pump();
+  }
+
+  Future<void> leave(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    await drainToasts(tester);
+  }
+
+  testWidgets('tells the page the whole scene, the ground first', (
+    tester,
+  ) async {
+    use(TerrainViewFixture());
+    await tester.runAsync(phone.complete);
+    await show(tester);
+    await until(tester, () => phone.view.pages.isNotEmpty);
+    expect(page().sent, isEmpty, reason: 'the page is not ready yet');
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    page().say(const TerrainSceneReady());
+    expect(page().sent.first, isA<OpenTerrain>());
+    final open = page().sent.first as OpenTerrain;
+    expect(open.lookAt!.south, lessThan(TerrainViewFixture.latitude));
+    expect(open.lookAt!.north, greaterThan(TerrainViewFixture.latitude));
+    final cave = page().all<SetTerrainCave>().single.cave!;
+    expect(cave.standsOnGround, isTrue);
+    expect(cave.placement.longitude, TerrainViewFixture.longitude);
+    expect(cave.placement.altitudeM, 0);
+    expect(page().all<SetTerrainEntrances>().single.entrances, hasLength(1));
+    expect(page().sent.last, isA<FlyToTerrain>());
+    expect((page().sent.last as FlyToTerrain).target, isA<WholeCave>());
+
+    page()
+      ..say(const TerrainGroundDrawn())
+      ..say(_drawn);
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text(t('terrain_view_approximate')), findsOneWidget);
+
+    // Opened anew by the system: all of it again.
+    page().sent.clear();
+    page().say(const TerrainSceneReady());
+    expect(page().sent.first, isA<OpenTerrain>());
+    expect(page().all<SetTerrainCave>(), hasLength(1));
+    await leave(tester);
+  });
+
+  testWidgets('the controls tell the page what to show', (tester) async {
+    use(TerrainViewFixture());
+    await tester.runAsync(phone.complete);
+    await showDrawn(tester);
+    Future<TerrainSceneCommand> press(String key) async {
+      page().sent.clear();
+      await tester.tap(find.text(t(key)));
+      await tester.pump();
+      return page().sent.single;
+    }
+
+    expect(
+      (await press('terrain_view_cut') as SetTerrainSurface).mode,
+      TerrainSurfaceMode.cutaway,
+    );
+    page().say(
+      const TerrainSurfaceChanged(
+        cutawayAvailable: true,
+        isCutAway: false,
+        pausedBy: CutawayPause.angle,
+      ),
+    );
+    await tester.pump();
+    expect(find.text(t('terrain_view_cut_angle')), findsOneWidget);
+    expect(
+      (await press('terrain_view_cut') as SetTerrainSurface).mode,
+      TerrainSurfaceMode.overlay,
+    );
+    expect(find.text(t('terrain_view_cut_angle')), findsNothing);
+
+    final walls = await press('terrain_view_walls') as SetTerrainCaveParts;
+    expect((walls.walls, walls.line), (false, true));
+    final line = await press('terrain_view_line') as SetTerrainCaveParts;
+    expect((line.walls, line.line), (false, false));
+    expect(
+      (await press('terrain_view_north') as FlyToTerrain).target,
+      isA<NorthUp>(),
+    );
+    expect(
+      (await press('terrain_view_whole_cave') as FlyToTerrain).target,
+      isA<WholeCave>(),
+    );
+    page().say(TerrainEntranceTapped('${page().hashCode}'));
+    await tester.tap(find.byIcon(Icons.copyright));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Invented survey, Nobody'), findsOneWidget);
+    await leave(tester);
+  });
+
+  testWidgets('a tapped entrance says its name', (tester) async {
+    use(TerrainViewFixture());
+    await tester.runAsync(phone.complete);
+    await showDrawn(tester);
+    final id = page().all<SetTerrainEntrances>().single.entrances.single.id;
+    page().say(TerrainEntranceTapped(id));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Upper entrance'), findsOneWidget);
+    await leave(tester);
+  });
+
+  testWidgets('says so where the platform cannot show the view', (
+    tester,
+  ) async {
+    use(TerrainViewFixture());
+    await tester.runAsync(phone.complete);
+    final desktop = ProviderContainer(
+      parent: phone.container,
+      overrides: [terrainViewBuilderProvider.overrideWithValue(null)],
+    );
+    addTearDown(desktop.dispose);
+    await pumpScreen(tester, desktop, TerrainViewPage(caveUuid: phone.cave));
+    expect(find.byType(ModelViewerUnavailable), findsOneWidget);
+    expect(find.byType(TerrainControlsBar), findsNothing);
+    expect(phone.view.pages, isEmpty);
+    await leave(tester);
+  });
+
+  group('ground', () {
+    testWidgets('that is missing is offered, fetched and then drawn', (
+      tester,
+    ) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.addCave();
+        await phone.addModel('test_cave.lox');
+        await phone.addEntrance();
+      });
+      await show(tester);
+      await until(
+        tester,
+        () =>
+            find.text(t('terrain_view_no_ground_title')).evaluate().isNotEmpty,
+      );
+      expect(phone.view.pages, isEmpty);
+
+      await tester.tap(find.text(t('terrain_view_download')));
+      await settle(tester);
+      expect(find.byType(TerrainDownloadDialog), findsOneWidget);
+      await tester.tap(find.text(t('terrain_download')));
+      await until(tester, () => phone.downloader.begun.isNotEmpty);
+      expect(phone.downloader.begun, [TerrainViewFixture.home]);
+      phone.downloader.progress(1, 2);
+      await tester.pump();
+      // Its own card says how far it is, and nothing offers it again.
+      expect(find.text(t('terrain_view_download')), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsWidgets);
+
+      phone.addGround();
+      await tester.runAsync(phone.announceGround);
+      phone.downloader.finish();
+      await until(tester, () => phone.view.pages.isNotEmpty);
+      await settle(tester);
+      expect(find.text(t('terrain_download_done')), findsNothing);
+      await leave(tester);
+    });
+
+    testWidgets('that arrives while the view is open is taken up by it', (
+      tester,
+    ) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(phone.complete);
+      await showDrawn(tester);
+      final before = page().all<OpenTerrain>().single.source;
+      Future<Object?>? oldPicture;
+      page().onSend = (command) {
+        if (command is OpenTerrain) {
+          oldPicture = before.picture(const SourceTileId(0, 0, 0));
+        }
+      };
+
+      phone.addGround(TerrainViewFixture.neighbour);
+      await tester.runAsync(phone.announceGround);
+      await until(tester, () => page().all<OpenTerrain>().length == 2);
+      final now = page().all<OpenTerrain>().last;
+      expect(now.lookAt, isNull, reason: 'the camera stays');
+      expect(now.source.setId, isNot(before.setId));
+      expect(now.source.areas, hasLength(2));
+      await settle(tester);
+      expect(phone.view.pages, hasLength(1));
+      await tester.runAsync(() async {
+        expect(
+          await oldPicture,
+          isNotNull,
+          reason: 'the page still asks the old ground until told of the new',
+        );
+        expect(await now.source.groundAvailable(), isNotEmpty);
+        await expectLater(before.groundAvailable(), throwsA(anything));
+      });
+
+      await leave(tester);
+      await tester.runAsync(
+        () async =>
+            expectLater(now.source.groundAvailable(), throwsA(anything)),
+      );
+    });
+
+    testWidgets('that is deleted takes the view down', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(phone.complete);
+      await showDrawn(tester);
+      await tester.runAsync(phone.removeGround);
+      await until(tester, () => phone.view.shown == 0);
+      expect(find.text(t('terrain_view_no_ground_title')), findsOneWidget);
+      await leave(tester);
+    });
+
+    testWidgets('of the cave\'s own square alone is offered, and the map of '
+        'squares is one press away', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.addCave();
+        await phone.addModel('test_cave.lox');
+        // About a kilometre west of the next square.
+        await phone.addEntrance(
+          longitude: (TerrainViewFixture.home.x + 1) * 180 / 512 - 180 - 0.013,
+        );
+      });
+      await show(tester);
+      await until(
+        tester,
+        () => find.text(t('terrain_view_download')).evaluate().isNotEmpty,
+      );
+      await tester.tap(find.text(t('terrain_view_download')));
+      await settle(tester);
+      await tester.tap(find.text(t('terrain_download')));
+      await until(tester, () => phone.downloader.begun.isNotEmpty);
+      phone.downloader.finish();
+      await settle(tester);
+      expect(phone.downloader.begun, [TerrainViewFixture.home]);
+
+      Future<void> openAndCloseMap(Finder button) async {
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await until(
+          tester,
+          () => find.byType(TerrainSquaresLayer).evaluate().isNotEmpty,
+        );
+        Navigator.of(tester.element(find.byType(TerrainSquaresLayer))).pop();
+        await settle(tester);
+      }
+
+      await openAndCloseMap(find.text(t('terrain_areas_choose')));
+      phone.addGround();
+      await tester.runAsync(phone.announceGround);
+      await until(tester, () => phone.view.pages.isNotEmpty);
+      await openAndCloseMap(find.byTooltip(t('terrain_picker_title')));
+      expect(phone.view.shown, 1);
+      expect(phone.view.pages, hasLength(1));
+      await leave(tester);
+    });
+  });
+
+  group('a cave that cannot be placed is told about over the ground:', () {
+    final cases = <String, Future<void> Function()>{
+      'terrain_view_no_model': () async {
+        await phone.addEntrance(station: null);
+      },
+      'terrain_view_file_missing': () async {
+        await phone.addModel('test_cave.lox', present: false);
+        await phone.addEntrance();
+      },
+      'terrain_view_file_damaged': () async {
+        await phone.addModel('test_cave.lox', content: 'no survey at all');
+        await phone.addEntrance();
+      },
+      'terrain_view_file_too_large': () async {
+        final model = await phone.addModel('test_cave.lox');
+        // Holds nothing, and takes no space on the disk either.
+        File(
+            p.join(phone.documents.path, model.fileName),
+          ).openSync(mode: FileMode.append)
+          ..truncateSync(200 << 20)
+          ..closeSync();
+        await phone.addEntrance();
+      },
+      'terrain_view_no_entrance': () => phone.addModel('test_cave.lox'),
+      'terrain_view_no_coordinates': () async {
+        await phone.addModel('test_cave.lox');
+        await phone.addEntrance(latitude: null, longitude: null);
+      },
+      'terrain_view_not_mapped': () async {
+        await phone.addModel('test_cave.lox');
+        await phone.addEntrance(station: null);
+      },
+      'terrain_view_station_missing': () async {
+        await phone.addModel('test_cave.lox');
+        await phone.addEntrance(station: 'of.another.version');
+      },
+    };
+    for (final MapEntry(key: text, value: arrange) in cases.entries) {
+      testWidgets(text, (tester) async {
+        use(TerrainViewFixture());
+        await tester.runAsync(() async {
+          await phone.addCave();
+          phone.model = null;
+          await arrange();
+          phone.addGround();
+        });
+        await show(
+          tester,
+          spot: const WorldPoint(
+            longitude: TerrainViewFixture.longitude,
+            latitude: TerrainViewFixture.latitude,
+          ),
+        );
+        await until(tester, () => phone.view.pages.isNotEmpty);
+        page()
+          ..say(const TerrainSceneReady())
+          ..say(const TerrainGroundDrawn());
+        await tester.pump();
+        expect(find.text(t(text)), findsOneWidget);
+        expect(page().all<SetTerrainCave>(), isEmpty);
+        expect(page().all<FlyToTerrain>().single.target, isA<TerrainPlace>());
+        expect(find.text(t('terrain_view_cut')), findsNothing);
+        expect(find.text(t('terrain_view_approximate')), findsNothing);
+        await leave(tester);
+      });
+    }
+  });
+
+  testWidgets('a cave without any coordinates says so instead of the view', (
+    tester,
+  ) async {
+    use(TerrainViewFixture());
+    late Uuid entrance;
+    await tester.runAsync(() async {
+      await phone.addCave();
+      await phone.addModel('test_cave.lox');
+      entrance = await phone.addEntrance(latitude: null, longitude: null);
+      phone.addGround();
+    });
+    await show(
+      tester,
+      routes: {
+        // As if the caver had entered them there.
+        cavePlaceRoute: (_) => const Scaffold(body: Text('the entrance')),
+      },
+    );
+    await until(
+      tester,
+      () => find.text(t('terrain_view_no_place_title')).evaluate().isNotEmpty,
+    );
+    await tester.tap(find.text(t('terrain_view_fix_entrance')));
+    await settle(tester);
+    expect(find.text('the entrance'), findsOneWidget);
+    await tester.runAsync(
+      () =>
+          (phone.db.update(
+            phone.db.cavePlaces,
+          )..where((row) => row.uuid.equalsValue(entrance))).write(
+            const CavePlacesCompanion(
+              latitude: Value(TerrainViewFixture.latitude),
+              longitude: Value(TerrainViewFixture.longitude),
+            ),
+          ),
+    );
+    Navigator.of(tester.element(find.text('the entrance'))).pop();
+    await until(tester, () => phone.view.pages.isNotEmpty);
+    await leave(tester);
+  });
+
+  group('walls', () {
+    testWidgets('the file does not have', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.addCave();
+        await phone.addModel('test_cave.3d');
+        await phone.addEntrance();
+        phone.addGround();
+      });
+      await showDrawn(tester);
+      expect(find.text(t('terrain_view_no_walls')), findsOneWidget);
+      expect(find.text(t('terrain_view_walls')), findsNothing);
+      await tester.tap(find.byTooltip(t('close')));
+      await tester.pump();
+      expect(find.text(t('terrain_view_no_walls')), findsNothing);
+      await leave(tester);
+    });
+
+    testWidgets('that are too many', (tester) async {
+      use(TerrainViewFixture(maxWallTriangles: 1));
+      await tester.runAsync(phone.complete);
+      await showDrawn(tester);
+      expect(find.text(t('terrain_view_walls_too_many')), findsOneWidget);
+      await leave(tester);
+    });
+
+    testWidgets('that did not load', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(phone.complete);
+      await showDrawn(tester);
+      page().say(
+        const TerrainCaveDrawn(cave: 'c1', walls: TerrainWallsState.failed),
+      );
+      await tester.pump();
+      expect(find.text(t('terrain_view_walls_failed')), findsOneWidget);
+      await leave(tester);
+    });
+  });
+
+  group('when the view fails', () {
+    const texts = {
+      TerrainSceneFailure.page: 'terrain_view_failed_page',
+      TerrainSceneFailure.tooOld: 'terrain_view_failed_too_old',
+      TerrainSceneFailure.graphicsUnsupported:
+          'terrain_view_failed_unsupported',
+      TerrainSceneFailure.graphicsLost: 'terrain_view_failed_graphics',
+      TerrainSceneFailure.drawing: 'terrain_view_failed_drawing',
+      TerrainSceneFailure.ground: 'terrain_view_failed_ground',
+      TerrainSceneFailure.renderer: 'terrain_view_failed_renderer',
+    };
+    for (final MapEntry(key: failure, value: text) in texts.entries) {
+      testWidgets('${failure.name} is explained', (tester) async {
+        use(TerrainViewFixture());
+        await tester.runAsync(phone.complete);
+        await showDrawn(tester);
+        page().say(TerrainSceneFailed(failure));
+        await tester.pump();
+        expect(find.text(t(text)), findsOneWidget);
+        expect(phone.view.shown, 0);
+
+        if (failure == TerrainSceneFailure.tooOld) {
+          expect(find.text(t('retry')), findsNothing);
+        } else {
+          await tester.tap(find.text(t('retry')));
+          await until(tester, () => phone.view.pages.length == 2);
+          page().say(const TerrainSceneReady());
+          expect(page().sent.first, isA<OpenTerrain>());
+          expect(phone.view.shown, 1);
+        }
+        await leave(tester);
+      });
+    }
+
+    testWidgets('on the cave alone, the ground stays', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(phone.complete);
+      await showDrawn(tester);
+      page().say(const TerrainSceneFailed(TerrainSceneFailure.cave));
+      await tester.pump();
+      expect(find.text(t('terrain_view_cave_failed')), findsOneWidget);
+      expect(find.text(t('terrain_view_adjust')), findsNothing);
+      expect(phone.view.shown, 1);
+      await leave(tester);
+    });
+
+    testWidgets('graphics lost once are drawn again', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(phone.complete);
+      await showDrawn(tester);
+      page().say(const TerrainGraphicsLost());
+      await tester.pump();
+      expect(find.text(t('terrain_view_graphics_lost')), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      page().say(const TerrainGraphicsRecovered());
+      await tester.pump();
+      expect(find.text(t('terrain_view_graphics_lost')), findsNothing);
+      await leave(tester);
+    });
+
+    testWidgets('a page that never comes up is given up', (tester) async {
+      use(TerrainViewFixture(pageTimeout: const Duration(seconds: 30)));
+      await tester.runAsync(phone.complete);
+      await show(tester);
+      await until(tester, () => phone.view.pages.isNotEmpty);
+      await tester.pump(const Duration(seconds: 31));
+      expect(find.text(t('terrain_view_failed_page')), findsOneWidget);
+      await leave(tester);
+    });
+  });
+
+  group('placing by hand', () {
+    Future<void> openPanel(WidgetTester tester) async {
+      await tester.tap(find.text(t('terrain_view_adjust')).last);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(TerrainCorrectionPanel), findsOneWidget);
+      page().sent.clear();
+    }
+
+    Future<List<CaveModelPlacementData>> rows(WidgetTester tester) async =>
+        (await tester.runAsync(
+          () => phone.db.select(phone.db.caveModelPlacement).get(),
+        ))!;
+
+    testWidgets('follows the finger, and is kept when saved', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(phone.complete);
+      await showDrawn(tester);
+      await openPanel(tester);
+
+      await tester.drag(find.byType(TerrainMovePad), const Offset(40, -20));
+      await tester.pump();
+      final moved = page().all<SetTerrainCorrection>().last.by;
+      expect(moved.shiftEast, greaterThan(5));
+      expect(moved.shiftNorth, greaterThan(2));
+      expect(page().all<SetTerrainCave>(), isEmpty, reason: 'only moved');
+
+      await tester.tap(find.byTooltip(t('terrain_adjust_up')));
+      expect(page().all<SetTerrainCorrection>().last.by.shiftUp, 0.5);
+      await tester.tap(find.byTooltip(t('terrain_adjust_turn_right')));
+      await tester.pump();
+      // Turned walls have to be loaded: the cave is given anew, moved.
+      final again = page().all<SetTerrainCave>().single.cave!.placement;
+      expect(again.turnDegrees, 1);
+      expect(again.altitudeM, 0.5);
+      // Nothing is moved until that one has arrived.
+      final steps = page().all<SetTerrainCorrection>().length;
+      await tester.tap(find.byTooltip(t('terrain_adjust_down')));
+      expect(page().all<SetTerrainCorrection>(), hasLength(steps));
+      page().say(_drawn);
+      expect(page().all<SetTerrainCorrection>().last.by.shiftUp, -0.5);
+      expect(page().all<SetTerrainCorrection>().last.by.shiftEast, 0);
+
+      await tester.tap(find.text(t('save')));
+      await until(
+        tester,
+        () => find.byType(TerrainCorrectionPanel).evaluate().isEmpty,
+      );
+      final row = (await rows(tester)).single;
+      expect(row.turnDegrees, 1);
+      expect(row.shiftEast, closeTo(moved.shiftEast, 1e-9));
+      expect(row.shiftUp, 0);
+      expect(page().all<SetTerrainCave>(), hasLength(1));
+      await leave(tester);
+    });
+
+    testWidgets('the slider turns the line at once, the walls at the end', (
+      tester,
+    ) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(phone.complete);
+      await showDrawn(tester);
+      await openPanel(tester);
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(Slider)),
+      );
+      await finger.moveBy(const Offset(60, 0));
+      await tester.pump();
+      expect(
+        page().all<SetTerrainCorrection>().last.by.turnDegrees,
+        greaterThan(5),
+      );
+      expect(page().all<SetTerrainCave>(), isEmpty);
+      await finger.up();
+      await tester.pump();
+      expect(page().all<SetTerrainCave>(), hasLength(1));
+      await leave(tester);
+    });
+
+    testWidgets('is given up by cancel and by going back', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(phone.complete);
+      await showDrawn(tester);
+      for (final giveUp in [
+        () => tester.tap(find.text(t('cancel'))),
+        () => tester.binding.handlePopRoute(),
+      ]) {
+        await openPanel(tester);
+        await tester.tap(find.byTooltip(t('terrain_adjust_east')));
+        await giveUp();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(TerrainCorrectionPanel), findsNothing);
+        expect(find.byType(TerrainViewPage), findsOneWidget);
+        expect(
+          page().all<SetTerrainCave>().last.cave!.placement.longitude,
+          TerrainViewFixture.longitude,
+        );
+        page().say(_drawn);
+        await tester.pump();
+      }
+      expect(await rows(tester), isEmpty);
+      await leave(tester);
+    });
+
+    testWidgets('another entrance can be chosen', (tester) async {
+      use(TerrainViewFixture());
+      late Uuid lower;
+      await tester.runAsync(() async {
+        await phone.complete();
+        lower = await phone.addEntrance(
+          title: 'Lower entrance',
+          latitude: TerrainViewFixture.latitude - 0.001,
+          isMain: false,
+          station: 'test_cave.main.3',
+        );
+      });
+      await showDrawn(tester);
+      await openPanel(tester);
+      await tester.tap(find.text('Upper entrance'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Lower entrance').last);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        page().all<SetTerrainCave>().single.cave!.placement.latitude,
+        TerrainViewFixture.latitude - 0.001,
+      );
+      await tester.tap(find.text(t('save')));
+      await until(
+        tester,
+        () => find.byType(TerrainCorrectionPanel).evaluate().isEmpty,
+      );
+      expect((await rows(tester)).single.cavePlaceUuid, lower);
+      await leave(tester);
+    });
+
+    testWidgets('asks for a check when the entrance has moved since', (
+      tester,
+    ) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.complete();
+        final entrance = await phone.addEntrance(title: 'Moved since');
+        await phone.db
+            .into(phone.db.caveModelPlacement)
+            .insert(
+              CaveModelPlacementCompanion.insert(
+                documentationFileUuid: phone.model!.uuid,
+                cavePlaceUuid: entrance,
+                turnDegrees: 0,
+                shiftEast: 0,
+                shiftNorth: 0,
+                shiftUp: 3,
+                // Of no entrance at all: the value has 16 bits.
+                entranceCheck: -1,
+                updatedAt: 1,
+              ),
+            );
+      });
+      await showDrawn(tester);
+      expect(find.text(t('terrain_view_needs_check')), findsOneWidget);
+      expect(page().all<SetTerrainCave>().single.cave!.placement.altitudeM, 3);
+      await openPanel(tester);
+      await tester.tap(find.text(t('save')));
+      await until(
+        tester,
+        () => find.text(t('terrain_view_needs_check')).evaluate().isEmpty,
+      );
+      await leave(tester);
+    });
+  });
+
+  for (final locale in ['en', 'ro']) {
+    testWidgets('fits every device beside the picture, in $locale', (
+      tester,
+    ) async {
+      await tester.runAsync(() => LocServ.inst.setLocale(locale));
+      addTearDown(() => LocServ.inst.setLocale('en'));
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.complete();
+        await phone.addEntrance(
+          title: 'An entrance with a name that is rather long',
+          isMain: false,
+          station: 'test_cave.main.3',
+        );
+      });
+      for (final profile in deviceProfiles) {
+        LayoutHarness.applyProfile(tester, profile);
+        tester.platformDispatcher.textScaleFactorTestValue = profile.textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final before = phone.view.pages.length;
+        await show(tester);
+        await until(tester, () => phone.view.pages.length > before);
+        page()
+          ..say(const TerrainSceneReady())
+          ..say(const TerrainGroundDrawn())
+          ..say(_drawn)
+          ..say(const TerrainGraphicsLost());
+        await tester.pump();
+        void check(Finder controls) {
+          expect(tester.takeException(), isNull, reason: '$profile');
+          final view = tester.getRect(find.byKey(phone.view.keyOf(page())));
+          final beside = tester.getRect(controls);
+          expect(view.overlaps(beside), isFalse, reason: '$profile');
+          expect(view.shortestSide, greaterThan(150), reason: '$profile');
+        }
+
+        check(find.byType(TerrainControlsBar));
+        await tester.ensureVisible(find.text(t('terrain_view_adjust')));
+        await tester.tap(find.text(t('terrain_view_adjust')));
+        await tester.pump();
+        check(find.byType(TerrainCorrectionPanel));
+        final save = tester.getRect(find.text(t('save')));
+        expect(
+          (Offset.zero & profile.size).contains(save.center),
+          isTrue,
+          reason: '$profile',
+        );
+        page().say(const TerrainSceneFailed(TerrainSceneFailure.tooOld));
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: '$profile');
+        await leave(tester);
+      }
+    });
+  }
+}
