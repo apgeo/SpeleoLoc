@@ -19,7 +19,7 @@ npm ci --ignore-scripts && node node_modules/esbuild/install.js     # once
 npx tsc -p .                                # types
 node build.mjs                              # writes the assets
 node build.mjs --check                      # or says whether they are up to date
-node page_check.mjs                         # Chromium and WebKit, about eight minutes
+node page_check.mjs                         # Chromium and WebKit, about ten minutes
 node page_check.mjs webkit secondLoss       # one browser, one check
 ```
 
