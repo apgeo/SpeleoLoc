@@ -42,6 +42,7 @@
             "smoke",
             "sweep_core",
             "deep_cave_create",
+            "deep_search",
             "deep_trip_lifecycle"
           ]
         },
@@ -112,6 +113,7 @@
             "smoke",
             "sweep_all",
             "deep_cave_create",
+            "deep_search",
             "deep_trip_lifecycle"
           ]
         },
@@ -180,6 +182,7 @@
             "scanner_live_qr",
             "ble_scan",
             "beacon_detect",
+            "deep_search",
             "deep_trip_lifecycle"
           ],
           "media": true,
@@ -258,6 +261,7 @@
             "smoke",
             "sweep_all",
             "deep_cave_create",
+            "deep_search",
             "deep_trip_lifecycle"
           ]
         }
@@ -345,6 +349,7 @@
             "trip_media",
             "scanner_live_qr",
             "deep_cave_create",
+            "deep_search",
             "ble_scan",
             "beacon_detect",
             "deep_trip_lifecycle"

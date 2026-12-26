@@ -52,7 +52,8 @@ locul lor cât timp derulați.
   Alegerea câmpului după care sortați deja inversează ordinea; săgeata de
   lângă un câmp arată direcția curentă.
 - **Caută documente...** — caută în titlul documentului, în numele
-  fișierului și în descrierea lui. Nu caută în interiorul fișierelor.
+  fișierului și în descrierea lui. Pentru a căuta și în interiorul
+  fișierelor, folosiți [Căutarea](search.md) aplicației.
 
 În modul listă, fiecare rând arată o miniatură, titlul, iar dedesubt
 categoria și dimensiunea fișierului. În modurile cu grilă aveți o miniatură

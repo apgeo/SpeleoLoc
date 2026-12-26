@@ -63,12 +63,13 @@ A cell that did not run is listed as NOT RUN and is never counted as a pass.
   `scanner_live_qr` (the live scanner reads a QR label the emulator's camera
   shows), `ble_scan` (the BLE plugin hears the emulated radio's test
   beacons), `beacon_detect` (the app's own detection finds the fixture's
-  iBeacon and Ruuvi tag and stamps them as seen), `deep_cave_create` (a cave created through the UI gets its
-  entrance), `deep_trip_lifecycle` (a trip started and stopped from the
+  iBeacon and Ruuvi tag and stamps them as seen), `deep_cave_create` (a cave
+  created through the UI gets its entrance), `deep_search` (a word inside a
+  PDF finds the document, and the PDF opens on that page), `deep_trip_lifecycle` (a trip started and stopped from the
   trip list is active, then closed), `monkey` (random taps, swipes and
   keys; fails on a crash or an ANR).
 - **Skipped screens say why**: a screen that needs hardware the platform
-  lacks, a PDF renderer (none on Linux), or a person to answer a system
+  lacks, or a person to answer a system
   dialog it opens on arrival (the folder picker of the document import,
   the system camera of camera capture) is recorded as skipped with that
   reason. Screens whose only errors are failed network requests (map

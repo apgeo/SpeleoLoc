@@ -15,6 +15,12 @@ always has the newest APK — see [Installing the Android APK](getting-started.m
 
 Already in the app's source, not yet in a published APK:
 
+- **Search**: one search box for places, caves, cave areas, trips and
+  documents, including the text inside PDF, rich-text and plain-text
+  documents, without a connection. A PDF opens on the page that matched.
+  Scanned pages cannot be searched. See [Search](features/search.md).
+- **PDF reader**: PDFs are shown by a different component, which can also
+  read the text of a page.
 - **Dark theme**: Settings → General → **App theme** offers light, dark,
   or following the phone's own setting. Light stays the default. See
   [Settings](features/settings.md#general).
