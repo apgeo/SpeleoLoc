@@ -48,6 +48,17 @@ File createDatabaseAtVersion(
   return File(path);
 }
 
+/// Runs [change] on the database file [f] as it lies on disk, unopened by the
+/// app.
+void withRawDatabase(File f, void Function(Database d) change) {
+  final d = sqlite3.open(f.path);
+  try {
+    change(d);
+  } finally {
+    d.close();
+  }
+}
+
 /// Opens [f] through [AppDatabase], which runs the upgrade, and closes it.
 Future<void> openThroughApp(File f) async {
   final db = AppDatabase.forTesting(NativeDatabase(f));
