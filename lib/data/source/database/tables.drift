@@ -14,8 +14,8 @@
 -- not synced across devices. Local-only means: absent from the sync-archive
 -- table registry and from the archive import/export configs, so no exporter
 -- has to remember to skip it. The other local-only tables are
--- `ruuvi_sensor_history`, `media_qr_scan_cache`, `archive_held_row` and the
--- `silexgis_*` tables at the end of this file.
+-- `ruuvi_sensor_history`, `media_qr_scan_cache`, `cave_model_placement`,
+-- `archive_held_row` and the `silexgis_*` tables at the end of this file.
 --
 -- `place_code_identifier` (PCI) and `qr_code_resource_identifier` (QCRI)
 -- are user-facing alphanumeric identifiers on cave_places. PCI is the
@@ -365,6 +365,39 @@ CREATE TABLE IF NOT EXISTS cave_default_survey_models (
     created_by_user_uuid        BLOB MAPPED BY `const UuidConverter()` REFERENCES users(uuid),
     last_modified_by_user_uuid  BLOB MAPPED BY `const UuidConverter()` REFERENCES users(uuid),
     UNIQUE(cave_uuid) ON CONFLICT ROLLBACK
+);
+
+-- Table: cave_model_placement (local only, NOT synced)
+-- How a caver moved and turned a survey model that stands in the world by
+-- one of its mapped entrances. Holds the correction alone, relative to the
+-- entrance, and never a position. The entrance corrected last is the one the
+-- model is placed by.
+--
+-- A row belongs to one mapping of cave_place_model_stations and goes, or
+-- takes new identifiers, with it, whoever writes that table: nothing that
+-- deletes a place, a cave, a document or a mapping has to know of this one.
+-- It is keyed like the mapping, so a mapping that moves in a merge can never
+-- meet another row here.
+--
+-- It has no `uuid` column, which keeps it out of the sync merge: there a
+-- correction newer than a peer's deletion would bring the cave back.
+--
+-- entrance_check is a 16-bit check value over what the mapping and the
+-- entrance's coordinates were when the correction was saved: enough to see
+-- that they changed, too little to work a position out of.
+CREATE TABLE IF NOT EXISTS cave_model_placement (
+    documentation_file_uuid     BLOB NOT NULL MAPPED BY `const UuidConverter()`,
+    cave_place_uuid             BLOB NOT NULL MAPPED BY `const UuidConverter()`,
+    turn_degrees                REAL NOT NULL, -- clockwise seen from above
+    shift_east                  REAL NOT NULL, -- metres
+    shift_north                 REAL NOT NULL,
+    shift_up                    REAL NOT NULL,
+    entrance_check              INTEGER NOT NULL,
+    updated_at                  INTEGER NOT NULL,
+    PRIMARY KEY (documentation_file_uuid, cave_place_uuid),
+    FOREIGN KEY (documentation_file_uuid, cave_place_uuid)
+        REFERENCES cave_place_model_stations(documentation_file_uuid, cave_place_uuid)
+        ON UPDATE CASCADE ON DELETE CASCADE
 );
 
 -- Table: media_qr_scan_cache (local only, NOT synced)

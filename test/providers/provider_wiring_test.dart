@@ -140,6 +140,7 @@ void main() {
     'caveGeometryCacheProvider': caveGeometryCacheProvider,
     'caveGeometrySweeperProvider': caveGeometrySweeperProvider,
     'caveGeometrySyncSweepProvider': caveGeometrySyncSweepProvider,
+    'entrancePlacementRepositoryProvider': entrancePlacementRepositoryProvider,
     'liveDatabaseSwapProvider': liveDatabaseSwapProvider,
     'databaseFileRestoreProvider': databaseFileRestoreProvider,
     'modelViewerBuilderProvider': modelViewerBuilderProvider,

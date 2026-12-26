@@ -71,7 +71,21 @@ void main() {
     );
     addTearDown(d.dispose);
     appDatabase = d.db;
-    await PopulatedCave.build(d);
+    final full = await PopulatedCave.build(d);
+    await d.db
+        .into(d.db.caveModelPlacement)
+        .insert(
+          CaveModelPlacementCompanion.insert(
+            documentationFileUuid: full.model,
+            cavePlaceUuid: full.pinnedPlace,
+            turnDegrees: 3.5,
+            shiftEast: 1,
+            shiftNorth: -2,
+            shiftUp: 0.5,
+            entranceCheck: 7,
+            updatedAt: 1700000000000,
+          ),
+        );
     return d;
   }
 
@@ -94,6 +108,7 @@ void main() {
       'device id', () async {
     final a = await source();
     final expected = await syncedContent(a.db);
+    final corrected = await a.db.select(a.db.caveModelPlacement).get();
     final zip = await export(a);
     await a.db.close();
     for (final suffix in ['', '-wal', '-shm']) {
@@ -111,6 +126,12 @@ void main() {
     ).importArchiveReplace(zipPath: zip, silexgisTokens: _NoTokens());
 
     expect(await syncedContent(appDatabase), expected);
+    // Kept on the phone, so it moves with the phone's whole database.
+    expect(corrected, hasLength(1));
+    expect(
+      await appDatabase.select(appDatabase.caveModelPlacement).get(),
+      corrected,
+    );
     expect(
       await ConfigurationRepository(
         appDatabase,
@@ -168,6 +189,8 @@ void main() {
     await service.importArchiveMerge(zipPath: zip, merger: b.sync);
 
     expect(await b.uuidsOf('caves'), {own, ...aCaves});
+    // How a and only a moved its model stays with a.
+    expect(await b.db.select(b.db.caveModelPlacement).get(), isEmpty);
     expect(
       (await b.caves.getCaves()).map((c) => c.title),
       unorderedEquals(['Invented Own Cave', 'Invented Cave']),

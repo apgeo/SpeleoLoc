@@ -4,9 +4,11 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/cave_geometry/cave_geometry_cache.dart';
 import 'package:speleoloc/services/cave_geometry/cave_geometry_sweeper.dart';
+import 'package:speleoloc/services/cave_geometry/entrance_placement_repository.dart';
 
 /// Finds the folder cached cave geometry is kept in.
 ///
@@ -52,3 +54,13 @@ final caveGeometrySyncSweepProvider = Provider<void>((ref) {
     afterRun,
   );
 });
+
+final entrancePlacementRepositoryProvider =
+    Provider<EntrancePlacementRepository>(
+      (ref) => EntrancePlacementRepository(
+        ref.watch(appDatabaseProvider),
+        places: ref.watch(cavePlaceRepositoryProvider),
+        mappings: ref.watch(placeStationMappingRepositoryProvider),
+        clock: ref.watch(clockProvider),
+      ),
+    );

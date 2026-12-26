@@ -1346,6 +1346,21 @@ class V34ToV37Migration extends SchemaMigration {
   }
 }
 
+/// v37 → v38.
+///
+/// Adds the local-only table of corrections to where a survey model stands
+/// in the world.
+class V37ToV38Migration extends SchemaMigration {
+  const V37ToV38Migration();
+
+  @override
+  int get toVersion => 38;
+
+  @override
+  Future<void> apply(AppDatabase db, Migrator migrator) =>
+      migrator.createTable(db.caveModelPlacement);
+}
+
 /// Runs [statement] on [table] unless the table is absent, which only a
 /// deliberately partial database is, as [_addColumnIfMissing] explains.
 Future<void> _executeIfTableExists(
@@ -1422,6 +1437,7 @@ const List<SchemaMigration> schemaMigrations = <SchemaMigration>[
   V32ToV33Migration(),
   V33ToV34Migration(),
   V34ToV37Migration(),
+  V37ToV38Migration(),
 ];
 
 /// Seeds a row into `configurations` with ON CONFLICT IGNORE on the
