@@ -16,7 +16,8 @@ typedef _Note = ({
 });
 
 /// What the caver should know about the picture, over its upper edge: that
-/// the cave is placed only roughly, what is missing, what is going on.
+/// the cave is placed only roughly, which of its models is drawn, what is
+/// missing, what is going on.
 ///
 /// A note can be put away, and comes back when it says something else.
 class TerrainNotes extends StatefulWidget {
@@ -108,12 +109,26 @@ class _TerrainNotesState extends State<TerrainNotes> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 6,
         children: [
-          if (cave != null && !widget.scene.caveFailed)
+          if (cave != null && !widget.scene.caveFailed) ...[
             ActionChip(
               avatar: const Icon(Icons.info_outline, size: 18),
               label: Text(LocServ.inst.t('terrain_view_approximate')),
               onPressed: widget.onExplainPlacement,
             ),
+            if (widget.scene.subject case TerrainCaveSubject(
+              isOneOfSeveral: true,
+              :final model?,
+            ))
+              Chip(
+                avatar: const Icon(Icons.view_in_ar, size: 18),
+                label: Text(
+                  LocServ.inst.t('terrain_view_which_model', {
+                    'title': model.title,
+                  }),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
           for (final note in notes)
             _NoteCard(
               note: note,

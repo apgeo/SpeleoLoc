@@ -2183,6 +2183,7 @@
   "terrain_view_approximate": "Așezată aproximativ",
   "terrain_view_approximate_text": "Peștera atârnă de intrarea „{entrance}”, pusă pe relieful desenat acolo. Nordul este cel din fișierul topografic. De aceea peștera poate fi cu câțiva metri alături sau puțin rotită.\n\nO puteți muta și roti cu mâna. Ce schimbați rămâne pe acest dispozitiv.",
   "terrain_view_needs_check": "Intrarea, stația ei sau fișierul modelului s-a schimbat de când ați așezat peștera cu mâna. Verificați așezarea și salvați-o din nou.",
+  "terrain_view_which_model": "Model 3D: {title}",
   "terrain_view_no_walls": "Acest fișier topografic nu are pereți; se desenează doar traseul.",
   "terrain_view_walls_too_many": "Pereții acestei peșteri sunt prea detaliați pentru un telefon; se desenează doar traseul.",
   "terrain_view_walls_failed": "Pereții nu au putut fi încărcați; se desenează doar traseul.",

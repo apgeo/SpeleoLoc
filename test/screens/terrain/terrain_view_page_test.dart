@@ -169,6 +169,32 @@ void main() {
     await leave(tester);
   });
 
+  testWidgets('says which model is drawn when the cave has several', (
+    tester,
+  ) async {
+    use(TerrainViewFixture());
+    late DocumentationFile drawn;
+    await tester.runAsync(() async {
+      await phone.addCave();
+      await phone.addModel('test_surface.lox', present: false);
+      drawn = await phone.addModel('test_cave.lox');
+      await phone.addEntrance();
+      phone.addGround();
+      // Opened for the cave, not for one of them.
+      phone.model = null;
+    });
+    await showDrawn(tester);
+    final which = t('terrain_view_which_model', {'title': drawn.title});
+    expect(find.text(which), findsOneWidget);
+    await leave(tester);
+
+    phone.model = drawn;
+    phone.view.pages.clear();
+    await showDrawn(tester);
+    expect(find.text(which), findsNothing, reason: 'the caver chose it');
+    await leave(tester);
+  });
+
   testWidgets('a tapped entrance says its name', (tester) async {
     use(TerrainViewFixture());
     await tester.runAsync(phone.complete);
