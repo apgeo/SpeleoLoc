@@ -13,6 +13,7 @@ import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/ftp_sync_attendance_provider.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/archive/stale_part_file_sweeper.dart';
+import 'package:speleoloc/services/cave_geometry/earlier_cave_geometry.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
 import 'package:speleoloc/services/database_swap/set_aside_database_pruner.dart';
 import 'package:speleoloc/services/service_locator.dart';
@@ -171,6 +172,7 @@ Future<void> _startDatabaseServices(ProviderContainer container) async {
   container.read(caveGeometrySyncSweepProvider);
   // Not waited for: it may have files to hash, and nothing needs it done.
   unawaited(container.read(caveGeometrySweeperProvider).sweep());
+  unawaited(removeEarlierCaveGeometry(getApplicationSupportDirectory));
 
   // Builds that bake in a shared sync endpoint install it here; a build
   // without one does nothing. Failure must not block startup — the user can

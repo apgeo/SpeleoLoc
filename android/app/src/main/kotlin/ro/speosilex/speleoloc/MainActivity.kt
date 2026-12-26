@@ -46,6 +46,8 @@ class MainActivity : FlutterActivity() {
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SafBridge.CHANNEL)
                 .setMethodCallHandler(it)
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, StorageBridge.CHANNEL)
+            .setMethodCallHandler(StorageBridge(this))
     }
 
     override fun onDestroy() {

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:speleoloc/providers/device_storage_providers.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/cave_geometry/cave_geometry_cache.dart';
@@ -13,13 +14,16 @@ import 'package:speleoloc/services/cave_geometry/entrance_placement_repository.d
 /// Finds the folder cached cave geometry is kept in.
 ///
 /// Never under the documents folder: exports and archives take their files
-/// from there, and these draw a whole cave.
-final caveGeometryDirectoryProvider = Provider<Future<Directory> Function()>(
-  (ref) => () async {
-    final support = await getApplicationSupportDirectory();
-    return Directory(p.join(support.path, 'cave_geometry'));
-  },
-);
+/// from there, and these draw a whole cave. For the same reason it is one
+/// that no backup copies.
+final caveGeometryDirectoryProvider = Provider<Future<Directory> Function()>((
+  ref,
+) {
+  final storage = ref.watch(deviceStorageProvider);
+  return () async => Directory(
+    p.join((await storage.noBackupDirectory()).path, 'cave_geometry'),
+  );
+});
 
 /// One for the app: it keeps two reads of one file apart.
 final caveGeometryCacheProvider = Provider<CaveGeometryCache>(
