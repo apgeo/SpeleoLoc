@@ -340,6 +340,12 @@ NODE 399951.44 5000019.37 806.46 [test_surface.approach.2] SURFACE''',
           ..chunk(4, [
             LoxRecord.raw([0, 0, 0x7fffffff, 0, 0xfffffff0, 0, 0, 0]),
           ]),
+        'two wall pieces out of the same bytes': LoxFile()
+          ..smallCave()
+          ..chunk(4, [
+            LoxRecord.scrap([0, 0, 0, 1, 0, 0, 1, 1, 0], [0, 1, 2]),
+            LoxRecord.raw([0, 0, 3, 0, 72, 1, 72, 12]),
+          ]),
         'a coordinate that is no number': LoxFile()
           ..smallCave()
           ..chunk(2, [LoxRecord.station(5, 'n', z: double.nan)]),
