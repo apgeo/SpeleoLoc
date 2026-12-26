@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
 import 'package:speleoloc/services/cave_geometry/placement_correction.dart';
@@ -55,6 +58,17 @@ class EntrancePlacementRepository {
     if (!mappings.any((m) => m.cavePlaceUuid == entrance.placeUuid)) {
       return false;
     }
+    final last = _db.caveModelPlacement.updatedAt.max();
+    final latest =
+        await (_db.selectOnly(_db.caveModelPlacement)
+              ..addColumns([last])
+              ..where(
+                _db.caveModelPlacement.documentationFileUuid.equalsValue(
+                  entrance.modelUuid,
+                ),
+              ))
+            .map((row) => row.read(last))
+            .getSingle();
     await _db
         .into(_db.caveModelPlacement)
         .insertOnConflictUpdate(
@@ -67,7 +81,9 @@ class EntrancePlacementRepository {
             shiftUp: correction.shiftUp,
             // Of the entrance as the caver saw it, not as it is by now.
             entranceCheck: entrance.entranceCheck,
-            updatedAt: _clock.nowMs(),
+            // Which entrance was saved last is read from this, so it goes
+            // on from there also after the phone's clock was set back.
+            updatedAt: math.max(_clock.nowMs(), (latest ?? 0) + 1),
           ),
         );
     return true;

@@ -170,8 +170,10 @@ void main() {
         expect(page.model, phone.model);
         expect(page.caveUuid, phone.cave);
 
+        await until(tester, () => phone.view.shown == 1);
         tester.state<NavigatorState>(find.byType(Navigator).first).pop();
         await until(tester, () => models.addresses.length > before);
+        expect(phone.view.shown, 0, reason: 'two 3D views at once');
         await tester.pump(const Duration(seconds: 1));
         expect(find.byKey(_FakeModelViewer.key), findsOneWidget);
         expect(models.addresses.last, isNot(models.addresses.first));

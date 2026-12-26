@@ -65,6 +65,18 @@ void main() {
     ]);
   });
 
+  testWidgets('closed while its navigation delegate is being set, it is left '
+      'guarded and without the page', (tester) async {
+    final delegate = platform.holdDelegate = Completer<void>();
+    await show(tester);
+    expect(platform.web.calls.last, 'setPlatformNavigationDelegate');
+    await close(tester);
+    delegate.complete();
+    await tester.pump();
+    expect(platform.web.calls.skip(5), contains('guard'));
+    expect(platform.web.calls, isNot(contains('load $page')));
+  });
+
   testWidgets('a view whose process died is reported once and left alone', (
     tester,
   ) async {
@@ -105,10 +117,13 @@ class _Guard implements WebViewCrashGuard {
 class _Platform extends WebViewPlatform {
   late _Web web;
 
+  /// Holds the setting of the navigation delegate until completed.
+  Completer<void>? holdDelegate;
+
   @override
   PlatformWebViewController createPlatformWebViewController(
     PlatformWebViewControllerCreationParams params,
-  ) => web = _Web(params);
+  ) => web = _Web(params, holdDelegate);
 
   @override
   PlatformNavigationDelegate createPlatformNavigationDelegate(
@@ -124,9 +139,10 @@ class _Platform extends WebViewPlatform {
 /// Passes for Android's controller, the only one with an identifier to guard.
 class _Web extends PlatformWebViewController
     implements AndroidWebViewController {
-  _Web(super.params) : super.implementation();
+  _Web(super.params, this.holdDelegate) : super.implementation();
 
   static const identifier = 7;
+  final Completer<void>? holdDelegate;
   final calls = <String>[];
 
   @override
@@ -152,7 +168,10 @@ class _Web extends PlatformWebViewController
   @override
   Future<void> setPlatformNavigationDelegate(
     PlatformNavigationDelegate handler,
-  ) async => calls.add('setPlatformNavigationDelegate');
+  ) async {
+    calls.add('setPlatformNavigationDelegate');
+    await holdDelegate?.future;
+  }
 
   @override
   Future<void> loadRequest(LoadRequestParams params) async =>

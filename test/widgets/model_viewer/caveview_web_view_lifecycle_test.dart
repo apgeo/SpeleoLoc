@@ -85,6 +85,24 @@ void main() {
     ]);
   });
 
+  testWidgets('a screen closed while its navigation delegate is being set '
+      'leaves the view guarded', (tester) async {
+    final delegate = platform.holdDelegate = Completer<void>();
+    await show(tester);
+    await tester.pump();
+    expect(platform.web.calls.last, 'setPlatformNavigationDelegate');
+
+    await close(tester);
+    delegate.complete();
+    await tester.pump();
+
+    expect(
+      platform.web.calls.skipWhile((c) => c != 'setPlatformNavigationDelegate'),
+      contains('guard ${_FakeController.identifier}'),
+    );
+    expect(platform.web.loads, <String>['about:blank']);
+  });
+
   group('when the renderer dies', () {
     Future<void> die(WidgetTester tester) async {
       guard.gone.add(_FakeController.identifier);
@@ -145,6 +163,21 @@ void main() {
       await tester.pump();
 
       expect(platform.web.loads, isEmpty);
+    });
+
+    testWidgets('a view lost while its delegate is being set is left alone', (
+      tester,
+    ) async {
+      final delegate = platform.holdDelegate = Completer<void>();
+      await show(tester);
+      await tester.pump();
+      final before = platform.web.calls.length;
+
+      await die(tester);
+      delegate.complete();
+      await tester.pump();
+
+      expect(platform.web.calls.skip(before), isEmpty);
     });
 
     testWidgets('another view\'s renderer is no concern of this one', (
@@ -235,10 +268,13 @@ class _FakeWebViewPlatform extends WebViewPlatform {
   /// Holds the first step of setting the page up until completed.
   Completer<void>? holdSetUp;
 
+  /// Holds the setting of the navigation delegate until completed.
+  Completer<void>? holdDelegate;
+
   @override
   PlatformWebViewController createPlatformWebViewController(
     PlatformWebViewControllerCreationParams params,
-  ) => web = _FakeController(params, holdSetUp);
+  ) => web = _FakeController(params, holdSetUp, holdDelegate);
 
   @override
   PlatformNavigationDelegate createPlatformNavigationDelegate(
@@ -256,7 +292,8 @@ class _FakeWebViewPlatform extends WebViewPlatform {
 /// identifier to guard.
 class _FakeController extends PlatformWebViewController
     implements AndroidWebViewController {
-  _FakeController(super.params, this.holdSetUp) : super.implementation();
+  _FakeController(super.params, this.holdSetUp, this.holdDelegate)
+    : super.implementation();
 
   static const identifier = 7;
 
@@ -264,6 +301,7 @@ class _FakeController extends PlatformWebViewController
   final loads = <String>[];
   final channels = <String>{};
   final Completer<void>? holdSetUp;
+  final Completer<void>? holdDelegate;
   Completer<void>? scriptAnswer;
 
   @override
@@ -304,7 +342,10 @@ class _FakeController extends PlatformWebViewController
   @override
   Future<void> setPlatformNavigationDelegate(
     PlatformNavigationDelegate handler,
-  ) async => calls.add('setPlatformNavigationDelegate');
+  ) async {
+    calls.add('setPlatformNavigationDelegate');
+    await holdDelegate?.future;
+  }
 
   @override
   Future<void> loadRequest(LoadRequestParams params) async {

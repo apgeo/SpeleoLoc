@@ -119,25 +119,60 @@ const LOX = 'test_cave.lox';
 /** The invented cave is a few rooms; stretched, its shape can be measured in pixels. */
 const BIG = { cave: LOX, scale: 20 };
 
+/** What the scene shows now goes to the end of the page's `pictures`. */
+const picture = (view) => view.page.evaluate(async () => {
+  const { engine } = window.speleolocTerrain.scene;
+  engine.requestRender();
+  const picture = await createImageBitmap(await engine.captureImage());
+  const canvas = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height });
+  const context = canvas.getContext('2d');
+  context.drawImage(picture, 0, 0);
+  (window.pictures ??= []).push(context.getImageData(0, 0, canvas.width, canvas.height));
+});
+
+/**
+ * Of the ground alone, seen through and then cut: how much of it changed where
+ * the cave's walls are due, and how much along the picture's edges, 0 to 1.
+ */
+async function opening(view, expected, ground) {
+  await view.page.evaluate(() => { window.pictures = []; });
+  await view.say('setCaveParts', { walls: false, line: false });
+  for (const mode of ['overlay', 'cutaway']) {
+    await view.say('setSurface', { mode });
+    await view.settled();
+    await picture(view);
+  }
+  await view.say('setCaveParts', { walls: true, line: true });
+  return view.page.evaluate(({ corners, ground }) => {
+    const [whole, cut] = window.pictures, { width, height } = whole;
+    const { engine } = window.speleolocTerrain.scene, scale = width / document.querySelector('canvas').clientWidth;
+    const changed = (x, y) => {
+      const i = (Math.round(y) * width + Math.round(x)) * 4;
+      return [0, 1, 2].some((k) => Math.abs(whole.data[i + k] - cut.data[i + k]) > 8);
+    };
+    const share = (points) => +(points.filter(([x, y]) => changed(x, y)).length / points.length).toFixed(3);
+    const edges = [];
+    for (let i = 0; i < 100; i++) for (const y of [2, height - 3]) edges.push([(i / 100) * width, y]);
+    return {
+      overCave: share(corners.map(([longitude, latitude, altitude]) => {
+        const { x, y } = engine.positionToScreen({ longitude, latitude, height: altitude + ground });
+        return [x * scale, y * scale];
+      })),
+      aside: share(edges),
+    };
+  }, { ...expected, ground });
+}
+
 /**
  * How well the walls on the screen cover the place the app's own arithmetic
  * has for them, 0 to 1, and how many of the line's legs are where it has them.
  */
 async function coverage(view, expected, ground) {
-  const picture = () => view.page.evaluate(async () => {
-    const { engine } = window.speleolocTerrain.scene;
-    engine.requestRender();
-    const picture = await createImageBitmap(await engine.captureImage());
-    const canvas = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height });
-    const context = canvas.getContext('2d');
-    context.drawImage(picture, 0, 0);
-    (window.pictures ??= []).push(context.getImageData(0, 0, canvas.width, canvas.height));
-  });
   await view.page.evaluate(() => { window.pictures = []; });
   for (const [walls, line] of [[false, false], [true, false], [false, true]]) {
     await view.say('setCaveParts', { walls, line });
     await view.settled();
-    await picture();
+    await picture(view);
   }
   await view.say('setCaveParts', { walls: true, line: true });
   return view.page.evaluate(({ corners, triangles, legs, ground }) => {
@@ -262,10 +297,13 @@ const checks = {
     const [longitude, latitude] = real.pivot;
     view.forget();
     await view.say('setCave', { ...BIG, onGround: true });
-    await view.event('caveDrawn');
-    await view.camera({ longitude, latitude, height: real.ground + 1500, heading: 0, pitch: -88, roll: 0 });
-    await view.say('setSurface', { mode: 'cutaway' });
-    await view.settled();
+    await view.say('flyTo', { to: 'cave' });
+    const { groundHeightM: cutAt } = await view.event('caveDrawn');
+    facts.opening = await opening(view, await ask({ do: 'expected', ...BIG }), cutAt);
+    expect(facts.opening.overCave > 0.95, `cut away, ${facts.opening.overCave} of the ground over the cave is gone`);
+    expect(facts.opening.aside < 0.05, `cut away, ${facts.opening.aside} of the ground around the cave changed`);
+    facts.cutAway = await coverage(view, await ask({ do: 'expected', ...BIG }), cutAt);
+    expect(facts.cutAway.walls > 0.9 && /^(\d+)\/\1$/.test(facts.cutAway.legs), 'cut away, the cave is not seen');
     const last = () => view.events.findLast((e) => e.type === 'surfaceState');
     expect(last()?.effective === 'cutaway', `cut away from above: ${JSON.stringify(last())}`);
     await view.shot(`${name}-cutaway`);
@@ -347,6 +385,34 @@ const checks = {
     const beside = pictures.filter(([z, x]) => x * 360 / 2 ** z - 180 >= EAST || (x + 1) * 360 / 2 ** z - 180 <= WEST);
     facts.missingPictures = pictures.length;
     expect(beside.length === 0, `pictures asked for beside the area: ${beside.slice(0, 5).map((id) => id.join('/')).join(' ')}`);
+    return [view];
+  },
+
+  /** Graphics that cannot cut the ground, as in the Android emulators: it says so, and the cave stays in sight. */
+  async uncut({ browser, name, expect, facts }) {
+    const view = await app(browser, {
+      // What their driver answers; in the library's own shader and in every copy.
+      init: () => {
+        const { shaderSource } = WebGL2RenderingContext.prototype;
+        WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
+          shaderSource.call(this, shader, source.replaceAll('textureSize(gridCellIndicesTexture, 0)', 'ivec2(0)'));
+        };
+      },
+    });
+    await view.open('whole');
+    await view.say('setCave', { ...BIG, onGround: true });
+    await view.say('flyTo', { to: 'cave' });
+    const { groundHeightM } = await view.event('caveDrawn');
+    // From above, where the opening would not be closed for the angle.
+    const [longitude, latitude] = (await ask({ do: 'expected', cave: LOX })).pivot;
+    await view.camera({ longitude, latitude, height: groundHeightM + 1500, heading: 0, pitch: -88, roll: 0 });
+    await view.say('setSurface', { mode: 'cutaway' });
+    await view.settled();
+    const state = view.events.findLast((e) => e.type === 'surfaceState');
+    expect(state?.cutawayAvailable === false && state.effective === 'overlay', `said of the ground: ${JSON.stringify(state)}`);
+    facts.cave = await coverage(view, await ask({ do: 'expected', ...BIG }), groundHeightM);
+    expect(facts.cave.walls > 0.9 && /^(\d+)\/\1$/.test(facts.cave.legs), 'the cave went out of sight');
+    await view.shot(`${name}-uncut`);
     return [view];
   },
 

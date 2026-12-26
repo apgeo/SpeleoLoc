@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/native.dart';
-import 'package:flutter/painting.dart' show MemoryImage;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
@@ -283,12 +283,45 @@ void main() {
         layers.addListener(() => notified++);
 
         failTiles(layers, 8);
+        await pumpEventQueue();
 
         expect(layers.tilesNoticeVisible, isTrue);
         expect(notified, 1);
         layers.dispose();
       },
     );
+
+    testWidgets('failures reported from inside a build show it after that '
+        'build', (tester) async {
+      final layers = CaveMapLayersController(
+        configRepository: config,
+        scanMbTiles: () async => [],
+      );
+      var failed = false;
+      await tester.pumpWidget(
+        ListenableBuilder(
+          listenable: layers,
+          builder: (_, _) => Column(
+            textDirection: TextDirection.ltr,
+            children: [
+              if (layers.tilesNoticeVisible) const SizedBox(key: Key('notice')),
+              // As the map does with pictures that failed on an earlier visit.
+              LayoutBuilder(
+                builder: (_, _) {
+                  if (!failed) failTiles(layers, 8);
+                  failed = true;
+                  return const SizedBox();
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pump();
+      expect(find.byKey(const Key('notice')), findsOneWidget);
+      layers.dispose();
+    });
 
     test('dismissing hides it while the same outage goes on', () async {
       final layers = controller([]);

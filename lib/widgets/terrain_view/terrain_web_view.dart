@@ -81,9 +81,7 @@ class _TerrainWebViewState extends State<TerrainWebView> {
           if (mounted) widget.onMessage(message.message);
         },
       ),
-      () => _web.setNavigationDelegate(_navigationDelegate()),
-      // The delegate took the guard's place.
-      _guard,
+      _setGuardedDelegate,
       () => _web.loadRequest(widget.pageUri),
     ]) {
       if (_closed || _gone) return;
@@ -95,6 +93,14 @@ class _TerrainWebViewState extends State<TerrainWebView> {
     if (_identifier case final identifier?) {
       await widget.crashGuard.install(identifier);
     }
+  }
+
+  /// One step, never two: the delegate takes the guard's place, and a view
+  /// closed in between would stay without it for as long as it lives. The
+  /// next renderer to die would then end the app.
+  Future<void> _setGuardedDelegate() async {
+    await _web.setNavigationDelegate(_navigationDelegate());
+    if (!_gone) await _guard();
   }
 
   NavigationDelegate _navigationDelegate() {

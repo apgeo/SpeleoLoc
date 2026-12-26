@@ -96,6 +96,13 @@ final class TerrainSceneReady extends TerrainSceneEvent {
   const TerrainSceneReady();
 }
 
+/// The page is being opened anew, because the system closed the server while
+/// the app was away. Said by the app's side of the view, as the page cannot
+/// say it itself; [TerrainSceneReady] follows, or a failure.
+final class TerrainPageReopened extends TerrainSceneEvent {
+  const TerrainPageReopened();
+}
+
 /// The ground in view is there, after opening or a change of areas.
 final class TerrainGroundDrawn extends TerrainSceneEvent {
   const TerrainGroundDrawn({this.webglVersion, this.renderer = ''});

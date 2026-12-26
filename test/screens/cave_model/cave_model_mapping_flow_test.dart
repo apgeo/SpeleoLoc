@@ -9,6 +9,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_viewer_page.dart';
+import 'package:speleoloc/services/cave_model/model_viewer_settings.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_asset_server.dart';
 import 'package:speleoloc/services/cave_model/model_splay_offset.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_command.dart';
@@ -115,6 +116,7 @@ void main() {
   Future<void> open(
     WidgetTester tester, {
     Uuid? focusPlaceUuid,
+    bool choosesStation = false,
     Uuid? replayTripUuid,
     bool refusingStore = false,
     Set<String>? capabilities,
@@ -160,6 +162,7 @@ void main() {
               model: model,
               caveUuid: cave,
               focusPlaceUuid: focusPlaceUuid,
+              choosesStation: choosesStation,
               replayTripUuid: replayTripUuid,
             ),
           ),
@@ -251,6 +254,55 @@ void main() {
     final saved = await tester.runAsync(mappings);
     expect(saved!.single.station, 'test_cave.side.3');
     expect(find.text('model_pick_station_for'), findsNothing);
+  });
+
+  flowTest('a place whose station the file lacks is asked for again, when that '
+      'is what the caver came for', (tester) async {
+    await tester.runAsync(
+      () => db
+          .into(db.cavePlaceModelStations)
+          .insert(
+            CavePlaceModelStationsCompanion.insert(
+              uuid: Uuid.v7(),
+              cavePlaceUuid: chamber.uuid,
+              caveUuid: cave,
+              documentationFileUuid: model.uuid,
+              station: 'not_in_the_file.1',
+            ),
+          ),
+    );
+    await open(tester, focusPlaceUuid: chamber.uuid, choosesStation: true);
+    expect(viewer.sent.whereType<FocusModelStation>(), isEmpty);
+    expect(find.text('model_pick_station_for'), findsOneWidget);
+
+    viewer.report!(const ModelViewerStationTapped(station: 'test_cave.side.3'));
+    await settle(tester);
+    final saved = await tester.runAsync(mappings);
+    expect(saved!.single.station, 'test_cave.side.3');
+    expect(find.text('model_pick_station_for'), findsNothing);
+  });
+
+  flowTest('with the places switched off, a caver who came to choose a '
+      'station is told what to switch on', (tester) async {
+    await tester.runAsync(
+      () => ConfigurationRepository(db).writeJson(
+        ModelViewerSettings.storageKey,
+        const ModelViewerSettings(stationMapping: false).toJson(),
+      ),
+    );
+    await open(tester, focusPlaceUuid: chamber.uuid, choosesStation: true);
+    expect(find.text('model_pick_station_off'), findsOneWidget);
+    expect(find.text('model_pick_station_for'), findsNothing);
+
+    await tester.tap(find.text('trip_ready_turn_on'));
+    await settle(tester);
+    expect(find.text('model_pick_station_off'), findsNothing);
+    expect(find.text('model_pick_station_for'), findsOneWidget);
+
+    viewer.report!(const ModelViewerStationTapped(station: 'test_cave.side.3'));
+    await settle(tester);
+    final saved = await tester.runAsync(mappings);
+    expect(saved!.single.station, 'test_cave.side.3');
   });
 
   flowTest('a station the store would not keep returns to browsing', (

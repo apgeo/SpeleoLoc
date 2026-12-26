@@ -46,10 +46,14 @@ class TerrainCaveSubject {
     required this.placements,
     required this.problem,
     required this.entrances,
+    this.isOneOfSeveral = false,
   });
 
   /// The survey model drawn, or the one its [problem] is about.
   final DocumentationFile? model;
+
+  /// The cave has other survey models too, and nobody asked for this one.
+  final bool isOneOfSeveral;
   final CaveGeometry? geometry;
   final EntrancePlacements? placements;
 
@@ -105,7 +109,12 @@ class TerrainCaveLoader {
     final models = model == null ? await _models.modelsOf(caveUuid) : [model];
     TerrainCaveSubject? first;
     for (final candidate in models) {
-      final subject = await _read(caveUuid, candidate, entrances);
+      final subject = await _read(
+        caveUuid,
+        candidate,
+        entrances,
+        isOneOfSeveral: models.length > 1,
+      );
       if (subject.problem == null) return subject;
       first ??= subject;
     }
@@ -126,8 +135,9 @@ class TerrainCaveLoader {
   Future<TerrainCaveSubject> _read(
     Uuid caveUuid,
     DocumentationFile model,
-    List<CavePlace> entrances,
-  ) async {
+    List<CavePlace> entrances, {
+    required bool isOneOfSeveral,
+  }) async {
     TerrainCaveSubject subject({
       CaveGeometry? geometry,
       EntrancePlacements? placements,
@@ -138,6 +148,7 @@ class TerrainCaveLoader {
       placements: placements,
       problem: problem,
       entrances: entrances,
+      isOneOfSeveral: isOneOfSeveral,
     );
 
     final CaveGeometry geometry;

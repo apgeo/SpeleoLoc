@@ -134,9 +134,10 @@ class TerrainSceneController extends ChangeNotifier {
     null => null,
   };
 
-  /// The place the view is about.
+  /// The place the view is about. Not where an entrance that is only being
+  /// tried out lies: which ground is needed must not change with that.
   WorldPoint? get spot {
-    if (_cave?.entrance case final entrance?) {
+    if (_cave?.savedEntrance case final entrance?) {
       return WorldPoint(
         longitude: entrance.longitude,
         latitude: entrance.latitude,
@@ -199,7 +200,13 @@ class TerrainSceneController extends ChangeNotifier {
   void _openView() {
     _leaveView(TerrainScenePhase.open);
     _viewNumber++;
-    // A page whose script does not even start can report nothing.
+    _timePage();
+    notifyListeners();
+  }
+
+  /// A page whose script does not even start can report nothing.
+  void _timePage() {
+    _pageTimer?.cancel();
     _pageTimer = Timer(pageTimeout, () {
       _fail(
         const TerrainSceneFailed(
@@ -208,7 +215,6 @@ class TerrainSceneController extends ChangeNotifier {
         ),
       );
     });
-    notifyListeners();
   }
 
   void _leaveView(TerrainScenePhase phase) {
@@ -247,6 +253,9 @@ class TerrainSceneController extends ChangeNotifier {
   void onEvent(TerrainSceneEvent event) {
     if (_phase != TerrainScenePhase.open) return;
     switch (event) {
+      case TerrainPageReopened():
+        _groundDrawn = false;
+        _timePage();
       case TerrainSceneReady():
         _pageTimer?.cancel();
         _sendScene();

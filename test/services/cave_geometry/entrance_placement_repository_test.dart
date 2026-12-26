@@ -147,6 +147,18 @@ void main() {
     },
   );
 
+  test('the entrance saved last is chosen also when the clock was set '
+      'back since', () async {
+    final side = await addEntrance('Side');
+    await map(side, station: '2');
+    await save((await find()).entrances.first, turned);
+    clock.set(clock.now().subtract(const Duration(days: 400)));
+    await save((await find()).entrances.last, turned);
+    expect((await find()).chosen!.placeUuid, side);
+    await save((await find()).entrances.first, turned);
+    expect((await find()).chosen!.placeUuid, main);
+  });
+
   test('a mapping that went meanwhile is not saved for', () async {
     final entrance = (await find()).chosen!;
     await mappingsOf(phone).deleteMapping(main, model);

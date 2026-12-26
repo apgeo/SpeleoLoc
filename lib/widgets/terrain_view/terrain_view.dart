@@ -27,7 +27,7 @@ typedef TerrainPageBuilder =
 ///
 /// While the app is out of sight the page draws nothing. When it comes back
 /// and the system has closed the server meanwhile, server and page start
-/// anew, and [TerrainSceneReady] is reported again.
+/// anew: [TerrainPageReopened] is reported, and [TerrainSceneReady] again.
 class TerrainView extends StatefulWidget {
   const TerrainView({
     super.key,
@@ -136,6 +136,7 @@ class _TerrainViewState extends State<TerrainView>
     if (answering) {
       await send(const ResumeTerrain());
     } else {
+      widget.onEvent(const TerrainPageReopened());
       await _openPage();
     }
   }
