@@ -44,6 +44,9 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 /// With [caveUuid] and [model] it also shows where the cave's places are in
 /// the model and lets the caver map them; [focusPlaceUuid] opens on that
 /// place (or asks for its station), [replayTripUuid] replays that trip.
+/// With [choosesStation] the caver came to choose that place's station: it is
+/// asked for even when one is recorded, and with the places switched off the
+/// screen says what to switch on.
 /// With [fullViewer] it shows the second viewer's whole interface instead of
 /// its compact strip, continuing from where the caver was; a tapped station
 /// does what it does on the usual screen.
@@ -57,6 +60,7 @@ class CaveModelViewerPage extends ConsumerStatefulWidget {
     this.model,
     this.caveUuid,
     this.focusPlaceUuid,
+    this.choosesStation = false,
     this.replayTripUuid,
     this.fullViewer,
     this.engine,
@@ -67,6 +71,7 @@ class CaveModelViewerPage extends ConsumerStatefulWidget {
   final DocumentationFile? model;
   final Uuid? caveUuid;
   final Uuid? focusPlaceUuid;
+  final bool choosesStation;
   final Uuid? replayTripUuid;
   final FullModelViewer? fullViewer;
   final ModelViewerEngine? engine;
@@ -126,6 +131,10 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   String? _failure;
   Timer? _loadTimer;
   _Mode _mode = const _Browse();
+
+  /// Whether the station of [CaveModelViewerPage.focusPlaceUuid] is still to
+  /// be chosen; a page opened anew after that does not ask again.
+  late bool _choosesStation = widget.choosesStation;
 
   /// The viewer the page was served for; null until that is known.
   ModelViewerEngine? _shownEngine;
@@ -386,7 +395,11 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     final place = mapping.place(focus);
     if (place == null || !mounted) return;
     final mapped = mapping.mappingOf(focus);
-    if (mapped != null) {
+    if (_choosesStation) {
+      // The recorded station, if any, may be one the file lacks: there is
+      // nothing to look at.
+      setState(() => _mode = _PickStation(place));
+    } else if (mapped != null) {
       _send(FocusModelStation(mapped.station, spanMetres: _focusSpanMetres));
       _send(HighlightModelStation(mapped.station));
     } else if (_mappingOn) {
@@ -467,11 +480,11 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
 
   void _onStationTapped(ModelViewerStationTapped station) {
     switch (_mode) {
-      case _PickStation(:final place, :final chain):
+      case _PickStation(:final place, :final chain) when _mappingOn:
         unawaited(_mapAndContinue(place, station.station, chain: chain));
       case _PickSplay():
         break;
-      case _Browse() || _Distance() || _Replay():
+      case _Browse() || _PickStation() || _Distance() || _Replay():
         unawaited(_showStation(station));
     }
   }
@@ -505,6 +518,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
       if (mounted) setState(() => _mode = const _Browse());
       return;
     }
+    if (place.uuid == widget.focusPlaceUuid) _choosesStation = false;
     SnackBarService.showSuccess(
       LocServ.inst.t('model_mapped_done', {
         'place': place.title,
@@ -907,6 +921,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
             model: widget.model,
             caveUuid: widget.caveUuid,
             focusPlaceUuid: widget.focusPlaceUuid,
+            choosesStation: _choosesStation,
             replayTripUuid: widget.replayTripUuid,
             engine: engine,
           ),
@@ -1052,6 +1067,24 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
 
   Widget _modeBar() => switch (_mode) {
     _Browse() => const SizedBox.shrink(),
+    _PickStation(:final place) when !_mappingOn => ModelModeBanner(
+      text: LocServ.inst.t('model_pick_station_off', {
+        'setting': LocServ.inst.t('model_setting_mapping'),
+        'place': place.title,
+      }),
+      actions: [
+        TextButton(
+          onPressed: () =>
+              unawaited(_setSettings(_settings.copyWith(stationMapping: true))),
+          child: Text(LocServ.inst.t('trip_ready_turn_on')),
+        ),
+        IconButton(
+          icon: const Icon(Icons.close),
+          tooltip: LocServ.inst.t('close'),
+          onPressed: _endMode,
+        ),
+      ],
+    ),
     _PickStation(:final place, :final chain) => ModelModeBanner(
       text: LocServ.inst.t('model_pick_station_for', {'place': place.title}),
       actions: [

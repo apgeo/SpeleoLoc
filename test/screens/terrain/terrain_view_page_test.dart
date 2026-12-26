@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/material.dart';
 import 'package:speleoloc/providers/terrain_view_providers.dart';
+import 'package:speleoloc/screens/cave_model/cave_model_viewer_page.dart';
 import 'package:speleoloc/screens/terrain/terrain_controls_bar.dart';
 import 'package:speleoloc/screens/terrain/terrain_correction_panel.dart';
 import 'package:speleoloc/screens/terrain/terrain_move_pad.dart';
@@ -463,6 +464,36 @@ void main() {
     await tester.tap(find.text(t('terrain_view_fix_entrance')));
     await settle(tester);
     expect((opened! as CavePlaceRouteArgs).cavePlaceUuid, entrance);
+    await leave(tester);
+  });
+
+  testWidgets('a station the file lacks leads to where one is chosen', (
+    tester,
+  ) async {
+    use(TerrainViewFixture());
+    late Uuid entrance;
+    await tester.runAsync(() async {
+      await phone.addCave();
+      await phone.addModel('test_cave.lox');
+      entrance = await phone.addEntrance(station: 'of.another.version');
+      phone.addGround();
+    });
+    await show(tester);
+    await until(tester, () => phone.view.pages.isNotEmpty);
+    page()
+      ..say(const TerrainSceneReady())
+      ..say(const TerrainGroundDrawn());
+    await tester.pump();
+    await tester.tap(find.text(t('terrain_view_fix_station')));
+    await until(
+      tester,
+      () => find.byType(CaveModelViewerPage).evaluate().isNotEmpty,
+    );
+    final opened = tester.widget<CaveModelViewerPage>(
+      find.byType(CaveModelViewerPage),
+    );
+    expect(opened.focusPlaceUuid, entrance);
+    expect(opened.choosesStation, isTrue);
     await leave(tester);
   });
 

@@ -2003,6 +2003,7 @@
   "model_pick_place_hint": "Caută un punct",
   "model_pick_splay": "Atinge capătul unei vizări laterale",
   "model_pick_station_for": "Atinge stația pentru {place}",
+  "model_pick_station_off": "„{setting}” este oprit. Pornește-l ca să alegi stația pentru {place}.",
   "model_place_title": "Numele punctului",
   "model_replay_pause": "Pauză",
   "model_replay_play": "Redă",

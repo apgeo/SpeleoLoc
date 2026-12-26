@@ -1960,6 +1960,7 @@
   "model_pick_place_hint": "Find a place",
   "model_pick_splay": "Tap the end of a splay",
   "model_pick_station_for": "Tap the station for {place}",
+  "model_pick_station_off": "“{setting}” is turned off. Turn it on to choose the station for {place}.",
   "model_place_title": "Name of the place",
   "model_replay_pause": "Pause",
   "model_replay_play": "Play",

@@ -35,6 +35,7 @@ Future<void> openTerrainProblemFix(
             model: model,
             caveUuid: caveUuid,
             focusPlaceUuid: subject.entrances.first.uuid,
+            choosesStation: true,
           ),
         ),
       );
