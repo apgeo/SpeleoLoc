@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:speleoloc/services/cave_geometry/packed_survey_line.dart';
 import 'package:speleoloc/services/cave_geometry/survey_byte_reader.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry_exception.dart';
@@ -22,46 +23,67 @@ class SurveyCentrelineCodec {
   static const int _duplicate = 8;
   static const int _splay = 16;
 
+  static const int _headBytes = 5 * 4;
+  static const int _stationBytes = 2 * 4 + 3 * 8; // and its name
+  static const int _legBytes = 4 + 6 * 8;
+
   /// [wallTriangles] is how many triangles the survey file's walls have.
   Uint8List encode(SurveyCentreline line, {required int wallTriangles}) {
-    final out = BytesBuilder(copy: false);
-    void words(List<int> values) =>
-        out.add(Uint8List.sublistView(Uint32List.fromList(values)));
-    void points(List<SurveyPoint> points) => out.add(
-      Uint8List.sublistView(
-        Float64List.fromList([
-          for (final point in points) ...[point.x, point.y, point.z],
-        ]),
-      ),
-    );
+    // Sized first and filled in place: a list of pieces, one or more a leg,
+    // takes many times what they add up to.
+    var size =
+        _headBytes +
+        line.stations.length * _stationBytes +
+        line.legs.length * _legBytes;
+    for (final station in line.stations) {
+      size += utf8.encode(station.name).length;
+    }
+    final bytes = Uint8List(size);
+    final data = ByteData.sublistView(bytes);
+    var at = 0;
+    void word(int value) {
+      data.setUint32(at, value, Endian.little);
+      at += 4;
+    }
 
-    words([
-      _magic,
-      _version,
-      wallTriangles,
-      line.stations.length,
-      line.legs.length,
-    ]);
+    void number(double value) {
+      data.setFloat64(at, value, Endian.little);
+      at += 8;
+    }
+
+    void point(SurveyPoint point) {
+      number(point.x);
+      number(point.y);
+      number(point.z);
+    }
+
+    word(_magic);
+    word(_version);
+    word(wallTriangles);
+    word(line.stations.length);
+    word(line.legs.length);
     for (final station in line.stations) {
       final name = utf8.encode(station.name);
-      words([
+      word(
         (station.isEntrance ? _entrance : 0) |
             (station.isSurface ? _surface : 0) |
             (station.isAnonymous ? _anonymous : 0),
-        name.length,
-      ]);
-      out.add(name);
-      points([station.position]);
+      );
+      word(name.length);
+      bytes.setAll(at, name);
+      at += name.length;
+      point(station.position);
     }
     for (final leg in line.legs) {
-      words([
+      word(
         (leg.isSurface ? _surface : 0) |
             (leg.isDuplicate ? _duplicate : 0) |
             (leg.isSplay ? _splay : 0),
-      ]);
-      points([leg.from, leg.to]);
+      );
+      point(leg.from);
+      point(leg.to);
     }
-    return out.takeBytes();
+    return bytes;
   }
 
   /// Throws a [SurveyGeometryException] for content [encode] did not write.
@@ -73,7 +95,7 @@ class SurveyCentrelineCodec {
     final wallTriangles = file.u32();
     final stationCount = file.u32();
     final legCount = file.u32();
-    final stations = <SurveyStation>[];
+    final stations = PackedSurveyStations();
     for (var i = 0; i < stationCount; i++) {
       final flags = file.u32();
       stations.add(
@@ -86,7 +108,7 @@ class SurveyCentrelineCodec {
         ),
       );
     }
-    final legs = <SurveyLeg>[];
+    final legs = PackedSurveyLegs();
     for (var i = 0; i < legCount; i++) {
       final flags = file.u32();
       legs.add(

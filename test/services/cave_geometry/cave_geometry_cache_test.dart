@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/services/cave_geometry/cave_geometry_cache.dart';
+import 'package:speleoloc/services/cave_geometry/packed_survey_line.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry_exception.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry_reader.dart';
@@ -51,6 +52,9 @@ void main() {
     expect(File('${folder.path}/$hash.line').lastModifiedSync(), written);
     for (final cave in [made, held]) {
       expect(cave.sha256Hex, hash);
+      // As objects, a long cave would take several times the memory.
+      expect(cave.centreline.legs, isA<PackedSurveyLegs>());
+      expect(cave.centreline.stations, isA<PackedSurveyStations>());
       expect(describe(cave.centreline), describe(read.centreline));
       expect(cave.wallTriangles, read.walls.triangleCount);
       expect(cave.wallsTooLarge, isFalse);
@@ -97,6 +101,47 @@ void main() {
     expect(names().single, endsWith('.line'));
     // A larger limit later makes the walls after all.
     expect((await cache.open(lox, SurveyModelFormat.lox)).wallsGlb, isNotNull);
+  });
+
+  Matcher failsAs(SurveyGeometryFailure failure) => throwsA(
+    isA<SurveyGeometryException>().having((e) => e.failure, 'failure', failure),
+  );
+
+  test('a file a phone has no memory for is refused before it is read', () {
+    for (final (format, mb) in [
+      (SurveyModelFormat.survex3d, 32),
+      (SurveyModelFormat.lox, 128),
+    ]) {
+      // Nothing but a length: read, it would be found damaged.
+      final file = File('${base.path}/large');
+      file.openSync(mode: FileMode.write)
+        ..truncateSync(mb * 1024 * 1024 + 1)
+        ..closeSync();
+      expect(
+        () => cache.open(file, format),
+        failsAs(SurveyGeometryFailure.tooLarge),
+        reason: '$format',
+      );
+    }
+  });
+
+  test('so is one of too many legs, and it leaves no entry', () async {
+    final legs = (await cache.open(
+      survex,
+      SurveyModelFormat.survex3d,
+    )).centreline.legs.length;
+    folder.deleteSync(recursive: true);
+    CaveGeometryCache upTo(int legs) =>
+        CaveGeometryCache(directory: () async => folder, maxLegs: legs);
+    await expectLater(
+      upTo(legs - 1).open(survex, SurveyModelFormat.survex3d),
+      failsAs(SurveyGeometryFailure.tooLarge),
+    );
+    expect(folder.existsSync(), isFalse);
+    expect(
+      await upTo(legs).open(survex, SurveyModelFormat.survex3d),
+      isNotNull,
+    );
   });
 
   test('a spoilt entry is made again', () async {
