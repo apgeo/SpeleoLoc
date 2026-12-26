@@ -115,9 +115,7 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
         if (event != null && mounted) widget.onEvent(event);
       },
     ),
-    _setNavigationDelegate,
-    // The delegate took the guard's place.
-    _guard,
+    _setGuardedDelegate,
     () => _web.loadRequest(widget.pageUri),
   ], isClosed: () => _closed || _gone || !mounted);
 
@@ -140,6 +138,14 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
         message: 'the process drawing the page ended',
       ),
     );
+  }
+
+  /// One step, never two: the delegate takes the guard's place, and a screen
+  /// closed in between would leave the view without it for as long as the
+  /// native view lives. The next renderer to die would then end the app.
+  Future<void> _setGuardedDelegate() async {
+    await _setNavigationDelegate();
+    if (!_gone) await _guard();
   }
 
   Future<void> _setNavigationDelegate() {
