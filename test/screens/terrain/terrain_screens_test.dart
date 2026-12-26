@@ -18,6 +18,7 @@ import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
 import 'package:speleoloc/services/network/network_kind_probe.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_file.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_store.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
@@ -427,6 +428,27 @@ void main() {
       expect(downloads.items, isEmpty);
       expect(downloads.isRunning, isFalse);
       expect(areas.listSync(), isEmpty);
+    });
+
+    testWidgets('an area with a damaged part says so and can be fetched', (
+      tester,
+    ) async {
+      writeInventedArea(areas, home);
+      TerrainAreaFile.markDamaged(areas.listSync().single.path);
+      await pumpScreen(tester, container, const TerrainAreasPage());
+      await settleWithRealTime(tester);
+      expect(
+        find.textContaining(
+          'Part of this area is damaged. '
+          'Download it again when you have a connection.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining(t('terrain_areas_outdated')), findsNothing);
+      await tester.tap(find.byIcon(Icons.warning_amber));
+      await tester.pumpAndSettle();
+      expect(find.text(t('terrain_areas_download_again')), findsOneWidget);
+      expect(find.text(t('terrain_areas_credits')), findsOneWidget);
     });
 
     testWidgets('an unusable area can only be fetched again', (tester) async {

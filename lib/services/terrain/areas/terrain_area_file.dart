@@ -68,10 +68,10 @@ class TerrainAreaFile {
   }
 
   /// What the file at [path] says of itself, or null when it is unfinished,
-  /// of another version, not the area its name says, damaged or unreadable.
+  /// of another version, not the area its name says, or unreadable.
   ///
   /// The tiles are counted in their index, which is small, so damage inside
-  /// a tile goes unnoticed. With [thorough] every page is read as well.
+  /// a tile goes unnoticed until [markDamaged]. With [thorough] every page is read as well.
   static TerrainAreaInfo? inspect(
     String path,
     TerrainAreaKey key, {
@@ -113,6 +113,7 @@ class TerrainAreaFile {
       credits: _creditsFrom(meta['credits'] ?? ''),
       groundTiles: int.parse(meta['ground_tiles'] ?? ''),
       pictureTiles: int.parse(meta['picture_tiles'] ?? ''),
+      damaged: db.select('PRAGMA application_id').single.values.single != 0,
     );
     if (_count(db, 'ground') != info.groundTiles ||
         _count(db, 'pictures') != info.pictureTiles) {
@@ -125,23 +126,23 @@ class TerrainAreaFile {
     return info;
   }
 
-  /// Makes [inspect] refuse the file at [path] from now on, by the version
-  /// number in it. Not through SQLite, which may refuse to write to a file
-  /// that is damaged.
-  static void disown(String path) {
+  /// Makes [inspect] call the file at [path] damaged from now on, by a number
+  /// SQLite keeps for the application and that is 0 in a new file. Not
+  /// through SQLite, which may refuse to write to a file that is damaged.
+  static void markDamaged(String path) {
     final file = File(path).openSync(mode: FileMode.append);
     try {
       file
-        ..setPositionSync(_versionOffset)
-        ..writeFromSync(Uint8List(4))
+        ..setPositionSync(_applicationIdOffset)
+        ..writeFromSync(const [0, 0, 0, 1])
         ..flushSync();
     } finally {
       file.closeSync();
     }
   }
 
-  /// Where SQLite's file format keeps `user_version`, four bytes long.
-  static const int _versionOffset = 60;
+  /// Where SQLite's file format keeps `application_id`, four bytes long.
+  static const int _applicationIdOffset = 68;
 
   static int _count(Database db, String table) =>
       db.select('SELECT count(*) FROM $table').single.values.single! as int;

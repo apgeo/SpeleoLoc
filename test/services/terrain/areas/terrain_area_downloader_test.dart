@@ -533,21 +533,42 @@ void main() {
       expect(await StoredTerrainTiles.open(listed, onDamaged: (_) {}), isNull);
     });
 
-    test('finds damage inside a tile when it is read', () async {
+    test('keeps an area with a damaged tile, and lists it as such', () async {
       await download(cell);
       final path = (await store.list()).single.path;
-      spoilTiles(path);
-      expect((await store.list()).single.isUsable, isTrue);
+      final tiles = await openAll();
+      final whole = await readAll(tiles);
+      expect(whole, 0);
+      expect((await store.list()).single.info!.damaged, isFalse);
+      await tiles.close();
 
+      spoilTiles(path);
       var changes = 0;
       store.changes.listen((_) => changes++);
-      final tiles = await openAll();
+      final holed = await openAll();
       final told = store.changes.first;
-      expect(await readAll(tiles), greaterThan(0));
+      final missing = await readAll(holed);
+      expect(missing, greaterThan(0));
       await told;
-      expect((await store.list()).single.isUsable, isFalse);
-      expect(await store.open(), isNull);
+
+      // As after a restart: nothing but the file says so.
+      final later = TerrainAreaStore(() async => folder);
+      addTearDown(later.dispose);
+      final area = (await later.list()).single;
+      expect(area.isUsable, isTrue);
+      expect(area.info!.damaged, isTrue);
+
+      // Opened again it serves the same, and is not told of once more, which
+      // would have its reader open it for ever.
+      final again = await openAll();
+      expect(again.setId, holed.setId);
+      expect(await again.groundAvailable(), await holed.groundAvailable());
+      expect(await readAll(again), missing);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
       expect(changes, 1);
+
+      await download(cell);
+      expect((await store.list()).single.info!.damaged, isFalse);
     });
 
     test(
@@ -560,7 +581,7 @@ void main() {
         await download(cell);
         expect(await readAll(before), greaterThan(0));
         await Future<void>.delayed(const Duration(milliseconds: 500));
-        expect((await store.list()).single.isUsable, isTrue);
+        expect((await store.list()).single.info!.damaged, isFalse);
       },
     );
 

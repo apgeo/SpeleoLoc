@@ -2109,6 +2109,7 @@
   "terrain_areas_caves_more": "Peșteri: {names} (+{count})",
   "terrain_areas_size_date": "{size}, descărcată la {date}",
   "terrain_areas_outdated": "Această zonă nu mai poate fi folosită. Descărcați-o din nou.",
+  "terrain_areas_damaged": "O parte din această zonă este deteriorată. Descărcați-o din nou când aveți conexiune.",
   "terrain_areas_download_again": "Descarcă din nou",
   "terrain_areas_credits": "De unde provine acest relief",
   "terrain_areas_licence": "Licență: {licence}",

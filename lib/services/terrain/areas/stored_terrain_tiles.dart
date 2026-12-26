@@ -25,7 +25,10 @@ class StoredTerrainTiles implements TerrainTileSource {
     List<TerrainArea> areas,
     this.picturesToZoom,
     this._onDamaged,
-  ) : _byPath = {for (final a in areas) a.path: a},
+  ) : _byPath = {
+        for (final a in areas)
+          if (!a.info!.damaged) a.path: a,
+      },
       setId = _setIdOf(areas),
       areas = [
         for (final cell in {for (final a in areas) a.key.cell})
@@ -41,8 +44,8 @@ class StoredTerrainTiles implements TerrainTileSource {
   /// Opens [areas], all of them usable and of one source. One that cannot be
   /// read after all is left out; null when none is left.
   ///
-  /// [onDamaged] is called, once each, for areas that turn out to be damaged
-  /// when a tile is read. Their other tiles are still served.
+  /// [onDamaged] is called, once each, for areas not known to be damaged that
+  /// turn out to be when a tile is read. Their other tiles are still served.
   static Future<StoredTerrainTiles?> open(
     List<TerrainArea> areas, {
     required void Function(TerrainArea area) onDamaged,
@@ -72,7 +75,7 @@ class StoredTerrainTiles implements TerrainTileSource {
   final IsolateWorker<List<TerrainAreaFile>> _worker;
   final void Function(TerrainArea area) _onDamaged;
 
-  /// The areas not yet told to be damaged.
+  /// The areas not known to be damaged.
   final Map<String, TerrainArea> _byPath;
 
   @override
