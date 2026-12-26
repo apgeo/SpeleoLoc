@@ -7,7 +7,9 @@ import 'package:speleoloc/utils/localization.dart';
 
 /// The buttons beside the 3D terrain. They stand next to the picture, never
 /// on it: its lower edge holds the credits, which must stay readable.
-class TerrainControlsBar extends StatelessWidget {
+/// They are laid out so that all of them show; where even that is too much, a
+/// scroll bar says that there are more.
+class TerrainControlsBar extends StatefulWidget {
   const TerrainControlsBar({
     super.key,
     required this.scene,
@@ -17,18 +19,29 @@ class TerrainControlsBar extends StatelessWidget {
 
   final TerrainSceneController scene;
 
-  /// One column, for a screen that is wider than high.
+  /// In as few columns as show them all, for a screen that is wider than high.
   final bool vertical;
 
   /// Opens moving and turning the cave by hand.
   final VoidCallback onAdjust;
 
-  /// Of one button, at the usual text size.
-  static const double _width = 58;
+  @override
+  State<TerrainControlsBar> createState() => _TerrainControlsBarState();
+}
+
+class _TerrainControlsBarState extends State<TerrainControlsBar> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final loc = LocServ.inst;
+    final scene = widget.scene;
     final hasCave = scene.cave != null && !scene.caveFailed;
     final cutAway = scene.surfaceMode == TerrainSurfaceMode.cutaway;
     final hasWalls = scene.cave?.geometry.wallsGlb != null;
@@ -73,38 +86,48 @@ class TerrainControlsBar extends StatelessWidget {
         _Button(
           icon: Icons.open_with,
           label: loc.t('terrain_view_adjust'),
-          onPressed: onAdjust,
+          onPressed: widget.onAdjust,
         ),
     ];
-    final width = MediaQuery.textScalerOf(context).scale(_width);
+    final size = _Button.sizeOf(context, least: widget.vertical ? 72 : 0);
     return Material(
       color: Theme.of(context).colorScheme.surface,
-      child: vertical
-          ? SizedBox(
-              width: math.max(72, width),
-              child: SingleChildScrollView(child: Column(children: buttons)),
-            )
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                // In rows as even as they come, so that none is lonely.
-                final most = math.max(1, constraints.maxWidth ~/ width);
-                final rows = (buttons.length / most).ceil();
-                final perRow = (buttons.length / rows).ceil();
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final most = (constraints.maxWidth ~/ size.width).clamp(
+            1,
+            buttons.length,
+          );
+          var perRow = most;
+          if (widget.vertical) {
+            final rows = math.max(1, constraints.maxHeight ~/ size.height);
+            perRow = math.min(most, (buttons.length / rows).ceil());
+          }
+          // In rows as even as they come, so that none is lonely.
+          perRow = (buttons.length / (buttons.length / perRow).ceil()).ceil();
+          final grid = Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < buttons.length; i += perRow)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    for (var i = 0; i < buttons.length; i += perRow)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final button in buttons.skip(i).take(perRow))
-                            Expanded(child: button),
-                        ],
-                      ),
+                    for (final button in buttons.skip(i).take(perRow))
+                      Expanded(child: button),
                   ],
-                );
-              },
+                ),
+            ],
+          );
+          return SizedBox(
+            width: widget.vertical ? size.width * perRow : null,
+            child: Scrollbar(
+              controller: _scroll,
+              thumbVisibility: true,
+              child: SingleChildScrollView(controller: _scroll, child: grid),
             ),
+          );
+        },
+      ),
     );
   }
 }
@@ -125,6 +148,20 @@ class _Button extends StatelessWidget {
   /// Null for a button that does something once.
   final bool? selected;
   final VoidCallback onPressed;
+
+  static const double _fontSize = 11;
+  static const double _lineHeight = 1.15;
+  static const int _lines = 2;
+
+  /// The room one button wants with the label at the caver's text size, two
+  /// lines of it, and no narrower than [least].
+  static Size sizeOf(BuildContext context, {required double least}) {
+    final font = MediaQuery.textScalerOf(context).scale(_fontSize);
+    return Size(
+      math.max(least, 58 * font / _fontSize),
+      math.max(56, 43 + _lines * font * _lineHeight),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -159,10 +196,14 @@ class _Button extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   label,
-                  maxLines: 2,
+                  maxLines: _lines,
                   textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, height: 1.15, color: colour),
+                  style: TextStyle(
+                    fontSize: _fontSize,
+                    height: _lineHeight,
+                    color: colour,
+                  ),
                 ),
               ],
             ),

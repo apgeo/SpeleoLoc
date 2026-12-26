@@ -920,6 +920,62 @@ void main() {
   });
 
   for (final locale in ['en', 'ro']) {
+    for (final size in const [Size(360, 640), Size(640, 360)]) {
+      for (final textScale in [1.0, 1.3, 2.0, 3.0]) {
+        testWidgets('every button shows, or that there are more, on '
+            '${size.width} x ${size.height} at text size $textScale, '
+            'in $locale', (tester) async {
+          await tester.runAsync(() => LocServ.inst.setLocale(locale));
+          addTearDown(() => LocServ.inst.setLocale('en'));
+          use(TerrainViewFixture());
+          await tester.runAsync(() => phone.complete());
+          tester.view
+            ..devicePixelRatio = 1
+            ..physicalSize = size
+            // The bar with the time and the battery.
+            ..padding = const FakeViewPadding(top: 24);
+          tester.platformDispatcher.textScaleFactorTestValue = textScale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await show(tester);
+          await until(tester, () => phone.view.pages.isNotEmpty);
+          page()
+            ..say(const TerrainSceneReady())
+            ..say(const TerrainGroundDrawn())
+            ..say(_drawn);
+          await tester.pump();
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          final bar = find.byType(TerrainControlsBar);
+          final buttons = find.descendant(
+            of: bar,
+            matching: find.byType(InkWell),
+          );
+          expect(buttons, findsNWidgets(6));
+          final shown = tester.getRect(bar).intersect(Offset.zero & size);
+          final allShow = List.generate(
+            6,
+            (i) => tester.getRect(buttons.at(i)),
+          ).every((r) => shown.contains(r.topLeft) && r.bottom <= shown.bottom);
+          // Android goes up to twice the usual size.
+          if (textScale <= 2) expect(allShow, isTrue);
+          if (!allShow) {
+            final scrollbar = tester.widget<Scrollbar>(
+              find.descendant(of: bar, matching: find.byType(Scrollbar)),
+            );
+            expect(scrollbar.thumbVisibility, isTrue);
+            expect(
+              scrollbar.controller!.position.maxScrollExtent,
+              greaterThan(0),
+            );
+          }
+          await leave(tester);
+        });
+      }
+    }
+  }
+
+  for (final locale in ['en', 'ro']) {
     testWidgets('fits every device beside the picture, in $locale', (
       tester,
     ) async {
