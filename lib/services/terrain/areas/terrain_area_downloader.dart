@@ -16,12 +16,13 @@ import 'package:speleoloc/services/terrain/areas/terrain_source.dart';
 import 'package:speleoloc/services/terrain/convert/area_converter.dart';
 import 'package:speleoloc/services/terrain/convert/area_plan.dart';
 import 'package:speleoloc/services/terrain/convert/converted_tile.dart';
+import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-/// Makes one area: fetches its heights and credits, converts them and puts
+/// Makes one area, or the finer ground of a part of one: fetches its heights and credits, converts them and puts
 /// the finished file in the store.
 class TerrainAreaDownloader {
   TerrainAreaDownloader({
@@ -51,29 +52,39 @@ class TerrainAreaDownloader {
   /// the new one is whole. What was fetched before a failure, or before
   /// [cancel], is used by the next attempt.
   ///
+  /// With [part] it is the finer ground of that part of [cell]. False when
+  /// the source has none there, which is then kept in the store as well.
+  ///
   /// [mayFetch] is asked now and then before tiles are fetched, so that never
   /// more than about a megabyte comes after its answer has changed. It says no
   /// by throwing, which ends the download like any other failure.
-  Future<void> download(
+  Future<bool> download(
     GroundTileId cell, {
+    FineGroundPart? part,
     required DownloadCancel cancel,
     Future<void> Function()? mayFetch,
     void Function(int done, int total)? onProgress,
   }) async {
-    final plan = TerrainAreaPlan(cell);
+    final plan = part == null
+        ? TerrainAreaPlan(cell)
+        : TerrainAreaPlan.fine(part);
     final key = TerrainAreaKey(
       sourceId: TerrainSource.id,
       fullLevel: plan.fullLevel,
       cell: cell,
+      part: part,
     );
+    final size = part == null
+        ? TerrainAreaSizes.cell
+        : TerrainAreaSizes.ofPart(part);
     try {
       final free = await _freeBytes();
-      if (free != null && free < TerrainAreaSizes.neededBytes) {
+      if (free != null && free < size.neededBytes) {
         throw const TerrainDownloadException(TerrainDownloadProblem.diskFull);
       }
       final draft = await _store.beginDraft(key);
       try {
-        await _make(draft, plan, cancel, mayFetch, onProgress);
+        return await _make(draft, plan, cancel, mayFetch, onProgress);
       } finally {
         await draft.end();
       }
@@ -105,7 +116,7 @@ class TerrainAreaDownloader {
   /// The same number on Android, iOS and Linux.
   static const int _noSpaceLeft = 28;
 
-  Future<void> _make(
+  Future<bool> _make(
     TerrainAreaDraft draft,
     TerrainAreaPlan plan,
     DownloadCancel cancel,
@@ -114,15 +125,9 @@ class TerrainAreaDownloader {
   ) async {
     final credits = await _credits.of(plan.cell, cancel);
     final file = await _createFile(draft.areaPath);
+    final ({int ground, int pictures}) counts;
     try {
-      final counts = await _convert(
-        draft,
-        plan,
-        file,
-        cancel,
-        mayFetch,
-        onProgress,
-      );
+      counts = await _convert(draft, plan, file, cancel, mayFetch, onProgress);
       await _finish(
         file,
         draft.key,
@@ -143,6 +148,7 @@ class TerrainAreaDownloader {
             : TerrainDownloadProblem.storage,
       );
     }
+    return counts.ground > 0;
   }
 
   /// Writes each tile as it comes: until written it waits in memory.
@@ -172,13 +178,29 @@ class TerrainAreaDownloader {
         fail(const TerrainDownloadException(TerrainDownloadProblem.cancelled));
       }),
     );
+    // Whether the source has a tile of the plan's coarsest zoom, by tile.
+    final coarsest = plan.sources.first.z;
+    final exists = <SourceTileId, Future<bool>>{};
+    Future<Uint8List?> height(SourceTileId id) async {
+      // Finer ground that is not known at one zoom is not known below it, so
+      // the service is not asked for each of the many tiles there.
+      if (plan.part != null && id.z > coarsest) {
+        final above = exists[SourceTileId(id.z - 1, id.x >> 1, id.y >> 1)];
+        if (above != null && !await above) return null;
+      }
+      return _height(draft, id, requests, beforeFetch);
+    }
+
     late final StreamSubscription<ConvertedTile> tiles;
     tiles = _converter
-        .convert(
-          plan,
-          (id) => _height(draft, id, requests, beforeFetch),
-          onProgress: onProgress,
-        )
+        .convert(plan, (id) {
+          final loading = height(id);
+          if (id.z == coarsest) {
+            // A failure is told by the load itself.
+            exists[id] = loading.then((b) => b != null, onError: (_) => true);
+          }
+          return loading;
+        }, onProgress: onProgress)
         .listen(
           (tile) {
             tile is ConvertedGround ? ground++ : pictures++;

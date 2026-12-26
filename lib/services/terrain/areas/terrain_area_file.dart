@@ -105,7 +105,8 @@ class TerrainAreaFile {
     if (meta['finished'] != 'true' ||
         meta['source'] != key.sourceId ||
         meta['detail'] != '${key.fullLevel}' ||
-        meta['cell'] != '${key.cell.x}/${key.cell.y}') {
+        meta['cell'] != '${key.cell.x}/${key.cell.y}' ||
+        (meta['part'] ?? '') != key.partName) {
       return null;
     }
     final info = TerrainAreaInfo(
@@ -167,6 +168,7 @@ class TerrainAreaFile {
       'source': key.sourceId,
       'detail': '${key.fullLevel}',
       'cell': '${key.cell.x}/${key.cell.y}',
+      if (key.part != null) 'part': key.partName,
       'created': info.created.toUtc().toIso8601String(),
       'credits': _creditsText(info.credits),
       'height_offset': '$_heightOffset',

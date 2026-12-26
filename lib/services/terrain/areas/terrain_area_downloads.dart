@@ -5,6 +5,7 @@ import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloader.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_network_gate.dart';
+import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 
@@ -12,9 +13,13 @@ enum TerrainDownloadState { waiting, running, done, failed }
 
 /// One area in the list of downloads.
 class TerrainAreaDownload {
-  TerrainAreaDownload._(this.cell);
+  TerrainAreaDownload._(this.cell, [this.part]);
 
   final GroundTileId cell;
+
+  /// The part of [cell] that finer ground is fetched for; null for the cell's
+  /// own ground.
+  final FineGroundPart? part;
   final _cancel = DownloadCancel();
 
   TerrainDownloadState get state => _state;
@@ -27,6 +32,10 @@ class TerrainAreaDownload {
   /// Why it [TerrainDownloadState.failed], else null.
   TerrainDownloadProblem? get problem => _problem;
   TerrainDownloadProblem? _problem;
+
+  /// It is done, and the source has no finer ground there.
+  bool get foundNothing => _foundNothing;
+  bool _foundNothing = false;
 
   bool get isPending =>
       _state == TerrainDownloadState.waiting ||
@@ -67,26 +76,36 @@ class TerrainAreaDownloads extends ChangeNotifier {
       ? 0
       : _items.fold(0.0, (sum, item) => sum + item.progress) / _items.length;
 
-  TerrainAreaDownload? of(GroundTileId cell) {
+  /// The download of the cell's own ground.
+  TerrainAreaDownload? of(GroundTileId cell) => _find(cell, null);
+
+  TerrainAreaDownload? _find(GroundTileId cell, FineGroundPart? part) {
     for (final item in _items) {
-      if (item.cell == cell) return item;
+      if (item.cell == cell && item.part == part) return item;
     }
     return null;
   }
 
-  /// Adds [cells] to what is being downloaded. Those already under way stay
-  /// as they are. [mayCost] says the caver agreed to a network that may cost
+  /// Adds [cells], and after them the finer ground of [parts], to what is
+  /// being downloaded. Those already under way stay as they are. [mayCost] says the caver agreed to a network that may cost
   /// money; without it such a network stops the download.
-  void start(Iterable<GroundTileId> cells, {required bool mayCost}) {
+  void start(
+    Iterable<GroundTileId> cells, {
+    Iterable<FineGroundPart> parts = const [],
+    required bool mayCost,
+  }) {
     // What was agreed to for the areas under way still holds.
     _mayCost = mayCost || (_running && _mayCost);
     if (!_running) _items.clear();
-    for (final cell in cells) {
-      final earlier = of(cell);
+    for (final item in [
+      for (final cell in cells) TerrainAreaDownload._(cell),
+      for (final part in parts) TerrainAreaDownload._(part.cell, part),
+    ]) {
+      final earlier = _find(item.cell, item.part);
       if (earlier?.isPending ?? false) continue;
       _items
         ..remove(earlier)
-        ..add(TerrainAreaDownload._(cell));
+        ..add(item);
     }
     notifyListeners();
     if (!_running) unawaited(_run());
@@ -99,10 +118,18 @@ class TerrainAreaDownloads extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Stops the download of [cell], if it is waiting or under way. Before its
-  /// area is deleted, which would otherwise come back.
+  /// Stops the download of [cell] and of finer ground on it, where it is
+  /// waiting or under way. Before its area is deleted, which would otherwise
+  /// come back.
   void cancelCell(GroundTileId cell) {
-    final item = of(cell);
+    for (final item in items) {
+      if (item.cell == cell && item.isPending) cancel(item);
+    }
+  }
+
+  /// The same for the finer ground of [part] alone.
+  void cancelPart(FineGroundPart part) {
+    final item = _find(part.cell, part);
     if (item != null && item.isPending) cancel(item);
   }
 
@@ -158,8 +185,9 @@ class TerrainAreaDownloads extends ChangeNotifier {
         throw const TerrainDownloadException(TerrainDownloadProblem.offline);
       }
       await _checkCost();
-      await _downloader.download(
+      final found = await _downloader.download(
         item.cell,
+        part: item.part,
         cancel: item._cancel,
         // The phone may leave the Wi-Fi at any time. That there is no network
         // for a moment does not end the download: it tries again.
@@ -173,6 +201,7 @@ class TerrainAreaDownloads extends ChangeNotifier {
       );
       item
         .._state = TerrainDownloadState.done
+        .._foundNothing = !found
         .._percent = 100;
       _notify();
       return null;

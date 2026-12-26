@@ -31,8 +31,8 @@ class StoredTerrainTiles implements TerrainTileSource {
       },
       setId = _setIdOf(areas),
       areas = [
-        for (final cell in {for (final a in areas) a.key.cell})
-          TerrainGrid.boundsOf(cell),
+        for (final a in areas)
+          if (a.key.part == null) TerrainGrid.boundsOf(a.key.cell),
       ],
       credits = {for (final a in areas) ...a.info!.credits}.toList(),
       // The coarse pictures reach round the world, but only around the areas
@@ -42,7 +42,7 @@ class StoredTerrainTiles implements TerrainTileSource {
       ], margin: 1)!;
 
   /// Opens [areas], all of them usable and of one source. One that cannot be
-  /// read after all is left out; null when none is left.
+  /// read after all is left out; null when no cell's ground is left.
   ///
   /// [onDamaged] is called, once each, for areas not known to be damaged that
   /// turn out to be when a tile is read. Their other tiles are still served.
@@ -53,7 +53,7 @@ class StoredTerrainTiles implements TerrainTileSource {
     final worker = await _openFiles([for (final a in areas) a.path]);
     try {
       final opened = await worker.run(_paths);
-      if (opened.isEmpty) {
+      if (!areas.any((a) => a.isUsableCell && opened.contains(a.path))) {
         await worker.close();
         return null;
       }
