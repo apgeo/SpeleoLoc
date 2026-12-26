@@ -137,6 +137,7 @@ void main() {
     'activeTripSyncReconcilerProvider': activeTripSyncReconcilerProvider,
     'liveDatabaseSwapProvider': liveDatabaseSwapProvider,
     'databaseFileRestoreProvider': databaseFileRestoreProvider,
+    'webViewCrashGuardProvider': webViewCrashGuardProvider,
     'modelViewerBuilderProvider': modelViewerBuilderProvider,
     'modelViewerLoadTimeoutProvider': modelViewerLoadTimeoutProvider,
     'modelViewerAssetServerFactoryProvider':
