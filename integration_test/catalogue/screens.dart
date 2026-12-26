@@ -64,7 +64,9 @@ import 'package:speleoloc/screens/settings/silexgis_sync_settings_page.dart';
 import 'package:speleoloc/screens/settings/sql_command_runner.dart';
 import 'package:speleoloc/screens/settings/sync_dashboard_page.dart';
 import 'package:speleoloc/screens/settings/sync_page.dart';
+import 'package:speleoloc/screens/settings/terrain_areas_page.dart';
 import 'package:speleoloc/screens/settings/users_page.dart';
+import 'package:speleoloc/screens/terrain/terrain_area_picker_page.dart';
 import 'package:speleoloc/screens/trip_report_templates_page.dart';
 import 'package:speleoloc/services/documents_controller.dart';
 
@@ -530,6 +532,12 @@ final List<ScreenEntry> screenCatalogue = [
     'settings_model_viewer',
     'settings',
     (fx) => const SettingsModelViewerPage(),
+  ),
+  ScreenEntry('terrain_areas', 'settings', (fx) => const TerrainAreasPage()),
+  ScreenEntry(
+    'terrain_area_picker',
+    'settings',
+    (fx) => const TerrainAreaPickerPage(),
   ),
   ScreenEntry(
     'settings_pdf_output',

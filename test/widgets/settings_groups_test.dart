@@ -83,6 +83,18 @@ void main() {
     }
   });
 
+  testWidgets('terrain areas are listed only in builds with the feature', (
+    tester,
+  ) async {
+    await open(tester, const SettingsMainPage());
+    expect(
+      find.text(t('settings_terrain_areas')),
+      const bool.fromEnvironment('FEATURE_TERRAIN_3D')
+          ? findsOneWidget
+          : findsNothing,
+    );
+  });
+
   testWidgets('every group header is announced as a heading', (tester) async {
     final handle = tester.ensureSemantics();
     await open(tester, const SettingsMainPage());

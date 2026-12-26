@@ -1,0 +1,459 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:path/path.dart' as p;
+import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/material.dart';
+import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/providers/terrain_area_providers.dart';
+import 'package:speleoloc/screens/settings/terrain_areas_page.dart';
+import 'package:speleoloc/screens/terrain/terrain_area_picker_page.dart';
+import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
+import 'package:speleoloc/services/network/network_kind_probe.dart';
+import 'package:speleoloc/services/service_locator.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_store.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
+import 'package:speleoloc/utils/constants.dart';
+import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/terrain_areas/terrain_download_dialog.dart';
+import 'package:speleoloc/widgets/terrain_areas/terrain_downloads_card.dart';
+
+import '../../support/device_profiles.dart';
+import '../../support/fake_terrain_downloader.dart';
+import '../../support/invented_terrain_area.dart';
+import '../../support/layout_harness.dart';
+import '../../support/pump_app.dart';
+
+class _Network implements NetworkKindProbe {
+  NetworkKind kind = NetworkKind.wifi;
+
+  @override
+  Future<NetworkKind> current() async => kind;
+}
+
+/// Choosing ground on the map, and the list of what is on the phone. Every
+/// place and area is invented; no map picture ever arrives here, as offline.
+void main() {
+  useLayoutHarness();
+
+  final home = TerrainGrid.cellAt(45.9432, 24.9668)!;
+  final homeBounds = TerrainGrid.boundsOf(home);
+  final homeMiddle = LatLng(
+    (homeBounds.south + homeBounds.north) / 2,
+    (homeBounds.west + homeBounds.east) / 2,
+  );
+
+  late Directory root;
+  late Directory areas;
+  late AppDatabase db;
+  late _Network network;
+  late FakeTerrainDownloader downloader;
+  late ProviderContainer container;
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('terrain_screens_');
+    areas = Directory(p.join(root.path, 'areas'))..createSync();
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => root.path);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    db = AppDatabase.forTesting(NativeDatabase.memory());
+    network = _Network();
+    downloader = FakeTerrainDownloader();
+    container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        networkKindProbeProvider.overrideWithValue(network),
+        terrainAreaStoreProvider.overrideWith(
+          (ref) => TerrainAreaStore(() async => areas),
+        ),
+        terrainAreaDownloadsProvider.overrideWith(
+          (ref) => TerrainAreaDownloads(
+            downloader: downloader,
+            network: ref.watch(terrainNetworkGateProvider),
+            keepScreenOn: (_) async {},
+          ),
+        ),
+      ],
+    );
+    initRootContainer(container);
+  });
+  tearDown(() async {
+    container.dispose();
+    await db.close();
+    root.deleteSync(recursive: true);
+  });
+
+  String t(String key, [Map<String, String>? params]) =>
+      LocServ.inst.t(key, params);
+
+  Future<void> addCave(String title, LatLng at) async {
+    final cave = Uuid.v7();
+    await db
+        .into(db.caves)
+        .insert(CavesCompanion.insert(uuid: cave, title: title));
+    await db
+        .into(db.cavePlaces)
+        .insert(
+          CavePlacesCompanion.insert(
+            uuid: Uuid.v7(),
+            caveUuid: cave,
+            title: 'Entrance',
+            latitude: Value(at.latitude),
+            longitude: Value(at.longitude),
+            isEntrance: const Value(1),
+          ),
+        );
+  }
+
+  Map<Object, TerrainSquare> squares(WidgetTester tester) => tester
+      .widget<TerrainSquaresLayer>(find.byType(TerrainSquaresLayer))
+      .squares;
+
+  Future<void> tapAt(WidgetTester tester, LatLng point) async {
+    final map = find.byType(FlutterMap);
+    final camera = MapCamera.of(
+      tester.element(find.byType(TerrainSquaresLayer)),
+    );
+    await tester.tapAt(
+      tester.getTopLeft(map) + camera.latLngToScreenOffset(point),
+    );
+    // The map waits for a second tap before it takes this for one.
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  /// Lets the map's tile requests and their retries end within the test.
+  Future<void> leave(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await settleWithRealTime(tester, rounds: 3);
+    await tester.pump(const Duration(seconds: 10));
+  }
+
+  group('the map', () {
+    testWidgets('chooses squares and says what they take', (tester) async {
+      await pumpScreen(tester, container, const TerrainAreaPickerPage());
+      expect(find.text(t('terrain_picker_tap')), findsOneWidget);
+      expect(find.text(t('terrain_download')), findsNothing);
+
+      await tapAt(tester, homeMiddle);
+      expect(squares(tester), {home: const TerrainSquare(selected: true)});
+      expect(
+        find.text('1 square chosen: 7–14 MB to download, 2–17 MB kept'),
+        findsOneWidget,
+      );
+
+      await tapAt(
+        tester,
+        LatLng(homeMiddle.latitude, homeMiddle.longitude + 0.352),
+      );
+      expect(
+        find.text('2 squares chosen: 14–28 MB to download, 4–34 MB kept'),
+        findsOneWidget,
+      );
+
+      await tapAt(tester, homeMiddle);
+      expect(squares(tester), hasLength(1));
+      await tester.tap(find.text(t('terrain_picker_clear')));
+      await tester.pump();
+      expect(squares(tester), isEmpty);
+      await leave(tester);
+    });
+
+    testWidgets('says so when no picture arrives, and works without', (
+      tester,
+    ) async {
+      await pumpScreen(tester, container, const TerrainAreaPickerPage());
+      final notice = find.text(t('terrain_picker_tiles_unavailable'));
+      for (var i = 0; i < 60 && notice.evaluate().isEmpty; i++) {
+        await settleWithRealTime(tester, rounds: 1);
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(notice, findsOneWidget);
+      await tapAt(tester, homeMiddle);
+      expect(squares(tester)[home]!.selected, isTrue);
+      await tester.tap(find.text(t('close')));
+      await tester.pump();
+      expect(notice, findsNothing);
+      await leave(tester);
+    });
+
+    testWidgets('marks what is on the phone, and lets it be replaced', (
+      tester,
+    ) async {
+      writeInventedArea(areas, home);
+      await pumpScreen(tester, container, const TerrainAreaPickerPage());
+      await settleWithRealTime(tester);
+      expect(squares(tester), {home: const TerrainSquare(onPhone: true)});
+      await tapAt(tester, homeMiddle);
+      expect(squares(tester), {
+        home: const TerrainSquare(onPhone: true, selected: true),
+      });
+      expect(
+        find.text(
+          LocServ.inst.plural('terrain_picker_again', 1, {'count': '1'}),
+        ),
+        findsOneWidget,
+      );
+      await leave(tester);
+    });
+
+    testWidgets('downloads what was chosen, once agreed to', (tester) async {
+      await pumpScreen(tester, container, const TerrainAreaPickerPage());
+      await tapAt(tester, homeMiddle);
+      await tester.tap(find.text(t('terrain_download')));
+      await settleWithRealTime(tester, rounds: 8);
+      expect(find.byType(TerrainDownloadDialog), findsOneWidget);
+      expect(find.textContaining('mapterhorn.com'), findsOneWidget);
+      expect(find.text(t('terrain_download_mobile')), findsNothing);
+      expect(downloader.begun, isEmpty);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(TerrainDownloadDialog),
+          matching: find.text(t('terrain_download')),
+        ),
+      );
+      await settleWithRealTime(tester);
+      expect(downloader.begun, [home]);
+      downloader.progress(43, 100);
+      await tester.pump();
+      expect(squares(tester), {home: const TerrainSquare(progress: 0.43)});
+      expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
+
+      // It is on its way already.
+      await tapAt(tester, homeMiddle);
+      expect(squares(tester)[home]!.selected, isFalse);
+
+      await tester.tap(find.byTooltip(t('terrain_download_cancel')));
+      await settleWithRealTime(tester);
+      expect(squares(tester), isEmpty);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      await leave(tester);
+    });
+
+    testWidgets('far out, a tap comes closer and chooses nothing', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        await addCave('Invented West', const LatLng(45, 5));
+        await addCave('Invented East', const LatLng(46, 40));
+      });
+      await pumpScreen(tester, container, const TerrainAreaPickerPage());
+      expect(find.text(t('terrain_picker_zoom_in')), findsOneWidget);
+      await tapAt(tester, const LatLng(45.5, 20));
+      expect(squares(tester), isEmpty);
+      expect(find.text(t('terrain_picker_zoom_in')), findsNothing);
+      final camera = MapCamera.of(
+        tester.element(find.byType(TerrainSquaresLayer)),
+      );
+      expect(camera.zoom, 8);
+      await leave(tester);
+    });
+
+    testWidgets('shows the cave entrances, and leaves the map settings alone', (
+      tester,
+    ) async {
+      const saved = {'base': 'osm', 'overlays': <String>[], 'zoom': 13.0};
+      final config = container.read(configurationRepositoryProvider);
+      await tester.runAsync(() async {
+        await config.writeJson(mapScreenPrefsKey, saved);
+        await addCave('Invented', homeMiddle);
+      });
+      await pumpScreen(tester, container, const TerrainAreaPickerPage());
+      final circles = tester.widget<CircleLayer>(find.byType(CircleLayer));
+      expect(circles.circles.single.point, homeMiddle);
+      await leave(tester);
+      expect(
+        await tester.runAsync(() => config.readJson(mapScreenPrefsKey)),
+        saved,
+      );
+    });
+  });
+
+  group('the squares', () {
+    // What is drawn is counted, not looked at.
+    int drawn(double zoom, Size size) {
+      final canvas = TestRecordingCanvas();
+      TerrainSquaresPainter(
+        origin: Offset.zero,
+        zoom: zoom,
+        squares: {home: const TerrainSquare(onPhone: true)},
+      ).paint(canvas, size);
+      return canvas.invocations.length;
+    }
+
+    test('cost the same however many the map shows', () {
+      const tablet = Size(1600, 2400);
+      for (final zoom in [2.0, 5.0, 6.9]) {
+        expect(drawn(zoom, tablet), lessThan(12), reason: '$zoom');
+      }
+      for (final zoom in [7.0, 9.0, 14.0]) {
+        expect(drawn(zoom, tablet), lessThan(12), reason: '$zoom');
+      }
+    });
+
+    testWidgets('lie where the map puts their corners', (tester) async {
+      await pumpScreen(tester, container, const TerrainAreaPickerPage());
+      final element = tester.element(find.byType(TerrainSquaresLayer));
+      final camera = MapCamera.of(element);
+      final canvas = TestRecordingCanvas();
+      TerrainSquaresPainter(
+        origin: camera.pixelOrigin,
+        zoom: camera.zoom,
+        squares: {home: const TerrainSquare(onPhone: true)},
+      ).paint(canvas, camera.nonRotatedSize);
+      final rect =
+          canvas.invocations
+                  .firstWhere((i) => i.invocation.memberName == #drawRect)
+                  .invocation
+                  .positionalArguments
+                  .first
+              as Rect;
+      final corner = camera.latLngToScreenOffset(
+        LatLng(homeBounds.north, homeBounds.west),
+      );
+      final opposite = camera.latLngToScreenOffset(
+        LatLng(homeBounds.south, homeBounds.east),
+      );
+      expect((rect.topLeft - corner).distance, lessThan(0.01));
+      expect((rect.bottomRight - opposite).distance, lessThan(0.01));
+      await leave(tester);
+    });
+  });
+
+  group('the download question', () {
+    testWidgets('warns when it may use mobile data', (tester) async {
+      network.kind = NetworkKind.mobile;
+      await pumpScreen(tester, container, const TerrainAreaPickerPage());
+      await tapAt(tester, homeMiddle);
+      await tester.tap(find.text(t('terrain_download')));
+      await settleWithRealTime(tester);
+      expect(find.text(t('terrain_download_mobile')), findsOneWidget);
+      await tester.tap(find.text(t('cancel')));
+      await settleWithRealTime(tester);
+      expect(downloader.begun, isEmpty);
+      expect(squares(tester)[home]!.selected, isTrue);
+      await leave(tester);
+    });
+  });
+
+  group('the list', () {
+    testWidgets('tells an area by its place and caves, with its credit', (
+      tester,
+    ) async {
+      writeInventedArea(areas, home);
+      await tester.runAsync(() => addCave('Invented Cave', homeMiddle));
+      await pumpScreen(tester, container, const TerrainAreasPage());
+      await settleWithRealTime(tester);
+      expect(find.text('45.70–46.05° N, 24.96–25.31° E'), findsOneWidget);
+      expect(find.textContaining('Caves: Invented Cave'), findsOneWidget);
+      expect(find.textContaining('2026/03/04'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.terrain));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Invented survey, Nobody\nLicence: CC0\nhttps://example.org/survey',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('deletes an area only when asked twice', (tester) async {
+      writeInventedArea(areas, home);
+      await pumpScreen(tester, container, const TerrainAreasPage());
+      await settleWithRealTime(tester);
+      await tester.tap(find.byIcon(Icons.terrain));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t('terrain_areas_delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t('cancel')));
+      await tester.pumpAndSettle();
+      expect(areas.listSync(), hasLength(1));
+
+      await tester.tap(find.text(t('terrain_areas_delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t('delete')));
+      await settleWithRealTime(tester, rounds: 12);
+      expect(areas.listSync(), isEmpty);
+      expect(find.text(t('terrain_areas_empty')), findsOneWidget);
+    });
+
+    testWidgets('an unusable area can only be fetched again', (tester) async {
+      File(
+        p.join(areas.path, 'mapterhorn_13_${home.x}_${home.y}.area'),
+      ).writeAsStringSync('of another version');
+      await pumpScreen(tester, container, const TerrainAreasPage());
+      await settleWithRealTime(tester);
+      expect(find.textContaining(t('terrain_areas_outdated')), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.warning_amber));
+      await tester.pumpAndSettle();
+      expect(find.text(t('terrain_areas_download_again')), findsOneWidget);
+    });
+  });
+
+  testWidgets('a failed download says why and can be tried again', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      container,
+      const Scaffold(body: TerrainDownloadsCard()),
+    );
+    container.read(terrainAreaDownloadsProvider).start([home], mayCost: false);
+    await settleWithRealTime(tester);
+    downloader.fail(TerrainDownloadProblem.diskFull);
+    await settleWithRealTime(tester);
+    expect(find.text(t('terrain_problem_disk_full')), findsOneWidget);
+    await tester.tap(find.text(t('retry')));
+    await settleWithRealTime(tester);
+    expect(find.byType(TerrainDownloadDialog), findsOneWidget);
+    await tester.tap(find.text(t('terrain_download')));
+    await settleWithRealTime(tester);
+    expect(downloader.begun, [home, home]);
+    downloader.finish();
+    await settleWithRealTime(tester);
+    expect(find.text(t('terrain_download_done')), findsOneWidget);
+    await tester.tap(find.text(t('close')));
+    await tester.pump();
+    expect(find.byType(Card), findsNothing);
+  });
+
+  for (final locale in ['en', 'ro']) {
+    testWidgets('both screens fit every device, in $locale', (tester) async {
+      await tester.runAsync(() => LocServ.inst.setLocale(locale));
+      addTearDown(() => LocServ.inst.setLocale('en'));
+      writeInventedArea(areas, home);
+      for (final profile in deviceProfiles) {
+        LayoutHarness.applyProfile(tester, profile);
+        for (final page in const [
+          TerrainAreasPage(),
+          TerrainAreaPickerPage(),
+        ]) {
+          await pumpScreen(tester, container, page);
+          container.read(terrainAreaDownloadsProvider).start([
+            for (var i = 1; i < 6; i++) TerrainGrid.cellAt(45, 20.0 + i)!,
+          ], mayCost: true);
+          await settleWithRealTime(tester, rounds: 3);
+          if (page is TerrainAreaPickerPage) await tapAt(tester, homeMiddle);
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: '${profile.name} ${page.runtimeType}',
+          );
+          container.read(terrainAreaDownloadsProvider).cancelAll();
+          await leave(tester);
+        }
+      }
+    });
+  }
+}

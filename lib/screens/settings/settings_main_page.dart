@@ -11,6 +11,7 @@ import 'package:speleoloc/screens/settings/settings_place_codes_page.dart';
 import 'package:speleoloc/screens/settings/settings_pdf_output_page.dart';
 import 'package:speleoloc/screens/settings/settings_database_page.dart';
 import 'package:speleoloc/screens/settings/settings_map_page.dart';
+import 'package:speleoloc/screens/settings/terrain_areas_page.dart';
 import 'package:speleoloc/screens/settings/users_page.dart';
 import 'package:speleoloc/screens/settings/sync_dashboard_page.dart';
 import 'package:speleoloc/screens/settings/ftp_sync_settings_page.dart';
@@ -241,6 +242,18 @@ class _SettingsMainPageState extends State<SettingsMainPage>
                     MaterialPageRoute(
                       builder: (_) => const SettingsModelViewerPage(),
                     ),
+                  );
+                },
+              ),
+            if (BuildConfig.terrain3dEnabled)
+              _SettingsSection(
+                icon: Icons.terrain,
+                title: LocServ.inst.t('settings_terrain_areas'),
+                subtitle: LocServ.inst.t('settings_terrain_areas_desc'),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const TerrainAreasPage()),
                   );
                 },
               ),

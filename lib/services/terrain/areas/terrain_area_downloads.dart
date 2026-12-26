@@ -1,0 +1,228 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_downloader.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_network_gate.dart';
+import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
+import 'package:speleoloc/utils/app_logger.dart';
+
+enum TerrainDownloadState { waiting, running, done, failed }
+
+/// One area in the list of downloads.
+class TerrainAreaDownload {
+  TerrainAreaDownload._(this.cell);
+
+  final GroundTileId cell;
+  final _cancel = DownloadCancel();
+
+  TerrainDownloadState get state => _state;
+  TerrainDownloadState _state = TerrainDownloadState.waiting;
+
+  /// From 0 to 1.
+  double get progress => _percent / 100;
+  int _percent = 0;
+
+  /// Why it [TerrainDownloadState.failed], else null.
+  TerrainDownloadProblem? get problem => _problem;
+  TerrainDownloadProblem? _problem;
+
+  bool get isPending =>
+      _state == TerrainDownloadState.waiting ||
+      _state == TerrainDownloadState.running;
+}
+
+/// Downloads areas one after another, whichever screen asked for them, and
+/// goes on when that screen is left. Only while the app is open: the screen
+/// is kept on so that it stays open.
+class TerrainAreaDownloads extends ChangeNotifier {
+  TerrainAreaDownloads({
+    required TerrainAreaDownloader downloader,
+    required TerrainNetworkGate network,
+    required Future<void> Function(bool on) keepScreenOn,
+  }) : _downloader = downloader,
+       _network = network,
+       _keepScreenOn = keepScreenOn;
+
+  final TerrainAreaDownloader _downloader;
+  final TerrainNetworkGate _network;
+  final Future<void> Function(bool on) _keepScreenOn;
+
+  static final _log = AppLogger.of('TerrainAreaDownloads');
+
+  final List<TerrainAreaDownload> _items = [];
+  bool _running = false;
+  bool _mayCost = false;
+  bool _disposed = false;
+
+  /// In the order they are fetched, the finished and failed ones included
+  /// until [clear] or the next [start].
+  List<TerrainAreaDownload> get items => List.unmodifiable(_items);
+
+  bool get isRunning => _running;
+
+  /// Of all [items] together, from 0 to 1.
+  double get progress => _items.isEmpty
+      ? 0
+      : _items.fold(0.0, (sum, item) => sum + item.progress) / _items.length;
+
+  TerrainAreaDownload? of(GroundTileId cell) {
+    for (final item in _items) {
+      if (item.cell == cell) return item;
+    }
+    return null;
+  }
+
+  /// Adds [cells] to what is being downloaded. Those already under way stay
+  /// as they are. [mayCost] says the caver agreed to a network that may cost
+  /// money; without it such a network stops the download.
+  void start(Iterable<GroundTileId> cells, {required bool mayCost}) {
+    // What was agreed to for the areas under way still holds.
+    _mayCost = mayCost || (_running && _mayCost);
+    if (!_running) _items.clear();
+    for (final cell in cells) {
+      final earlier = of(cell);
+      if (earlier?.isPending ?? false) continue;
+      _items
+        ..remove(earlier)
+        ..add(TerrainAreaDownload._(cell));
+    }
+    notifyListeners();
+    if (!_running) unawaited(_run());
+  }
+
+  /// Takes [item] off the list, stopping it if it is under way.
+  void cancel(TerrainAreaDownload item) {
+    item._cancel.cancel();
+    _items.remove(item);
+    notifyListeners();
+  }
+
+  void cancelAll() {
+    for (final item in _items) {
+      if (item.isPending) item._cancel.cancel();
+    }
+    _items.removeWhere((item) => item.isPending);
+    notifyListeners();
+  }
+
+  /// Forgets the finished and the failed ones.
+  void clear() {
+    _items.removeWhere((item) => !item.isPending);
+    notifyListeners();
+  }
+
+  Future<void> _run() async {
+    _running = true;
+    await _setScreenOn(true);
+    try {
+      for (var item = _next(); item != null; item = _next()) {
+        final problem = await _download(item);
+        if (problem == null) continue;
+        if (_stopsTheRest(problem)) {
+          for (final other in _items) {
+            if (other.isPending) _fail(other, problem);
+          }
+        }
+        _notify();
+      }
+    } finally {
+      _running = false;
+      await _setScreenOn(false);
+      _notify();
+    }
+  }
+
+  TerrainAreaDownload? _next() {
+    if (_disposed) return null;
+    for (final item in _items) {
+      if (item._state == TerrainDownloadState.waiting) return item;
+    }
+    return null;
+  }
+
+  /// Null when [item] arrived or was cancelled.
+  Future<TerrainDownloadProblem?> _download(TerrainAreaDownload item) async {
+    item._state = TerrainDownloadState.running;
+    _notify();
+    try {
+      // Before each one: the phone may have left the Wi-Fi meanwhile.
+      switch (await _network.current()) {
+        case TerrainNetwork.none:
+          throw const TerrainDownloadException(TerrainDownloadProblem.offline);
+        case TerrainNetwork.ask when !_mayCost:
+          throw const TerrainDownloadException(
+            TerrainDownloadProblem.needsWifi,
+          );
+        case TerrainNetwork.ask || TerrainNetwork.open:
+          break;
+      }
+      await _downloader.download(
+        item.cell,
+        cancel: item._cancel,
+        onProgress: (done, total) {
+          final percent = done * 100 ~/ total;
+          if (percent == item._percent) return;
+          item._percent = percent;
+          _notify();
+        },
+      );
+      item
+        .._state = TerrainDownloadState.done
+        .._percent = 100;
+      _notify();
+      return null;
+    } catch (e, st) {
+      final problem = e is TerrainDownloadException
+          ? e.problem
+          : TerrainDownloadProblem.storage;
+      if (item._cancel.isCancelled) return null;
+      _log.warning('A terrain area was not downloaded', e, st);
+      _fail(item, problem);
+      return problem;
+    }
+  }
+
+  static void _fail(TerrainAreaDownload item, TerrainDownloadProblem problem) {
+    item
+      .._state = TerrainDownloadState.failed
+      .._percent = 0
+      .._problem = problem;
+  }
+
+  /// Whether the next area would meet the same problem.
+  static bool _stopsTheRest(TerrainDownloadProblem problem) =>
+      switch (problem) {
+        TerrainDownloadProblem.offline ||
+        TerrainDownloadProblem.needsWifi ||
+        TerrainDownloadProblem.busy ||
+        TerrainDownloadProblem.service ||
+        TerrainDownloadProblem.diskFull => true,
+        TerrainDownloadProblem.damaged ||
+        TerrainDownloadProblem.storage ||
+        TerrainDownloadProblem.cancelled => false,
+      };
+
+  Future<void> _setScreenOn(bool on) async {
+    try {
+      await _keepScreenOn(on);
+    } on Exception catch (e, st) {
+      // The download works without it, as long as the caver watches it.
+      _log.warning('The screen could not be kept on', e, st);
+    }
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    for (final item in _items) {
+      item._cancel.cancel();
+    }
+    super.dispose();
+  }
+}

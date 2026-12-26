@@ -1,0 +1,303 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:speleoloc/material.dart';
+import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/providers/terrain_area_providers.dart';
+import 'package:speleoloc/screens/cave_map/cave_map_controller.dart';
+import 'package:speleoloc/screens/cave_map/cave_map_layers_controller.dart';
+import 'package:speleoloc/screens/terrain/terrain_selection_bar.dart';
+import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
+import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
+import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/load_error_view.dart';
+import 'package:speleoloc/widgets/terrain_areas/terrain_download_dialog.dart';
+import 'package:speleoloc/widgets/terrain_areas/terrain_downloads_card.dart';
+
+/// The surface map with the squares ground is downloaded in, to choose some
+/// and download them.
+///
+/// It shows the map layers chosen on the surface map and changes nothing
+/// about them. Without any map picture the squares and the cave entrances
+/// still show where is where.
+class TerrainAreaPickerPage extends ConsumerStatefulWidget {
+  const TerrainAreaPickerPage({super.key});
+
+  @override
+  ConsumerState<TerrainAreaPickerPage> createState() =>
+      _TerrainAreaPickerPageState();
+}
+
+class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
+  static final _log = AppLogger.of('TerrainAreaPickerPage');
+
+  /// The middle of Romania, for a register without any place yet.
+  static const LatLng _fallbackCenter = LatLng(45.9432, 24.9668);
+
+  final MapController _map = MapController();
+  late final CaveMapController _places;
+  late final CaveMapLayersController _layers;
+
+  final Set<GroundTileId> _selected = {};
+  bool _loaded = false;
+  bool _loadFailed = false;
+  bool _asking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _places = CaveMapController(
+      placeRepository: ref.read(cavePlaceRepositoryProvider),
+      caveRepository: ref.read(caveRepositoryProvider),
+    );
+    final registry = ref.read(mbTilesRegistryProvider);
+    _layers = CaveMapLayersController(
+      configRepository: ref.read(configurationRepositoryProvider),
+      scanMbTiles: registry.scan,
+      mbTilesChanges: registry.changes,
+    )..addListener(_onLayersChanged);
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _layers
+      ..removeListener(_onLayersChanged)
+      ..dispose();
+    _places.dispose();
+    _map.dispose();
+    super.dispose();
+  }
+
+  void _onLayersChanged() {
+    final scheduler = SchedulerBinding.instance;
+    if (scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      // A map picture that failed before says so again while the map is
+      // being built.
+      scheduler.addPostFrameCallback((_) => _onLayersChanged());
+      return;
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _load() async {
+    try {
+      try {
+        _layers.tileCache = await ref.read(tileDiskCacheProvider.future);
+      } catch (e, st) {
+        // No cache folder only means that online tiles are not kept.
+        _log.warning('Tile cache unavailable', e, st);
+      }
+      await _layers.load();
+      await _places.loadItems();
+      if (mounted) setState(() => _loaded = true);
+    } catch (e, st) {
+      _log.severe('Failed to load the terrain area map', e, st);
+      if (mounted) setState(() => _loadFailed = true);
+    }
+  }
+
+  void _onTap(TapPosition _, LatLng point) {
+    if (_map.camera.zoom < TerrainSquaresLayer.gridZoom) {
+      _map.move(point, TerrainSquaresLayer.gridZoom + 1);
+      return;
+    }
+    final cell = TerrainGrid.cellAt(point.latitude, point.longitude);
+    if (cell == null) return;
+    // Already on its way.
+    if (ref.read(terrainAreaDownloadsProvider).of(cell)?.isPending ?? false) {
+      return;
+    }
+    setState(() {
+      if (!_selected.remove(cell)) _selected.add(cell);
+    });
+  }
+
+  Future<void> _download() async {
+    if (_asking) return;
+    _asking = true;
+    try {
+      final started = await offerTerrainDownload(context, ref, {..._selected});
+      if (started && mounted) setState(_selected.clear);
+    } finally {
+      _asking = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(LocServ.inst.t('terrain_picker_title'))),
+      body: _loadFailed
+          ? LoadErrorView(
+              message: LocServ.inst.t('map_load_failed'),
+              onRetry: () {
+                setState(() => _loadFailed = false);
+                unawaited(_load());
+              },
+            )
+          : !_loaded
+          ? const Center(child: CircularProgressIndicator())
+          : _content(context),
+    );
+  }
+
+  Widget _content(BuildContext context) {
+    final onPhone = {
+      for (final area
+          in ref.watch(terrainAreasProvider).valueOrNull ?? const [])
+        if (area.isUsable) area.key.cell,
+    };
+    final coming = {
+      for (final item in ref.watch(terrainAreaDownloadsProvider).items)
+        if (item.isPending) item.cell: item.progress,
+    };
+    final map = _mapView({
+      for (final cell in {...onPhone, ...coming.keys, ..._selected})
+        cell: TerrainSquare(
+          onPhone: onPhone.contains(cell),
+          selected: _selected.contains(cell),
+          progress: coming[cell],
+        ),
+    });
+    final size = MediaQuery.sizeOf(context);
+    final panel = SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_layers.tilesNoticeVisible) _tilesNotice(),
+          TerrainDownloadsCard(maxListHeight: size.height * 0.2),
+          TerrainSelectionBar(
+            selected: _selected.length,
+            again: _selected.where(onPhone.contains).length,
+            onClear: () => setState(_selected.clear),
+            onDownload: () => unawaited(_download()),
+          ),
+        ],
+      ),
+    );
+    // At least half the screen stays with the map, whatever the panel says.
+    if (size.width > size.height) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: map),
+          SizedBox(width: math.min(size.width / 2, 360), child: panel),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        Expanded(child: map),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: size.height / 2),
+          child: panel,
+        ),
+      ],
+    );
+  }
+
+  Widget _mapView(Map<GroundTileId, TerrainSquare> squares) {
+    final entrances = [
+      for (final item in _places.items)
+        if (item.isEntrance) item.point,
+    ];
+    return FlutterMap(
+      mapController: _map,
+      options: MapOptions(
+        backgroundColor: const Color(0xFFE0E0E0),
+        initialCenter: _fallbackCenter,
+        initialZoom: TerrainSquaresLayer.gridZoom,
+        initialCameraFit: entrances.isEmpty
+            ? null
+            : CameraFit.coordinates(
+                coordinates: entrances,
+                padding: const EdgeInsets.all(48),
+                maxZoom: TerrainSquaresLayer.gridZoom + 1.5,
+              ),
+        minZoom: 2,
+        maxZoom: 16,
+        onTap: _onTap,
+        interactionOptions: const InteractionOptions(
+          flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+        ),
+      ),
+      children: [
+        ?_layers.buildBaseLayer(),
+        ..._layers.buildOverlayLayers(),
+        TerrainSquaresLayer(squares: squares),
+        CircleLayer(
+          circles: [
+            for (final point in entrances)
+              CircleMarker(
+                point: point,
+                radius: 4,
+                color: const Color(0xFFB71C1C),
+                borderColor: Colors.white,
+                borderStrokeWidth: 1.5,
+              ),
+          ],
+        ),
+        const _ZoomHint(),
+        Align(
+          alignment: Alignment.bottomLeft,
+          child: IgnorePointer(
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Text(
+                _layers.attributionText,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: Colors.black.withValues(alpha: 0.65),
+                  backgroundColor: Colors.white.withValues(alpha: 0.6),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _tilesNotice() => MaterialBanner(
+    leading: const Icon(Icons.cloud_off),
+    content: Text(LocServ.inst.t('terrain_picker_tiles_unavailable')),
+    actions: [
+      TextButton(
+        onPressed: _layers.dismissTilesNotice,
+        child: Text(LocServ.inst.t('close')),
+      ),
+    ],
+  );
+}
+
+/// Shown over the map while it is too far out to tell squares apart.
+class _ZoomHint extends StatelessWidget {
+  const _ZoomHint();
+
+  @override
+  Widget build(BuildContext context) {
+    if (MapCamera.of(context).zoom >= TerrainSquaresLayer.gridZoom) {
+      return const SizedBox.shrink();
+    }
+    return Align(
+      alignment: Alignment.topCenter,
+      child: IgnorePointer(
+        child: Card(
+          margin: const EdgeInsets.all(12),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(LocServ.inst.t('terrain_picker_zoom_in')),
+          ),
+        ),
+      ),
+    );
+  }
+}
