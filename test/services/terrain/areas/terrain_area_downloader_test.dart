@@ -1,0 +1,430 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
+import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
+import 'package:speleoloc/services/terrain/areas/stored_terrain_tiles.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_downloader.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_store.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_http.dart';
+import 'package:speleoloc/services/terrain/convert/area_plan.dart';
+import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
+import 'package:speleoloc/utils/clock.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+import '../../../support/fake_ground_service.dart';
+
+void main() {
+  const cell = GroundTileId(9, 426, 384);
+  const other = GroundTileId(9, 427, 384);
+  final plan = TerrainAreaPlan(cell);
+
+  late Directory folder;
+  late FakeGroundService service;
+  late FakeClock clock;
+  late TerrainAreaStore store;
+  late List<Duration> waits;
+  int? free;
+
+  setUp(() {
+    folder = Directory.systemTemp.createTempSync('terrain_areas_');
+    service = FakeGroundService();
+    clock = FakeClock(DateTime.now());
+    store = TerrainAreaStore(() async => folder, clock: clock);
+    waits = [];
+    free = null;
+  });
+  tearDown(() {
+    store.dispose();
+    folder.deleteSync(recursive: true);
+  });
+
+  TerrainAreaDownloader downloader() => TerrainAreaDownloader(
+    store: store,
+    http: TerrainHttp(service.client, wait: (d) async => waits.add(d)),
+    freeBytes: () async => free,
+    clock: clock,
+  );
+
+  Future<void> download(GroundTileId cell, {DownloadCancel? cancel}) =>
+      downloader().download(cell, cancel: cancel ?? DownloadCancel());
+
+  Matcher fails(TerrainDownloadProblem problem) => throwsA(
+    isA<TerrainDownloadException>().having(
+      (e) => e.problem,
+      'problem',
+      problem,
+    ),
+  );
+
+  List<String> names() =>
+      [for (final e in folder.listSync()) p.basename(e.path)]..sort();
+
+  Future<StoredTerrainTiles> openAll() async {
+    final tiles = (await store.open())!;
+    addTearDown(tiles.close);
+    return tiles;
+  }
+
+  test('a complete download is one usable area', () async {
+    final progress = <(int, int)>[];
+    var changes = 0;
+    store.changes.listen((_) => changes++);
+    await downloader().download(
+      cell,
+      cancel: DownloadCancel(),
+      onProgress: (done, total) => progress.add((done, total)),
+    );
+
+    expect(names(), ['mapterhorn_13_426_384.area']);
+    expect(changes, 1);
+    expect(progress.last.$1, progress.last.$2);
+    expect(service.tiles.toSet(), hasLength(plan.sources.length));
+    expect(service.tiles, hasLength(plan.sources.length));
+    expect(service.mostOpen, 4);
+    expect(
+      {for (final r in service.requests) r.headers['user-agent']},
+      {'SpeleoLoc'},
+    );
+
+    final area = (await store.list()).single;
+    expect(area.key.cell, cell);
+    expect(area.info!.groundTiles, plan.groundCount);
+    expect(area.info!.created.isAtSameMomentAs(clock.now()), isTrue);
+    expect(area.sizeBytes, File(area.path).lengthSync());
+
+    final tiles = await openAll();
+    expect(tiles.picturesToZoom, 12);
+    expect(tiles.credits, [
+      (
+        text: '© Mapterhorn',
+        licence: null,
+        link: 'https://mapterhorn.com/attribution',
+      ),
+      (
+        text: 'Invented valley survey, Țară inventată',
+        licence: 'CC BY 4.0',
+        link: 'https://example.org/valley',
+      ),
+      (
+        text: 'Invented world survey, Someone',
+        licence: 'Open licence',
+        link: null,
+      ),
+    ]);
+    final levels = await tiles.groundAvailable();
+    expect(levels, hasLength(14));
+    var told = 0;
+    for (final (z, ranges) in levels.indexed) {
+      for (final r in ranges) {
+        for (var x = r.startX; x <= r.endX; x++) {
+          for (var y = r.startY; y <= r.endY; y++) {
+            told++;
+            expect(await tiles.ground(GroundTileId(z, x, y)), isNotNull);
+          }
+        }
+      }
+    }
+    expect(told, plan.groundCount);
+    for (final source in plan.sources) {
+      expect(
+        await tiles.picture(source),
+        plan.hasPicture(source) ? isNotNull : isNull,
+      );
+    }
+    expect(await tiles.ground(const GroundTileId(9, 0, 0)), isNull);
+  });
+
+  test('where the service does not say which surveys, all are named', () async {
+    service.answer = (uri) =>
+        uri.path.endsWith('.mvt') ? http.Response('', 404) : null;
+    await download(cell);
+    expect((await store.list()).single.info!.credits, hasLength(4));
+  });
+
+  group('cancelled', () {
+    test('leaves no area, and goes on from what was fetched', () async {
+      final cancel = DownloadCancel();
+      service.answer = (uri) {
+        if (service.tiles.length >= 20) cancel.cancel();
+        return null;
+      };
+      await expectLater(
+        download(cell, cancel: cancel),
+        fails(TerrainDownloadProblem.cancelled),
+      );
+      expect(names(), ['mapterhorn_13_426_384.area.tiles.part']);
+      expect(await store.list(), isEmpty);
+      expect(await store.open(), isNull);
+
+      final first = service.tiles.length;
+      expect(first, lessThan(25));
+      service.answer = null;
+      await download(cell);
+      expect(names(), ['mapterhorn_13_426_384.area']);
+      expect((await store.list()).single.isUsable, isTrue);
+      // Four were under way when it stopped.
+      expect(
+        service.tiles.length,
+        inInclusiveRange(plan.sources.length, plan.sources.length + 4),
+      );
+    });
+
+    test('its tiles go when another area is begun', () async {
+      final cancel = DownloadCancel();
+      service.answer = (uri) {
+        if (service.tiles.length >= 5) cancel.cancel();
+        return null;
+      };
+      await expectLater(
+        download(cell, cancel: cancel),
+        fails(TerrainDownloadProblem.cancelled),
+      );
+      service.answer = null;
+      await download(other);
+      expect(names(), ['mapterhorn_13_427_384.area']);
+    });
+  });
+
+  group('the service', () {
+    test('asking for a rest stops the download at once', () async {
+      service.answer = (uri) =>
+          service.tiles.length >= 10 ? http.Response('', 429) : null;
+      await expectLater(download(cell), fails(TerrainDownloadProblem.busy));
+      expect(service.tiles.length, lessThan(15));
+      expect(waits, isEmpty);
+    });
+
+    test('failing now and then is asked again', () async {
+      final failed = <Uri>{};
+      service.answer = (uri) {
+        if (!uri.path.contains('/12/') || !failed.add(uri)) return null;
+        if (failed.length.isEven) throw const SocketException('gone');
+        return http.Response('', 503);
+      };
+      await download(cell);
+      expect(failed, isNotEmpty);
+      expect(waits, hasLength(failed.length));
+      expect((await store.list()).single.isUsable, isTrue);
+    });
+
+    test('out of reach is given up after a few attempts', () async {
+      service.answer = (_) => throw const SocketException('no network');
+      await expectLater(download(cell), fails(TerrainDownloadProblem.offline));
+      expect(service.requests, hasLength(4));
+      expect(waits, const [
+        Duration(seconds: 1),
+        Duration(seconds: 4),
+        Duration(seconds: 10),
+      ]);
+    });
+
+    test('a page of a Wi-Fi login is not taken for ground', () async {
+      service.answer = (uri) => uri.path.endsWith('.webp')
+          ? http.Response('<html>log in</html>', 200)
+          : null;
+      await expectLater(download(cell), fails(TerrainDownloadProblem.service));
+    });
+
+    test('that has moved away is not taken for sea', () async {
+      service.answer = (uri) =>
+          uri.path.endsWith('.webp') ? http.Response('', 404) : null;
+      await expectLater(download(cell), fails(TerrainDownloadProblem.service));
+    });
+
+    test('a missing tile elsewhere is sea', () async {
+      service.answer = (uri) =>
+          uri.path.startsWith('/12/') ? http.Response('', 404) : null;
+      await download(cell);
+      expect((await store.list()).single.info!.groundTiles, plan.groundCount);
+    });
+  });
+
+  test('a damaged tile fails it, and is not kept for the next time', () async {
+    final whole = await http.Response.fromStream(
+      await service.client.send(
+        http.Request('GET', Uri.parse('https://x/0/0/0.webp')),
+      ),
+    );
+    service.requests.clear();
+    service.answer = (uri) => uri.path.startsWith('/12/')
+        ? http.Response.bytes(whole.bodyBytes.sublist(0, 40), 200)
+        : null;
+    await expectLater(download(cell), fails(TerrainDownloadProblem.damaged));
+    expect(names(), isEmpty);
+
+    service.answer = null;
+    await download(cell);
+    expect((await store.list()).single.isUsable, isTrue);
+  });
+
+  group('disk full', () {
+    test('is seen before anything is fetched', () async {
+      free = 20 * 1024 * 1024;
+      await expectLater(download(cell), fails(TerrainDownloadProblem.diskFull));
+      expect(service.requests, isEmpty);
+    });
+  });
+
+  test(
+    'an area being replaced stays usable until the new one is whole',
+    () async {
+      await download(cell);
+      final before = await openAll();
+      clock.advance(const Duration(hours: 1));
+
+      service.answer = (uri) async {
+        if (service.tiles.length >= plan.sources.length + 30) {
+          final now = (await store.list()).single;
+          expect(now.isUsable, isTrue);
+          throw const FormatException('ends this attempt');
+        }
+        return null;
+      };
+      await expectLater(download(cell), throwsFormatException);
+      final still = (await store.open())!;
+      expect(still.setId, before.setId);
+      await still.close();
+
+      service.answer = null;
+      await download(cell);
+      final after = await openAll();
+      expect(after.setId, isNot(before.setId));
+      expect(await before.ground(const GroundTileId(0, 0, 0)), isNotNull);
+    },
+  );
+
+  group('the store', () {
+    test('deletes an area that is open, whose reader goes on', () async {
+      await download(cell);
+      final tiles = await openAll();
+      final changed = store.changes.first;
+      await store.delete((await store.list()).single.key);
+      await changed;
+      expect(names(), isEmpty);
+      expect(await store.open(), isNull);
+      expect(await tiles.ground(const GroundTileId(0, 0, 0)), isNotNull);
+      await tiles.close();
+      expect(await tiles.ground(const GroundTileId(0, 0, 0)), isNull);
+    });
+
+    test('joins neighbouring areas into one set', () async {
+      await download(cell);
+      final one = await openAll();
+      await download(other);
+      final both = await openAll();
+      expect(both.setId, isNot(one.setId));
+      expect(both.areas, hasLength(2));
+      expect(both.credits, hasLength(3));
+      expect(both.pictureBounds.west, one.pictureBounds.west);
+      expect(
+        both.pictureBounds.east,
+        closeTo(one.pictureBounds.east + 180 / 512, 1e-9),
+      );
+      expect((await both.groundAvailable())[13], [
+        (
+          startX: 426 * 16,
+          startY: 384 * 16,
+          endX: 428 * 16 - 1,
+          endY: 384 * 16 + 15,
+        ),
+      ]);
+      expect((await openAll()).setId, both.setId);
+    });
+
+    test(
+      'lists an older layout to download again, and never opens it',
+      () async {
+        await download(cell);
+        final path = (await store.list()).single.path;
+        sqlite3.open(path)
+          ..execute('PRAGMA user_version = 0')
+          ..close();
+        final area = (await store.list()).single;
+        expect(area.isUsable, isFalse);
+        expect(area.key.cell, cell);
+        expect(await store.open(), isNull);
+
+        await download(cell);
+        expect((await store.list()).single.isUsable, isTrue);
+      },
+    );
+
+    test('takes no other file for an area', () async {
+      for (final name in [
+        'notes.txt',
+        'mapterhorn_13_426_384.area.part',
+        'mapterhorn_13_1_1.area',
+      ]) {
+        File(p.join(folder.path, name)).writeAsStringSync('nothing');
+      }
+      final areas = await store.list();
+      expect(areas.single.key.cell, const GroundTileId(9, 1, 1));
+      expect(areas.single.isUsable, isFalse);
+    });
+
+    test('does not publish a file that lacks a tile', () async {
+      await download(cell);
+      final key = (await store.list()).single.key;
+      final whole = File((await store.list()).single.path);
+      final draft = await store.beginDraft(key);
+      whole.copySync(draft.areaPath);
+      sqlite3.open(draft.areaPath)
+        ..execute('DELETE FROM ground WHERE z = 13 AND x = ${426 * 16}')
+        ..close();
+      expect(await draft.publish(), isFalse);
+      await draft.end();
+      expect(names(), [key.fileName]);
+    });
+  });
+
+  group('the sweep', () {
+    const key = TerrainAreaKey(
+      sourceId: 'mapterhorn',
+      fullLevel: 13,
+      cell: cell,
+    );
+    Directory tilesOf(String cell, {required Duration age}) {
+      final dir = Directory(
+        p.join(folder.path, 'mapterhorn_13_$cell.area.tiles.part'),
+      )..createSync();
+      File(p.join(dir.path, '0_0_0')).writeAsStringSync('x');
+      Process.runSync('touch', [
+        '-d',
+        clock.now().subtract(age).toIso8601String(),
+        dir.path,
+      ]);
+      return dir;
+    }
+
+    test('keeps only the latest unfinished tiles', () async {
+      final latest = tilesOf('1_1', age: const Duration(days: 1));
+      tilesOf('2_2', age: const Duration(days: 2));
+      File(p.join(folder.path, 'mapterhorn_13_1_1.area.part')).createSync();
+      await store.sweep();
+      expect(names(), [p.basename(latest.path)]);
+    });
+
+    test('drops them after a week', () async {
+      tilesOf('1_1', age: const Duration(days: 8));
+      await store.sweep();
+      expect(names(), isEmpty);
+    });
+
+    test('leaves areas, and one being made, alone', () async {
+      File(p.join(folder.path, key.fileName)).createSync();
+      final draft = await store.beginDraft(key);
+      File(draft.areaPath).createSync();
+      await store.sweep();
+      expect(names(), [
+        key.fileName,
+        '${key.fileName}.part',
+        '${key.fileName}.tiles.part',
+      ]);
+      await draft.end();
+    });
+  });
+}

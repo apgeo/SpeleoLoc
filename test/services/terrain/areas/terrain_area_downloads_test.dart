@@ -1,0 +1,178 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/services/network/network_kind_probe.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_network_gate.dart';
+import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
+
+import '../../../support/fake_terrain_downloader.dart';
+
+class _Network implements NetworkKindProbe {
+  NetworkKind kind = NetworkKind.wifi;
+
+  @override
+  Future<NetworkKind> current() async => kind;
+}
+
+void main() {
+  const a = GroundTileId(9, 1, 100);
+  const b = GroundTileId(9, 2, 100);
+  const c = GroundTileId(9, 3, 100);
+
+  late FakeTerrainDownloader downloader;
+  late _Network network;
+  late bool onlyOverWifi;
+  late List<bool> screen;
+  late TerrainAreaDownloads downloads;
+
+  setUp(() {
+    downloader = FakeTerrainDownloader();
+    network = _Network();
+    onlyOverWifi = true;
+    screen = [];
+    downloads = TerrainAreaDownloads(
+      downloader: downloader,
+      network: TerrainNetworkGate(
+        probe: network,
+        onlyOverWifi: () async => onlyOverWifi,
+      ),
+      keepScreenOn: (on) async => screen.add(on),
+    );
+  });
+
+  List<TerrainDownloadState> states() => [
+    for (final item in downloads.items) item.state,
+  ];
+
+  test('fetches one after another, with the screen kept on', () async {
+    downloads.start([a, b], mayCost: false);
+    await pumpEventQueue();
+    expect(downloader.begun, [a]);
+    expect(screen, [true]);
+    expect(states(), [
+      TerrainDownloadState.running,
+      TerrainDownloadState.waiting,
+    ]);
+
+    downloader.progress(1, 2);
+    expect(downloads.items.first.progress, 0.5);
+    expect(downloads.progress, 0.25);
+
+    downloader.finish();
+    await pumpEventQueue();
+    expect(downloader.begun, [a, b]);
+    expect(downloads.progress, 0.5);
+    downloader.finish();
+    await pumpEventQueue();
+    expect(downloads.isRunning, isFalse);
+    expect(downloads.progress, 1);
+    expect(screen, [true, false]);
+
+    downloads.clear();
+    expect(downloads.items, isEmpty);
+  });
+
+  test('areas asked for meanwhile join the end, once', () async {
+    downloads.start([a], mayCost: false);
+    await pumpEventQueue();
+    downloads.start([a, b], mayCost: false);
+    expect([for (final i in downloads.items) i.cell], [a, b]);
+  });
+
+  test('cancelling one goes on with the next', () async {
+    downloads.start([a, b, c], mayCost: false);
+    await pumpEventQueue();
+    downloads
+      ..cancel(downloads.items[1])
+      ..cancel(downloads.items[0]);
+    await pumpEventQueue();
+    expect(downloader.begun, [a, c]);
+    expect(states(), [TerrainDownloadState.running]);
+  });
+
+  test('cancelling all stops', () async {
+    downloads.start([a, b], mayCost: false);
+    await pumpEventQueue();
+    downloads.cancelAll();
+    await pumpEventQueue();
+    expect(downloads.items, isEmpty);
+    expect(downloads.isRunning, isFalse);
+    expect(downloader.begun, [a]);
+    expect(screen, [true, false]);
+  });
+
+  test('what the next area would meet too stops them all', () async {
+    downloads.start([a, b], mayCost: false);
+    await pumpEventQueue();
+    downloader.fail(TerrainDownloadProblem.busy);
+    await pumpEventQueue();
+    expect(downloader.begun, [a]);
+    expect(
+      [for (final i in downloads.items) i.problem],
+      [TerrainDownloadProblem.busy, TerrainDownloadProblem.busy],
+    );
+
+    downloads.start([a, b], mayCost: false);
+    await pumpEventQueue();
+    expect(downloader.begun, [a, a]);
+  });
+
+  test('a damaged area does not stop the others', () async {
+    downloads.start([a, b], mayCost: false);
+    await pumpEventQueue();
+    downloader.fail(TerrainDownloadProblem.damaged);
+    await pumpEventQueue();
+    expect(downloader.begun, [a, b]);
+    expect(states(), [
+      TerrainDownloadState.failed,
+      TerrainDownloadState.running,
+    ]);
+  });
+
+  group('the network', () {
+    test('leaving the Wi-Fi stops before the next area', () async {
+      downloads.start([a, b], mayCost: false);
+      await pumpEventQueue();
+      network.kind = NetworkKind.mobile;
+      downloader.finish();
+      await pumpEventQueue();
+      expect(downloader.begun, [a]);
+      expect(downloads.items.last.problem, TerrainDownloadProblem.needsWifi);
+    });
+
+    test('that may cost is used once agreed to', () async {
+      network.kind = NetworkKind.mobile;
+      downloads.start([a], mayCost: true);
+      await pumpEventQueue();
+      expect(downloader.begun, [a]);
+    });
+
+    test('is asked about as the setting says', () async {
+      final gate = TerrainNetworkGate(
+        probe: network,
+        onlyOverWifi: () async => onlyOverWifi,
+      );
+      Future<TerrainNetwork> on(NetworkKind kind) {
+        network.kind = kind;
+        return gate.current();
+      }
+
+      expect(await on(NetworkKind.wifi), TerrainNetwork.open);
+      expect(await on(NetworkKind.mobile), TerrainNetwork.ask);
+      expect(await on(NetworkKind.unknown), TerrainNetwork.ask);
+      expect(await on(NetworkKind.none), TerrainNetwork.none);
+      onlyOverWifi = false;
+      expect(await on(NetworkKind.mobile), TerrainNetwork.open);
+      expect(await on(NetworkKind.none), TerrainNetwork.none);
+    });
+  });
+
+  test('going away cancels what is under way', () async {
+    downloads.start([a, b], mayCost: false);
+    await pumpEventQueue();
+    downloads.dispose();
+    await pumpEventQueue();
+    expect(downloader.begun, [a]);
+    expect(screen, [true, false]);
+  });
+}

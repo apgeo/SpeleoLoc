@@ -8,9 +8,11 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/active_trip_reconciler_provider.dart';
 import 'package:speleoloc/providers/cave_geometry_providers.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
+import 'package:speleoloc/providers/device_storage_providers.dart';
 import 'package:speleoloc/providers/document_format_providers.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/providers/terrain_area_providers.dart';
 import 'package:speleoloc/state/app_notifiers.dart';
 import 'package:speleoloc/providers/trip_readiness_providers.dart';
 import 'package:speleoloc/state/coordinate_format_notifier.dart';
@@ -29,6 +31,7 @@ const _notReadHere = <String, String>{
   'caveModelsProvider': 'family: needs a cave uuid',
   'caveServerModelsProvider': 'family: needs a cave uuid',
   'tileDiskCacheProvider': 'opens the platform cache folder',
+  'terrainAreasProvider': 'reads the folder the platform names',
   'appDatabaseProvider': 'overridden here',
   'clockProvider': 'overridden here',
 };
@@ -141,6 +144,10 @@ void main() {
     'caveGeometrySweeperProvider': caveGeometrySweeperProvider,
     'caveGeometrySyncSweepProvider': caveGeometrySyncSweepProvider,
     'entrancePlacementRepositoryProvider': entrancePlacementRepositoryProvider,
+    'deviceStorageProvider': deviceStorageProvider,
+    'terrainAreaStoreProvider': terrainAreaStoreProvider,
+    'terrainNetworkGateProvider': terrainNetworkGateProvider,
+    'terrainAreaDownloadsProvider': terrainAreaDownloadsProvider,
     'liveDatabaseSwapProvider': liveDatabaseSwapProvider,
     'databaseFileRestoreProvider': databaseFileRestoreProvider,
     'modelViewerBuilderProvider': modelViewerBuilderProvider,
@@ -240,6 +247,8 @@ void main() {
       'lib/providers/active_trip_reconciler_provider.dart',
       'lib/providers/trip_readiness_providers.dart',
       'lib/providers/cave_geometry_providers.dart',
+      'lib/providers/device_storage_providers.dart',
+      'lib/providers/terrain_area_providers.dart',
     ]) {
       for (final m in RegExp(
         r'^final (\w+Provider)\b',
