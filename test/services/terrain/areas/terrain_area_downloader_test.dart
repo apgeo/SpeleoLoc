@@ -145,6 +145,24 @@ void main() {
     expect((await store.list()).single.info!.credits, hasLength(4));
   });
 
+  test('beside the open sea, the surveys of the land are named', () async {
+    var asked = 0;
+    service.answer = (uri) => uri.path.endsWith('.mvt') && asked++ == 0
+        ? http.Response('', 204)
+        : null;
+    // Its surroundings reach over a border of the tiles that say which.
+    await download(const GroundTileId(9, 424, 384));
+    expect(asked, greaterThan(1));
+    expect((await store.list()).single.info!.credits, hasLength(3));
+  });
+
+  test('in the open sea no survey is named', () async {
+    service.answer = (uri) =>
+        uri.path.endsWith('.mvt') ? http.Response('', 204) : null;
+    await download(cell);
+    expect((await store.list()).single.info!.credits, hasLength(1));
+  });
+
   group('cancelled', () {
     test('leaves no area, and goes on from what was fetched', () async {
       final cancel = DownloadCancel();

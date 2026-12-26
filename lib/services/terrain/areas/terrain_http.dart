@@ -32,8 +32,8 @@ class TerrainHttp {
   /// on a slow network that would end the same file again and again.
   final Duration _longestSilence;
 
-  /// The file at [uri], or null when the service has none there. Tries again
-  /// when the network or the server fails, but not when the server asks for
+  /// The file at [uri], or null when the service has none there; empty when
+  /// the service has it and there is nothing in it. Tries again when the network or the server fails, but not when the server asks for
   /// a rest. Throws a [TerrainDownloadException].
   Future<Uint8List?> get(Uri uri, DownloadCancel cancel) async {
     for (var attempt = 0; ; attempt++) {
@@ -45,7 +45,7 @@ class TerrainHttp {
       try {
         final (:status, :body) = await _send(uri, cancel);
         switch (status) {
-          case HttpStatus.ok:
+          case HttpStatus.ok || HttpStatus.noContent:
             return body;
           case HttpStatus.notFound:
             return null;
