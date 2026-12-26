@@ -6,9 +6,11 @@ import 'package:flutter/gestures.dart';
 import 'package:speleoloc/material.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_command.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_event.dart';
+import 'package:speleoloc/services/web_view_crash_guard.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_controller.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_host.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 /// Whether the viewer may navigate to [url]: its own page, or the blank page
 /// it is parked on when the screen closes. Everything else, including links
@@ -39,6 +41,14 @@ Future<void> runViewerOpenSteps(
   }
 }
 
+/// A command given to a viewer whose page has died.
+class ModelViewerGoneException implements Exception {
+  const ModelViewerGoneException();
+
+  @override
+  String toString() => 'the 3D viewer\'s page is gone';
+}
+
 /// The 3D viewer on Android and iOS: the host page and CaveView in a WebView.
 class CaveViewWebView extends StatefulWidget {
   const CaveViewWebView({
@@ -46,11 +56,13 @@ class CaveViewWebView extends StatefulWidget {
     required this.pageUri,
     required this.controller,
     required this.onEvent,
+    required this.crashGuard,
   });
 
   final Uri pageUri;
   final ModelViewerController controller;
   final ValueChanged<ModelViewerEvent> onEvent;
+  final WebViewCrashGuard crashGuard;
 
   @override
   State<CaveViewWebView> createState() => _CaveViewWebViewState();
@@ -65,15 +77,35 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
   /// on.
   bool _closed = false;
 
+  /// The process that drew the page died. The view is lost with it and must
+  /// not be called again; the screen builds another.
+  bool _gone = false;
+
+  /// The view as the crash guard knows it; null where the platform needs no
+  /// guard.
+  int? _identifier;
+  late final StreamSubscription<int> _goneViews;
+
+  /// The commands the page has not taken yet. A dead page never answers, so
+  /// whoever waits for one is told when it dies.
+  final _waiting = <Completer<void>>{};
+
   @override
   void initState() {
     super.initState();
     _web = WebViewController();
+    if (_web.platform case final AndroidWebViewController android) {
+      _identifier = android.webViewIdentifier;
+    }
+    _goneViews = widget.crashGuard.rendererGone
+        .where((identifier) => identifier == _identifier)
+        .listen((_) => _onRendererGone());
     unawaited(_open());
     widget.controller.attach(this);
   }
 
   Future<void> _open() => runViewerOpenSteps(<Future<void> Function()>[
+    _guard,
     () => _web.setJavaScriptMode(JavaScriptMode.unrestricted),
     () => _web.setBackgroundColor(Colors.black),
     () => _web.addJavaScriptChannel(
@@ -84,8 +116,31 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
       },
     ),
     _setNavigationDelegate,
+    // The delegate took the guard's place.
+    _guard,
     () => _web.loadRequest(widget.pageUri),
-  ], isClosed: () => _closed || !mounted);
+  ], isClosed: () => _closed || _gone || !mounted);
+
+  Future<void> _guard() async {
+    if (_identifier case final identifier?) {
+      await widget.crashGuard.install(identifier);
+    }
+  }
+
+  void _onRendererGone() {
+    if (_gone || !mounted) return;
+    setState(() => _gone = true);
+    for (final command in _waiting) {
+      command.completeError(const ModelViewerGoneException());
+    }
+    _waiting.clear();
+    widget.onEvent(
+      const ModelViewerFailed(
+        code: 'renderer',
+        message: 'the process drawing the page ended',
+      ),
+    );
+  }
 
   Future<void> _setNavigationDelegate() {
     // The page is served from a loopback port and needs nothing else; a link
@@ -100,6 +155,12 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
         // Without this the platform's own error page sits under the loading
         // overlay and the caver never learns the page did not open.
         onWebResourceError: (error) {
+          if (error.errorType ==
+              WebResourceErrorType.webContentProcessTerminated) {
+            // How iOS says it; Android goes through the crash guard.
+            _onRendererGone();
+            return;
+          }
           if (error.isForMainFrame == false || !mounted) return;
           widget.onEvent(
             ModelViewerFailed(code: 'page', message: error.description),
@@ -120,15 +181,34 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
   }
 
   @override
-  Future<void> send(ModelViewerCommand command) => _web.runJavaScript(
-    'window.speleolocViewer.receive(${jsonEncode(command.encode())})',
-  );
+  Future<void> send(ModelViewerCommand command) {
+    if (_gone) return Future.error(const ModelViewerGoneException());
+    final taken = Completer<void>();
+    _waiting.add(taken);
+    unawaited(
+      _web
+          .runJavaScript(
+            'window.speleolocViewer.receive(${jsonEncode(command.encode())})',
+          )
+          .then(
+            (_) {
+              if (_waiting.remove(taken)) taken.complete();
+            },
+            onError: (Object e, StackTrace st) {
+              if (_waiting.remove(taken)) taken.completeError(e, st);
+            },
+          ),
+    );
+    return taken.future;
+  }
 
   @override
   void dispose() {
     _closed = true;
     widget.controller.detach(this);
-    unawaited(_release());
+    unawaited(_goneViews.cancel());
+    // A dead view holds no model any more, and cannot be parked.
+    if (!_gone) unawaited(_release());
     super.dispose();
   }
 
@@ -152,12 +232,14 @@ class _CaveViewWebViewState extends State<CaveViewWebView>
   }
 
   @override
-  Widget build(BuildContext context) => WebViewWidget(
-    controller: _web,
-    // Every drag over the model turns it; nothing around the viewer may
-    // claim the gesture first.
-    gestureRecognizers: const {
-      Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
-    },
-  );
+  Widget build(BuildContext context) => _gone
+      ? const SizedBox.expand()
+      : WebViewWidget(
+          controller: _web,
+          // Every drag over the model turns it; nothing around the viewer may
+          // claim the gesture first.
+          gestureRecognizers: const {
+            Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
+          },
+        );
 }

@@ -16,18 +16,27 @@ import 'package:speleoloc/services/cave_model/survey_model_format.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/services/silexgis/silexgis_session.dart';
 import 'package:speleoloc/services/silexgis/silexgis_survey_model_download_service.dart';
+import 'package:speleoloc/services/web_view_crash_guard.dart';
 import 'package:speleoloc/widgets/model_viewer/caveview_web_view.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_builder.dart';
+
+final webViewCrashGuardProvider = Provider<WebViewCrashGuard>(
+  (ref) => !kIsWeb && Platform.isAndroid
+      ? AndroidWebViewCrashGuard()
+      : const NoWebViewCrashGuard(),
+);
 
 /// Builds the platform's 3D viewer, or null where it has no WebView (the
 /// Linux desktop build).
 final modelViewerBuilderProvider = Provider<ModelViewerBuilder?>((ref) {
   if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return null;
+  final crashGuard = ref.watch(webViewCrashGuardProvider);
   return ({required pageUri, required controller, required onEvent}) =>
       CaveViewWebView(
         pageUri: pageUri,
         controller: controller,
         onEvent: onEvent,
+        crashGuard: crashGuard,
       );
 });
 
