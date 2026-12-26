@@ -18059,6 +18059,348 @@ class SilexgisRowRevisionCompanion
   }
 }
 
+class LocationProtection extends Table
+    with TableInfo<LocationProtection, LocationProtectionData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  LocationProtection(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumnWithTypeConverter<Uuid, Uint8List> entityUuid =
+      GeneratedColumn<Uint8List>(
+        'entity_uuid',
+        aliasedName,
+        false,
+        type: DriftSqlType.blob,
+        requiredDuringInsert: true,
+        $customConstraints: 'NOT NULL',
+      ).withConverter<Uuid>(LocationProtection.$converterentityUuid);
+  static const VerificationMeta _serverKeyMeta = const VerificationMeta(
+    'serverKey',
+  );
+  late final GeneratedColumn<String> serverKey = GeneratedColumn<String>(
+    'server_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _isProtectedMeta = const VerificationMeta(
+    'isProtected',
+  );
+  late final GeneratedColumn<bool> isProtected = GeneratedColumn<bool>(
+    'is_protected',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _serverUpdatedAtMeta = const VerificationMeta(
+    'serverUpdatedAt',
+  );
+  late final GeneratedColumn<int> serverUpdatedAt = GeneratedColumn<int>(
+    'server_updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    entityUuid,
+    serverKey,
+    isProtected,
+    serverUpdatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'location_protection';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocationProtectionData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('server_key')) {
+      context.handle(
+        _serverKeyMeta,
+        serverKey.isAcceptableOrUnknown(data['server_key']!, _serverKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_serverKeyMeta);
+    }
+    if (data.containsKey('is_protected')) {
+      context.handle(
+        _isProtectedMeta,
+        isProtected.isAcceptableOrUnknown(
+          data['is_protected']!,
+          _isProtectedMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_isProtectedMeta);
+    }
+    if (data.containsKey('server_updated_at')) {
+      context.handle(
+        _serverUpdatedAtMeta,
+        serverUpdatedAt.isAcceptableOrUnknown(
+          data['server_updated_at']!,
+          _serverUpdatedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_serverUpdatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {entityUuid, serverKey};
+  @override
+  LocationProtectionData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocationProtectionData(
+      entityUuid: LocationProtection.$converterentityUuid.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.blob,
+          data['${effectivePrefix}entity_uuid'],
+        )!,
+      ),
+      serverKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}server_key'],
+      )!,
+      isProtected: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_protected'],
+      )!,
+      serverUpdatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}server_updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  LocationProtection createAlias(String alias) {
+    return LocationProtection(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Uuid, Uint8List> $converterentityUuid =
+      const UuidConverter();
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(entity_uuid, server_key)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class LocationProtectionData extends DataClass
+    implements Insertable<LocationProtectionData> {
+  final Uuid entityUuid;
+  final String serverKey;
+  final bool isProtected;
+  final int serverUpdatedAt;
+  const LocationProtectionData({
+    required this.entityUuid,
+    required this.serverKey,
+    required this.isProtected,
+    required this.serverUpdatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    {
+      map['entity_uuid'] = Variable<Uint8List>(
+        LocationProtection.$converterentityUuid.toSql(entityUuid),
+      );
+    }
+    map['server_key'] = Variable<String>(serverKey);
+    map['is_protected'] = Variable<bool>(isProtected);
+    map['server_updated_at'] = Variable<int>(serverUpdatedAt);
+    return map;
+  }
+
+  LocationProtectionCompanion toCompanion(bool nullToAbsent) {
+    return LocationProtectionCompanion(
+      entityUuid: Value(entityUuid),
+      serverKey: Value(serverKey),
+      isProtected: Value(isProtected),
+      serverUpdatedAt: Value(serverUpdatedAt),
+    );
+  }
+
+  factory LocationProtectionData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocationProtectionData(
+      entityUuid: serializer.fromJson<Uuid>(json['entity_uuid']),
+      serverKey: serializer.fromJson<String>(json['server_key']),
+      isProtected: serializer.fromJson<bool>(json['is_protected']),
+      serverUpdatedAt: serializer.fromJson<int>(json['server_updated_at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'entity_uuid': serializer.toJson<Uuid>(entityUuid),
+      'server_key': serializer.toJson<String>(serverKey),
+      'is_protected': serializer.toJson<bool>(isProtected),
+      'server_updated_at': serializer.toJson<int>(serverUpdatedAt),
+    };
+  }
+
+  LocationProtectionData copyWith({
+    Uuid? entityUuid,
+    String? serverKey,
+    bool? isProtected,
+    int? serverUpdatedAt,
+  }) => LocationProtectionData(
+    entityUuid: entityUuid ?? this.entityUuid,
+    serverKey: serverKey ?? this.serverKey,
+    isProtected: isProtected ?? this.isProtected,
+    serverUpdatedAt: serverUpdatedAt ?? this.serverUpdatedAt,
+  );
+  LocationProtectionData copyWithCompanion(LocationProtectionCompanion data) {
+    return LocationProtectionData(
+      entityUuid: data.entityUuid.present
+          ? data.entityUuid.value
+          : this.entityUuid,
+      serverKey: data.serverKey.present ? data.serverKey.value : this.serverKey,
+      isProtected: data.isProtected.present
+          ? data.isProtected.value
+          : this.isProtected,
+      serverUpdatedAt: data.serverUpdatedAt.present
+          ? data.serverUpdatedAt.value
+          : this.serverUpdatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocationProtectionData(')
+          ..write('entityUuid: $entityUuid, ')
+          ..write('serverKey: $serverKey, ')
+          ..write('isProtected: $isProtected, ')
+          ..write('serverUpdatedAt: $serverUpdatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(entityUuid, serverKey, isProtected, serverUpdatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocationProtectionData &&
+          other.entityUuid == this.entityUuid &&
+          other.serverKey == this.serverKey &&
+          other.isProtected == this.isProtected &&
+          other.serverUpdatedAt == this.serverUpdatedAt);
+}
+
+class LocationProtectionCompanion
+    extends UpdateCompanion<LocationProtectionData> {
+  final Value<Uuid> entityUuid;
+  final Value<String> serverKey;
+  final Value<bool> isProtected;
+  final Value<int> serverUpdatedAt;
+  final Value<int> rowid;
+  const LocationProtectionCompanion({
+    this.entityUuid = const Value.absent(),
+    this.serverKey = const Value.absent(),
+    this.isProtected = const Value.absent(),
+    this.serverUpdatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocationProtectionCompanion.insert({
+    required Uuid entityUuid,
+    required String serverKey,
+    required bool isProtected,
+    required int serverUpdatedAt,
+    this.rowid = const Value.absent(),
+  }) : entityUuid = Value(entityUuid),
+       serverKey = Value(serverKey),
+       isProtected = Value(isProtected),
+       serverUpdatedAt = Value(serverUpdatedAt);
+  static Insertable<LocationProtectionData> custom({
+    Expression<Uint8List>? entityUuid,
+    Expression<String>? serverKey,
+    Expression<bool>? isProtected,
+    Expression<int>? serverUpdatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (entityUuid != null) 'entity_uuid': entityUuid,
+      if (serverKey != null) 'server_key': serverKey,
+      if (isProtected != null) 'is_protected': isProtected,
+      if (serverUpdatedAt != null) 'server_updated_at': serverUpdatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocationProtectionCompanion copyWith({
+    Value<Uuid>? entityUuid,
+    Value<String>? serverKey,
+    Value<bool>? isProtected,
+    Value<int>? serverUpdatedAt,
+    Value<int>? rowid,
+  }) {
+    return LocationProtectionCompanion(
+      entityUuid: entityUuid ?? this.entityUuid,
+      serverKey: serverKey ?? this.serverKey,
+      isProtected: isProtected ?? this.isProtected,
+      serverUpdatedAt: serverUpdatedAt ?? this.serverUpdatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (entityUuid.present) {
+      map['entity_uuid'] = Variable<Uint8List>(
+        LocationProtection.$converterentityUuid.toSql(entityUuid.value),
+      );
+    }
+    if (serverKey.present) {
+      map['server_key'] = Variable<String>(serverKey.value);
+    }
+    if (isProtected.present) {
+      map['is_protected'] = Variable<bool>(isProtected.value);
+    }
+    if (serverUpdatedAt.present) {
+      map['server_updated_at'] = Variable<int>(serverUpdatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocationProtectionCompanion(')
+          ..write('entityUuid: $entityUuid, ')
+          ..write('serverKey: $serverKey, ')
+          ..write('isProtected: $isProtected, ')
+          ..write('serverUpdatedAt: $serverUpdatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class SilexgisStreamCursor extends Table
     with TableInfo<SilexgisStreamCursor, SilexgisStreamCursorData> {
   @override
@@ -26468,6 +26810,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_silexgis_row_revision_table',
     'CREATE INDEX IF NOT EXISTS idx_silexgis_row_revision_table ON silexgis_row_revision (profile_uuid, entity_table)',
   );
+  late final LocationProtection locationProtection = LocationProtection(this);
   late final SilexgisStreamCursor silexgisStreamCursor = SilexgisStreamCursor(
     this,
   );
@@ -26568,6 +26911,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     silexgisSyncState,
     silexgisRowRevision,
     idxSilexgisRowRevisionTable,
+    locationProtection,
     silexgisStreamCursor,
     silexgisDeferredRow,
     silexgisUploadAttempt,
@@ -44073,6 +44417,203 @@ typedef $SilexgisRowRevisionProcessedTableManager =
       SilexgisRowRevisionData,
       PrefetchHooks Function()
     >;
+typedef $LocationProtectionCreateCompanionBuilder =
+    LocationProtectionCompanion Function({
+      required Uuid entityUuid,
+      required String serverKey,
+      required bool isProtected,
+      required int serverUpdatedAt,
+      Value<int> rowid,
+    });
+typedef $LocationProtectionUpdateCompanionBuilder =
+    LocationProtectionCompanion Function({
+      Value<Uuid> entityUuid,
+      Value<String> serverKey,
+      Value<bool> isProtected,
+      Value<int> serverUpdatedAt,
+      Value<int> rowid,
+    });
+
+class $LocationProtectionFilterComposer
+    extends Composer<_$AppDatabase, LocationProtection> {
+  $LocationProtectionFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<Uuid, Uuid, Uint8List> get entityUuid =>
+      $composableBuilder(
+        column: $table.entityUuid,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get serverKey => $composableBuilder(
+    column: $table.serverKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isProtected => $composableBuilder(
+    column: $table.isProtected,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get serverUpdatedAt => $composableBuilder(
+    column: $table.serverUpdatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $LocationProtectionOrderingComposer
+    extends Composer<_$AppDatabase, LocationProtection> {
+  $LocationProtectionOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<Uint8List> get entityUuid => $composableBuilder(
+    column: $table.entityUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get serverKey => $composableBuilder(
+    column: $table.serverKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isProtected => $composableBuilder(
+    column: $table.isProtected,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get serverUpdatedAt => $composableBuilder(
+    column: $table.serverUpdatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $LocationProtectionAnnotationComposer
+    extends Composer<_$AppDatabase, LocationProtection> {
+  $LocationProtectionAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<Uuid, Uint8List> get entityUuid =>
+      $composableBuilder(
+        column: $table.entityUuid,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<String> get serverKey =>
+      $composableBuilder(column: $table.serverKey, builder: (column) => column);
+
+  GeneratedColumn<bool> get isProtected => $composableBuilder(
+    column: $table.isProtected,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get serverUpdatedAt => $composableBuilder(
+    column: $table.serverUpdatedAt,
+    builder: (column) => column,
+  );
+}
+
+class $LocationProtectionTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          LocationProtection,
+          LocationProtectionData,
+          $LocationProtectionFilterComposer,
+          $LocationProtectionOrderingComposer,
+          $LocationProtectionAnnotationComposer,
+          $LocationProtectionCreateCompanionBuilder,
+          $LocationProtectionUpdateCompanionBuilder,
+          (
+            LocationProtectionData,
+            BaseReferences<
+              _$AppDatabase,
+              LocationProtection,
+              LocationProtectionData
+            >,
+          ),
+          LocationProtectionData,
+          PrefetchHooks Function()
+        > {
+  $LocationProtectionTableManager(_$AppDatabase db, LocationProtection table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $LocationProtectionFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $LocationProtectionOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $LocationProtectionAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<Uuid> entityUuid = const Value.absent(),
+                Value<String> serverKey = const Value.absent(),
+                Value<bool> isProtected = const Value.absent(),
+                Value<int> serverUpdatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocationProtectionCompanion(
+                entityUuid: entityUuid,
+                serverKey: serverKey,
+                isProtected: isProtected,
+                serverUpdatedAt: serverUpdatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required Uuid entityUuid,
+                required String serverKey,
+                required bool isProtected,
+                required int serverUpdatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocationProtectionCompanion.insert(
+                entityUuid: entityUuid,
+                serverKey: serverKey,
+                isProtected: isProtected,
+                serverUpdatedAt: serverUpdatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $LocationProtectionProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      LocationProtection,
+      LocationProtectionData,
+      $LocationProtectionFilterComposer,
+      $LocationProtectionOrderingComposer,
+      $LocationProtectionAnnotationComposer,
+      $LocationProtectionCreateCompanionBuilder,
+      $LocationProtectionUpdateCompanionBuilder,
+      (
+        LocationProtectionData,
+        BaseReferences<
+          _$AppDatabase,
+          LocationProtection,
+          LocationProtectionData
+        >,
+      ),
+      LocationProtectionData,
+      PrefetchHooks Function()
+    >;
 typedef $SilexgisStreamCursorCreateCompanionBuilder =
     SilexgisStreamCursorCompanion Function({
       required String profileUuid,
@@ -48242,6 +48783,8 @@ class $AppDatabaseManager {
       $SilexgisSyncStateTableManager(_db, _db.silexgisSyncState);
   $SilexgisRowRevisionTableManager get silexgisRowRevision =>
       $SilexgisRowRevisionTableManager(_db, _db.silexgisRowRevision);
+  $LocationProtectionTableManager get locationProtection =>
+      $LocationProtectionTableManager(_db, _db.locationProtection);
   $SilexgisStreamCursorTableManager get silexgisStreamCursor =>
       $SilexgisStreamCursorTableManager(_db, _db.silexgisStreamCursor);
   $SilexgisDeferredRowTableManager get silexgisDeferredRow =>

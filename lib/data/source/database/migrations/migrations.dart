@@ -1361,6 +1361,40 @@ class V37ToV38Migration extends SchemaMigration {
       migrator.createTable(db.caveModelPlacement);
 }
 
+/// v38 → v39.
+///
+/// Adds the table of what a SilexGIS installation says about guarded
+/// positions, and has the feature download read from the beginning once.
+///
+/// The app read that mark before and let it go, so the caves already here
+/// have none, and the stored cursor is past them: an incremental read never
+/// brings an unchanged row again. Without its cursor the next run reads the
+/// whole set, which is always correct and leaves the caver's unsent edits
+/// alone. The rows waiting for their container go with the cursor, since
+/// that read carries them again. The other streams keep theirs: none of them
+/// carries the mark.
+class V38ToV39Migration extends SchemaMigration {
+  const V38ToV39Migration();
+
+  @override
+  int get toVersion => 39;
+
+  @override
+  Future<void> apply(AppDatabase db, Migrator migrator) async {
+    await migrator.createTable(db.locationProtection);
+    await _executeIfTableExists(
+      db,
+      'silexgis_sync_state',
+      'UPDATE silexgis_sync_state SET cursor = NULL',
+    );
+    await _executeIfTableExists(
+      db,
+      'silexgis_deferred_row',
+      'DELETE FROM silexgis_deferred_row',
+    );
+  }
+}
+
 /// Runs [statement] on [table] unless the table is absent, which only a
 /// deliberately partial database is, as [_addColumnIfMissing] explains.
 Future<void> _executeIfTableExists(
@@ -1438,6 +1472,7 @@ const List<SchemaMigration> schemaMigrations = <SchemaMigration>[
   V33ToV34Migration(),
   V34ToV37Migration(),
   V37ToV38Migration(),
+  V38ToV39Migration(),
 ];
 
 /// Seeds a row into `configurations` with ON CONFLICT IGNORE on the

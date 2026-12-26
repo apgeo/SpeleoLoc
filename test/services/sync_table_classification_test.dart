@@ -3,6 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/sync/sync_table_registry.dart';
 
+/// The one table that travels in an archive outside the merge, as an entry of
+/// its own that older apps never look at.
+const _besideTheMerge = <String>{'location_protection'};
+
 /// Tables kept on this device on purpose: caches, the change log, sync
 /// bookkeeping and the SilexGIS mirror. Everything else must travel in an
 /// archive.
@@ -52,7 +56,10 @@ void main() {
     final all = db.allTables.map((t) => t.actualTableName).toSet();
 
     expect(
-      all.difference(synced).difference(_localOnlyTables),
+      all
+          .difference(synced)
+          .difference(_localOnlyTables)
+          .difference(_besideTheMerge),
       isEmpty,
       reason: 'tables neither synced nor listed as local-only',
     );

@@ -55,6 +55,18 @@ void main() {
       if (v >= 7) v,
   ];
 
+  // The upgrade gives up the SilexGIS feature download's position on purpose,
+  // with the rows waiting beside it, so that the whole set is read again.
+  Map<String, Map<String, Map<String, Object?>>> meantToStay(
+    Map<String, Map<String, Map<String, Object?>>> rows,
+  ) {
+    rows.remove('silexgis_deferred_row');
+    for (final row in rows['silexgis_sync_state']?.values ?? const []) {
+      (row as Map).remove('cursor');
+    }
+    return rows;
+  }
+
   Map<String, Map<String, Map<String, Object?>>> rowsOf(File f) {
     final d = sqlite3.open(f.path, mode: OpenMode.readOnly);
     try {
@@ -72,7 +84,7 @@ void main() {
           version,
           seed: (d) => seedOneRowPerTable(d, overrides: overrides),
         );
-        final before = rowsOf(f);
+        final before = meantToStay(rowsOf(f));
 
         await openThroughApp(f);
 
@@ -108,7 +120,7 @@ void main() {
         } finally {
           d.close();
         }
-        final before = rowsOf(f);
+        final before = meantToStay(rowsOf(f));
 
         await openThroughApp(f);
         await openThroughApp(f);
