@@ -213,6 +213,14 @@ void main() {
     expect(await status('index.html'), 200);
   });
 
+  test('started twice at once, it leaves no port open behind it', () async {
+    final pages = await Future.wait([server.start(), server.start()]);
+    await server.stop();
+    for (final left in pages) {
+      await expectLater(client.headUrl(left), throwsA(isA<SocketException>()));
+    }
+  });
+
   test('a cave needs altitudes', () {
     final without = placed(cave.centreline);
     expect(

@@ -119,6 +119,28 @@ void main() {
     expect((await soon('asset/a.wasm')).statusCode, 200);
   });
 
+  test('two starts at once open one port, and one stop closes it', () async {
+    await site.stop();
+    final pages = await Future.wait([
+      site.start('area/page.html'),
+      site.start('area/other.html'),
+    ]);
+    expect(pages.first.port, pages.last.port);
+    expect(pages.last.path, endsWith('/area/other.html'));
+    page = pages.last;
+    expect((await get('asset/a.wasm')).statusCode, 200);
+    await site.stop();
+    await expectLater(get('area/x'), throwsA(isA<SocketException>()));
+  });
+
+  test('a stop while the port is being opened closes it', () async {
+    await site.stop();
+    final starting = site.start('area/page.html');
+    await site.stop();
+    page = await starting;
+    await expectLater(get('area/x'), throwsA(isA<SocketException>()));
+  });
+
   test('can be started again after it was stopped', () async {
     await site.stop();
     await expectLater(get('area/x'), throwsA(isA<SocketException>()));

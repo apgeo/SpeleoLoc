@@ -36,7 +36,10 @@ class LoopbackSite {
   final AssetBytesLoader _loadAsset;
   final LoopbackRoute _route;
   final String _token;
-  HttpServer? _server;
+
+  /// From the moment its port is being opened: a second start, or a stop,
+  /// that did not know of it would leave a server that nobody can close.
+  Future<HttpServer>? _server;
 
   static String _newToken(Random random) => List.generate(
     16,
@@ -44,13 +47,17 @@ class LoopbackSite {
   ).join();
 
   /// Starts serving and returns the address of [path], which is given
-  /// without the token.
+  /// without the token. While it serves already, it goes on at its port.
   Future<Uri> start(String path, {Map<String, String>? query}) async {
-    final server = _server ??= await HttpServer.bind(
-      InternetAddress.loopbackIPv4,
-      0,
-    );
-    server.listen((request) => unawaited(_answer(request)));
+    final opening = _server ??= _listen();
+    final HttpServer server;
+    try {
+      server = await opening;
+    } on SocketException {
+      // The next start is to try again.
+      if (identical(_server, opening)) _server = null;
+      rethrow;
+    }
     return Uri(
       scheme: 'http',
       host: server.address.address,
@@ -60,10 +67,20 @@ class LoopbackSite {
     );
   }
 
+  Future<HttpServer> _listen() async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) => unawaited(_answer(request)));
+    return server;
+  }
+
   Future<void> stop() async {
     final server = _server;
     _server = null;
-    await server?.close(force: true);
+    try {
+      await (await server)?.close(force: true);
+    } on SocketException {
+      // The port was never opened, which whoever started it is told.
+    }
   }
 
   // A segment of a served path: no `..`, no hidden files, nothing a bundled
