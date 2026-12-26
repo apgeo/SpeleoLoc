@@ -98,7 +98,7 @@ void main() {
         ArchiveFile('ftp_credentials.json', credentials.length, credentials),
       );
     final zipPath = p.join(tempDir.path, 'export.zip');
-    await File(zipPath).writeAsBytes(ZipEncoder().encode(zip)!);
+    await File(zipPath).writeAsBytes(ZipEncoder().encode(zip));
 
     late ChangeLogger logger;
     final currentUser = CurrentUserService(
@@ -141,7 +141,7 @@ void main() {
     final zip = Archive()
       ..addFile(ArchiveFile('speleo_loc.sqlite', dbBytes.length, dbBytes));
     final zipPath = p.join(tempDir.path, 'newer.zip');
-    await File(zipPath).writeAsBytes(ZipEncoder().encode(zip)!);
+    await File(zipPath).writeAsBytes(ZipEncoder().encode(zip));
 
     await expectLater(
       DataArchiveService(
@@ -173,7 +173,7 @@ void main() {
       final zip = Archive()
         ..addFile(ArchiveFile('speleo_loc.sqlite', dbBytes.length, dbBytes));
       final zipPath = p.join(tempDir.path, '$label.zip');
-      await File(zipPath).writeAsBytes(ZipEncoder().encode(zip)!);
+      await File(zipPath).writeAsBytes(ZipEncoder().encode(zip));
 
       await expectLater(
         DataArchiveService(
@@ -230,7 +230,7 @@ void main() {
         ArchiveFile('raster_maps/blocked.png', picture.length, picture),
       );
     final zipPath = p.join(tempDir.path, 'blocked.zip');
-    await File(zipPath).writeAsBytes(ZipEncoder().encode(zip)!);
+    await File(zipPath).writeAsBytes(ZipEncoder().encode(zip));
     await Directory(
       p.join(tempDir.path, 'docs', 'raster_maps', 'blocked.png'),
     ).create(recursive: true);

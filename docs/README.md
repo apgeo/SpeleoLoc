@@ -51,6 +51,7 @@ than read about it.
 - [Cave places](features/cave-places.md)
 - [Surface areas](features/surface-areas.md)
 - [Filtering, sorting and selection](features/lists-filter-sort-select.md)
+- [Search](features/search.md)
 
 **Finding your way**
 

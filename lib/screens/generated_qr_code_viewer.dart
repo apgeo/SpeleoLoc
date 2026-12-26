@@ -15,9 +15,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/services/storage/generated_files_export_service.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/generated_qr_image_grid.dart';
+import 'package:speleoloc/widgets/pdf_file_view.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
-import 'package:pdfx/pdfx.dart';
 
 /// Viewer screen for generated QR code PDFs and images.
 ///
@@ -70,7 +70,7 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
   GenerationResult? _result;
   bool _isGenerating = false;
   String? _error;
-  PdfControllerPinch? _pdfController;
+  String? _pdfPath;
 
   /// Counts the runs of [_generate]: returning from a settings page starts a
   /// new one while an older run may still be going, and only the latest may
@@ -83,23 +83,14 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
     _generate();
   }
 
-  @override
-  void dispose() {
-    _pdfController?.dispose();
-    super.dispose();
-  }
-
   Future<void> _generate() async {
     final generation = ++_generation;
     bool isStale() => !mounted || generation != _generation;
     setState(() {
       _isGenerating = true;
       _error = null;
+      _pdfPath = null;
     });
-
-    // Dispose previous PDF controller
-    _pdfController?.dispose();
-    _pdfController = null;
 
     try {
       // Load cave (only if caveUuid is provided)
@@ -194,9 +185,7 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
       if (pdfFile != null) {
         final tmpPath = await _writeTempFile(pdfFile.name, pdfFile.bytes);
         if (isStale()) return;
-        _pdfController = PdfControllerPinch(
-          document: PdfDocument.openFile(tmpPath),
-        );
+        _pdfPath = tmpPath;
       }
 
       setState(() {
@@ -334,11 +323,10 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
     }
 
     // Show inline PDF if available
-    if (_pdfController != null) {
-      return PdfViewPinch(
-        controller: _pdfController!,
-        scrollDirection: Axis.vertical,
-      );
+    if (_pdfPath case final path?) {
+      // Every run writes the same file name, so a new run needs a new view to
+      // be read again.
+      return PdfFileView(key: ValueKey(_generation), path: path);
     }
 
     final images = _result!.files
@@ -416,51 +404,18 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
   }
 }
 
-/// In-app PDF viewer using the pdfx package (same rendering as documentation files).
-class _InAppPdfViewer extends ConsumerStatefulWidget {
+/// The sheet on its own, filling the screen.
+class _InAppPdfViewer extends StatelessWidget {
   final String filePath;
   final String title;
 
   const _InAppPdfViewer({required this.filePath, required this.title});
 
   @override
-  ConsumerState<_InAppPdfViewer> createState() => _InAppPdfViewerState();
-}
-
-class _InAppPdfViewerState extends ConsumerState<_InAppPdfViewer> {
-  PdfControllerPinch? _pdfController;
-
-  @override
-  void initState() {
-    super.initState();
-    try {
-      _pdfController = PdfControllerPinch(
-        document: PdfDocument.openFile(widget.filePath),
-      );
-    } catch (e, st) {
-      AppLogger.of(
-        'GeneratedQrCodeViewer',
-      ).warning('Failed to open PDF ${widget.filePath}', e, st);
-      _pdfController = null;
-    }
-  }
-
-  @override
-  void dispose() {
-    _pdfController?.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
-      body: _pdfController == null
-          ? Center(child: Text(LocServ.inst.t('error')))
-          : PdfViewPinch(
-              controller: _pdfController!,
-              scrollDirection: Axis.vertical,
-            ),
+      appBar: AppBar(title: Text(title)),
+      body: PdfFileView(path: filePath),
     );
   }
 }

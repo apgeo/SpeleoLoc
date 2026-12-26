@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,7 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:speleoloc/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pdfx/pdfx.dart' show PlatformNotSupportedException;
+import 'package:pdfrx/pdfrx.dart' show PdfViewer;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/generated_qr_code_viewer.dart';
@@ -20,6 +19,7 @@ import 'package:speleoloc/utils/localization.dart';
 
 import '../support/invented_beacons.dart';
 import '../support/layout_harness.dart';
+import '../support/pdfium.dart';
 import '../support/pump_app.dart';
 import '../support/toast_host.dart';
 
@@ -28,6 +28,7 @@ import '../support/toast_host.dart';
 /// built to the save dialog. Caves and places are invented.
 void main() {
   useLayoutHarness();
+  setUpAll(usePdfiumFromBuild);
 
   late AppDatabase db;
   late ProviderContainer container;
@@ -106,37 +107,6 @@ void main() {
     await settleWithRealTime(tester, rounds: 30);
   }
 
-  /// Runs [body] where uncaught errors are collected. The PDF viewer
-  /// package refuses to open a document on the desktop host these tests run
-  /// on, and reports that as an uncaught error of its own; anything else
-  /// uncaught, or thrown by [body], still fails the test.
-  void viewerTest(
-    String description,
-    Future<void> Function(WidgetTester tester) body,
-  ) {
-    testWidgets(description, (tester) async {
-      final finished = Completer<void>();
-      final uncaught = <Object>[];
-      unawaited(
-        runZonedGuarded(() async {
-              try {
-                await body(tester);
-              } catch (e) {
-                uncaught.add(e);
-              } finally {
-                finished.complete();
-              }
-            }, (e, _) => uncaught.add(e)) ??
-            Future<void>.value(),
-      );
-      await finished.future;
-      final unexpected = uncaught.where(
-        (e) => e is! PlatformNotSupportedException,
-      );
-      if (unexpected.isNotEmpty) throw unexpected.first;
-    });
-  }
-
   Finder export() => find.text(t('export'));
 
   bool refreshEnabled(WidgetTester tester) =>
@@ -145,7 +115,7 @@ void main() {
           .onPressed !=
       null;
 
-  viewerTest('while the sheet is built the toolbar waits and a message '
+  testWidgets('while the sheet is built the toolbar waits and a message '
       'says why', (tester) async {
     await seed(tester);
     await pumpScreenWithToasts(
@@ -160,7 +130,7 @@ void main() {
     await settleWithRealTime(tester, rounds: 30);
   });
 
-  viewerTest('a built sheet offers export and a regenerate button', (
+  testWidgets('a built sheet offers export and a regenerate button', (
     tester,
   ) async {
     await seed(tester);
@@ -168,12 +138,14 @@ void main() {
 
     expect(find.text(t('generating_pdf')), findsNothing);
     expect(find.text(t('qr_generate_failed')), findsNothing);
+    expect(find.byType(PdfViewer), findsOneWidget);
+    expect(find.text(t('pdf_open_failed')), findsNothing);
     expect(export(), findsOneWidget);
     expect(refreshEnabled(tester), isTrue);
     expect(places.reads, 1);
   });
 
-  viewerTest('regenerating reads the places again', (tester) async {
+  testWidgets('regenerating reads the places again', (tester) async {
     await seed(tester);
     await open(tester);
     await tester.tap(find.byIcon(Icons.refresh));
@@ -182,7 +154,7 @@ void main() {
     expect(export(), findsOneWidget);
   });
 
-  viewerTest('a failure says so, offers no export, and regenerating '
+  testWidgets('a failure says so, offers no export, and regenerating '
       'recovers', (tester) async {
     await seed(tester);
     places.failReads = true;
@@ -201,7 +173,7 @@ void main() {
     expect(export(), findsOneWidget);
   });
 
-  viewerTest('export hands the PDF to the save dialog and writes what '
+  testWidgets('export hands the PDF to the save dialog and writes what '
       'it built', (tester) async {
     await seed(tester);
     await open(tester);
@@ -217,7 +189,7 @@ void main() {
     await drainToasts(tester);
   });
 
-  viewerTest('cancelling the save dialog writes nothing and says '
+  testWidgets('cancelling the save dialog writes nothing and says '
       'nothing', (tester) async {
     await seed(tester);
     await open(tester);
@@ -240,7 +212,7 @@ void main() {
         });
       });
 
-  viewerTest('image output shows the images it built', (tester) async {
+  testWidgets('image output shows the images it built', (tester) async {
     await seed(tester);
     await chooseImages(tester, zip: false);
     await open(tester);
@@ -255,7 +227,7 @@ void main() {
     expect(export(), findsOneWidget);
   });
 
-  viewerTest('with zip on, images are exported as one zip', (tester) async {
+  testWidgets('with zip on, images are exported as one zip', (tester) async {
     await seed(tester);
     await chooseImages(tester, zip: true);
     await open(tester);
@@ -271,7 +243,7 @@ void main() {
     await drainToasts(tester);
   });
 
-  viewerTest('with zip off, a desktop export writes each image into the '
+  testWidgets('with zip off, a desktop export writes each image into the '
       'chosen folder', (tester) async {
     await seed(tester);
     await chooseImages(tester, zip: false);
@@ -291,7 +263,7 @@ void main() {
     await drainToasts(tester);
   });
 
-  viewerTest('with zip off, a phone export hands each image to the save '
+  testWidgets('with zip off, a phone export hands each image to the save '
       'dialog and stops when one is cancelled', (tester) async {
     await seed(tester);
     await chooseImages(tester, zip: false);
@@ -322,7 +294,7 @@ void main() {
   String skipped(int n) =>
       LocServ.inst.plural('qr_places_without_code_skipped', n, {'count': '$n'});
 
-  viewerTest('places without a code are left out and counted', (tester) async {
+  testWidgets('places without a code are left out and counted', (tester) async {
     await seed(tester, bare: ['Sump']);
     await chooseImages(tester, zip: false);
     await open(tester);
@@ -333,7 +305,7 @@ void main() {
     expect(export(), findsOneWidget);
   });
 
-  viewerTest('with no place carrying a code there is nothing to export', (
+  testWidgets('with no place carrying a code there is nothing to export', (
     tester,
   ) async {
     await seed(tester, coded: [], bare: ['Sump', 'Chimney']);
@@ -344,7 +316,7 @@ void main() {
     expect(export(), findsNothing);
   });
 
-  viewerTest('a save that fails says so', (tester) async {
+  testWidgets('a save that fails says so', (tester) async {
     await seed(tester);
     await open(tester);
 

@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:archive/archive_io.dart' hide ZLibEncoder;
+import 'package:archive/archive_io.dart';
 
 /// One entry of a zip written by [writeZipFile]: the content of the file at
 /// [path], or [bytes] already in memory. Plain data, so it can be sent to
@@ -38,16 +38,16 @@ Future<void> writeZipFile(String outputPath, List<ZipEntrySource> entries) =>
 void _writeZipFileSync(String outputPath, List<ZipEntrySource> entries) {
   final output = OutputFileStream(outputPath);
   try {
-    final encoder = ZipEncoder()..startEncode(output);
+    final encoder = ZipEncoder()..startEncode(output, level: _deflateLevel);
     for (final entry in entries) {
       final archiveFile = _archiveFileFor(entry);
       if (archiveFile == null) continue;
       try {
-        encoder.addFile(archiveFile);
+        encoder.add(archiveFile, autoClose: false);
       } finally {
-        // A large file's entry reads from a file stream the encoder leaves
-        // open; without this only garbage collection would close it, and
-        // an archive of many videos could hold them all open at once.
+        // A large file's entry reads from an open file stream. Closing it
+        // here covers an entry that failed as well, and an archive of many
+        // videos never holds them all open at once.
         archiveFile.closeSync();
       }
     }
@@ -59,31 +59,16 @@ void _writeZipFileSync(String outputPath, List<ZipEntrySource> entries) {
 
 ArchiveFile? _archiveFileFor(ZipEntrySource entry) {
   final bytes = entry.bytes;
-  if (bytes != null) return _deflated(entry.name, bytes);
+  if (bytes != null) return ArchiveFile.bytes(entry.name, bytes);
   final file = File(entry.path!);
   if (!file.existsSync()) return null;
-  final length = file.lengthSync();
-  if (length <= zipDeflateLimitBytes) {
-    return _deflated(entry.name, file.readAsBytesSync());
+  if (file.lengthSync() <= zipDeflateLimitBytes) {
+    return ArchiveFile.bytes(entry.name, file.readAsBytesSync());
   }
-  return ArchiveFile.stream(entry.name, length, InputFileStream(file.path))
-    ..compress = false;
+  return ArchiveFile.stream(entry.name, InputFileStream(file.path))
+    ..compression = CompressionType.none;
 }
 
-/// An entry deflated by the platform's zlib, which is many times faster than
-/// the package's pure-Dart encoder; the encoder copies already-deflated data
-/// through as it is.
-ArchiveFile _deflated(String name, Uint8List bytes) {
-  // The size argument falls back to the content's length when zero, which
-  // for deflated content would be wrong; an empty entry is stored instead.
-  if (bytes.isEmpty) return ArchiveFile.noCompress(name, 0, bytes);
-  final compressed = _rawDeflate.convert(bytes);
-  return ArchiveFile(
-    name,
-    bytes.length,
-    InputStream(compressed),
-    ArchiveFile.DEFLATE,
-  )..crc32 = getCrc32(bytes);
-}
-
-final ZLibEncoder _rawDeflate = ZLibEncoder(raw: true);
+/// zlib's own default, as earlier versions wrote; the package's is its
+/// fastest and packs text worse.
+const int _deflateLevel = 6;

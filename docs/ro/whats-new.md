@@ -15,6 +15,13 @@ are întotdeauna cel mai nou APK — vedeți [Instalarea APK-ului de Android](ge
 
 Deja în sursele aplicației, dar încă nu într-un APK publicat:
 
+- **Căutare**: o singură casetă de căutare pentru locuri, peșteri, zone de
+  peșteră, ture și documente, inclusiv textul din documentele PDF, cu text
+  formatat și text simplu, fără conexiune. Un PDF se deschide la pagina
+  găsită. Paginile scanate nu pot fi căutate. Vedeți
+  [Căutare](features/search.md).
+- **Cititorul PDF**: PDF-urile sunt afișate de o altă componentă, care
+  poate citi și textul unei pagini.
 - **Temă întunecată**: Setări → General → **Tema aplicației** oferă tema
   luminoasă, cea întunecată sau pe cea aleasă în setările telefonului.
   Tema luminoasă rămâne cea implicită. Vedeți

@@ -137,7 +137,15 @@ class AppDriver {
       matching: find.byIcon(Icons.person_add),
     );
     await tester.ensureVisible(create);
+    // The scroll takes effect in the next frame; until then the button is
+    // still where it was, off a short screen.
+    await settle();
     await tester.tap(create);
+    await pumpUntil(
+      () => page.evaluate().isEmpty,
+      reason: 'the new user to be saved and the home screen to follow',
+      timeout: const Duration(seconds: 30),
+    );
     await settle();
   }
 

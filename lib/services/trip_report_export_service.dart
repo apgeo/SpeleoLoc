@@ -106,11 +106,7 @@ class TripReportExportService {
       modifiedArchive = _appendTextToDocx(archive, text);
     }
 
-    final outputBytes = ZipEncoder().encode(modifiedArchive);
-    if (outputBytes == null) {
-      throw StateError('Failed to encode modified archive');
-    }
-    return outputBytes;
+    return ZipEncoder().encode(modifiedArchive);
   }
 
   /// Exports a trip report document by cloning the template and appending [text].

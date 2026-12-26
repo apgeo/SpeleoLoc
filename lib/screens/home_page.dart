@@ -7,6 +7,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/add_new_cave.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_page.dart';
 import 'package:speleoloc/screens/general_data/surface_areas_page.dart';
+import 'package:speleoloc/screens/search/search_page.dart';
 import 'package:speleoloc/screens/settings/settings_main_page.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
 import 'package:speleoloc/screens/settings/sync_dashboard_page.dart';
@@ -519,6 +520,11 @@ class _HomePageState extends ConsumerState<HomePage>
     );
   }
 
+  void _openSearch() => Navigator.push(
+    context,
+    MaterialPageRoute<void>(builder: (_) => const SearchPage()),
+  );
+
   Future<void> _openDocumentationFiles() async {
     final result = await Navigator.push<bool?>(
       context,
@@ -697,6 +703,14 @@ class _HomePageState extends ConsumerState<HomePage>
           ),
         ),
         actions: [
+          if (!_showMainToolbar)
+            IconButton(
+              icon: const Icon(Icons.search),
+              tooltip: LocServ.inst.t('search'),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              visualDensity: VisualDensity.compact,
+              onPressed: _openSearch,
+            ),
           if (!_showMainToolbar)
             Listener(
               onPointerDown: enableQrManualInput
@@ -897,6 +911,11 @@ class _HomePageState extends ConsumerState<HomePage>
         icon: Icons.qr_code_scanner,
         tooltip: LocServ.inst.t('scan_qr'),
         onTap: _scanAndLookupQr,
+      ),
+      _HomeToolbarBtn(
+        icon: Icons.search,
+        tooltip: LocServ.inst.t('search'),
+        onTap: _openSearch,
       ),
       _HomeToolbarBtn(
         icon: Icons.add_circle,

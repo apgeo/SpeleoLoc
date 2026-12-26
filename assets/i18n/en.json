@@ -2053,5 +2053,21 @@
   "map_load_failed": "Could not load the map.",
   "map_point_save_failed": "Could not save the point on the map.",
   "model_file_unreadable": "The model file could not be read.",
-  "bulk_delete_failed": "Could not delete the selected items."
+  "bulk_delete_failed": "Could not delete the selected items.",
+  "search_hint": "Search places, caves, trips, documents",
+  "search_clear": "Clear the search",
+  "search_intro": "Type a word from a name, a code, a description, a trip log or a document. Capital letters and diacritics do not matter, and the beginning of a word is enough.",
+  "search_no_results": "Nothing found. Try fewer words, or only the beginning of a word.",
+  "search_failed": "Search is not working right now.",
+  "search_all_kinds": "All",
+  "search_kind_places": "Places",
+  "search_kind_areas": "Cave areas",
+  "search_kind_trips": "Trips",
+  "search_page": "Page {page}",
+  "search_page_and_others_one": "Page {page} and {count} more",
+  "search_page_and_others_other": "Page {page} and {count} more",
+  "search_reading_documents": "Reading documents: {done} of {total}. Results grow as they are read.",
+  "search_documents_without_text_one": "The text of 1 document cannot be searched: it is a scan, or it is damaged or locked.",
+  "search_documents_without_text_other": "The text of {count} documents cannot be searched: they are scans, or damaged or locked.",
+  "search_file_missing": "The file of this document is not on this device."
 }

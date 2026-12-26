@@ -16,9 +16,9 @@ stă între ele depinde de bara de acțiuni:
 
 - cât timp bara de acțiuni este afișată — situația implicită — bara de sus
   nu mai poartă nimic altceva;
-- cât timp bara de acțiuni este ascunsă, trei pictograme urcă în bara de
-  sus: **Scanează QR**, **Adaugă peșteră nouă** și **Sincronizare FTP /
-  SFTP**.
+- cât timp bara de acțiuni este ascunsă, patru pictograme urcă în bara
+  de sus: **Caută**, **Scanează QR**, **Adaugă peșteră nouă** și
+  **Sincronizare FTP / SFTP**.
 
 Apăsarea pe **⋮** deschide meniul aplicației, descris mai jos în această
 pagină. Apăsarea repetată pe titlu pornește și oprește **modul depanare**
@@ -32,6 +32,7 @@ implicit și ține, de la stânga la dreapta:
 | Buton | Ce face |
 | --- | --- |
 | **Scanează QR** | Deschide scanerul camerei. Vezi [Coduri QR](qr-codes.md). |
+| **Caută** | Găsește locuri, peșteri, ture și documente după cuvintele din ele. Vezi [Căutare](search.md). |
 | **Adaugă peșteră nouă** | Deschide formularul de peșteră nouă. Vezi [Peșteri și zone de peșteră](caves-and-areas.md). |
 | **Documente** | Deschide navigatorul care ține fiecare document din aplicație. Vezi [Documente](documents.md). |
 | **Harta peșterilor** | Deschide [harta peșterilor](surface-map.md) pe peșterile vizate în acel moment. |
@@ -69,8 +70,8 @@ comutatorul arată încă oprit; pornirea și oprirea lui pune afișarea în pas
 comutatorul.
 
 Ascunderea barei nu îi mută acțiunile în meniul ⋮ — meniul este același în
-ambele cazuri. Reapar numai **Scanează QR**, **Adaugă peșteră nouă** și
-**Sincronizare FTP / SFTP**, în bara de sus.
+ambele cazuri. Reapar numai **Caută**, **Scanează QR**, **Adaugă peșteră nouă**
+și **Sincronizare FTP / SFTP**, în bara de sus.
 
 ### Scanează QR și tastarea unui cod cu mâna
 
@@ -228,8 +229,8 @@ există butoane de bară pentru el. Vezi
 
 Sub linia despărțitoare sertarul arată un rând de pictograme de navigație —
 **Peșteri**, **Sincronizare manuală** ([panoul de
-sincronizare](sync-and-change-log.md)), **Documente**, **Setări** și
-**Scanează** — urmate de:
+sincronizare](sync-and-change-log.md)), **Documente**, **Caută** (vezi
+[Căutare](search.md)), **Setări** și **Scanează** — urmate de:
 
 - un comutator **Detectare beaconuri**. Nu este o legătură, ci același
   comutator principal ca cel din Setări, așa că puteți amuți sau reactiva

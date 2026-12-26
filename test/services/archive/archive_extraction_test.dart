@@ -35,7 +35,7 @@ void main() {
   Archive roundTrip(List<ArchiveFile> files) {
     final archive = Archive();
     files.forEach(archive.addFile);
-    return ZipDecoder().decodeBytes(ZipEncoder().encode(archive)!);
+    return ZipDecoder().decodeBytes(ZipEncoder().encode(archive));
   }
 
   List<String> filesOutsideDest() => [
@@ -182,7 +182,7 @@ void main() {
           List<int>.generate(1 << 20, (i) => (i * 131 + (i >> 9)) & 0xff),
         ),
       );
-    final bytes = ZipEncoder().encode(archive)!;
+    final bytes = ZipEncoder().encode(archive);
     // Past the local header, inside the deflated data.
     bytes.fillRange(80, 4000, 0xff);
 
@@ -196,10 +196,10 @@ void main() {
   });
 
   test('never materialises a symbolic-link entry', () async {
-    final link = text('documentation_files/link.jpg', '../../speleo_loc.sqlite')
-      ..isFile = false
-      ..isSymbolicLink = true
-      ..nameOfLinkedFile = '../../speleo_loc.sqlite';
+    final link = ArchiveFile.symlink(
+      'documentation_files/link.jpg',
+      '../../speleo_loc.sqlite',
+    );
     final archive = Archive()..addFile(link);
 
     final rejected = extractArchiveInto(archive, dest).outside;

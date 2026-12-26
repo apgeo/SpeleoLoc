@@ -16,8 +16,8 @@ right. What sits between them depends on the action toolbar:
 
 - while the action toolbar is shown — the default — the top bar carries
   nothing else;
-- while the toolbar is hidden, three icons move up into the top bar:
-  **Scan QR**, **Add new cave** and **FTP / SFTP sync**.
+- while the toolbar is hidden, four icons move up into the top bar:
+  **Search**, **Scan QR**, **Add new cave** and **FTP / SFTP sync**.
 
 Tapping **⋮** opens the app menu, described further down this page.
 Repeatedly tapping the title switches the hidden **debug mode** on and off —
@@ -31,6 +31,7 @@ default and holds, from left to right:
 | Button | What it does |
 | --- | --- |
 | **Scan QR** | Opens the camera scanner. See [QR codes](qr-codes.md). |
+| **Search** | Finds places, caves, trips and documents by the words in them. See [Search](search.md). |
 | **Add new cave** | Opens the new-cave form. See [Caves and cave areas](caves-and-areas.md). |
 | **Documents** | Opens the browser holding every document in the app. See [Documents](documents.md). |
 | **Cave map** | Opens the [cave map](surface-map.md) on the caves currently in scope. |
@@ -64,8 +65,8 @@ even though that switch still reads off; turning it on and off again puts
 the display in step with the switch.
 
 Hiding the toolbar does not move its actions into the ⋮ menu — the menu is
-the same either way. Only **Scan QR**, **Add new cave** and **FTP / SFTP
-sync** reappear, in the top bar.
+the same either way. Only **Search**, **Scan QR**, **Add new cave** and
+**FTP / SFTP sync** reappear, in the top bar.
 
 ### Scan QR and typing a code by hand
 
@@ -213,7 +214,8 @@ are no toolbar buttons for it. See
 
 Below the divider the drawer shows a row of navigation icons — **Caves**,
 **Manual sync** (the [sync dashboard](sync-and-change-log.md)), **Documents**,
-**Settings** and **Scan** — followed by:
+**Search** (see [Search](search.md)), **Settings** and **Scan** — followed
+by:
 
 - a **Beacon detection** switch. It is not a link but the same master
   switch as the one in Settings, so you can silence or re-enable automatic

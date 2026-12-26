@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_viewer_page.dart';
+import 'package:speleoloc/screens/search/search_page.dart';
 import 'package:speleoloc/screens/settings/settings_model_viewer_page.dart';
 import 'package:speleoloc/screens/user_setup/user_setup_page.dart';
 import 'package:speleoloc/services/user_identity/current_user_resolver.dart';
@@ -119,6 +120,7 @@ final List<ScreenEntry> screenCatalogue = [
     'home',
     (fx) => fx.cave == null ? null : CaveFormPage(cave: fx.cave),
   ),
+  ScreenEntry('search', 'home', (fx) => const SearchPage(), core: true),
   ScreenEntry('surface_areas', 'home', (fx) => const SurfaceAreasPage()),
   ScreenEntry('csv_caves_import', 'home', (fx) => const CSVCavesImportPage()),
   // Opens the system folder picker as soon as it appears and waits on it.
@@ -168,7 +170,6 @@ final List<ScreenEntry> screenCatalogue = [
     (fx) =>
         fx.cave == null ? null : GeneratedQRCodeViewer(caveUuid: fx.cave!.uuid),
     core: true,
-    needs: {Need.pdf},
   ),
   ScreenEntry(
     'cave_documents',

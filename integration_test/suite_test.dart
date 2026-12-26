@@ -6,6 +6,7 @@ import 'flows/ble_scan_test.dart' as ble_scan;
 import 'flows/cave_create_test.dart' as cave_create;
 import 'flows/trip_lifecycle_test.dart' as trip_lifecycle;
 import 'flows/scanner_test.dart' as scanner;
+import 'flows/search_test.dart' as search;
 import 'flows/sweep_test.dart' as sweep;
 import 'support/cell.dart';
 import 'support/driver.dart';
@@ -25,6 +26,7 @@ void main() {
   ble_scan.main();
   beacon_detect.main();
   // Flows that change the data run after the ones that read it.
+  search.main();
   cave_create.main();
   trip_lifecycle.main();
 
