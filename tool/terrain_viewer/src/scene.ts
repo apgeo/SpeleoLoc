@@ -150,15 +150,17 @@ export class TerrainScene {
 
   /** At most once a frame: a finger reports far more often than a big cave can be moved. */
   setCorrection(correction: Correction): void {
-    this.want().correction = correction;
+    const wanted = this.want();
+    wanted.correction = correction;
+    // Meant for a cave still on its way, it waits for that one.
+    if (!this.loaded || this.loaded.cave.id !== wanted.cave?.id) return;
+    // At once, for a flight to the cave that is asked for next.
+    this.correction = correction;
     if (this.correctionDue) return;
     this.correctionDue = true;
     requestAnimationFrame(() => {
       this.correctionDue = false;
-      const { cave, correction } = this.want();
-      // Meant for a cave still on its way, it waits for that one.
-      if (!this.session || !this.loaded || this.loaded.cave.id !== cave?.id) return;
-      this.correction = correction;
+      if (!this.session || !this.loaded) return;
       this.groundM = this.groundUnderCave();
       this.placeCave();
     });
