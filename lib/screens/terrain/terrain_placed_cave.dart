@@ -31,13 +31,16 @@ class TerrainPlacedCave {
 
   List<PlacementEntrance> get entrances => _placements.entrances;
   PlacementEntrance get entrance => _entrance;
+
+  /// The one it stands by for good, whichever is being tried out.
+  PlacementEntrance get savedEntrance => _placements.chosen!;
   PlacementCorrection get correction => _correction;
   bool get isOnItsWay => _onItsWay;
 
   /// Whether the entrance or the correction differ from what is saved.
   bool get isChanged =>
-      _entrance.placeUuid != _placements.chosen!.placeUuid ||
-      _correction != _placements.chosen!.correction;
+      _entrance.placeUuid != savedEntrance.placeUuid ||
+      _correction != savedEntrance.correction;
 
   /// Gives the page the cave as it stands now.
   void draw() {
@@ -80,7 +83,7 @@ class TerrainPlacedCave {
   }
 
   void backToSaved() {
-    if (isChanged) standBy(_placements.chosen!);
+    if (isChanged) standBy(savedEntrance);
   }
 
   /// Takes over what was read back after saving.

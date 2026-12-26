@@ -746,6 +746,46 @@ void main() {
       await leave(tester);
     });
 
+    testWidgets('an entrance only tried out does not change which ground is '
+        'needed', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.complete();
+        await phone.addEntrance(
+          title: 'Entrance in the next square',
+          longitude: (TerrainViewFixture.home.x - 0.5) * 180 / 512 - 180,
+          isMain: false,
+          station: 'test_cave.main.3',
+        );
+      });
+      await showDrawn(tester);
+      await openPanel(tester);
+      await tester.tap(find.text('Upper entrance'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Entrance in the next square').last);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // Of the square on the other side.
+      phone.addGround(TerrainViewFixture.neighbour);
+      await tester.runAsync(phone.announceGround);
+      await until(tester, () => page().all<OpenTerrain>().isNotEmpty);
+      expect(phone.view.shown, 1);
+      expect(find.byType(TerrainCorrectionPanel), findsOneWidget);
+
+      await tester.runAsync(phone.removeGround);
+      await until(tester, () => phone.view.shown == 0);
+      await tester.tap(find.text(t('terrain_view_download')));
+      await settle(tester);
+      await tester.tap(find.text(t('terrain_download')));
+      await until(tester, () => phone.downloader.begun.isNotEmpty);
+      expect(phone.downloader.begun, [TerrainViewFixture.home]);
+      phone.downloader.finish();
+      await settle(tester);
+      await leave(tester);
+    });
+
     testWidgets('asks for a check when the entrance has moved since', (
       tester,
     ) async {

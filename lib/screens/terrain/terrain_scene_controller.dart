@@ -134,9 +134,10 @@ class TerrainSceneController extends ChangeNotifier {
     null => null,
   };
 
-  /// The place the view is about.
+  /// The place the view is about. Not where an entrance that is only being
+  /// tried out lies: which ground is needed must not change with that.
   WorldPoint? get spot {
-    if (_cave?.entrance case final entrance?) {
+    if (_cave?.savedEntrance case final entrance?) {
       return WorldPoint(
         longitude: entrance.longitude,
         latitude: entrance.latitude,
