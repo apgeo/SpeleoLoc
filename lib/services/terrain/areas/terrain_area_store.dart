@@ -68,13 +68,40 @@ class TerrainAreaStore {
 
   /// The usable areas of one source as one set of tiles, or null when there
   /// are none. The caller closes it, and opens another after [changes].
+  ///
+  /// An area found to be damaged while it is read counts as unusable from
+  /// then on, which is a change too.
   Future<StoredTerrainTiles?> open({String sourceId = TerrainSource.id}) async {
     final areas = [
       for (final area in await list())
         if (area.isUsable && area.key.sourceId == sourceId) area,
     ];
-    return areas.isEmpty ? null : StoredTerrainTiles.open(areas);
+    if (areas.isEmpty) return null;
+    return StoredTerrainTiles.open(
+      areas,
+      onDamaged: (area) => unawaited(_disown(area)),
+    );
   }
+
+  Future<void> _disown(TerrainArea area) async {
+    _log.warning('A terrain area is damaged and must be downloaded again');
+    try {
+      if (await _disownFile(area.key, area.path, area.info!.created)) _emit();
+    } catch (e, st) {
+      _log.warning('A damaged terrain area could not be marked', e, st);
+    }
+  }
+
+  /// False when another file has taken the place of the one that was read.
+  static Future<bool> _disownFile(
+    TerrainAreaKey key,
+    String path,
+    DateTime created,
+  ) => Isolate.run(() {
+    if (TerrainAreaFile.inspect(path, key)?.created != created) return false;
+    TerrainAreaFile.disown(path);
+    return true;
+  });
 
   /// Deletes an area. A view that has it open goes on reading it until it
   /// closes. One that is already gone is not an error.

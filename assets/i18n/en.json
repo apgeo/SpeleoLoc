@@ -2063,7 +2063,7 @@
   "terrain_areas_caves": "Caves: {names}",
   "terrain_areas_caves_more": "Caves: {names} (+{count})",
   "terrain_areas_size_date": "{size}, downloaded {date}",
-  "terrain_areas_outdated": "Cannot be used by this version of the app. Download it again.",
+  "terrain_areas_outdated": "This area can no longer be used. Download it again.",
   "terrain_areas_download_again": "Download again",
   "terrain_areas_credits": "Where this ground comes from",
   "terrain_areas_licence": "Licence: {licence}",

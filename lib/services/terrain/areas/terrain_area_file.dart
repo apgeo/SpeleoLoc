@@ -68,9 +68,10 @@ class TerrainAreaFile {
   }
 
   /// What the file at [path] says of itself, or null when it is unfinished,
-  /// of another version, not the area its name says, or unreadable.
+  /// of another version, not the area its name says, damaged or unreadable.
   ///
-  /// With [thorough] every page is read as well, and the tiles are counted.
+  /// The tiles are counted in their index, which is small, so damage inside
+  /// a tile goes unnoticed. With [thorough] every page is read as well.
   static TerrainAreaInfo? inspect(
     String path,
     TerrainAreaKey key, {
@@ -98,7 +99,8 @@ class TerrainAreaFile {
     if (db.userVersion != formatVersion) return null;
     final meta = {
       for (final row in db.select('SELECT key, value FROM meta'))
-        row['key'] as String: row['value'] as String,
+        if (row case {'key': final String key, 'value': final String value})
+          key: value,
     };
     if (meta['finished'] != 'true' ||
         meta['source'] != key.sourceId ||
@@ -112,16 +114,34 @@ class TerrainAreaFile {
       groundTiles: int.parse(meta['ground_tiles'] ?? ''),
       pictureTiles: int.parse(meta['picture_tiles'] ?? ''),
     );
+    if (_count(db, 'ground') != info.groundTiles ||
+        _count(db, 'pictures') != info.pictureTiles) {
+      return null;
+    }
     if (thorough) {
-      final sound = db.select('PRAGMA quick_check').single.values.single;
-      if (sound != 'ok' ||
-          _count(db, 'ground') != info.groundTiles ||
-          _count(db, 'pictures') != info.pictureTiles) {
-        return null;
-      }
+      final found = db.select('PRAGMA quick_check(1)').single.values.single;
+      if (found != 'ok') return null;
     }
     return info;
   }
+
+  /// Makes [inspect] refuse the file at [path] from now on, by the version
+  /// number in it. Not through SQLite, which may refuse to write to a file
+  /// that is damaged.
+  static void disown(String path) {
+    final file = File(path).openSync(mode: FileMode.append);
+    try {
+      file
+        ..setPositionSync(_versionOffset)
+        ..writeFromSync(Uint8List(4))
+        ..flushSync();
+    } finally {
+      file.closeSync();
+    }
+  }
+
+  /// Where SQLite's file format keeps `user_version`, four bytes long.
+  static const int _versionOffset = 60;
 
   static int _count(Database db, String table) =>
       db.select('SELECT count(*) FROM $table').single.values.single! as int;
@@ -171,16 +191,22 @@ class TerrainAreaFile {
       {'text': c.text, 'licence': c.licence, 'link': c.link},
   ]);
 
-  static List<GroundCredit> _creditsFrom(String text) => [
-    if (jsonDecode(text) case final List<dynamic> entries)
-      for (final entry in entries)
-        if (entry case {'text': final String text})
-          (
-            text: text,
-            licence: entry['licence'] as String?,
-            link: entry['link'] as String?,
-          ),
-  ];
+  /// Throws a [FormatException] rather than leave out a credit.
+  static List<GroundCredit> _creditsFrom(String text) =>
+      switch (jsonDecode(text)) {
+        final List<dynamic> entries => [
+          for (final entry in entries)
+            if (entry case {
+              'text': final String text,
+              'licence': final String? licence,
+              'link': final String? link,
+            })
+              (text: text, licence: licence, link: link)
+            else
+              throw const FormatException('not a credit'),
+        ],
+        _ => throw const FormatException('no credits'),
+      };
 
   PreparedStatement? _groundTile;
   PreparedStatement? _pictureTile;

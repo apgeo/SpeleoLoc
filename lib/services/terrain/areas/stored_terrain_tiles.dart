@@ -24,7 +24,9 @@ class StoredTerrainTiles implements TerrainTileSource {
     this._worker,
     List<TerrainArea> areas,
     this.picturesToZoom,
-  ) : setId = _setIdOf(areas),
+    this._onDamaged,
+  ) : _byPath = {for (final a in areas) a.path: a},
+      setId = _setIdOf(areas),
       areas = [
         for (final cell in {for (final a in areas) a.key.cell})
           TerrainGrid.boundsOf(cell),
@@ -36,12 +38,31 @@ class StoredTerrainTiles implements TerrainTileSource {
         for (final a in areas) a.key.cell,
       ], margin: 1)!;
 
-  /// Opens [areas], at least one, all of them usable and of one source.
-  static Future<StoredTerrainTiles> open(List<TerrainArea> areas) async {
+  /// Opens [areas], all of them usable and of one source. One that cannot be
+  /// read after all is left out; null when none is left.
+  ///
+  /// [onDamaged] is called, once each, for areas that turn out to be damaged
+  /// when a tile is read. Their other tiles are still served.
+  static Future<StoredTerrainTiles?> open(
+    List<TerrainArea> areas, {
+    required void Function(TerrainArea area) onDamaged,
+  }) async {
     final worker = await _openFiles([for (final a in areas) a.path]);
     try {
-      final zoom = await worker.run(_picturesToZoom);
-      return StoredTerrainTiles._(worker, areas, zoom);
+      final opened = await worker.run(_paths);
+      if (opened.isEmpty) {
+        await worker.close();
+        return null;
+      }
+      return StoredTerrainTiles._(
+        worker,
+        [
+          for (final a in areas)
+            if (opened.contains(a.path)) a,
+        ],
+        await worker.run(_picturesToZoom),
+        onDamaged,
+      );
     } catch (_) {
       await worker.close();
       rethrow;
@@ -49,6 +70,10 @@ class StoredTerrainTiles implements TerrainTileSource {
   }
 
   final IsolateWorker<List<TerrainAreaFile>> _worker;
+  final void Function(TerrainArea area) _onDamaged;
+
+  /// The areas not yet told to be damaged.
+  final Map<String, TerrainArea> _byPath;
 
   @override
   final String setId;
@@ -68,12 +93,19 @@ class StoredTerrainTiles implements TerrainTileSource {
   /// Null once closed.
   @override
   Future<Uint8List?> ground(GroundTileId id) async =>
-      _worker.isClosed ? null : _ground(_worker, id);
+      _worker.isClosed ? null : _told(await _ground(_worker, id));
 
   /// Null once closed.
   @override
   Future<Uint8List?> picture(SourceTileId id) async =>
-      _worker.isClosed ? null : _picture(_worker, id);
+      _worker.isClosed ? null : _told(await _picture(_worker, id));
+
+  Uint8List? _told(_Found found) {
+    for (final path in found.damaged) {
+      if (_byPath.remove(path) case final area?) _onDamaged(area);
+    }
+    return found.bytes;
+  }
 
   Future<void> close() => _worker.close();
 
@@ -95,13 +127,8 @@ class StoredTerrainTiles implements TerrainTileSource {
   ) => IsolateWorker.start(
     () {
       final files = <TerrainAreaFile>[];
-      try {
-        for (final path in paths) {
-          files.add(TerrainAreaFile.open(path));
-        }
-      } catch (_) {
-        _closeAll(files);
-        rethrow;
+      for (final path in paths) {
+        if (_openFile(path) case final file?) files.add(file);
       }
       return files;
     },
@@ -109,11 +136,28 @@ class StoredTerrainTiles implements TerrainTileSource {
     name: 'terrain areas',
   );
 
+  /// Null when the file cannot tell which tiles it has.
+  static TerrainAreaFile? _openFile(String path) {
+    TerrainAreaFile? file;
+    try {
+      return file = TerrainAreaFile.open(path)
+        ..picturesToZoom
+        ..groundTiles();
+    } on SqliteException {
+      file?.close();
+      return null;
+    }
+  }
+
   static void _closeAll(List<TerrainAreaFile> files) {
     for (final file in files) {
       file.close();
     }
   }
+
+  static Set<String> _paths(List<TerrainAreaFile> files) => {
+    for (final file in files) file.path,
+  };
 
   static int _picturesToZoom(List<TerrainAreaFile> files) =>
       files.map((f) => f.picturesToZoom).reduce(math.max);
@@ -121,45 +165,49 @@ class StoredTerrainTiles implements TerrainTileSource {
   static List<List<GroundTileRange>> _available(List<TerrainAreaFile> files) =>
       TileRanges.of({for (final file in files) ...file.groundTiles()});
 
-  static Future<Uint8List?> _ground(
+  static Future<_Found> _ground(
     IsolateWorker<List<TerrainAreaFile>> worker,
     GroundTileId id,
   ) => _run(worker, _groundJob(id));
 
-  static Uint8List? Function(List<TerrainAreaFile>) _groundJob(
-    GroundTileId id,
-  ) =>
+  static _Found Function(List<TerrainAreaFile>) _groundJob(GroundTileId id) =>
       (files) => _first(files, (file) => file.ground(id));
 
-  static Future<Uint8List?> _picture(
+  static Future<_Found> _picture(
     IsolateWorker<List<TerrainAreaFile>> worker,
     SourceTileId id,
   ) => _run(worker, _pictureJob(id));
 
-  static Uint8List? Function(List<TerrainAreaFile>) _pictureJob(
-    SourceTileId id,
-  ) =>
+  static _Found Function(List<TerrainAreaFile>) _pictureJob(SourceTileId id) =>
       (files) => _first(files, (file) => file.picture(id));
 
-  static Future<Uint8List?> _run(
+  static Future<_Found> _run(
     IsolateWorker<List<TerrainAreaFile>> worker,
-    Uint8List? Function(List<TerrainAreaFile>) job,
+    _Found Function(List<TerrainAreaFile>) job,
   ) => worker.run(job);
 
   /// Areas share the tiles above their cells, and any copy will do. So one
   /// that cannot be read is passed over for the next.
-  static Uint8List? _first(
+  static _Found _first(
     List<TerrainAreaFile> files,
     Uint8List? Function(TerrainAreaFile file) read,
   ) {
+    final damaged = <String>[];
     for (final file in files) {
       try {
         final bytes = read(file);
-        if (bytes != null) return bytes;
-      } on SqliteException {
-        continue;
+        if (bytes != null) return (bytes: bytes, damaged: damaged);
+      } on SqliteException catch (e) {
+        // Anything else, such as a lack of memory, may pass.
+        if (_damage.contains(e.resultCode)) damaged.add(file.path);
       }
     }
-    return null;
+    return (bytes: null, damaged: damaged);
   }
+
+  /// SQLite's "corrupt" and "not a database".
+  static const Set<int> _damage = {11, 26};
 }
+
+/// A tile, if any, and the files that turned out to be damaged on the way.
+typedef _Found = ({Uint8List? bytes, List<String> damaged});

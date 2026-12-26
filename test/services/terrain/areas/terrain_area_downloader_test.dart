@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -370,6 +371,127 @@ void main() {
         expect((await store.list()).single.isUsable, isTrue);
       },
     );
+
+    /// Overwrites [length] bytes from [start] with noise, in place, as a
+    /// failing memory card would.
+    void spoil(String path, int start, [int? length]) {
+      final file = File(path);
+      final bytes = Uint8List(length ?? file.lengthSync() - start)
+        ..fillRange(0, length ?? file.lengthSync() - start, 0x5a);
+      file.openSync(mode: FileMode.append)
+        ..setPositionSync(start)
+        ..writeFromSync(bytes)
+        ..closeSync();
+    }
+
+    /// Spoils a page that holds ground tiles, but nothing of what tells which tiles
+    /// there are.
+    void spoilATile(String path) {
+      const page = 4096, tableLeaf = 0x0d, firstTables = 7;
+      final bytes = File(path).readAsBytesSync();
+      for (var at = firstTables * page; at < bytes.length; at += page) {
+        if (bytes[at] == tableLeaf) return spoil(path, at, page);
+      }
+      fail('no such page');
+    }
+
+    /// Reads every ground tile there should be; how many are missing.
+    Future<int> readAll(StoredTerrainTiles tiles) async {
+      var missing = 0;
+      for (final (z, ranges) in (await tiles.groundAvailable()).indexed) {
+        for (final r in ranges) {
+          for (var x = r.startX; x <= r.endX; x++) {
+            for (var y = r.startY; y <= r.endY; y++) {
+              if (await tiles.ground(GroundTileId(z, x, y)) == null) missing++;
+            }
+          }
+        }
+      }
+      return missing;
+    }
+
+    test('leaves out a damaged area, and lists it as such', () async {
+      await download(cell);
+      await download(other);
+      spoil((await store.list()).first.path, 8192);
+
+      expect(
+        {for (final a in await store.list()) a.key.cell: a.isUsable},
+        {cell: false, other: true},
+      );
+      final tiles = await openAll();
+      expect(tiles.areas, hasLength(1));
+      expect(
+        await tiles.ground(const GroundTileId(13, 427 * 16, 384 * 16)),
+        isNotNull,
+      );
+      expect(
+        await tiles.ground(const GroundTileId(13, 426 * 16, 384 * 16)),
+        isNull,
+      );
+
+      spoil((await store.list()).last.path, 8192);
+      expect(await store.open(), isNull);
+    });
+
+    test('leaves out an area damaged since it was listed', () async {
+      await download(cell);
+      await download(other);
+      final listed = await store.list();
+      spoil(listed.first.path, 0);
+      final tiles = await StoredTerrainTiles.open(listed, onDamaged: (_) {});
+      addTearDown(tiles!.close);
+      expect(tiles.areas, hasLength(1));
+      expect(tiles.setId, (await openAll()).setId);
+
+      spoil(listed.last.path, 0);
+      expect(await StoredTerrainTiles.open(listed, onDamaged: (_) {}), isNull);
+    });
+
+    test('finds damage inside a tile when it is read', () async {
+      await download(cell);
+      final path = (await store.list()).single.path;
+      spoilATile(path);
+      expect((await store.list()).single.isUsable, isTrue);
+
+      var changes = 0;
+      store.changes.listen((_) => changes++);
+      final tiles = await openAll();
+      final told = store.changes.first;
+      expect(await readAll(tiles), inInclusiveRange(1, 20));
+      await told;
+      expect((await store.list()).single.isUsable, isFalse);
+      expect(await store.open(), isNull);
+      expect(changes, 1);
+    });
+
+    test(
+      'does not blame a new area for the damage of the one before',
+      () async {
+        await download(cell);
+        final before = await openAll();
+        spoilATile((await store.list()).single.path);
+        clock.advance(const Duration(hours: 1));
+        await download(cell);
+        expect(await readAll(before), greaterThan(0));
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        expect((await store.list()).single.isUsable, isTrue);
+      },
+    );
+
+    test('lists an area with a gap in what it says of itself', () async {
+      await download(cell);
+      await download(other);
+      for (final (area, change) in [
+        (0, "UPDATE meta SET value = NULL WHERE key = 'created'"),
+        (1, "UPDATE meta SET value = '[{\"text\":1}]' WHERE key = 'credits'"),
+      ]) {
+        sqlite3.open((await store.list())[area].path)
+          ..execute(change)
+          ..close();
+      }
+      expect([for (final a in await store.list()) a.isUsable], [false, false]);
+    });
 
     test('takes no other file for an area', () async {
       for (final name in [
