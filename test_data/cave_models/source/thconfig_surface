@@ -1,0 +1,4 @@
+encoding utf-8
+source test_surface.th
+export model -fmt loch -enable all -output ../test_surface.lox
+export model -fmt survex -enable all -output ../test_surface.3d
