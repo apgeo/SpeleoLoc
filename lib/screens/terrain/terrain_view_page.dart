@@ -61,7 +61,14 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
   static final _log = AppLogger.of('TerrainViewPage');
 
   late final TerrainSceneController _scene;
-  bool _adjusting = false;
+
+  /// The view in which the cave is being moved by hand. One that ends takes
+  /// the moving with it, however it ended.
+  int? _adjustedView;
+  bool get _adjusting =>
+      _adjustedView == _scene.viewNumber &&
+      _scene.phase == TerrainScenePhase.open;
+
   bool _saving = false;
   bool _asking = false;
 
@@ -87,6 +94,7 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
   }
 
   void _onEvent(TerrainSceneEvent event) {
+    if (event is TerrainSceneFailed) _adjustedView = null;
     _scene.onEvent(event);
     if (event case TerrainEntranceTapped(:final id)) {
       final title = _scene.entranceTitle(id);
@@ -101,7 +109,7 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
   /// has gone for good, so that the two are never up together.
   Future<void> _leaveFor(Future<void> Function() open) async {
     final route = ModalRoute.of(context);
-    setState(() => _adjusting = false);
+    setState(() => _adjustedView = null);
     _scene.park();
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
@@ -147,14 +155,14 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
   // --------------------------------------------------------------- placement
 
   void _beginAdjusting() {
-    setState(() => _adjusting = true);
+    setState(() => _adjustedView = _scene.viewNumber);
     // The pad has north at its top.
     _scene.turnNorthUp();
   }
 
   void _stopAdjusting() {
     if (_saving) return;
-    setState(() => _adjusting = false);
+    setState(() => _adjustedView = null);
     _scene.changeCave((cave) => cave.backToSaved());
   }
 
@@ -169,7 +177,7 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
           LocServ.inst.t('terrain_adjust_not_mapped'),
         );
       }
-      if (mounted) setState(() => _adjusting = false);
+      if (mounted) setState(() => _adjustedView = null);
     } catch (e, st) {
       _log.warning('the placement of a cave was not saved', e, st);
       SnackBarService.showError(LocServ.inst.t('terrain_adjust_failed'));

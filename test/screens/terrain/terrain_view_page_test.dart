@@ -656,6 +656,44 @@ void main() {
       await leave(tester);
     });
 
+    for (final failure in [
+      TerrainSceneFailure.renderer,
+      TerrainSceneFailure.cave,
+    ]) {
+      testWidgets('ends when the view fails with ${failure.name}', (
+        tester,
+      ) async {
+        use(TerrainViewFixture());
+        await tester.runAsync(phone.complete);
+        await showDrawn(tester);
+        await openPanel(tester);
+        await tester.tap(find.byTooltip(t('terrain_adjust_east')));
+        page().say(TerrainSceneFailed(failure));
+        await tester.pump();
+        expect(find.byType(TerrainCorrectionPanel), findsNothing);
+        expect(
+          tester
+              .widgetList(find.byWidgetPredicate((w) => w is PopScope))
+              .every((scope) => (scope as PopScope).canPop),
+          isTrue,
+          reason: 'back leaves the screen',
+        );
+
+        if (failure == TerrainSceneFailure.renderer) {
+          await tester.tap(find.text(t('retry')));
+          await until(tester, () => phone.view.pages.length == 2);
+          page().say(const TerrainSceneReady());
+          await tester.pump();
+          expect(find.byType(TerrainCorrectionPanel), findsNothing);
+          expect(
+            page().all<SetTerrainCave>().single.cave!.placement.longitude,
+            TerrainViewFixture.longitude,
+          );
+        }
+        await leave(tester);
+      });
+    }
+
     testWidgets('another entrance can be chosen', (tester) async {
       use(TerrainViewFixture());
       late Uuid lower;
