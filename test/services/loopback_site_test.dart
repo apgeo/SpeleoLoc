@@ -28,6 +28,18 @@ void main() {
               LoopbackSite.typeOf('x.terrain'),
               gzipped: true,
             );
+          case 'error':
+            throw StateError('invented');
+          case 'unreadable':
+            throw const FileSystemException('invented');
+          case 'announced':
+            request.response.contentLength = 5;
+            throw StateError('invented');
+          case 'half':
+            request.response.contentLength = 5;
+            request.response.add([1, 2]);
+            await request.response.flush();
+            throw StateError('invented');
           default:
             site.notFound(request);
         }
@@ -88,6 +100,23 @@ void main() {
     );
     expect((await get('asset/b.wasm')).statusCode, 404);
     expect((await get('bytes/x', method: 'POST')).statusCode, 405);
+  });
+
+  test('a request that goes wrong is answered all the same', () async {
+    Future<HttpClientResponse> soon(String path) =>
+        get(path).timeout(const Duration(seconds: 5));
+    for (final area in ['error', 'unreadable', 'announced']) {
+      final answer = await soon('$area/x');
+      expect(answer.statusCode, 500, reason: area);
+      expect(await answer.expand((b) => b).toList(), isEmpty);
+    }
+    // Too late for that, but the page is not left waiting for the rest.
+    final half = await soon('half/x');
+    await expectLater(
+      half.drain<void>().timeout(const Duration(seconds: 5)),
+      throwsA(isA<HttpException>()),
+    );
+    expect((await soon('asset/a.wasm')).statusCode, 200);
   });
 
   test('can be started again after it was stopped', () async {

@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:logging/logging.dart';
+
 /// Reads one bundled asset by its key, or answers null when the app bundles
 /// no asset of that name.
 typedef AssetBytesLoader = Future<ByteData?> Function(String key);
@@ -26,6 +28,10 @@ class LoopbackSite {
   }) : _loadAsset = loadAsset,
        _route = route,
        _token = _newToken(random ?? Random.secure());
+
+  // Not through AppLogger, which needs Flutter: the terrain page's check
+  // serves its page from plain Dart.
+  static final _log = Logger('LoopbackSite');
 
   final AssetBytesLoader _loadAsset;
   final LoopbackRoute _route;
@@ -86,9 +92,25 @@ class LoopbackSite {
       _types[name.substring(name.lastIndexOf('.') + 1)];
 
   Future<void> _answer(HttpRequest request) async {
+    final response = request.response;
     try {
       await _respond(request);
-      await request.response.close();
+    } catch (e, st) {
+      // Whatever it was: left without an answer, the page waits for ever.
+      if (e is! SocketException && e is! HttpException) {
+        _log.warning('a request could not be answered', e, st);
+      }
+      try {
+        response
+          ..statusCode = HttpStatus.internalServerError
+          ..contentLength = 0;
+      } catch (_) {
+        // Part of the answer is out. Closed short of its length, it fails in
+        // the page.
+      }
+    }
+    try {
+      await response.close();
     } on IOException {
       // The WebView went away mid-answer; there is nobody left to answer.
     }
