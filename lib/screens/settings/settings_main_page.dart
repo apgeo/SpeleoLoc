@@ -1,4 +1,6 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/material.dart';
+import 'package:speleoloc/providers/terrain_view_providers.dart';
 import 'package:speleoloc/screens/settings/settings_group_header.dart';
 import 'package:speleoloc/screens/settings/settings_model_viewer_page.dart';
 import 'package:speleoloc/utils/app_routes.dart';
@@ -24,14 +26,14 @@ import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/utils/build_config.dart';
 
 /// Master settings page with sections that navigate to subpages.
-class SettingsMainPage extends StatefulWidget {
+class SettingsMainPage extends ConsumerStatefulWidget {
   const SettingsMainPage({super.key});
 
   @override
-  State<SettingsMainPage> createState() => _SettingsMainPageState();
+  ConsumerState<SettingsMainPage> createState() => _SettingsMainPageState();
 }
 
-class _SettingsMainPageState extends State<SettingsMainPage>
+class _SettingsMainPageState extends ConsumerState<SettingsMainPage>
     with AppBarMenuMixin<SettingsMainPage>, ProductTourMixin<SettingsMainPage> {
   @override
   String get tourId => 'settings_main';
@@ -245,7 +247,8 @@ class _SettingsMainPageState extends State<SettingsMainPage>
                   );
                 },
               ),
-            if (BuildConfig.terrain3dEnabled)
+            // Ground is of no use on a device that cannot open the view.
+            if (ref.watch(terrainViewOfferedProvider).valueOrNull ?? false)
               _SettingsSection(
                 icon: Icons.terrain,
                 title: LocServ.inst.t('settings_terrain_areas'),
