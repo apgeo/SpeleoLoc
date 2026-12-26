@@ -11,6 +11,7 @@ import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/document_format_providers.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/providers/terrain_view_providers.dart';
 import 'package:speleoloc/state/app_notifiers.dart';
 import 'package:speleoloc/providers/trip_readiness_providers.dart';
 import 'package:speleoloc/state/coordinate_format_notifier.dart';
@@ -144,6 +145,8 @@ void main() {
     'liveDatabaseSwapProvider': liveDatabaseSwapProvider,
     'databaseFileRestoreProvider': databaseFileRestoreProvider,
     'modelViewerBuilderProvider': modelViewerBuilderProvider,
+    'terrainViewBuilderProvider': terrainViewBuilderProvider,
+    'bundledAssetLoaderProvider': bundledAssetLoaderProvider,
     'modelViewerLoadTimeoutProvider': modelViewerLoadTimeoutProvider,
     'modelViewerAssetServerFactoryProvider':
         modelViewerAssetServerFactoryProvider,
