@@ -1,0 +1,199 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:path/path.dart' as p;
+import 'package:speleoloc/services/terrain/areas/source_tile_cache.dart';
+import 'package:speleoloc/services/terrain/areas/stored_terrain_tiles.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_file.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_source.dart';
+import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/utils/clock.dart';
+
+/// The ground areas on this phone, one file each, in a folder that nothing
+/// copies off the phone.
+class TerrainAreaStore {
+  TerrainAreaStore(
+    this._directory, {
+    Clock clock = const SystemClock(),
+    this.keepUnfinished = const Duration(days: 7),
+  }) : _clock = clock;
+
+  final Future<Directory> Function() _directory;
+  final Clock _clock;
+
+  /// How long the tiles of an unfinished area wait to be gone on with. Later
+  /// the source may have newer ones, and the two do not fit together.
+  final Duration keepUnfinished;
+
+  static const String _areaPart = '.part';
+  static const String _tilesPart = '.tiles.part';
+
+  static final _log = AppLogger.of('TerrainAreaStore');
+  final _changes = StreamController<void>.broadcast();
+
+  /// Names of the drafts being worked on now, which [sweep] leaves alone.
+  final Set<String> _inFlight = {};
+
+  /// Emits after an area came, was replaced or was deleted.
+  Stream<void> get changes => _changes.stream;
+
+  void dispose() => unawaited(_changes.close());
+
+  Future<Directory> _ensureDirectory() async =>
+      (await _directory()).create(recursive: true);
+
+  /// Every area file, also those to be downloaded again.
+  Future<List<TerrainArea>> list() async =>
+      _listIn((await _ensureDirectory()).path);
+
+  static Future<List<TerrainArea>> _listIn(String folder) => Isolate.run(() {
+    final areas = <TerrainArea>[];
+    for (final entity in Directory(folder).listSync(followLinks: false)) {
+      final key = TerrainAreaKey.ofFileName(p.basename(entity.path));
+      if (key == null || entity is! File) continue;
+      areas.add(
+        TerrainArea(
+          key: key,
+          path: entity.path,
+          sizeBytes: entity.lengthSync(),
+          info: TerrainAreaFile.inspect(entity.path, key),
+        ),
+      );
+    }
+    areas.sort((a, b) => a.key.fileName.compareTo(b.key.fileName));
+    return areas;
+  });
+
+  /// The usable areas of one source as one set of tiles, or null when there
+  /// are none. The caller closes it, and opens another after [changes].
+  Future<StoredTerrainTiles?> open({String sourceId = TerrainSource.id}) async {
+    final areas = [
+      for (final area in await list())
+        if (area.isUsable && area.key.sourceId == sourceId) area,
+    ];
+    return areas.isEmpty ? null : StoredTerrainTiles.open(areas);
+  }
+
+  /// Deletes an area. A view that has it open goes on reading it until it
+  /// closes. One that is already gone is not an error.
+  Future<void> delete(TerrainAreaKey key) async {
+    final file = File(p.join((await _ensureDirectory()).path, key.fileName));
+    if (await file.exists()) await file.delete();
+    _emit();
+  }
+
+  void _emit() {
+    if (!_changes.isClosed) _changes.add(null);
+  }
+
+  /// Makes room for one new area: tiles kept of any other unfinished one go,
+  /// so that never more than one is lying about.
+  Future<TerrainAreaDraft> beginDraft(TerrainAreaKey key) async {
+    final folder = await _ensureDirectory();
+    final draft = TerrainAreaDraft._(
+      this,
+      key,
+      areaPath: p.join(folder.path, '${key.fileName}$_areaPart'),
+      tiles: SourceTileCache(
+        Directory(p.join(folder.path, '${key.fileName}$_tilesPart')),
+      ),
+    );
+    if (!_inFlight.add(key.fileName)) {
+      throw StateError('$key is being made already');
+    }
+    try {
+      await _removeDrafts(folder);
+      await draft.tiles.folder.create();
+    } catch (_) {
+      _inFlight.remove(key.fileName);
+      rethrow;
+    }
+    return draft;
+  }
+
+  /// Removes what downloads the app did not live to finish left behind,
+  /// except the tiles of the latest, which may still be gone on with. Never
+  /// throws: what is not removed now is looked at again next time.
+  Future<void> sweep() async {
+    try {
+      final folder = await _directory();
+      if (!await folder.exists()) return;
+      Directory? latest;
+      var latestAt = _clock.now().subtract(keepUnfinished);
+      await for (final entity in folder.list(followLinks: false)) {
+        if (entity is! Directory || !entity.path.endsWith(_tilesPart)) continue;
+        final changed = (await entity.stat()).modified;
+        if (changed.isAfter(latestAt)) {
+          latest = entity;
+          latestAt = changed;
+        }
+      }
+      await _removeDrafts(folder, keep: latest?.path);
+    } catch (e, st) {
+      _log.warning('Unfinished terrain areas could not be swept', e, st);
+    }
+  }
+
+  Future<void> _removeDrafts(Directory folder, {String? keep}) async {
+    await for (final entity in folder.list(followLinks: false)) {
+      final name = p.basename(entity.path);
+      if (!name.endsWith(_areaPart) || entity.path == keep) continue;
+      if (_inFlight.any(name.startsWith)) continue;
+      try {
+        await entity.delete(recursive: true);
+      } on FileSystemException catch (e) {
+        _log.fine('could not delete an unfinished area', e);
+      }
+    }
+  }
+
+  static Future<bool> _isWhole(String path, TerrainAreaKey key) => Isolate.run(
+    () => TerrainAreaFile.inspect(path, key, thorough: true) != null,
+  );
+}
+
+/// An area being made. Its file takes the area's name only when it is whole,
+/// so an area being replaced stays usable until then.
+class TerrainAreaDraft {
+  TerrainAreaDraft._(
+    this._store,
+    this.key, {
+    required this.areaPath,
+    required this.tiles,
+  });
+
+  final TerrainAreaStore _store;
+  final TerrainAreaKey key;
+
+  /// Where the new area's file is to be written.
+  final String areaPath;
+
+  /// The height tiles fetched for it, now or by an earlier attempt.
+  final SourceTileCache tiles;
+
+  /// Puts the finished and closed file in the area's place. False when it
+  /// does not read back whole; nothing has changed then.
+  Future<bool> publish() async {
+    if (!await TerrainAreaStore._isWhole(areaPath, key)) return false;
+    await File(areaPath).rename(p.join(p.dirname(areaPath), key.fileName));
+    await tiles.delete();
+    _store._emit();
+    return true;
+  }
+
+  /// To be called in every case, after [publish] or instead of it. Leaves
+  /// only the fetched tiles behind, if any.
+  Future<void> end() async {
+    try {
+      final file = File(areaPath);
+      if (await file.exists()) await file.delete();
+      await tiles.deleteIfEmpty();
+    } on FileSystemException catch (e) {
+      TerrainAreaStore._log.fine('could not delete an unfinished area', e);
+    } finally {
+      _store._inFlight.remove(key.fileName);
+    }
+  }
+}
