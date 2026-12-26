@@ -30,6 +30,9 @@ looked at. On a device: `integration_test/terrain_view_test.dart`.
 ## Rules the page lives by
 
 - Only public members of the engine. What it lacks is asked for at its source.
+- The engine cuts the ground with CesiumJS's own shader and does not notice
+  when a driver runs it wrongly. `cut_probe.ts` runs that shader once on a
+  square and keeps the page in the see-through view where it fails.
 - The engine keeps ground, pictures and models whose address is unchanged, so
   whatever changes the content is in the address.
 - The page forgets everything when it is opened anew. It then says `ready`, and
