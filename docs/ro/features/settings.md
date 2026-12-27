@@ -57,6 +57,7 @@ Lista este grupată sub titluri, în ordinea în care aveți nevoie de ele:
 | **General** | Limba, tema și preferințe generale |
 | **Hartă** | Straturile hărții de suprafață și fișierele MBTiles offline |
 | **Modele 3D** | Puncte pe model, culori, descărcări |
+| **Zone de teren** *(doar în versiunile cu vederea Teren 3D)* | Relieful pentru vederea 3D a terenului, păstrat pe acest dispozitiv |
 | **Utilizatori** | Gestionează utilizatorii și selectează utilizatorul curent |
 | **Informații depanare** *(doar în modul depanare)* | Calea bazei de date, directorul de date, tabela configurații |
 
@@ -298,6 +299,21 @@ pagina Generare grafică cod QR, nu aici.
 
 Vedeți [Harta peșterii](surface-map.md) și [Straturi
 MBTiles](../workflows/mbtiles-layers.md).
+
+## Zone de teren
+
+Doar în versiunile care au vederea [Teren 3D](3d-terrain.md).
+
+- **Alege pe hartă** — alegeți pătratele al căror relief îl doriți pe
+  telefon și adăugați relief mai detaliat pentru o zonă mică.
+- **De unde se ia relieful** — serverul dumneavoastră SilexGIS, Mapterhorn
+  sau întrebare de fiecare dată (implicit). Apare numai cât timp un server la
+  care sunteți autentificat oferă relief.
+- **Lista** — fiecare pătrat cu peșterile, mărimea și data lui. Atingeți unul
+  ca să vedeți de unde provine relieful, să îl descărcați din nou sau să îl
+  ștergeți.
+
+Vedeți [Descărcarea reliefului](3d-terrain.md#descărcarea-reliefului).
 
 ## Baza de date
 

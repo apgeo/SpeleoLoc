@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -16,9 +15,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/material.dart';
-import 'package:speleoloc/providers/device_storage_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
-import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/terrain_area_providers.dart';
 import 'package:speleoloc/providers/terrain_view_providers.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_page.dart';
@@ -30,12 +27,8 @@ import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_button.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_page.dart';
 import 'package:speleoloc/services/service_locator.dart';
-import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
-import 'package:speleoloc/services/terrain/areas/terrain_area_file.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_rectangle.dart';
-import 'package:speleoloc/services/terrain/convert/area_converter.dart';
 import 'package:speleoloc/services/terrain/convert/area_plan.dart';
-import 'package:speleoloc/services/terrain/convert/converted_tile.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -45,9 +38,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart'
     show LoadRequestParams;
 
-import '../test/support/invented_ground.dart';
 import '../test/support/invented_mbtiles.dart';
-import 'support/cave_model_fixtures.dart';
+import 'support/invented_terrain_scene.dart';
 
 /// The 3D terrain screen on a device, from the surface map to a cave drawn
 /// in downloaded ground, with the real WebView, server, page and guard.
@@ -69,10 +61,9 @@ const _expectTooOld = bool.fromEnvironment('TERRAIN_EXPECT_TOO_OLD');
 /// long after naming it in the log, for a look at the device.
 const _holdSeconds = int.fromEnvironment('TERRAIN_HOLD_SECONDS');
 
-/// A cell somewhere in the ocean; the hills on it are a formula.
-const _cell = GroundTileId(9, 426, 384);
-const _longitude = (426 + 0.5) * 180 / 512 - 180 + 0.003;
-const _latitude = (384 + 0.5) * 180 / 512 - 90 + 0.003;
+const _cell = inventedTerrainCell;
+const _longitude = inventedCaveLongitude;
+const _latitude = inventedCaveLatitude;
 
 /// The picture every tile of an invented map shows: a frame and a cross, so
 /// that one sees how it lies on the hills.
@@ -122,50 +113,8 @@ void main() {
 
   String t(String key) => LocServ.inst.t(key);
 
-  /// Puts the invented ground of [plan] on the device, once.
-  Future<void> store(TerrainAreaPlan plan) async {
-    final storage = await container
-        .read(deviceStorageProvider)
-        .noBackupDirectory();
-    final folder = Directory(p.join(storage.path, 'terrain_areas'))
-      ..createSync(recursive: true);
-    final key = TerrainAreaKey(
-      sourceId: 'mapterhorn',
-      fullLevel: plan.fullLevel,
-      cell: plan.cell,
-      part: plan.part,
-    );
-    final file = File(p.join(folder.path, key.fileName));
-    if (file.existsSync()) return;
-    final area = TerrainAreaFile.create('${file.path}.new');
-    var ground = 0;
-    var pictures = 0;
-    await for (final tile in const AreaConverter().convert(
-      plan,
-      (id) async => inventedSourceTile(id),
-    )) {
-      area.add(tile);
-      tile is ConvertedGround ? ground++ : pictures++;
-    }
-    area
-      ..finish(
-        key,
-        TerrainAreaInfo(
-          created: DateTime.utc(2026, 3, 4, 12),
-          credits: const [
-            (
-              text: 'Invented ground of no place',
-              licence: 'CC0',
-              link: 'https://example.org/ground',
-            ),
-          ],
-          groundTiles: ground,
-          pictureTiles: pictures,
-        ),
-      )
-      ..close();
-    File('${file.path}.new').renameSync(file.path);
-  }
+  Future<void> store(TerrainAreaPlan plan) =>
+      storeInventedGround(container, plan);
 
   /// Converted once for all the tests: it takes the device a while.
   Future<void> storeGround() => store(TerrainAreaPlan(_cell));
@@ -180,53 +129,8 @@ void main() {
     );
   }
 
-  Future<void> storeCave() async {
-    const name = 'invented_terrain_test.lox';
-    File(
-      await getDocumentsFilePath(name),
-    ).writeAsBytesSync(base64Decode(testCaveLoxBase64));
-    cave = Uuid.v7();
-    entrance = Uuid.v7();
-    await db
-        .into(db.caves)
-        .insert(CavesCompanion.insert(uuid: cave, title: 'Invented cave'));
-    await db
-        .into(db.cavePlaces)
-        .insert(
-          CavePlacesCompanion.insert(
-            uuid: entrance,
-            caveUuid: cave,
-            title: 'Invented entrance',
-            latitude: const Value(_latitude),
-            longitude: const Value(_longitude),
-            isEntrance: const Value(1),
-            isMainEntrance: const Value(1),
-          ),
-        );
-    final model = await container
-        .read(documentationRepositoryProvider)
-        .insertDocumentationFile(
-          companion: DocumentationFilesCompanion.insert(
-            uuid: Uuid.v7(),
-            title: 'Invented survey',
-            fileName: name,
-            fileSize: 1,
-            fileType: 'survey_model',
-          ),
-          parentLink: DocumentationGeofeatureLink(
-            type: GeofeatureType.cave,
-            geofeatureUuid: cave,
-          ),
-        );
-    await container
-        .read(placeStationMappingRepositoryProvider)
-        .saveMapping(
-          cavePlaceUuid: entrance,
-          caveUuid: cave,
-          documentationFileUuid: model,
-          station: 'test_cave.main.1',
-        );
-  }
+  Future<void> storeCave() async =>
+      (:cave, :entrance) = await storeInventedCave(container);
 
   Future<void> storeOtherCave() async {
     final other = Uuid.v7();

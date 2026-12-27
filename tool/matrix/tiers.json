@@ -183,7 +183,8 @@
             "ble_scan",
             "beacon_detect",
             "deep_search",
-            "deep_trip_lifecycle"
+            "deep_trip_lifecycle",
+            "deep_terrain_view"
           ],
           "media": true,
           "sample": "cross"
@@ -352,7 +353,8 @@
             "deep_search",
             "ble_scan",
             "beacon_detect",
-            "deep_trip_lifecycle"
+            "deep_trip_lifecycle",
+            "deep_terrain_view"
           ],
           "media": true,
           "sample": "cross"

@@ -32,6 +32,7 @@ void main() {
     expect(text('ENGINE_LICENSE.txt'), contains('AFFERO GENERAL PUBLIC'));
     expect(text('ENGINE_NOTICE.txt'), contains('AGPL-3.0-or-later'));
     expect(text('CESIUM_LICENSE.md'), contains('Apache License'));
+    expect(text('OTHER_LICENSES.txt'), contains('quickselect'));
     expect(
       text('VERSIONS.txt'),
       contains('SilexGIS 3D engine ${TerrainViewerAssets.engineVersion}\n'),

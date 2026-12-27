@@ -55,36 +55,13 @@ A model you attach on the phone goes up to SilexGIS filed as survey data;
 it becomes one of the club's models only when someone makes it one in the
 browser.
 
-### Where the cave stands in the 3D terrain
+### In the 3D terrain
 
-In builds that have the **3D terrain** view, a model that comes from
-SilexGIS is drawn inside the hill at its surveyed position: SilexGIS works
-out the place, the height and the direction of north from the survey, and
-sends them with the model. Such a cave carries no **Approximately placed**
-note and cannot be moved by hand. If you had moved it by hand before, that
-correction is kept but not used.
-
-- **Height is estimated** over the cave means the survey says where the cave
-  is but not how high. The cave is then set on the ground by its entrance,
-  if that is mapped to a station of the model; the entrance needs no
-  coordinates for this. When none is mapped, a station the survey marks as an
-  entrance is used, or else the highest one. Tap the note to see which.
-- When an entrance's own coordinates are more than 100 m from where the
-  survey puts it, a note says how far. The cave stays where the survey says.
-  The coordinates, the station or the survey's position may be wrong.
-- When two of your SilexGIS servers give the same file different positions, a
-  note says how far apart they are and whose position is drawn.
-- When a cave has both a `.lox` and a `.3d` of the same survey, the one with
-  a surveyed position is drawn, and otherwise the `.lox`. SilexGIS gives the
-  `.3d` that was made together with a `.lox` no position of its own, so if
-  you open that `.3d` yourself it stays approximately placed.
-- After the club replaces a model, its new position is used once the new
-  file is on your phone too.
-
-A cave from SilexGIS that still says **Approximately placed** usually
-belongs to a model SilexGIS read before it could do this. After updating the
-server, an administrator runs **Administration → Maintenance → Survey
-dates** there once; the positions then arrive with the next syncs.
+In builds that have the **3D terrain** view, the model can also be seen inside
+the hill, under the ground of the place. The mountain button in the viewer's
+top bar opens it. A model from SilexGIS can bring its surveyed position for
+this; any other hangs on an entrance put at its station. See
+[3D terrain](3d-terrain.md#where-the-cave-is-drawn).
 
 ## Looking around
 

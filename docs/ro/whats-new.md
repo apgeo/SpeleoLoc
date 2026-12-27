@@ -20,6 +20,11 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   formatat și text simplu, fără conexiune. Un PDF se deschide la pagina
   găsită. Paginile scanate nu pot fi căutate. Vedeți
   [Căutare](features/search.md).
+- **Teren 3D** (în versiunile care îl au): versantul cu peștera în el, văzut
+  din orice parte și fără conexiune. Relieful se descarcă o singură dată, de
+  la un serviciu deschis sau de la serverul dumneavoastră SilexGIS. Pe el se
+  pot așeza relieful umbrit, fișierele MBTiles proprii sau o hartă online.
+  Vedeți [Teren 3D](features/3d-terrain.md).
 - **Cititorul PDF**: PDF-urile sunt afișate de o altă componentă, care
   poate citi și textul unei pagini.
 - **Temă întunecată**: Setări → General → **Tema aplicației** oferă tema

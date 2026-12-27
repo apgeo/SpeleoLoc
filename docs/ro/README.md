@@ -60,6 +60,7 @@ preferați să vedeți aplicația în loc să citiți despre ea.
 - [Hărți](features/raster-maps.md)
 - [Vizualizatorul de hărți și editorul de puncte](features/map-viewer.md)
 - [Modele 3D de topografie](features/3d-models.md)
+- [Teren 3D](features/3d-terrain.md)
 - [GPS și coordonate](features/gps-and-coordinates.md)
 
 **Identificarea locurilor**

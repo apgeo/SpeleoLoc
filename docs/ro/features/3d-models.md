@@ -56,41 +56,13 @@ din nou pe modelul care l-a înlocuit.
 Un model atașat pe telefon pleacă spre SilexGIS ca date topografice; devine
 unul dintre modelele clubului doar când cineva îl face model în browser.
 
-### Unde stă peștera în terenul 3D
+### În terenul 3D
 
-În versiunile care au vederea **Teren 3D**, un model venit din SilexGIS este
-desenat în interiorul dealului la poziția lui topografiată: SilexGIS află
-din topografie locul, altitudinea și direcția nordului și le trimite odată
-cu modelul. O astfel de peșteră nu poartă nota **Așezată aproximativ** și nu
-poate fi mutată cu mâna. Dacă ați mutat-o cu mâna înainte, corecția se
-păstrează, dar nu este folosită.
-
-- **Înălțime estimată** deasupra peșterii înseamnă că topografia spune unde
-  este peștera, dar nu și la ce altitudine. Peștera este atunci pusă pe
-  relief după intrarea ei, dacă aceasta este asociată cu o stație a
-  modelului; intrarea nu are nevoie de coordonate pentru asta. Dacă nu este
-  asociată niciuna, se folosește o stație pe care topografia o marchează ca
-  intrare sau, dacă nu există, cea mai înaltă. Atingeți nota ca să vedeți
-  care.
-- Când coordonatele unei intrări sunt la peste 100 m de locul unde o pune
-  topografia, o notă spune la ce distanță. Peștera rămâne unde spune
-  topografia. Pot fi greșite coordonatele, stația sau poziția topografiei.
-- Când două dintre serverele dumneavoastră SilexGIS dau aceluiași fișier
-  poziții diferite, o notă spune cât de departe sunt una de alta și a cui
-  poziție este desenată.
-- Când o peșteră are și un `.lox`, și un `.3d` ale aceleiași topografii, se
-  desenează cel care are poziție topografiată, iar altfel `.lox`-ul.
-  SilexGIS nu dă o poziție proprie unui `.3d` făcut împreună cu un `.lox`,
-  așa că, dacă deschideți chiar dumneavoastră acel `.3d`, el rămâne așezat
-  aproximativ.
-- După ce clubul înlocuiește un model, poziția nouă este folosită de îndată
-  ce și fișierul nou este pe telefon.
-
-O peșteră din SilexGIS care încă poartă nota **Așezată aproximativ** ține de
-obicei de un model pe care SilexGIS l-a citit înainte să poată face asta.
-După actualizarea serverului, un administrator rulează acolo o singură dată
-**Administrare → Întreținere → Datele topografiilor**; pozițiile sosesc apoi
-la următoarele sincronizări.
+În versiunile care au vederea **Teren 3D**, modelul se poate vedea și în
+interiorul dealului, sub relieful locului. O deschide butonul cu un munte din
+bara de sus a vizualizatorului. Un model din SilexGIS își poate aduce pentru
+asta poziția topografiată; oricare altul atârnă de o intrare pusă la stația
+ei. Vedeți [Teren 3D](3d-terrain.md#unde-este-desenată-peștera).
 
 ## Privitul
 

@@ -19,6 +19,11 @@ Already in the app's source, not yet in a published APK:
   documents, including the text inside PDF, rich-text and plain-text
   documents, without a connection. A PDF opens on the page that matched.
   Scanned pages cannot be searched. See [Search](features/search.md).
+- **3D terrain** (in builds that have it): the hillside with the cave
+  inside it, seen from any side and without a connection. You download the
+  ground once, from an open service or from your SilexGIS server. Shaded
+  relief, your MBTiles files or an online map can lie on it. See
+  [3D terrain](features/3d-terrain.md).
 - **PDF reader**: PDFs are shown by a different component, which can also
   read the text of a page.
 - **Dark theme**: Settings → General → **App theme** offers light, dark,
