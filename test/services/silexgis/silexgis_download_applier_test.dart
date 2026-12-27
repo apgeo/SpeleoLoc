@@ -1469,7 +1469,7 @@ void main() {
     );
 
     test(
-      'removes every place of an area at once, still without a change log',
+      'removes every place of an area at once, each logged for the archives',
       () async {
         final inArea = <Uuid>[Uuid.v7(), Uuid.v7(), Uuid.v7()];
         await applier.applyPage(
@@ -1508,9 +1508,14 @@ void main() {
           expect(await localState.readRevision(profile, id), isNull);
         }
         expect(await holds(db.cavePlaces, placeId), isTrue);
-        // A removal the club made is not the caver's to send back.
-        expect(await db.select(db.changeLog).get(), isEmpty);
-        expect(await db.select(db.changeLogField).get(), isEmpty);
+        // Logged as deletes, and only once each, so phones that swap
+        // archives with this one follow the removal.
+        final logged = await db.select(db.changeLog).get();
+        expect(logged.map((e) => e.changeType).toSet(), {3});
+        expect(
+          logged.map((e) => e.entityUuid),
+          unorderedEquals(<Uuid>[areaId, ...inArea]),
+        );
       },
     );
 

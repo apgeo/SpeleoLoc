@@ -740,7 +740,9 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
     }
     if (flagged == 0 || !mounted) return;
     SnackBarService.showWarning(
-      LocServ.inst.t('model_stations_gone', {'count': '$flagged'}),
+      LocServ.inst.plural('model_stations_gone', flagged, {
+        'count': '$flagged',
+      }),
     );
   }
 

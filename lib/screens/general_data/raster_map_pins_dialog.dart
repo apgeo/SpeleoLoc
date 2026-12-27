@@ -25,8 +25,9 @@ Future<RasterMapPinsChoice?> showRasterMapPinsDialog(
   builder: (ctx) => AlertDialog(
     title: Text(LocServ.inst.t('raster_map_pins_title')),
     content: Text(
-      LocServ.inst.t(
+      LocServ.inst.plural(
         canScale ? 'raster_map_pins_scalable' : 'raster_map_pins_not_scalable',
+        count,
         {'count': '$count'},
       ),
     ),

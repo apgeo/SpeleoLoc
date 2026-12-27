@@ -355,7 +355,7 @@ void main() {
 
       expect(await reviewOf(tester, sump), 1);
       expect(await reviewOf(tester, chamber), 0);
-      expect(find.text('model_stations_gone'), findsOneWidget);
+      expect(find.textContaining('model_stations_gone'), findsOneWidget);
       expect(
         find.byType(ModelStationSearchSheet),
         findsNothing,
@@ -384,7 +384,7 @@ void main() {
 
       expect(await reviewOf(tester, sump), 0);
       expect(await reviewOf(tester, chamber), 0);
-      expect(find.text('model_stations_gone'), findsNothing);
+      expect(find.textContaining('model_stations_gone'), findsNothing);
     });
 
     flowTest('a place marked so opens asking for its station again', (

@@ -363,7 +363,7 @@ void main() {
       await settle(tester);
 
       expect(find.text('raster_map_pins_title'), findsOneWidget);
-      expect(find.text('raster_map_pins_scalable'), findsOneWidget);
+      expect(find.text('raster_map_pins_scalable_other'), findsOneWidget);
       await tester.tap(find.text('raster_map_pins_scale'));
       await settle(tester);
 
@@ -414,7 +414,7 @@ void main() {
       saveAction(tester)();
       await settle(tester);
 
-      expect(find.text('raster_map_pins_not_scalable'), findsOneWidget);
+      expect(find.text('raster_map_pins_not_scalable_other'), findsOneWidget);
       expect(find.text('raster_map_pins_scale'), findsNothing);
       await tester.tap(find.text('raster_map_pins_keep'));
       await settle(tester);
