@@ -14,7 +14,7 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 /// settings, with a way to change it. Nothing while the phone holds no
 /// protected cave and nothing was ever answered.
 ///
-/// While marks are missing a yes is not taken here: it would be for good, and
+/// While marks are missing no answer is taken here: it would be for good, and
 /// about caves nobody has named yet. Each sync asks instead.
 class FtpProtectedCavesNote extends ConsumerStatefulWidget {
   const FtpProtectedCavesNote({
@@ -106,17 +106,17 @@ class _FtpProtectedCavesNoteState extends ConsumerState<FtpProtectedCavesNote> {
           Expanded(
             child: Text(
               LocServ.inst.t(switch (_answer) {
-                true => 'ftp_protected_note_send',
-                false when _titles.isNotEmpty || !_marksMissing =>
+                false when _titles.isNotEmpty =>
                   'ftp_protected_note_receive_only',
                 _ when _marksMissing => 'ftp_protection_unknown_note',
+                true => 'ftp_protected_note_send',
                 false => 'ftp_protected_note_receive_only',
                 null => 'ftp_protected_note_open',
               }),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
-          if (!_marksMissing || _answer == true)
+          if (!_marksMissing)
             TextButton(
               onPressed: () => unawaited(_ask()),
               child: Text(

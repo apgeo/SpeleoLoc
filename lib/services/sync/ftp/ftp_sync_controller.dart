@@ -316,8 +316,8 @@ class FtpSyncController extends ChangeNotifier {
   ///
   /// While marks are missing the answer is for this run only: a yes would
   /// otherwise cover caves nobody has named yet, and a no would outlast the
-  /// sync that names them. "Only receive" speaks of protected caves, so with
-  /// none known it does not decide either.
+  /// sync that names them. A yes given before does not cover them either, and
+  /// "Only receive" decides only when a protected cave is known.
   Future<FtpUnsentReason?> _reasonNotToSend(
     FtpProfile profile,
     CancelToken token, {
@@ -329,7 +329,7 @@ class FtpSyncController extends ChangeNotifier {
     final marksMissing = !await _protectedCaves.coverage.isComplete();
     if (caves.isEmpty && !marksMissing) return null;
     final known = await _protectedCavesConsent.answerFor(profile);
-    if (known != null && (known || caves.isNotEmpty)) {
+    if (known != null && (!marksMissing || (!known && caves.isNotEmpty))) {
       _appendLog(
         known ? FtpSyncLogLevel.info : FtpSyncLogLevel.warning,
         '${caves.length} protected cave(s) on this device: '

@@ -348,18 +348,31 @@ void main() {
       expect(folder.archives, isEmpty);
     });
 
-    test('an answer given for good before still stands', () async {
-      final consent = FtpProtectedCavesConsent(phone.db);
-      await consent.remember(fakeFtpProfile, send: true);
+    test('a yes given before does not cover them, and counts again once they '
+        'are read', () async {
+      await markProtection(phone.db, cave);
+      await FtpProtectedCavesConsent(
+        phone.db,
+      ).remember(fakeFtpProfile, send: true);
+      await startAndWaitForQuestion();
+      await answer(send: false);
+      expect(folder.archives, isEmpty);
+      expect(await lasting(), isTrue);
+
+      await coverage.readToEnd(inventedInstallation);
       await syncUnasked();
       expect(folder.archives, hasLength(1));
+    });
 
-      await changeSomething();
+    test('"only receive" given before still holds back what is known to be '
+        'protected', () async {
       await markProtection(phone.db, cave);
-      await consent.remember(fakeFtpProfile, send: false);
+      await FtpProtectedCavesConsent(
+        phone.db,
+      ).remember(fakeFtpProfile, send: false);
       await syncUnasked();
       expect(now().unsent, FtpUnsentReason.protectedCaves);
-      expect(folder.archives, hasLength(1));
+      expect(folder.archives, isEmpty);
     });
 
     test('"only receive" without a known protected cave asks', () async {
