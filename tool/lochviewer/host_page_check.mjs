@@ -78,6 +78,10 @@ function fileUnder(dir, rest) {
 // app passes.
 const OPEN_FULL = { en: 'Open the full viewer', ro: 'Deschide vizualizatorul complet' };
 
+// The strip's switch to the longer toolbar, and that toolbar's way back.
+const SLIM_TOOLBAR = { en: 'Slim toolbar', ro: 'Bara de unelte subțire' };
+const SMALL_STRIP = { en: 'Back to the small strip', ro: 'Înapoi la banda mică' };
+
 // The full interface's language buttons, each titled in its own language
 // (their text is the two-letter code).
 const LANGUAGE_BUTTONS = ['Slovenčina', 'English', 'Deutsch', 'Français', 'Română'];
@@ -333,6 +337,12 @@ async function run(which) {
   }
 
   if (settled?.type === 'loaded') {
+    step = 'the slim toolbar';
+    console.log(`${which}: slim toolbar: ${await checkSlimToolbar(page, fail)}`);
+    console.log(`${which}: policy refusals with it: ${await judgePolicy(page, which, 'slim toolbar', fail)}`);
+  }
+
+  if (settled?.type === 'loaded') {
     step = 'open the full viewer';
     const full = await checkFullViewer(context, page, messages, waitFor, send, consoleErrors, fail, which);
     if (full) console.log(`${which}: full viewer: ${full}`);
@@ -466,6 +476,41 @@ async function judgePolicy(pg, which, label, fail) {
   if (forSelects.length > selects) fail(`${label}: ${forSelects.length} inline style refusals for ${selects} selects`);
   for (const v of other) fail(`${label}: policy refused ${v.directive} ${v.blocked}`);
   return `${forSelects.length} for ${selects} selects, ${other.length} other`;
+}
+
+// Switches to the longer toolbar and back, at the width of a small phone:
+// it has to fit there, and to give the strip back.
+async function checkSlimToolbar(page, fail) {
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 640 });
+  const buttons = page.locator('#model').getByRole('button');
+  const named = (names) => page.locator('#model')
+    .getByRole('button', { name: names[lang] ?? names.en, exact: true });
+  const shown = async (names) => named(names).waitFor({ state: 'visible', timeout: 5000 })
+    .then(() => true, () => false);
+  try {
+    if (!await shown(SLIM_TOOLBAR)) {
+      fail('the strip has no switch to the slim toolbar');
+      return 'not offered';
+    }
+    const before = await buttons.count();
+    await named(SLIM_TOOLBAR).click();
+    if (!await shown(SMALL_STRIP)) {
+      fail('the slim toolbar has no way back to the strip');
+      return 'no way back';
+    }
+    const slim = await buttons.count();
+    const outside = await buttons.evaluateAll((all) => all.filter((b) => {
+      const r = b.getBoundingClientRect();
+      return r.width > 0 && (r.left < 0 || r.right > window.innerWidth);
+    }).length);
+    if (outside) fail(`${outside} controls of the slim toolbar lie outside a 360 px page`);
+    await named(SMALL_STRIP).click();
+    if (!await shown(SLIM_TOOLBAR)) fail('the small strip did not come back');
+    return `${before} controls on the strip, ${slim} on the toolbar, ${outside} outside a 360 px page`;
+  } finally {
+    await page.setViewportSize(size);
+  }
 }
 
 async function checkFullViewer(context, page, messages, waitFor, send, consoleErrors, fail, which) {
