@@ -711,6 +711,10 @@ FTP, iar dumneavoastră hotărâți:
 - sincronizarea FTP întreabă o dată pentru fiecare server, vedeți
   [Peșterile protejate sunt întrebate](ftp-sync.md#peșterile-protejate-sunt-întrebate).
 
+În versiunile care au vederea **Teren 3D**, o hartă online nu se așază peste
+o peșteră protejată până nu o cereți acolo, pentru că autorul hărții vede ce
+loc este privit. Este valabil până părăsiți vederea.
+
 Marcajul merge împreună cu arhivele de sincronizare și cu exporturile de
 date, așa că și telefonul care primește peștera de la al dumneavoastră
 avertizează, dacă aplicația de pe el cunoaște marcajul.

@@ -86,6 +86,8 @@ export class TerrainScene {
   private correctionDue = false;
   /** The height the cave's altitudes count from, and how near the camera was when it was read. */
   private groundM = 0;
+  /** Until then the cave is not drawn: at sea level it would look like a cave somewhere else. */
+  private groundKnown = false;
   private readFromM = Infinity;
   private caveNumber = 0;
   private caveOnItsWay = false;
@@ -182,6 +184,10 @@ export class TerrainScene {
     requestAnimationFrame(() => {
       this.correctionDue = false;
       if (!this.session || !this.loaded) return;
+      if (!this.groundKnown) {
+        void this.standOnGround();
+        return;
+      }
       this.groundM = this.groundUnderCave() ?? this.groundM;
       this.placeCave();
     });
@@ -405,13 +411,15 @@ export class TerrainScene {
       if (superseded()) return;
       this.loaded = new LoadedCave(cave, lines);
       this.correction = this.want().correction;
-      this.groundM = this.groundUnderCave() ?? 0;
+      const ground = this.groundUnderCave();
+      this.groundM = ground ?? 0;
+      this.groundKnown = ground !== undefined;
       this.readFromM = Infinity;
     }
 
     // The ground under a cave is fine enough to stand on only once the camera
     // is near it, and where the camera has to go depends on that ground.
-    for (let round = 0; round === 0 || (this.frameCave && round < 4); round++) {
+    for (let round = 0; ; round++) {
       const framed = this.frameCave;
       this.frameCave = false;
       if (framed) {
@@ -420,20 +428,35 @@ export class TerrainScene {
       }
       const aimedAt = this.groundM;
       this.readGround();
-      this.placeCave();
-      this.loadWalls(cave);
-      if (framed && Math.abs(this.groundM - aimedAt) > 1) this.frameCave = true;
+      const drawn = this.groundKnown;
+      if (drawn) {
+        this.placeCave();
+        this.loadWalls(cave);
+      }
+      if (framed && (!drawn || Math.abs(this.groundM - aimedAt) > 1)) this.frameCave = true;
       if (!(await this.settled()) || superseded()) return;
       this.readGround();
-      this.placeCave();
+      if (drawn) this.placeCave();
+      // Known only now, it is all still to be drawn.
+      if (drawn === this.groundKnown && (!this.frameCave || round >= 3)) break;
     }
     this.caveOnItsWay = false;
-    this.reportCave();
+    if (this.groundKnown) {
+      this.reportCave();
+      return;
+    }
+    this.frameCave = false;
+    this.hideCave();
+    tell('caveWaits', { cave: cave.id });
   }
 
   private clearCave(): void {
     this.loaded = undefined;
     this.caveOnItsWay = this.frameCave = false;
+    this.hideCave();
+  }
+
+  private hideCave(): void {
     this.lines?.clear();
     this.engine.removeModel(WALLS);
     this.wallsUrl = undefined;
@@ -509,6 +532,7 @@ export class TerrainScene {
     if (from > this.readFromM) return;
     const ground = this.groundUnderCave();
     if (ground === undefined) return;
+    this.groundKnown = true;
     this.groundM = ground;
     this.readFromM = from;
   }
@@ -521,13 +545,19 @@ export class TerrainScene {
       (camera.longitude - longitude) * 111_320 * Math.cos((latitude * Math.PI) / 180), camera.height - this.groundM);
   }
 
-  /** Sets the cave on finer ground once the camera has come clearly nearer. */
+  /** Sets the cave on finer ground once the camera has come clearly nearer, or on the first there is. */
   private async standOnGround(): Promise<void> {
     const loaded = this.loaded;
     if (!loaded?.cave.standsOnGround || this.caveOnItsWay || this.cameraDistance() > this.readFromM * 0.8) return;
     const before = this.groundM;
     if (!(await this.settled()) || this.loaded !== loaded || this.caveOnItsWay) return;
+    const waited = !this.groundKnown;
     this.readGround();
+    if (!this.groundKnown) return;
+    if (waited) {
+      await this.showCave();
+      return;
+    }
     if (Math.abs(this.groundM - before) < LEAST_STEP_M) {
       this.groundM = before;
       return;

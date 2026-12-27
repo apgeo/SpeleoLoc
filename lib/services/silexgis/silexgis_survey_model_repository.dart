@@ -123,7 +123,7 @@ class SilexgisSurveyModelRepository
   };
 
   @override
-  Future<CavePlacement?> surveyedPlacement(
+  Future<List<ListedPlacement>> surveyedPlacements(
     Uuid documentUuid, {
     required String fileSha256,
   }) async {
@@ -132,13 +132,14 @@ class SilexgisSurveyModelRepository
               ..where((t) => t.documentId.equalsValue(documentUuid))
               ..orderBy([(t) => OrderingTerm.asc(t.profileUuid)]))
             .get();
-    for (final row in rows) {
-      // The numbers are of the listed file. While the phone still has the
-      // one before it, or the caver's own, they would put it elsewhere.
-      if (row.sha256?.toLowerCase() != fileSha256.toLowerCase()) continue;
-      if (_placementOf(row) case final placement?) return placement;
-    }
-    return null;
+    return [
+      for (final row in rows)
+        // The numbers are of the listed file. While the phone still has the
+        // one before it, or the caver's own, they would put it elsewhere.
+        if (row.sha256?.toLowerCase() == fileSha256.toLowerCase())
+          if (_placementOf(row) case final placement?)
+            (source: row.profileUuid, placement: placement),
+    ];
   }
 
   static CavePlacement? _placementOf(SilexgisSurveyModelData row) {

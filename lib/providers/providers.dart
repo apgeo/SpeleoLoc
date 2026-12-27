@@ -36,6 +36,7 @@ import 'package:speleoloc/services/network/network_kind_probe.dart';
 import 'package:speleoloc/services/pending_capture_memory.dart';
 import 'package:speleoloc/services/place_code/batch/place_code_batch_runner.dart';
 import 'package:speleoloc/services/place_code/place_code_service.dart';
+import 'package:speleoloc/services/protected_caves/cave_guard.dart';
 import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/services/qr_code_lookup_service.dart';
 import 'package:speleoloc/services/range_code_generator.dart';
@@ -249,6 +250,14 @@ final ftpProtectedCavesConsentProvider = Provider<FtpProtectedCavesConsent>(
 /// Says which protected caves something about to leave the phone holds.
 final protectedCavesServiceProvider = Provider<ProtectedCavesService>(
   (ref) => ProtectedCavesService(ref.watch(appDatabaseProvider)),
+);
+
+/// Tells whether a place may be shown to a map or ground service.
+final caveGuardCheckProvider = Provider<CaveGuardCheck>(
+  (ref) => CaveGuardCheck(
+    caves: ref.watch(protectedCavesServiceProvider),
+    places: ref.watch(cavePlaceRepositoryProvider),
+  ),
 );
 
 /// Whether a cave's page shows it as protected, following each sync.

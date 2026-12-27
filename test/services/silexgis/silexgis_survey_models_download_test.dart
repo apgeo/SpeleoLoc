@@ -483,8 +483,11 @@ void main() {
     }
 
     final loxSha = sha256.convert(loxBytes).toString();
-    Future<CavePlacement?> placement([String? fileSha256]) =>
-        models.surveyedPlacement(loxDocument, fileSha256: fileSha256 ?? loxSha);
+    Future<CavePlacement?> placement([String? fileSha256]) async =>
+        (await models.surveyedPlacements(
+          loxDocument,
+          fileSha256: fileSha256 ?? loxSha,
+        )).singleOrNull?.placement;
 
     test('is kept with it, and is no edit of the caver\'s', () async {
       await applier.applyPage(page31());
@@ -496,11 +499,11 @@ void main() {
       expect(placed.altitudeM, 800);
       expect(placed.horizontalScale, 1.0003);
       expect(
-        await models.surveyedPlacement(
+        await models.surveyedPlacements(
           survexDocument,
           fileSha256: sha256.convert(survexBytes).toString(),
         ),
-        isNull,
+        isEmpty,
         reason: 'the .3d of the same survey has none of its own',
       );
       expect(await db.select(db.changeLog).get(), isEmpty);
@@ -1005,10 +1008,11 @@ void main() {
         ];
       }
 
-      Future<CavePlacement?> placement() => models.surveyedPlacement(
-        loxDocument,
-        fileSha256: sha256.convert(loxBytes).toString(),
-      );
+      Future<CavePlacement?> placement() async =>
+          (await models.surveyedPlacements(
+            loxDocument,
+            fileSha256: sha256.convert(loxBytes).toString(),
+          )).singleOrNull?.placement;
 
       final broken = ScriptedResponse.problem(
         path: SilexgisContract.surveyModelsPath(setId),

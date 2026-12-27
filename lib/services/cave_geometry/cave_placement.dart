@@ -120,6 +120,17 @@ class CavePlacement {
   WorldPoint wallsAnchor(SurveyCentreline line) => toWorld(line.origin);
 }
 
+/// Metres from [a] to [b] along the ground, heights left out. For places near
+/// each other: it goes by one metre's length at [a].
+double groundDistanceM(WorldPoint a, WorldPoint b) {
+  final perMetre = degreesPerMetreAt(a.latitude);
+  // Never the long way round the Earth.
+  final across = (b.longitude - a.longitude + 540) % 360 - 180;
+  final east = across / perMetre.east;
+  final north = (b.latitude - a.latitude) / perMetre.north;
+  return math.sqrt(east * east + north * north);
+}
+
 /// How many degrees of latitude and of longitude a metre is on the WGS 84
 /// ellipsoid at [latitude], by its radii of curvature there.
 ({double north, double east}) degreesPerMetreAt(double latitude) {

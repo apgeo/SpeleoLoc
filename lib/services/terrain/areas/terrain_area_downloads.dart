@@ -22,7 +22,9 @@ class TerrainAreaDownload {
     this.part,
     this.ground,
     Set<TerrainAreaKey> replaced = const {},
-  }) : _replaced = replaced;
+    bool withSquare = false,
+  }) : _replaced = replaced,
+       _withSquare = withSquare;
 
   final GroundTileId cell;
 
@@ -38,6 +40,10 @@ class TerrainAreaDownload {
 
   String get sourceId => ground?.sourceId ?? TerrainSource.id;
 
+  /// The cell was asked for together with [part], because it is not on the
+  /// phone. Finer ground is drawn only over its square's, so without that it
+  /// would cost the caver data and show nothing.
+  final bool _withSquare;
   final _cancel = DownloadCancel();
 
   TerrainDownloadState get state => _state;
@@ -124,7 +130,8 @@ class TerrainAreaDownloads extends ChangeNotifier {
 
   /// Adds [cells], from [ground] or else from the open service, and after them
   /// the finer ground of [parts], which only that service has, to what is
-  /// being downloaded. Those already under way stay as they are. [mayCost]
+  /// being downloaded. A part whose own cell is among [cells] is downloaded
+  /// only if that is. Those already under way stay as they are. [mayCost]
   /// says the caver agreed to a network that may cost money; without it such a
   /// network stops the download. The areas [replaced] go once the new ones of
   /// their cells are there.
@@ -138,8 +145,9 @@ class TerrainAreaDownloads extends ChangeNotifier {
     // What was agreed to for the areas under way still holds.
     _mayCost = mayCost || (_running && _mayCost);
     if (!_running) _items.clear();
+    final squares = cells.toSet();
     for (final item in [
-      for (final cell in cells)
+      for (final cell in squares)
         TerrainAreaDownload._(
           cell,
           ground: ground,
@@ -148,7 +156,12 @@ class TerrainAreaDownloads extends ChangeNotifier {
               if (key.cell == cell) key,
           },
         ),
-      for (final part in parts) TerrainAreaDownload._(part.cell, part: part),
+      for (final part in parts)
+        TerrainAreaDownload._(
+          part.cell,
+          part: part,
+          withSquare: ground == null && squares.contains(part.cell),
+        ),
     ]) {
       final earlier = _find(item.cell, item.part, item.sourceId);
       if (earlier?.isPending ?? false) continue;
@@ -160,12 +173,23 @@ class TerrainAreaDownloads extends ChangeNotifier {
     if (!_running) unawaited(_run());
   }
 
-  /// Takes [item] off the list, stopping it if it is under way.
+  /// Takes [item] off the list, stopping it if it is under way, and with a
+  /// square the finer ground that was asked for together with it.
   void cancel(TerrainAreaDownload item) {
-    item._cancel.cancel();
-    _items.remove(item);
+    for (final gone in [item, if (item.isPending) ..._waitingFor(item)]) {
+      gone._cancel.cancel();
+      _items.remove(gone);
+    }
     notifyListeners();
   }
+
+  /// The finer ground that is of no use without [square].
+  List<TerrainAreaDownload> _waitingFor(TerrainAreaDownload square) => [
+    if (square.part == null && square.ground == null)
+      for (final item in _items)
+        if (item.cell == square.cell && item._withSquare && item.isPending)
+          item,
+  ];
 
   /// Stops the download of [cell] from the source [sourceId], and of finer
   /// ground on it, where it is waiting or under way. Before its area is
@@ -206,10 +230,12 @@ class TerrainAreaDownloads extends ChangeNotifier {
         final problem = await _download(item);
         if (problem == null) continue;
         final reach = _reachOf(problem);
+        final useless = _waitingFor(item);
         for (final other in _items) {
           if (!other.isPending) continue;
           if (reach == _Reach.all ||
-              (reach == _Reach.source && other.sourceId == item.sourceId)) {
+              (reach == _Reach.source && other.sourceId == item.sourceId) ||
+              useless.contains(other)) {
             _fail(other, problem);
           }
         }

@@ -6,7 +6,8 @@ import 'package:speleoloc/screens/terrain/terrain_layers_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_scene_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_surveyed_cave.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_texts.dart';
-import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
+import 'package:speleoloc/services/cave_geometry/survey_foot.dart';
+import 'package:speleoloc/services/protected_caves/cave_guard.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
@@ -18,7 +19,10 @@ enum _Kind {
   groundSource,
   caveProblem,
   caveFailed,
+  caveWaits,
   needsCheck,
+  fit,
+  dispute,
   cutaway,
   walls,
 }
@@ -58,7 +62,7 @@ class TerrainNotes extends StatefulWidget {
   final VoidCallback onExplainPlacement;
 
   /// Says why the height of a cave that is otherwise exactly placed is not.
-  final ValueChanged<PlacementEntrance> onExplainHeight;
+  final ValueChanged<SurveyFoot> onExplainHeight;
   final VoidCallback onAdjust;
 
   @override
@@ -88,7 +92,7 @@ class _TerrainNotesState extends State<TerrainNotes> {
         'terrain_view_cut_below',
       TerrainSurfaceChanged() => null,
     };
-    final wallsText = cave == null || scene.caveFailed
+    final wallsText = cave == null || !scene.showsCave
         ? null
         : cave.geometry.wallsTooLarge
         ? 'terrain_view_walls_too_many'
@@ -114,11 +118,23 @@ class _TerrainNotesState extends State<TerrainNotes> {
             switch (problem) {
               TerrainMapProblem.offline => 'terrain_layers_offline',
               TerrainMapProblem.unreadable => 'terrain_layers_unreadable',
+              TerrainMapProblem.withheld =>
+                scene.layers.guard == CaveGuard.protected
+                    ? 'terrain_layers_withheld'
+                    : 'terrain_layers_withheld_unknown',
             },
             {'map': scene.layers.chosenName ?? ''},
           ),
-          action: loc.t('retry'),
-          onAction: () => unawaited(scene.layers.tryAgain()),
+          action: loc.t(
+            problem == TerrainMapProblem.withheld
+                ? 'terrain_layers_show_here'
+                : 'retry',
+          ),
+          onAction: () => unawaited(
+            problem == TerrainMapProblem.withheld
+                ? scene.layers.showHere()
+                : scene.layers.tryAgain(),
+          ),
         ),
       if (widget.groundSource case final source?)
         (
@@ -128,13 +144,33 @@ class _TerrainNotesState extends State<TerrainNotes> {
           onAction: null,
         ),
       if (scene.caveFailed) plain(_Kind.caveFailed, 'terrain_view_cave_failed'),
-      if (scene.movableCave?.entrance.needsCheck ?? false)
+      if (scene.caveWaits) plain(_Kind.caveWaits, 'terrain_view_cave_waits'),
+      if (scene.showsCave && (scene.movableCave?.entrance.needsCheck ?? false))
         (
           kind: _Kind.needsCheck,
           text: loc.t('terrain_view_needs_check'),
           action: loc.t('terrain_view_adjust'),
           onAction: widget.onAdjust,
         ),
+      if (scene.showsCave)
+        if (scene.subject?.fit case final fit?)
+          (
+            kind: _Kind.fit,
+            text: TerrainViewTexts.fit(fit),
+            action: null,
+            onAction: null,
+          ),
+      if (scene.showsCave)
+        if (scene.subject?.dispute case final dispute?)
+          (
+            kind: _Kind.dispute,
+            text: loc.t('terrain_view_servers_apart', {
+              'distance': TerrainViewTexts.distance(dispute.distanceM),
+              'server': dispute.server,
+            }),
+            action: null,
+            onAction: null,
+          ),
       if (cutText != null) plain(_Kind.cutaway, cutText),
       if (wallsText != null) plain(_Kind.walls, wallsText),
     ];
@@ -152,7 +188,7 @@ class _TerrainNotesState extends State<TerrainNotes> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 6,
         children: [
-          if (cave != null && !widget.scene.caveFailed) ...[
+          if (widget.scene.showsCave) ...[
             if (cave is TerrainPlacedCave)
               ActionChip(
                 avatar: const Icon(Icons.info_outline, size: 18),

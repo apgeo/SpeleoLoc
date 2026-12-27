@@ -138,6 +138,7 @@ void main() {
     await show(tester);
     pages.single.tell('ready');
     pages.single.tell('caveDrawn', {'cave': 'c9', 'walls': 'drawn'});
+    pages.single.tell('caveWaits', {'cave': 'c9'});
     pages.single.tell('entranceTapped', {'id': 'e'});
     pages.single.say('nonsense');
     pages.single.fail(const TerrainSceneFailed(TerrainSceneFailure.page));

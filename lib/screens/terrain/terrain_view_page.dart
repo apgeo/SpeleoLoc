@@ -23,7 +23,9 @@ import 'package:speleoloc/screens/terrain/terrain_problem_navigation.dart';
 import 'package:speleoloc/screens/terrain/terrain_scene_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_texts.dart';
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
-import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
+import 'package:speleoloc/services/cave_geometry/survey_foot.dart';
+import 'package:speleoloc/services/protected_caves/cave_guard.dart';
+import 'package:speleoloc/services/terrain/areas/ground_wish.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_source.dart';
@@ -85,12 +87,17 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
   void initState() {
     super.initState();
     final maps = ref.read(mbTilesRegistryProvider);
+    final guards = ref.read(caveGuardCheckProvider);
     _layers = TerrainLayersController(
       config: ref.read(configurationRepositoryProvider),
       scanMaps: maps.scan,
       mapChanges: maps.changes,
       network: ref.read(networkKindProbeProvider),
       client: ref.read(terrainMapClientProvider),
+      readGuard: () async => switch (widget.caveUuid) {
+        final cave? => await guards.ofCave(cave),
+        null => CaveGuard.none,
+      },
     );
     _scene = TerrainSceneController(
       others: ref.read(otherEntrancesProvider),
@@ -155,7 +162,10 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
   /// Whose ground is drawn, when a square beside it, or this one, has some of
   /// another source on this phone too.
   String? _groundSource() {
-    final square = _scene.square, sourceId = _scene.groundSourceId;
+    final spot = _scene.spot, sourceId = _scene.groundSourceId;
+    final square = spot == null
+        ? null
+        : TerrainGrid.cellAt(spot.latitude, spot.longitude);
     final areas = ref.watch(terrainAreasProvider).valueOrNull;
     if (square == null || sourceId == null || areas == null) return null;
     final others = areas.any(
@@ -171,11 +181,23 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
     return drawn?.info!.origin?.serverName ?? TerrainSource.name;
   }
 
-  Future<void> _download(GroundTileId square) async {
+  /// [squares] are to be drawn together with what is here already, and two
+  /// sources never are. An installation may have other ground by now, so its
+  /// square is asked for again with the others.
+  Future<void> _download(Set<GroundTileId> squares) async {
     if (_asking) return;
     _asking = true;
     try {
-      await offerTerrainDownload(context, ref, {square});
+      final spot = _scene.spot;
+      final home = spot == null
+          ? null
+          : TerrainGrid.cellAt(spot.latitude, spot.longitude);
+      final joins = _scene.lacksOnlyHeight;
+      final onService = _scene.groundSourceId == TerrainSource.id;
+      await offerTerrainDownload(context, ref, {
+        ...squares,
+        if (joins && !onService) ?home,
+      }, wish: joins && onService ? GroundWish.mapterhorn : null);
     } finally {
       _asking = false;
     }
@@ -254,26 +276,34 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
     }
   }
 
-  void _explainHeight(PlacementEntrance entrance) => unawaited(
-    showDialog<void>(
+  Future<void> _explainHeight(SurveyFoot foot) async {
+    // An entrance at its station is as good as it gets.
+    final better = switch (foot.reason) {
+      SurveyFootReason.mappedEntrance => null,
+      _ when _scene.subject!.entrances.isEmpty => TerrainCaveProblem.noEntrance,
+      _ => TerrainCaveProblem.notMapped,
+    };
+    final improve = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
         title: Text(LocServ.inst.t('terrain_view_height_estimated')),
-        content: Text(
-          LocServ.inst.t('terrain_view_height_estimated_text', {
-            'entrance': entrance.title,
-          }),
-        ),
+        content: Text(TerrainViewTexts.estimatedHeight(foot)),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(context, false),
             child: Text(LocServ.inst.t('close')),
           ),
+          if (better != null)
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(TerrainViewTexts.fix(better)!),
+            ),
         ],
       ),
-    ),
-  );
+    );
+    if (improve == true && mounted) _fix(better!);
+  }
 
   void _showCredits() => unawaited(
     showDialog<void>(
@@ -368,26 +398,33 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
           ],
         );
       case TerrainScenePhase.noGround:
-        final square = _scene.square;
+        final squares = _scene.missingSquares;
         final downloads = ref.watch(terrainAreaDownloadsProvider);
+        final toAsk = {
+          for (final square in squares)
+            if (!(downloads.of(square)?.isPending ?? false)) square,
+        };
         return TerrainMessage(
           icon: Icons.landscape_outlined,
           title: loc.t('terrain_view_no_ground_title'),
           text: loc.t(
-            square == null
+            squares.isEmpty
                 ? 'terrain_view_no_ground_exists'
+                : _scene.lacksOnlyHeight
+                ? 'terrain_view_no_ground_height'
                 : 'terrain_view_no_ground',
+            {'point': _scene.subject?.foot?.name ?? '?'},
           ),
           actions: [
-            if (square != null)
+            if (squares.isNotEmpty)
               OutlinedButton.icon(
                 onPressed: _openSquares,
                 icon: const Icon(Icons.grid_on),
                 label: Text(loc.t('terrain_areas_choose')),
               ),
-            if (square != null && !(downloads.of(square)?.isPending ?? false))
+            if (toAsk.isNotEmpty)
               FilledButton.icon(
-                onPressed: () => unawaited(_download(square)),
+                onPressed: () => unawaited(_download(toAsk)),
                 icon: const Icon(Icons.download),
                 label: Text(loc.t('terrain_view_download')),
               ),
@@ -456,7 +493,7 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
                   groundSource: _groundSource(),
                   onFixProblem: _fix,
                   onExplainPlacement: () => unawaited(_explainPlacement()),
-                  onExplainHeight: _explainHeight,
+                  onExplainHeight: (foot) => unawaited(_explainHeight(foot)),
                   onAdjust: _beginAdjusting,
                 ),
               ),

@@ -118,6 +118,13 @@ class TerrainSceneController extends ChangeNotifier {
   bool get caveFailed => _caveFailed;
   bool _caveFailed = false;
 
+  /// The page draws the cave only once it knows the height of the ground there.
+  bool get caveWaits => _caveWaits;
+  bool _caveWaits = false;
+
+  /// There is a cave in the picture, or on its way there.
+  bool get showsCave => _cave != null && !_caveFailed && !_caveWaits;
+
   /// What became of the walls; null until the cave is drawn.
   TerrainWallsState? get walls => _walls;
   TerrainWallsState? _walls;
@@ -167,14 +174,26 @@ class TerrainSceneController extends ChangeNotifier {
   /// The source of the ground drawn; null without any.
   String? get groundSourceId => _ground.tiles?.sourceId;
 
-  /// The square to download for this place; null where there is no ground.
+  /// The squares to download for this place; empty where there is no ground.
   ///
-  /// Only the one it stands in. Offering the next one too because the cave
-  /// is near its edge would tell the ground's source just that.
-  GroundTileId? get square => switch (spot) {
-    final spot? => TerrainGrid.cellAt(spot.latitude, spot.longitude),
-    null => null,
+  /// Only the one it stands in, and that of the point its height is read
+  /// from. Offering the next one too because the cave is near its edge would
+  /// tell the ground's source just that.
+  Set<GroundTileId> get missingSquares => {
+    for (final at in _groundNeeded)
+      if (!_ground.covers(at)) ?TerrainGrid.cellAt(at.latitude, at.longitude),
   };
+
+  /// The cave's own ground is here, and only that under the point its height
+  /// is read from is not.
+  bool get lacksOnlyHeight => switch (spot) {
+    final spot? => _ground.covers(spot) && !_isCovered,
+    null => false,
+  };
+
+  List<WorldPoint> get _groundNeeded => [?spot, ?_cave?.heightFrom];
+
+  bool get _isCovered => _groundNeeded.every(_ground.covers);
 
   /// The place the view is about.
   WorldPoint? get spot {
@@ -222,7 +241,7 @@ class TerrainSceneController extends ChangeNotifier {
           subject.geometry!,
           surveyed,
           _send,
-          entrance: subject.placements?.chosen,
+          groundedAt: subject.foot,
         ),
         null => TerrainPlacedCave(
           subject.geometry!,
@@ -249,10 +268,9 @@ class TerrainSceneController extends ChangeNotifier {
   }
 
   void _decide() {
-    final spot = this.spot;
     if (spot == null) {
       _leaveView(TerrainScenePhase.noPlace);
-    } else if (!_ground.covers(spot)) {
+    } else if (!_isCovered) {
       _leaveView(TerrainScenePhase.noGround);
     } else {
       _openView();
@@ -288,13 +306,14 @@ class TerrainSceneController extends ChangeNotifier {
     _rebuilding = false;
     _surface = null;
     _walls = null;
+    _caveWaits = false;
     notifyListeners();
   }
 
   /// Completes when the view asks for nothing of the ground before.
   Future<void> _onGroundChanged() async {
     switch (_phase) {
-      case TerrainScenePhase.open when _ground.covers(spot!):
+      case TerrainScenePhase.open when _isCovered:
         _groundDrawn = false;
         // From this call on the view is given the new tiles only.
         _openGround();
@@ -332,8 +351,14 @@ class TerrainSceneController extends ChangeNotifier {
         _groundDrawn = true;
       case TerrainCaveDrawn(:final walls):
         _walls = walls;
-        _caveFailed = false;
+        _caveFailed = _caveWaits = false;
         _cave?.arrived();
+      case TerrainCaveWaits():
+        final isNews = !_caveWaits;
+        _caveWaits = true;
+        _cave?.arrived();
+        // The camera went to a cave at sea level.
+        if (isNews) flyHome();
       case TerrainSurfaceChanged():
         _surface = event;
       case TerrainGraphicsLost():
@@ -503,12 +528,13 @@ class TerrainSceneController extends ChangeNotifier {
 
   void turnNorthUp() => _send(const FlyToTerrain(NorthUp()));
 
-  /// To the whole cave, or to the place when no cave is drawn.
+  /// To the whole cave, or to the place when no cave is drawn: the one its
+  /// height is read from, if that is what is missing.
   void flyHome() {
     _flown = true;
-    if (_cave != null && !_caveFailed) {
+    if (showsCave) {
       _send(const FlyToTerrain(WholeCave()));
-    } else if (spot case final spot?) {
+    } else if ((_cave?.heightFrom ?? spot) case final spot?) {
       _send(
         FlyToTerrain(
           TerrainPlace(longitude: spot.longitude, latitude: spot.latitude),

@@ -37,6 +37,7 @@ import '../../support/fake_server_ground_downloader.dart';
 import '../../support/fake_terrain_downloader.dart';
 import '../../support/invented_terrain_area.dart';
 import '../../support/layout_harness.dart';
+import '../../support/protection_marks.dart';
 import '../../support/pump_app.dart';
 
 class _Network implements NetworkKindProbe {
@@ -106,7 +107,7 @@ void main() {
   String t(String key, [Map<String, String>? params]) =>
       LocServ.inst.t(key, params);
 
-  Future<void> addCave(String title, LatLng at) async {
+  Future<Uuid> addCave(String title, LatLng at) async {
     final cave = Uuid.v7();
     await db
         .into(db.caves)
@@ -123,6 +124,7 @@ void main() {
             isEntrance: const Value(1),
           ),
         );
+    return cave;
   }
 
   Map<Object, TerrainSquare> squares(WidgetTester tester) => tester
@@ -396,6 +398,39 @@ void main() {
       await leave(tester);
     });
 
+    testWidgets('that holds the entrance of a protected cave says so', (
+      tester,
+    ) async {
+      late Uuid cave;
+      await tester.runAsync(() async {
+        cave = await addCave('Invented', middle(7, 7));
+        await markProtection(db, await addCave('Elsewhere', middle(1, 1)));
+      });
+      Future<void> ask() async {
+        await begin(tester);
+        await drag(tester, middle(5, 5), middle(8, 8));
+        await tester.tap(text('terrain_download'));
+        await settleWithRealTime(tester);
+        expect(text('terrain_fine_title'), findsOneWidget);
+      }
+
+      await ask();
+      expect(text('terrain_fine_protected'), findsNothing);
+      expect(text('terrain_fine_protection_unknown'), findsNothing);
+      await leave(tester);
+
+      await tester.runAsync(() => leaveMarksMissing(db, cave));
+      await ask();
+      expect(text('terrain_fine_protection_unknown'), findsOneWidget);
+      await leave(tester);
+
+      await tester.runAsync(() => markProtection(db, cave));
+      await ask();
+      expect(text('terrain_fine_protected'), findsOneWidget);
+      expect(text('terrain_fine_protection_unknown'), findsNothing);
+      await leave(tester);
+    });
+
     testWidgets('can be made smaller by a corner, on a square that is here', (
       tester,
     ) async {
@@ -469,6 +504,44 @@ void main() {
       await drag(tester, middle(9, 9), middle(12, 12));
       expect(text('terrain_fine_held'), findsOneWidget);
       expect(text('terrain_download'), findsNothing);
+      await leave(tester);
+    });
+
+    testWidgets('left without its square is not shown, and the square is '
+        'offered', (tester) async {
+      writeInventedPart(areas, part(8, 8, 12, 12));
+      await begin(tester);
+      await drag(tester, middle(9, 9), middle(11, 11));
+      expect(text('terrain_fine_held'), findsNothing);
+      expect(text('terrain_fine_lacks_square'), findsOneWidget);
+      expect(find.textContaining('to download'), findsOneWidget);
+      expect(text('terrain_download'), findsOneWidget);
+
+      // Said and offered without a rectangle too.
+      await tester.tap(text('cancel'));
+      await tester.pump();
+      expect(text('terrain_fine_lacks_square'), findsOneWidget);
+      await tester.tap(text('terrain_fine_fetch_square'));
+      await settleWithRealTime(tester, rounds: 3);
+      await tester.tap(text('terrain_download').last);
+      await settleWithRealTime(tester, rounds: 3);
+      expect(downloader.begun, [home]);
+      expect(downloader.parts, [null]);
+      // Now it is on its way.
+      expect(text('terrain_fine_lacks_square'), findsNothing);
+      container.read(terrainAreaDownloadsProvider).cancelAll();
+      await leave(tester);
+    });
+
+    testWidgets('that does not exist needs no square', (tester) async {
+      writeInventedPart(areas, part(8, 8, 12, 12), found: false);
+      await begin(tester);
+      await drag(tester, middle(9, 9), middle(11, 11));
+      expect(text('terrain_fine_known_none'), findsOneWidget);
+      expect(text('terrain_download'), findsNothing);
+      await tester.tap(text('cancel'));
+      await tester.pump();
+      expect(text('terrain_fine_lacks_square'), findsNothing);
       await leave(tester);
     });
 

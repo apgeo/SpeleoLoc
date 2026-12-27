@@ -10,6 +10,11 @@ abstract class TerrainDrawnCave {
   /// Where the cave is, for the ground it needs and for the camera.
   WorldPoint get spot;
 
+  /// Where its height is read from the drawn ground, when that is elsewhere:
+  /// the whole ground is needed there too. A square beside has far coarser
+  /// ground, off by tens of metres.
+  WorldPoint? get heightFrom => null;
+
   /// The page has been given the cave and has not said yet what became of it.
   bool get isOnItsWay;
 

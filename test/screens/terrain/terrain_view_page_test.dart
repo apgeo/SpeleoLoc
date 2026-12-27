@@ -12,6 +12,7 @@ import 'package:speleoloc/providers/terrain_view_providers.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_viewer_page.dart';
 import 'package:speleoloc/screens/terrain/terrain_controls_bar.dart';
 import 'package:speleoloc/screens/terrain/terrain_correction_panel.dart';
+import 'package:speleoloc/screens/terrain/terrain_layers_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_layers_sheet.dart';
 import 'package:speleoloc/screens/terrain/terrain_move_pad.dart';
 import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
@@ -34,6 +35,7 @@ import '../../support/device_profiles.dart';
 import '../../support/fake_terrain_view.dart';
 import '../../support/invented_mbtiles.dart';
 import '../../support/layout_harness.dart';
+import '../../support/protection_marks.dart';
 import '../../support/pump_app.dart';
 import '../../support/invented_terrain_area.dart';
 import '../../support/terrain_view_fixture.dart';
@@ -635,6 +637,36 @@ void main() {
       await leave(tester);
     });
 
+    testWidgets('no height of the ground there: said, until the cave is drawn '
+        'after all', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(phone.complete);
+      await show(tester);
+      await until(tester, () => phone.view.pages.isNotEmpty);
+      page()
+        ..say(const TerrainSceneReady())
+        ..say(const TerrainGroundDrawn())
+        ..say(const TerrainCaveWaits('c1'))
+        ..say(const TerrainCaveWaits('c1'));
+      await tester.pump();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.text(t('terrain_view_cave_waits')), findsOneWidget);
+      // Nothing is said of a cave that is not to be seen.
+      expect(find.text(t('terrain_view_approximate')), findsNothing);
+      expect(find.text(t('terrain_view_adjust')), findsNothing);
+      final flights = page().all<FlyToTerrain>().map((f) => f.target);
+      expect(flights.map((to) => to.runtimeType), [WholeCave, TerrainPlace]);
+      final place = flights.last as TerrainPlace;
+      expect(place.longitude, TerrainViewFixture.longitude);
+      expect(place.latitude, TerrainViewFixture.latitude);
+
+      page().say(_drawn);
+      await tester.pump();
+      expect(find.text(t('terrain_view_cave_waits')), findsNothing);
+      expect(find.text(t('terrain_view_approximate')), findsOneWidget);
+      await leave(tester);
+    });
+
     testWidgets('graphics lost once are drawn again', (tester) async {
       use(TerrainViewFixture());
       await tester.runAsync(phone.complete);
@@ -758,6 +790,174 @@ void main() {
         ),
         findsOneWidget,
       );
+      await tester.tap(find.text(t('close')));
+      await tester.pumpAndSettle();
+      await leave(tester);
+    });
+  });
+
+  for (final (others, key, params) in const [
+    (
+      <String>[],
+      'terrain_view_apart_one',
+      {'entrance': 'Upper entrance', 'distance': '1.10 km'},
+    ),
+    // Others that fit: it is about that entrance.
+    (
+      ['Middle', 'Lower'],
+      'terrain_view_apart_some',
+      {'entrances': 'Upper entrance (1.10 km)'},
+    ),
+  ]) {
+    testWidgets('coordinates far from where the survey has the entrance are '
+        'told, and the cave stands by the survey: $key', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.addCave();
+        await phone.placeBySurvey(await phone.addModel('test_cave.lox'));
+        await phone.addEntrance(latitude: TerrainViewFixture.latitude + 0.01);
+        for (final title in others) {
+          await phone.addEntrance(title: title, isMain: false);
+        }
+        phone.addGround();
+      });
+      await showDrawn(tester);
+      final cave = page().all<SetTerrainCave>().single.cave!;
+      expect(cave.placement.latitude, TerrainViewFixture.latitude);
+      expect(find.text(t(key, params)), findsOneWidget);
+      await leave(tester);
+    });
+  }
+
+  testWidgets('two servers that put the cave at two places are told', (
+    tester,
+  ) async {
+    use(TerrainViewFixture());
+    await tester.runAsync(() async {
+      await phone.complete();
+      await phone.placeBySurvey(phone.model!, profile: 'invented-1');
+      await phone.placeBySurvey(
+        phone.model!,
+        profile: 'invented-2',
+        latitude: TerrainViewFixture.latitude + 0.00001,
+      );
+    });
+    await showDrawn(tester);
+    expect(
+      find.text(
+        t('terrain_view_servers_apart', {'distance': '1.1 m', 'server': '?'}),
+      ),
+      findsOneWidget,
+    );
+    await leave(tester);
+  });
+
+  group('a surveyed cave without a height', () {
+    Future<void> arrange(
+      WidgetTester tester,
+      Future<void> Function() entrances,
+    ) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.addCave();
+        await phone.placeBySurvey(
+          await phone.addModel('test_cave.lox'),
+          altitudeM: null,
+        );
+        await entrances();
+        phone.addGround();
+      });
+      await showDrawn(tester);
+      await tester.tap(find.text(t('terrain_view_height_estimated')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('needs no coordinates of the entrance it stands by', (
+      tester,
+    ) async {
+      await arrange(
+        tester,
+        () => phone.addEntrance(latitude: null, longitude: null),
+      );
+      expect(find.text(t('terrain_view_no_coordinates')), findsNothing);
+      expect(page().all<SetTerrainCave>().single.cave!.standsOnGround, isTrue);
+      expect(find.textContaining('“Upper entrance”'), findsOneWidget);
+      expect(find.text(t('terrain_view_fix_station')), findsNothing);
+      await leave(tester);
+    });
+
+    testWidgets('stands by a station of the survey when no entrance is '
+        'mapped, and leads to where one is', (tester) async {
+      await arrange(tester, () => phone.addEntrance(station: null));
+      expect(find.text(t('terrain_view_not_mapped')), findsNothing);
+      final cave = page().all<SetTerrainCave>().single.cave!;
+      expect(
+        cave.footPoint,
+        cave.geometry.centreline.stationNamed('test_cave.main.0')!.position,
+      );
+      expect(
+        find.text(
+          t('terrain_view_height_marked_text', {'station': 'test_cave.main.0'}),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(t('terrain_view_fix_station')));
+      await until(
+        tester,
+        () => find.byType(CaveModelViewerPage).evaluate().isNotEmpty,
+      );
+      final viewer = tester.widget<CaveModelViewerPage>(
+        find.byType(CaveModelViewerPage),
+      );
+      expect(viewer.choosesStation, isTrue);
+      expect(phone.view.shown, 0);
+      await leave(tester);
+    });
+
+    testWidgets('needs the ground its height is read from, though that is '
+        'in the next square', (tester) async {
+      use(TerrainViewFixture());
+      // The middle of the cave is just west of the numbers' point, the mapped
+      // station some metres east of it.
+      final edge = (TerrainViewFixture.home.x + 1) * 180 / 512 - 180;
+      await tester.runAsync(() async {
+        await phone.addCave();
+        await phone.placeBySurvey(
+          await phone.addModel('test_cave.lox'),
+          altitudeM: null,
+          longitude: edge,
+        );
+        await phone.addEntrance(
+          latitude: null,
+          longitude: null,
+          station: 'test_cave.main.4',
+        );
+        phone.addGround();
+      });
+      await show(tester);
+      final text = find.text(
+        t('terrain_view_no_ground_height', {'point': 'Upper entrance'}),
+      );
+      await until(tester, () => text.evaluate().isNotEmpty);
+      expect(phone.view.pages, isEmpty);
+      await tester.tap(find.text(t('terrain_view_download')));
+      await settle(tester);
+      await tester.tap(find.text(t('terrain_download')));
+      await until(tester, () => phone.downloader.begun.isNotEmpty);
+      expect(phone.downloader.begun, [TerrainViewFixture.neighbour]);
+
+      phone.addGround(TerrainViewFixture.neighbour);
+      await tester.runAsync(phone.announceGround);
+      phone.downloader.finish();
+      await until(tester, () => phone.view.pages.isNotEmpty);
+      await settle(tester);
+      await leave(tester);
+    });
+
+    testWidgets('is placed with no entrance at all', (tester) async {
+      await arrange(tester, () async {});
+      expect(find.text(t('terrain_view_no_entrance')), findsNothing);
+      expect(find.text(t('terrain_view_fix_places')), findsOneWidget);
       await tester.tap(find.text(t('close')));
       await tester.pumpAndSettle();
       await leave(tester);
@@ -1057,6 +1257,31 @@ void main() {
         );
       }
       expect(find.text(t('terrain_layers_own_none')), findsOneWidget);
+      expect(find.text(t('terrain_layers_online_protected')), findsNothing);
+      expect(find.text(t('terrain_layers_online_unknown')), findsNothing);
+      await closePanel(tester);
+      await leave(tester);
+    });
+
+    testWidgets('map files that are not looked for are not said to be '
+        'missing', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.complete();
+        await phone.container.read(configurationRepositoryProvider).writeJson(
+          mapMbtilesConfigKey,
+          {'autoLoad': false},
+        );
+      });
+      await showDrawn(tester);
+      await openPanel(tester);
+      expect(find.text(t('terrain_layers_own_none')), findsNothing);
+      expect(
+        find.text(
+          t('terrain_layers_own_off', {'setting': t('map_mbtiles_auto_load')}),
+        ),
+        findsOneWidget,
+      );
       await closePanel(tester);
       await leave(tester);
     });
@@ -1138,6 +1363,81 @@ void main() {
       await tester.pump();
       expect(page().all<SetTerrainMap>().last.map, isNull);
       expect(find.text(offline('OpenStreetMap')), findsOneWidget);
+      await leave(tester);
+    });
+
+    testWidgets('a kept online map is not laid over a protected cave until '
+        'the caver asks for it there', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.complete();
+        await markProtection(phone.db, phone.cave);
+        await phone.container.read(configurationRepositoryProvider).writeJson(
+          terrainViewLayersKey,
+          {'map': 'osm'},
+        );
+      });
+      await showDrawn(tester);
+      final note = find.text(
+        t('terrain_layers_withheld', {'map': 'OpenStreetMap'}),
+      );
+      expect(note, findsOneWidget);
+      expect(page().all<SetTerrainMap>(), isEmpty);
+
+      await openPanel(tester);
+      expect(find.text(t('terrain_layers_online_protected')), findsOneWidget);
+      expect(
+        tester
+            .widget<RadioGroup<String>>(find.byType(RadioGroup<String>))
+            .groupValue,
+        TerrainLayersController.shadingId,
+      );
+      await closePanel(tester);
+
+      await tester.tap(find.text(t('terrain_layers_show_here')));
+      await settle(tester);
+      expect(note, findsNothing);
+      expect(page().all<SetTerrainMap>().single.map, isA<OnlineMap>());
+      await leave(tester);
+
+      phone.view.pages.clear();
+      await showDrawn(tester);
+      expect(note, findsOneWidget);
+      expect(page().all<SetTerrainMap>(), isEmpty);
+      // The shading, though marked already, can be chosen for good.
+      await openPanel(tester);
+      await choose(tester, t('terrain_layers_shading'));
+      await closePanel(tester);
+      expect(note, findsNothing);
+      await openPanel(tester);
+      await choose(tester, 'OpenTopoMap');
+      await closePanel(tester);
+      expect(page().all<SetTerrainMap>().single.map, isA<OnlineMap>());
+      await leave(tester);
+    });
+
+    testWidgets('while it is not known which caves are protected, this one '
+        'may be', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.complete();
+        await leaveMarksMissing(phone.db, phone.cave);
+        await phone.container.read(configurationRepositoryProvider).writeJson(
+          terrainViewLayersKey,
+          {'map': 'osm'},
+        );
+      });
+      await showDrawn(tester);
+      expect(
+        find.text(
+          t('terrain_layers_withheld_unknown', {'map': 'OpenStreetMap'}),
+        ),
+        findsOneWidget,
+      );
+      expect(page().all<SetTerrainMap>(), isEmpty);
+      await openPanel(tester);
+      expect(find.text(t('terrain_layers_online_unknown')), findsOneWidget);
+      await closePanel(tester);
       await leave(tester);
     });
 

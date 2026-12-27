@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/material.dart';
+import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/providers/terrain_area_providers.dart';
+import 'package:speleoloc/services/protected_caves/cave_guard.dart';
 import 'package:speleoloc/services/terrain/areas/ground_wish.dart';
 import 'package:speleoloc/services/terrain/areas/server_ground.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_sizes.dart';
@@ -44,6 +46,11 @@ Future<Set<GroundTileId>?> offerTerrainDownload(
     SnackBarService.showWarning(LocServ.inst.t('terrain_problem_offline'));
     return null;
   }
+  final guard = parts.isEmpty
+      ? CaveGuard.none
+      : await ref.read(caveGuardCheckProvider).ofEntrancesIn([
+          for (final part in parts) TerrainRectangle.boundsOf(part),
+        ]);
   final mayCost = network == TerrainNetwork.ask;
   final from = await wanted;
   final asksServers =
@@ -77,6 +84,7 @@ Future<Set<GroundTileId>?> offerTerrainDownload(
       areas: cells.length,
       parts: parts,
       mayCost: mayCost,
+      guard: guard,
     ),
   );
   if (agreed != true) return null;
@@ -93,6 +101,7 @@ class TerrainDownloadDialog extends StatelessWidget {
     this.ground,
     this.source = const [],
     this.onAgreed,
+    this.guard = CaveGuard.none,
     super.key,
   });
 
@@ -100,6 +109,9 @@ class TerrainDownloadDialog extends StatelessWidget {
 
   /// Where finer ground is wanted.
   final List<FineGroundPart> parts;
+
+  /// Of the caves whose entrance lies in [parts].
+  final CaveGuard guard;
 
   /// Whether the network the phone is on may cost money.
   final bool mayCost;
@@ -182,6 +194,18 @@ class TerrainDownloadDialog extends StatelessWidget {
               loc.t('terrain_fine_privacy_cave'),
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
+            if (guard != CaveGuard.none)
+              Text(
+                loc.t(
+                  guard == CaveGuard.protected
+                      ? 'terrain_fine_protected'
+                      : 'terrain_fine_protection_unknown',
+                ),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
           ],
           Text(loc.t('terrain_download_stay_open')),
         ],

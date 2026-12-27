@@ -146,6 +146,62 @@ void main() {
     expect(downloads.items.where((item) => item.isPending), isEmpty);
   });
 
+  group('finer ground asked for together with its square', () {
+    const part = FineGroundPart(
+      cell: a,
+      startX: 1 << 4,
+      startY: 100 << 4,
+      endX: 1 << 4,
+      endY: 100 << 4,
+    );
+    const elsewhere = FineGroundPart(
+      cell: b,
+      startX: 2 << 4,
+      startY: 100 << 4,
+      endX: 2 << 4,
+      endY: 100 << 4,
+    );
+
+    test('fails with it, and both can be asked for again', () async {
+      downloads.start([a], parts: [part, elsewhere], mayCost: false);
+      await pumpEventQueue();
+      downloader.fail(TerrainDownloadProblem.damaged);
+      await pumpEventQueue();
+      // The other part has its square on the phone.
+      expect(downloader.parts, [null, elsewhere]);
+      expect(states(), [
+        TerrainDownloadState.failed,
+        TerrainDownloadState.failed,
+        TerrainDownloadState.running,
+      ]);
+      expect(downloads.items[1].problem, TerrainDownloadProblem.damaged);
+      downloads.start([a], parts: [part], mayCost: false);
+      downloader.finish();
+      await pumpEventQueue();
+      downloader.finish();
+      await pumpEventQueue();
+      expect(downloader.parts, [null, elsewhere, null, part]);
+    });
+
+    test('goes with it when it is cancelled', () async {
+      downloads.start([a], parts: [part, elsewhere], mayCost: false);
+      await pumpEventQueue();
+      downloads.cancel(downloads.of(a)!);
+      await pumpEventQueue();
+      expect(downloader.parts, [null, elsewhere]);
+      expect([for (final item in downloads.items) item.part], [elsewhere]);
+    });
+
+    test('is cancelled alone too', () async {
+      downloads.start([a], parts: [part], mayCost: false);
+      await pumpEventQueue();
+      downloads.cancel(downloads.items[1]);
+      downloader.finish();
+      await pumpEventQueue();
+      expect(states(), [TerrainDownloadState.done]);
+    });
+  });
+
   test('cancelling all stops', () async {
     downloads.start([a, b], mayCost: false);
     await pumpEventQueue();

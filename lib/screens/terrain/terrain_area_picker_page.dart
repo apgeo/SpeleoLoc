@@ -143,11 +143,16 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
     });
   }
 
-  Future<void> _download() async {
+  Future<void> _download(Set<GroundTileId> cells, {GroundWish? wish}) async {
     if (_asking) return;
     _asking = true;
     try {
-      final started = await offerTerrainDownload(context, ref, {..._selected});
+      final started = await offerTerrainDownload(
+        context,
+        ref,
+        cells,
+        wish: wish,
+      );
       if (started != null && mounted) {
         setState(() => _selected.removeAll(started));
       }
@@ -175,6 +180,8 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
         ref,
         needs.squares,
         parts: needs.parts,
+        // Finer ground lies on this source's squares only.
+        wish: GroundWish.mapterhorn,
       );
       if (started != null && mounted) _endFiner();
     } finally {
@@ -229,6 +236,14 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
       for (final area in areas)
         if (area.isUsable) ?area.key.part: !area.isKnownEmpty,
     };
+    // Finer ground whose square never came, or came to nothing.
+    final lacking = {
+      for (final MapEntry(key: part, value: hasGround) in finer.entries)
+        if (hasGround &&
+            !onPhone.containsKey(part.cell) &&
+            !coming.containsKey(part.cell))
+          part.cell,
+    };
     final rectangle = _rectangle;
     final needs = rectangle == null || rectangle.isTooLarge
         ? null
@@ -267,8 +282,14 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
               tellsSize: onlyService,
               notes: _notesOn(onPhone.values.toSet()),
               onClear: () => setState(_selected.clear),
-              onDownload: () => unawaited(_download()),
+              onDownload: () => unawaited(_download({..._selected})),
               onDrawFiner: _drawFiner,
+              onDownloadLacking: lacking.isEmpty
+                  ? null
+                  : () => unawaited(
+                      // Finer ground lies on this source's squares only.
+                      _download(lacking, wish: GroundWish.mapterhorn),
+                    ),
             ),
         ],
       ),

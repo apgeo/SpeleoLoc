@@ -42,7 +42,10 @@ void main() {
         'placement': placement,
       }),
     );
-    return (await models.surveyedPlacement(document, fileSha256: 'ab'))!;
+    return (await models.surveyedPlacements(
+      document,
+      fileSha256: 'ab',
+    )).single.placement;
   }
 
   /// Metres east, north and above the sea, by the protocol.

@@ -8,16 +8,32 @@ import 'package:speleoloc/services/map/mbtiles_isolate_reader.dart';
 import 'package:speleoloc/services/map/mbtiles_registry.dart';
 import 'package:speleoloc/services/map/tile_layer_sources.dart';
 import 'package:speleoloc/services/network/network_kind_probe.dart';
+import 'package:speleoloc/services/protected_caves/cave_guard.dart';
 import 'package:speleoloc/services/terrain_scene/online_map.dart';
 import 'package:speleoloc/services/terrain_scene/own_map.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_map_source.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/constants.dart';
 
+/// Why none of the caver's own maps can be laid over the ground.
+enum OwnMapsLack {
+  noFiles,
+
+  /// The caver turned loading them off, for the surface map and so for here.
+  notLoaded,
+
+  /// There are files, but only with vector tiles, which the page cannot draw.
+  onlyVector,
+}
+
 /// Why the map that was chosen is not drawn, and only the shading is.
 enum TerrainMapProblem {
   /// It is an online map, and there is no network, or its server is silent.
   offline,
+
+  /// It is an online map, whose maker would learn where a protected cave is,
+  /// and the caver has not asked for it here.
+  withheld,
 
   /// It is the caver's own file, and cannot be read.
   unreadable,
@@ -33,7 +49,9 @@ class TerrainLayersController extends ChangeNotifier {
     required Stream<MbTilesFileChange> mapChanges,
     required NetworkKindProbe network,
     required http.Client client,
-  }) : _config = config,
+    required Future<CaveGuard> Function() readGuard,
+  }) : _readGuard = readGuard,
+       _config = config,
        _scanMaps = scanMaps,
        _network = network,
        _client = client {
@@ -49,6 +67,7 @@ class TerrainLayersController extends ChangeNotifier {
   final Future<List<MbTilesDescriptor>> Function() _scanMaps;
   final NetworkKindProbe _network;
   final http.Client _client;
+  final Future<CaveGuard> Function() _readGuard;
   late final StreamSubscription<MbTilesFileChange> _changes;
 
   /// [shadingId], the id of an online map, or that of a file as on the
@@ -56,12 +75,29 @@ class TerrainLayersController extends ChangeNotifier {
   String get chosenId => _chosenId;
   String _chosenId = shadingId;
 
+  /// Whether the location of the cave in the view is protected.
+  CaveGuard get guard => _guard;
+  CaveGuard _guard = CaveGuard.unknown;
+
+  /// The caver asked for an online map in this very view. Never kept: a yes
+  /// for one cave says nothing about the next, nor about another day.
+  bool _shownAnyway = false;
+
+  /// What lies on the ground as far as the caver chose it: [chosenId], or the
+  /// shading while that map is withheld.
+  String get shownId =>
+      _problem == TerrainMapProblem.withheld ? shadingId : _chosenId;
+
   bool get showOthers => _showOthers;
   bool _showOthers = true;
 
   /// The caver's own maps on this phone.
   List<MbTilesDescriptor> get ownMaps => _ownMaps;
   List<MbTilesDescriptor> _ownMaps = const [];
+
+  /// Why there are no [ownMaps]; null when there are some.
+  OwnMapsLack? get ownMapsLack => _ownMaps.isEmpty ? _ownMapsLack : null;
+  OwnMapsLack _ownMapsLack = OwnMapsLack.noFiles;
 
   List<TileLayerSource> get onlineMaps => builtInTileSources;
 
@@ -101,6 +137,7 @@ class TerrainLayersController extends ChangeNotifier {
     } catch (e, st) {
       _log.warning('The layers of the 3D terrain could not be read', e, st);
     }
+    _guard = await _readGuard();
     if (_disposed) return;
     await _open();
   }
@@ -112,15 +149,25 @@ class TerrainLayersController extends ChangeNotifier {
         defaults: () => <String, dynamic>{},
       ),
     );
+    final files = config.autoLoad
+        ? await _scanMaps()
+        : const <MbTilesDescriptor>[];
     _ownMaps = [
-      if (config.autoLoad)
-        for (final file in await _scanMaps())
-          if (file.metadata.isRaster) file,
+      for (final file in files)
+        if (file.metadata.isRaster) file,
     ];
+    _ownMapsLack = !config.autoLoad
+        ? OwnMapsLack.notLoaded
+        : files.isEmpty
+        ? OwnMapsLack.noFiles
+        : OwnMapsLack.onlyVector;
   }
 
+  /// Choosing an online map is asking for it here, whatever cave this is: the
+  /// choice is made below the words on what its maker sees.
   Future<void> choose(String id) async {
     _chosenId = id;
+    if (findTileSourceById(id) != null) _shownAnyway = true;
     unawaited(_keep());
     await _open();
   }
@@ -133,6 +180,12 @@ class TerrainLayersController extends ChangeNotifier {
 
   /// Has the chosen map drawn again after a [problem].
   Future<void> tryAgain() => _open();
+
+  /// Has the map drawn that was withheld, for as long as this view is open.
+  Future<void> showHere() {
+    _shownAnyway = true;
+    return _open();
+  }
 
   Future<void> _open() async {
     final choice = ++_choices;
@@ -148,7 +201,9 @@ class TerrainLayersController extends ChangeNotifier {
         problem = TerrainMapProblem.unreadable;
       }
     } else if (findTileSourceById(_chosenId) case final source?) {
-      if (await _network.current() == NetworkKind.none) {
+      if (_guard != CaveGuard.none && !_shownAnyway) {
+        problem = TerrainMapProblem.withheld;
+      } else if (await _network.current() == NetworkKind.none) {
         problem = TerrainMapProblem.offline;
       } else {
         late final OnlineMap online;
