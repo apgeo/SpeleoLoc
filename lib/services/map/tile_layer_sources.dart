@@ -1,3 +1,5 @@
+import 'package:speleoloc/utils/build_config.dart';
+
 /// One selectable online XYZ raster tile source (a base layer on the
 /// surface map). `{s}` in [urlTemplate] is replaced by an entry of
 /// [subdomains]; `{x}`/`{y}`/`{z}` by tile coordinates.
@@ -30,8 +32,8 @@ const String builtInTileSourcesDefaultId = 'opentopomap';
 /// Built-in public XYZ tile servers selectable as base layers.
 ///
 /// The Google entries use the widely deployed mt0–mt3 endpoints, which are
-/// public but not an officially licensed API — kept by explicit owner
-/// decision. Attribution strings follow each provider's usage policy.
+/// public but not an officially licensed API: kept by explicit owner
+/// decision, but never in a store build. Attribution strings follow each provider's usage policy.
 const List<TileLayerSource> builtInTileSources = [
   TileLayerSource(
     id: 'opentopomap',
@@ -49,30 +51,32 @@ const List<TileLayerSource> builtInTileSources = [
     attribution: '© OpenStreetMap contributors',
     maxNativeZoom: 19,
   ),
-  TileLayerSource(
-    id: 'google_streets',
-    name: 'Google Streets',
-    urlTemplate: 'https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
-    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-    attribution: '© Google',
-    maxNativeZoom: 20,
-  ),
-  TileLayerSource(
-    id: 'google_satellite',
-    name: 'Google Satellite',
-    urlTemplate: 'https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
-    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-    attribution: '© Google',
-    maxNativeZoom: 20,
-  ),
-  TileLayerSource(
-    id: 'google_hybrid',
-    name: 'Google Hybrid',
-    urlTemplate: 'https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
-    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-    attribution: '© Google',
-    maxNativeZoom: 20,
-  ),
+  if (BuildConfig.googleLayersEnabled) ...[
+    TileLayerSource(
+      id: 'google_streets',
+      name: 'Google Streets',
+      urlTemplate: 'https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+      subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+      attribution: '© Google',
+      maxNativeZoom: 20,
+    ),
+    TileLayerSource(
+      id: 'google_satellite',
+      name: 'Google Satellite',
+      urlTemplate: 'https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+      subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+      attribution: '© Google',
+      maxNativeZoom: 20,
+    ),
+    TileLayerSource(
+      id: 'google_hybrid',
+      name: 'Google Hybrid',
+      urlTemplate: 'https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+      subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+      attribution: '© Google',
+      maxNativeZoom: 20,
+    ),
+  ],
   TileLayerSource(
     id: 'esri_imagery',
     name: 'Esri World Imagery',

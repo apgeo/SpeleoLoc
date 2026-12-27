@@ -66,6 +66,15 @@ abstract final class BuildConfig {
     'FEATURE_TERRAIN_3D',
   );
 
+  /// The surface map's Google base layers. They load straight from Google's
+  /// tile servers without a key or an agreement, which its terms do not
+  /// allow, so store builds must pass false; a layer chosen earlier then gives
+  /// way to the default one. Builds handed out inside the club keep them.
+  static const bool googleLayersEnabled = bool.fromEnvironment(
+    'FEATURE_GOOGLE_LAYERS',
+    defaultValue: true,
+  );
+
   /// Language used until the user picks one in settings. Store builds set
   /// `DEFAULT_LOCALE=en` for testers and reviewers outside Romania; a
   /// language already saved on the device still wins.

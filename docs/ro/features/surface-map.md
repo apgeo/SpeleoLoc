@@ -287,6 +287,9 @@ Fișierele cărora le-ați dat rolul **Suprapunere** apar în a doua listă și 
 desenează peste stratul de bază; când nu aveți niciunul, panoul spune *Nu s-au
 găsit fișiere MBTiles*.
 
+Cele trei straturi Google lipsesc din aplicația instalată din magazin; dacă
+unul era ales dinainte, harta revine la OpenTopoMap.
+
 Stratul de bază și suprapunerile activate se rețin de la o sesiune la alta.
 
 O linie mică de atribuire din colțul din stânga jos numește întotdeauna

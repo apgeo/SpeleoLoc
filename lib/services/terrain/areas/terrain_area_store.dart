@@ -68,7 +68,8 @@ class TerrainAreaStore {
   });
 
   /// The usable areas of one source as one set of tiles, or null when there
-  /// are none. The caller closes it, and opens another after [changes].
+  /// are none. Finer ground counts only where its cell is there too: without
+  /// the levels between, the view would jump from far too coarse to fine. The caller closes it, and opens another after [changes].
   ///
   /// An area found to be damaged while it is read is listed as damaged from
   /// then on, which is a change too, but one that leaves the set, and its id,
@@ -78,11 +79,17 @@ class TerrainAreaStore {
       for (final area in await list())
         if (area.isUsable && area.key.sourceId == sourceId) area,
     ];
-    if (areas.isEmpty) return null;
-    return StoredTerrainTiles.open(
-      areas,
-      onDamaged: (area) => unawaited(_markDamaged(area)),
-    );
+    final cells = {
+      for (final area in areas)
+        if (area.isUsableCell) area.key.cell,
+    };
+    if (cells.isEmpty) return null;
+    return StoredTerrainTiles.open([
+      for (final area in areas)
+        if (area.isUsableCell ||
+            (cells.contains(area.key.cell) && !area.isKnownEmpty))
+          area,
+    ], onDamaged: (area) => unawaited(_markDamaged(area)));
   }
 
   Future<void> _markDamaged(TerrainArea area) async {
@@ -107,13 +114,29 @@ class TerrainAreaStore {
     return true;
   });
 
-  /// Deletes an area. A view that has it open goes on reading it until it
+  /// Deletes an area, and with a cell's ground the finer ground on it, which
+  /// is of no use alone. A view that has it open goes on reading it until it
   /// closes. One that is already gone is not an error. One that is being
   /// downloaded again comes back unless that download is cancelled first.
   Future<void> delete(TerrainAreaKey key) async {
-    final file = File(p.join((await _ensureDirectory()).path, key.fileName));
-    if (await file.exists()) await file.delete();
-    _emit();
+    final folder = await _ensureDirectory();
+    try {
+      if (key.part == null) {
+        // Listed first: a file is not to go from under the listing.
+        for (final entity in await folder.list(followLinks: false).toList()) {
+          final other = TerrainAreaKey.ofFileName(p.basename(entity.path));
+          if (other?.part != null &&
+              other!.cell == key.cell &&
+              other.sourceId == key.sourceId) {
+            await entity.delete();
+          }
+        }
+      }
+      final file = File(p.join(folder.path, key.fileName));
+      if (await file.exists()) await file.delete();
+    } finally {
+      _emit();
+    }
   }
 
   void _emit() {

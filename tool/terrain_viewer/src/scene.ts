@@ -11,14 +11,14 @@ import type {
 import { LoadedCave, NO_CORRECTION } from './cave.ts';
 import { canCutGround } from './cut_probe.ts';
 import { lookingAt, northUp, wholeCave } from './framing.ts';
-import { drawnGround } from './ground.ts';
 import { pin } from './pin.ts';
 import {
-  fail, tell, type Bounds, type Cave, type CaveLines, type Correction, type Entrance, type Flight, type Open,
-  type PictureLayer, type Quality,
+  fail, tell, type Bounds, type Cave, type CaveLines, type Correction, type Entrance, type Flight, type MapLayer,
+  type Open, type PictureLayer, type Quality,
 } from './protocol.ts';
 
 const PICTURES = 'pictures';
+const MAP = 'map';
 const WALLS = 'walls';
 
 /**
@@ -44,9 +44,14 @@ const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 /** Credits come from the ground's source, and the engine takes them for markup. */
 const asText = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const imagery = ({ url, maximumLevel, bounds: [west, south, east, north] }: PictureLayer) => ({
+  urlTemplate: url, maximumLevel, bounds: [west + EDGE, south + EDGE, east - EDGE, north - EDGE] as Bounds,
+});
+
 interface Wanted {
   terrain: Open['terrain'];
   layer: PictureLayer | null;
+  map: MapLayer | null;
   area: Bounds;
   quality: Quality;
   cave: Cave | null;
@@ -105,7 +110,7 @@ export class TerrainScene {
     const { terrain, layer, area, quality } = open;
     const again = this.wanted;
     this.wanted = {
-      cave: null, correction: NO_CORRECTION, entrances: [], surface: 'overlay', walls: true, line: true,
+      cave: null, correction: NO_CORRECTION, entrances: [], map: null, surface: 'overlay', walls: true, line: true,
       ...again, terrain, layer, area, quality,
     };
     if (!this.session) {
@@ -130,14 +135,19 @@ export class TerrainScene {
 
   setEntrances(entrances: Entrance[]): void {
     this.want().entrances = entrances;
-    this.marks?.replace(entrances.map(({ id, longitude, latitude, isMain }) => ({
-      position: { longitude, latitude, height: 0 }, clampToGround: true, image: pin(isMain), id,
+    this.marks?.replace(entrances.map(({ id, longitude, latitude, isMain, isOther }) => ({
+      position: { longitude, latitude, height: 0 }, clampToGround: true, image: pin(isOther ? 'other' : isMain ? 'main' : 'own'), id,
     })));
   }
 
   setPictureLayer(layer: PictureLayer | null): void {
     this.want().layer = layer;
     if (this.session) this.showPictures();
+  }
+
+  setMap(map: MapLayer | null): void {
+    this.want().map = map;
+    if (this.session) this.showMap();
   }
 
   setSurface(mode: 'overlay' | 'cutaway'): void {
@@ -172,7 +182,7 @@ export class TerrainScene {
     requestAnimationFrame(() => {
       this.correctionDue = false;
       if (!this.session || !this.loaded) return;
-      this.groundM = this.groundUnderCave();
+      this.groundM = this.groundUnderCave() ?? this.groundM;
       this.placeCave();
     });
   }
@@ -188,7 +198,7 @@ export class TerrainScene {
       engine.setCamera(northUp(engine), { animate: true });
     } else {
       const { longitude, latitude, distanceM } = flight;
-      const height = drawnGround(engine, longitude, latitude);
+      const height = engine.groundHeight(longitude, latitude);
       engine.setCamera(
         lookingAt(engine, { longitude, latitude, height }, distanceM, engine.getCamera().heading), { animate: true });
     }
@@ -246,6 +256,8 @@ export class TerrainScene {
     engine.onSurfaceStateChanged((state) => this.reportSurface(state));
     engine.onViewChanged(() => void this.standOnGround());
     engine.setBackgroundColor(SKY);
+    // The sun of the moment would leave the walls dark in the evening.
+    engine.setLight('camera');
     engine.setGroundDetail(DETAIL[wanted.quality]);
     // Asked while the scene draws: after a loss it could no longer say.
     this.graphics = engine.getGraphics();
@@ -300,12 +312,16 @@ export class TerrainScene {
     const { engine } = this;
     const { layer } = this.want();
     engine.removeImageryLayer(PICTURES);
-    if (!layer) return;
-    const [west, south, east, north] = layer.bounds;
-    engine.addImageryLayer(PICTURES, {
-      urlTemplate: layer.url, maximumLevel: layer.maximumLevel,
-      bounds: [west + EDGE, south + EDGE, east - EDGE, north - EDGE],
-    });
+    if (layer) engine.addImageryLayer(PICTURES, imagery(layer));
+    // Layers lie in the order they were added, and the map belongs on top.
+    this.showMap();
+  }
+
+  private showMap(): void {
+    const { engine } = this;
+    const { map } = this.want();
+    engine.removeImageryLayer(MAP);
+    if (map) engine.addImageryLayer(MAP, { ...imagery(map), attribution: asText(map.credit) || undefined });
   }
 
   private async reportGround(): Promise<void> {
@@ -389,7 +405,7 @@ export class TerrainScene {
       if (superseded()) return;
       this.loaded = new LoadedCave(cave, lines);
       this.correction = this.want().correction;
-      this.groundM = this.groundUnderCave();
+      this.groundM = this.groundUnderCave() ?? 0;
       this.readFromM = Infinity;
     }
 
@@ -476,10 +492,11 @@ export class TerrainScene {
     engine.setCameraFloorHeight(cameraFloorFor(footprint));
   }
 
-  private groundUnderCave(): number {
+  /** Undefined while no ground is drawn there that could be believed. */
+  private groundUnderCave(): number | undefined {
     if (!this.loaded?.cave.standsOnGround) return 0;
     const { longitude, latitude } = this.loaded.pivot(this.correction);
-    return drawnGround(this.engine, longitude, latitude);
+    return this.engine.groundHeightIfDrawn(longitude, latitude);
   }
 
   /**
@@ -490,9 +507,10 @@ export class TerrainScene {
   private readGround(): void {
     const from = this.cameraDistance();
     if (from > this.readFromM) return;
-    this.groundM = this.groundUnderCave();
-    // 0 is also the answer for ground that is not there yet.
-    if (this.groundM !== 0) this.readFromM = from;
+    const ground = this.groundUnderCave();
+    if (ground === undefined) return;
+    this.groundM = ground;
+    this.readFromM = from;
   }
 
   private cameraDistance(): number {

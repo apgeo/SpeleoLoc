@@ -6,12 +6,15 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/material.dart';
 import 'package:speleoloc/providers/cave_geometry_providers.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
+import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/providers/terrain_area_providers.dart';
 import 'package:speleoloc/providers/terrain_view_providers.dart';
 import 'package:speleoloc/screens/settings/terrain_areas_page.dart';
 import 'package:speleoloc/screens/terrain/terrain_area_picker_page.dart';
 import 'package:speleoloc/screens/terrain/terrain_controls_bar.dart';
 import 'package:speleoloc/screens/terrain/terrain_correction_panel.dart';
+import 'package:speleoloc/screens/terrain/terrain_layers_controller.dart';
+import 'package:speleoloc/screens/terrain/terrain_layers_sheet.dart';
 import 'package:speleoloc/screens/terrain/terrain_message.dart';
 import 'package:speleoloc/screens/terrain/terrain_notes.dart';
 import 'package:speleoloc/screens/terrain/terrain_problem_navigation.dart';
@@ -61,6 +64,7 @@ class TerrainViewPage extends ConsumerStatefulWidget {
 class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
   static final _log = AppLogger.of('TerrainViewPage');
 
+  late final TerrainLayersController _layers;
   late final TerrainSceneController _scene;
 
   /// The view in which the cave is being moved by hand. One that ends takes
@@ -76,7 +80,17 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
   @override
   void initState() {
     super.initState();
+    final maps = ref.read(mbTilesRegistryProvider);
+    _layers = TerrainLayersController(
+      config: ref.read(configurationRepositoryProvider),
+      scanMaps: maps.scan,
+      mapChanges: maps.changes,
+      network: ref.read(networkKindProbeProvider),
+      client: ref.read(terrainMapClientProvider),
+    );
     _scene = TerrainSceneController(
+      others: ref.read(otherEntrancesProvider),
+      layers: _layers,
       areas: ref.read(terrainAreaStoreProvider),
       caves: ref.read(terrainCaveLoaderProvider),
       placements: ref.read(entrancePlacementRepositoryProvider),
@@ -91,6 +105,7 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
   @override
   void dispose() {
     _scene.dispose();
+    _layers.dispose();
     super.dispose();
   }
 
@@ -276,6 +291,13 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
             actions: [
               if (_scene.phase == TerrainScenePhase.open) ...[
                 IconButton(
+                  icon: const Icon(Icons.layers),
+                  tooltip: LocServ.inst.t('terrain_layers'),
+                  onPressed: () => unawaited(
+                    showTerrainLayers(context, _layers, spot: _scene.spot),
+                  ),
+                ),
+                IconButton(
                   icon: const Icon(Icons.grid_on),
                   tooltip: LocServ.inst.t('terrain_picker_title'),
                   onPressed: _openSquares,
@@ -427,7 +449,9 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
     final below = [
       // Those that arrived need no word here: their ground is drawn.
       if (!_adjusting &&
-          downloads.items.any((i) => i.state != TerrainDownloadState.done))
+          downloads.items.any(
+            (i) => i.state != TerrainDownloadState.done || i.foundNothing,
+          ))
         ConstrainedBox(
           constraints: BoxConstraints(maxHeight: size.height * 0.35),
           child: const SingleChildScrollView(

@@ -13,6 +13,7 @@ import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/services/terrain_scene/cave_lines_json.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_layer_json.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_map_source.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_viewer_assets.dart';
 
 /// The addresses of one set of areas, relative to the page.
@@ -23,8 +24,8 @@ typedef ServedGround = ({String terrain, String shading});
 typedef ServedCave = ({String id, String lines, String? walls});
 
 /// Serves the terrain page, the engine it is built from, the downloaded
-/// ground and one placed cave to the WebView, on a loopback port, while the
-/// 3D view is open.
+/// ground, a map to lay over it and one placed cave to the WebView, on a
+/// loopback port, while the 3D view is open.
 ///
 /// The engine keeps ground, pictures and walls whose address is unchanged.
 /// So an address here changes whenever what it answers does, and only then:
@@ -43,6 +44,8 @@ class TerrainSceneServer {
 
   TerrainTileSource? _source;
   int _groundCount = 0;
+  TerrainMapSource? _map;
+  int _mapCount = 0;
   TerrainCave? _cave;
   int _caveCount = 0;
 
@@ -89,6 +92,19 @@ class TerrainSceneServer {
   String get _groundId => 'g$_groundCount';
   String get _shadingId => 'shading-$_groundId';
   String get _shadingUrl => '../pictures/$_shadingId/{z}/{x}/{y}';
+
+  /// Serves [map] from now on, in place of the one served before, and gives
+  /// its address. A new one each time: the page asks an address it was
+  /// refused at never again.
+  String serveMap(TerrainMapSource map) {
+    _map = map;
+    _mapCount++;
+    return '../pictures/$_mapId/{z}/{x}/{y}';
+  }
+
+  void withdrawMap() => _map = null;
+
+  String get _mapId => 'map-$_mapCount';
 
   /// Serves [cave] from now on, in place of the one served before.
   ServedCave serveCave(TerrainCave cave) {
@@ -166,6 +182,17 @@ class TerrainSceneServer {
               ? null
               : source.picture(SourceTileId(id.z, id.x, id.y)),
         );
+      case ['pictures', final layer, final z, final x, final y]
+          when _map != null && layer == _mapId:
+        final map = _map!;
+        final id = _tile(z, x, y);
+        await _sendMade(
+          request,
+          'a map picture',
+          () async =>
+              id == null ? null : map.tile(SourceTileId(id.z, id.x, id.y)),
+          typeOf: _pictureType,
+        );
       case ['cave', final id, 'lines.json'] when isCurrentCave(id):
         final cave = _cave!;
         await _sendMade(
@@ -206,6 +233,20 @@ class TerrainSceneServer {
     );
   }
 
+  /// Maps come as whatever their maker chose, and not every one says which.
+  static String? _pictureType(Uint8List data) {
+    bool at(int offset, List<int> bytes) =>
+        data.length >= offset + bytes.length &&
+        [
+          for (final (i, byte) in bytes.indexed) data[offset + i] == byte,
+        ].every((same) => same);
+    if (at(0, const [0xff, 0xd8])) return LoopbackSite.typeOf('.jpg');
+    if (at(8, const [0x57, 0x45, 0x42, 0x50])) {
+      return LoopbackSite.typeOf('.webp');
+    }
+    return LoopbackSite.typeOf('.png');
+  }
+
   static Uint8List _json(Object? value) => utf8.encode(jsonEncode(value));
 
   static final _number = RegExp(r'^\d{1,8}$');
@@ -222,6 +263,7 @@ class TerrainSceneServer {
     String name,
     Future<Uint8List?> Function() make, {
     bool gzipped = false,
+    String? Function(Uint8List data)? typeOf,
   }) async {
     final Uint8List? data;
     try {
@@ -239,7 +281,7 @@ class TerrainSceneServer {
       _site.sendBytes(
         request,
         data,
-        LoopbackSite.typeOf(name),
+        typeOf == null ? LoopbackSite.typeOf(name) : typeOf(data),
         gzipped: gzipped,
       );
     }

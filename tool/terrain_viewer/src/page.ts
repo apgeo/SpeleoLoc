@@ -18,6 +18,7 @@ function carryOut(command: Command): void | Promise<void> {
     case 'setCave': return scene.setCave(command.cave);
     case 'setEntrances': return scene.setEntrances(command.entrances);
     case 'setPictureLayer': return scene.setPictureLayer(command.layer);
+    case 'setMap': return scene.setMap(command.map);
     case 'setSurface': return scene.setSurface(command.mode);
     case 'setCaveParts': return scene.setCaveParts(command.walls, command.line);
     case 'setCorrection': return scene.setCorrection(command);

@@ -215,6 +215,7 @@ so a build that turns a feature back on loses nothing.
 | `FEATURE_BEACONS` | `true` | Beacon settings, the drawer's detection toggle, per-place and per-cave beacon screens, background detection. Detection never starts when off. |
 | `FEATURE_MODEL_3D` | `true` | "3D model" / "View in 3D" buttons and the viewer's settings page. |
 | `FEATURE_TERRAIN_3D` | `false` | The 3D terrain view (buttons on the surface map, the 3D model and the cave's places) and Settings -> Terrain areas, its downloaded ground. In development. |
+| `FEATURE_GOOGLE_LAYERS` | `true` | Google Streets, Satellite and Hybrid as base layers of the surface map. Must be `false` in a store build: Google's terms do not allow loading them this way. |
 | `DEFAULT_LOCALE` | `ro` | Language until the user picks one; a language already saved on the device wins. |
 
 The define files in the repository root:
@@ -229,7 +230,7 @@ The define files in the repository root:
   crash reporting, English first.
 
 Release artifacts come from one bash script that refuses a configuration that must not ship —
-files left in `assets/test_archive/`, `DEV_TOOLS` not `false`, a sample archive that is not an
+files left in `assets/test_archive/`, `DEV_TOOLS` or `FEATURE_GOOGLE_LAYERS` not `false`, a sample archive that is not an
 `https://` URL (and none at all in the public release), any `ftp_seed_*` key, a plugin registrant
 left behind by a test build that registers `integration_test`, a missing `android/key.properties`
 (debug signing), or an empty `SENTRY_DSN` on the closed-testing build unless

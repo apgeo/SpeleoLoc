@@ -10,10 +10,15 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/providers/terrain_area_providers.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_controller.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_layers_controller.dart';
+import 'package:speleoloc/screens/terrain/terrain_rectangle_bar.dart';
+import 'package:speleoloc/screens/terrain/terrain_rectangle_layer.dart';
 import 'package:speleoloc/screens/terrain/terrain_selection_bar.dart';
 import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_rectangle.dart';
+import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -22,7 +27,10 @@ import 'package:speleoloc/widgets/terrain_areas/terrain_download_dialog.dart';
 import 'package:speleoloc/widgets/terrain_areas/terrain_downloads_card.dart';
 
 /// The surface map with the squares ground is downloaded in, to choose some
-/// and download them.
+/// and download them, or to draw a rectangle that gets finer ground.
+///
+/// That rectangle is always the caver's own. None is ever proposed, least of
+/// all around a cave: the ground service sees where it lies.
 ///
 /// It shows the map layers chosen on the surface map and changes nothing
 /// about them. Without any map picture the squares and the cave entrances
@@ -49,6 +57,13 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
   late final CaveMapLayersController _layers;
 
   final Set<GroundTileId> _selected = {};
+
+  /// Whether the caver is choosing where to get finer ground, and not squares.
+  bool _choosingFiner = false;
+
+  /// The next finger on the map draws the rectangle.
+  bool _drawing = false;
+  TerrainRectangle? _rectangle;
   bool _loaded = false;
   bool _loadFailed = false;
   bool _asking = false;
@@ -108,6 +123,7 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
   }
 
   void _onTap(TapPosition _, LatLng point) {
+    if (_choosingFiner) return;
     if (_map.camera.zoom < TerrainSquaresLayer.gridZoom) {
       _map.move(point, TerrainSquaresLayer.gridZoom + 1);
       return;
@@ -134,6 +150,32 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
     }
   }
 
+  void _drawFiner() => setState(() {
+    _choosingFiner = _drawing = true;
+    _rectangle = null;
+  });
+
+  void _endFiner() => setState(() {
+    _choosingFiner = _drawing = false;
+    _rectangle = null;
+  });
+
+  Future<void> _downloadFiner(TerrainRectangleNeeds needs) async {
+    if (_asking) return;
+    _asking = true;
+    try {
+      final started = await offerTerrainDownload(
+        context,
+        ref,
+        needs.squares,
+        parts: needs.parts,
+      );
+      if (started && mounted) _endFiner();
+    } finally {
+      _asking = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -153,16 +195,25 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
   }
 
   Widget _content(BuildContext context) {
+    final areas =
+        ref.watch(terrainAreasProvider).valueOrNull ?? const <TerrainArea>[];
     final onPhone = {
-      for (final area
-          in ref.watch(terrainAreasProvider).valueOrNull ?? const [])
-        if (area.isUsable) area.key.cell,
+      for (final area in areas)
+        if (area.isUsableCell) area.key.cell,
     };
     final coming = {
       for (final item in ref.watch(terrainAreaDownloadsProvider).items)
-        if (item.isPending) item.cell: item.progress,
+        if (item.isPending && item.part == null) item.cell: item.progress,
     };
-    final map = _mapView({
+    final finer = {
+      for (final area in areas)
+        if (area.isUsable) ?area.key.part: !area.isKnownEmpty,
+    };
+    final rectangle = _rectangle;
+    final needs = rectangle == null || rectangle.isTooLarge
+        ? null
+        : TerrainRectangleNeeds(rectangle, areas);
+    final map = _mapView(finer, {
       for (final cell in {...onPhone, ...coming.keys, ..._selected})
         cell: TerrainSquare(
           onPhone: onPhone.contains(cell),
@@ -178,12 +229,23 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
         children: [
           if (_layers.tilesNoticeVisible) _tilesNotice(),
           TerrainDownloadsCard(maxListHeight: size.height * 0.2),
-          TerrainSelectionBar(
-            selected: _selected.length,
-            again: _selected.where(onPhone.contains).length,
-            onClear: () => setState(_selected.clear),
-            onDownload: () => unawaited(_download()),
-          ),
+          if (_choosingFiner)
+            TerrainRectangleBar(
+              rectangle: rectangle,
+              drawing: _drawing,
+              needs: needs,
+              onCancel: _endFiner,
+              onDrawAgain: _drawFiner,
+              onDownload: () => unawaited(_downloadFiner(needs!)),
+            )
+          else
+            TerrainSelectionBar(
+              selected: _selected.length,
+              again: _selected.where(onPhone.contains).length,
+              onClear: () => setState(_selected.clear),
+              onDownload: () => unawaited(_download()),
+              onDrawFiner: _drawFiner,
+            ),
         ],
       ),
     );
@@ -208,7 +270,10 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
     );
   }
 
-  Widget _mapView(Map<GroundTileId, TerrainSquare> squares) {
+  Widget _mapView(
+    Map<FineGroundPart, bool> finer,
+    Map<GroundTileId, TerrainSquare> squares,
+  ) {
     final entrances = [
       for (final item in _places.items)
         if (item.isEntrance) item.point,
@@ -232,14 +297,16 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
         minZoom: 2,
         maxZoom: 16,
         onTap: _onTap,
-        interactionOptions: const InteractionOptions(
-          flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+        interactionOptions: InteractionOptions(
+          flags: _drawing
+              ? InteractiveFlag.none
+              : InteractiveFlag.all & ~InteractiveFlag.rotate,
         ),
       ),
       children: [
         ?_layers.buildBaseLayer(),
         ..._layers.buildOverlayLayers(),
-        TerrainSquaresLayer(squares: squares),
+        TerrainSquaresLayer(squares: squares, finer: finer),
         CircleLayer(
           circles: [
             for (final point in entrances)
@@ -252,7 +319,15 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
               ),
           ],
         ),
-        const _ZoomHint(),
+        if (_choosingFiner)
+          TerrainRectangleLayer(
+            rectangle: _rectangle,
+            drawing: _drawing,
+            onChanged: (rectangle) => setState(() => _rectangle = rectangle),
+            onDrawn: () => setState(() => _drawing = false),
+          )
+        else
+          const _ZoomHint(),
         Align(
           alignment: Alignment.bottomLeft,
           child: IgnorePointer(

@@ -159,6 +159,8 @@ void main() {
     'terrainViewBuilderProvider': terrainViewBuilderProvider,
     'terrainViewOfferedProvider': terrainViewOfferedProvider,
     'terrainCaveLoaderProvider': terrainCaveLoaderProvider,
+    'terrainMapClientProvider': terrainMapClientProvider,
+    'otherEntrancesProvider': otherEntrancesProvider,
     'bundledAssetLoaderProvider': bundledAssetLoaderProvider,
     'modelViewerLoadTimeoutProvider': modelViewerLoadTimeoutProvider,
     'modelViewerAssetServerFactoryProvider':

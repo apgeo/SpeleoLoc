@@ -9,6 +9,7 @@ class TerrainSelectionBar extends StatelessWidget {
     required this.again,
     required this.onClear,
     required this.onDownload,
+    required this.onDrawFiner,
     super.key,
   });
 
@@ -18,6 +19,9 @@ class TerrainSelectionBar extends StatelessWidget {
   final int again;
   final VoidCallback onClear;
   final VoidCallback onDownload;
+
+  /// Begins drawing a rectangle for finer ground.
+  final VoidCallback onDrawFiner;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +51,16 @@ class TerrainSelectionBar extends StatelessWidget {
                     'count': '$again',
                   }),
                 ),
-              if (selected > 0)
+              if (selected == 0)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton.icon(
+                    onPressed: onDrawFiner,
+                    icon: const Icon(Icons.crop_free),
+                    label: Text(loc.t('terrain_fine_begin')),
+                  ),
+                )
+              else
                 Wrap(
                   alignment: WrapAlignment.end,
                   spacing: 8,

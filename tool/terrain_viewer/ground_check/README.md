@@ -9,8 +9,10 @@ hides ground without any error.
 cd tool/terrain_viewer/ground_check && npm ci && cd -        # once; Node 24
 OUT=$(mktemp -d)
 
-# Invented ground: two areas side by side and one to the north
-dart run tool/terrain_viewer/ground_check/convert_areas.dart $OUT 426/384 427/384 426/385
+# Invented ground: two areas side by side and one to the north, and finer
+# ground for a rectangle that reaches from the first into the second
+dart run tool/terrain_viewer/ground_check/convert_areas.dart $OUT 426/384 427/384 426/385 \
+  426/384:12-4-15-8 427/384:0-4-2-8
 node tool/terrain_viewer/ground_check/check.mjs $OUT
 node tool/terrain_viewer/ground_check/check.mjs $OUT --self-test
 ```
@@ -28,11 +30,13 @@ node tool/terrain_viewer/ground_check/check.mjs $OUT --self-test
 - neighbours, within an area and across the border of two areas converted
   separately: same heights and normals at shared vertices, cracks far smaller
   than the skirt Cesium hangs over them;
+- finer ground with the usual ground beside it: they come from heights of
+  different zooms and do differ, but by less than the skirt under the higher one;
 - tiles that two areas both hold: the same bytes.
 
 It prints the largest difference of each kind and ends with `all checks passed`
-or exit code 1. `--self-test` damages a tile in seven ways and expects each to
-be noticed.
+or exit code 1. `--self-test` damages a tile in seven ways, lifts one of finer
+ground if there is any, and expects each to be noticed.
 
 ## Real heights and measuring
 
@@ -53,3 +57,7 @@ lines marked `GROUND` from the log:
 flutter build apk --profile --target-platform android-x64 \
   -t tool/terrain_viewer/ground_check/measure_app.dart
 ```
+
+With `--dart-define=GROUND_PART=534/388:9-3-14-6` the same app downloads the
+finer ground of that rectangle once, through the app's own downloader, and says
+what it took. Every run loads the service with the whole rectangle again.

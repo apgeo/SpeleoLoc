@@ -97,6 +97,9 @@ fi
 #    download - a bundled asset path or a dev-machine path has no place in a
 #    distributable build, and the public release offers none at all.
 [ "$(define DEV_TOOLS)" = false ] || die "DEV_TOOLS must be 'false' in $DEFINE_FILE."
+# Google's terms do not allow the way these map layers are loaded.
+[ "$(define FEATURE_GOOGLE_LAYERS)" = false ] \
+  || die "FEATURE_GOOGLE_LAYERS must be 'false' in $DEFINE_FILE."
 
 archive_url="$(define test_archive_url)"
 if [ -n "$archive_url" ]; then

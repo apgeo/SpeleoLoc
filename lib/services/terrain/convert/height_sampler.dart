@@ -14,6 +14,8 @@ class HeightSampler {
   static const int _shift = 9;
   static const int _mask = sourceTileSize - 1;
 
+  int get heldTiles => _tiles.length;
+
   int _key(int x, int y) => (y << zoom) | x;
 
   /// Adds a tile's heights, as [decodeTerrariumTile] returns them.
@@ -21,6 +23,8 @@ class HeightSampler {
     assert(id.z == zoom && sourceTileSize == 1 << _shift);
     _tiles[_key(id.x, id.y)] = heights;
   }
+
+  void remove(SourceTileId id) => _tiles.remove(_key(id.x, id.y));
 
   bool holds(SourceTileId id) => _tiles.containsKey(_key(id.x, id.y));
 

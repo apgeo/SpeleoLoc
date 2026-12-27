@@ -1,6 +1,7 @@
 import 'package:speleoloc/services/cave_geometry/placement_correction.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_tile_source.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_map_source.dart';
 
 /// What the app asks of the terrain page.
 ///
@@ -45,6 +46,7 @@ class TerrainEntrance {
     required this.longitude,
     required this.latitude,
     this.isMain = false,
+    this.isOther = false,
   });
 
   /// Comes back in `TerrainEntranceTapped`.
@@ -52,6 +54,9 @@ class TerrainEntrance {
   final double longitude;
   final double latitude;
   final bool isMain;
+
+  /// Of another cave than the one drawn; marked smaller.
+  final bool isOther;
 }
 
 /// Marks [entrances] on the ground, in place of those marked before.
@@ -68,6 +73,15 @@ final class SetTerrainPictures extends TerrainSceneCommand {
   const SetTerrainPictures(this.pictures);
 
   final TerrainPictures pictures;
+}
+
+/// Lays [map] over those pictures, in place of the map laid before, or none.
+/// Given the same map again, it is fetched afresh: the page does not ask a
+/// second time for a picture it was refused.
+final class SetTerrainMap extends TerrainSceneCommand {
+  const SetTerrainMap(this.map);
+
+  final TerrainMapSource? map;
 }
 
 enum TerrainSurfaceMode {

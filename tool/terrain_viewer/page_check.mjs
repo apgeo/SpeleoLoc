@@ -163,6 +163,27 @@ async function opening(view, expected, ground) {
   }, { ...expected, ground });
 }
 
+/** Mean brightness of the walls as they are on the screen, 0 to 255. */
+async function wallBrightness(view) {
+  await view.page.evaluate(() => { window.pictures = []; });
+  for (const walls of [false, true]) {
+    await view.say('setCaveParts', { walls, line: false });
+    await view.settled();
+    await picture(view);
+  }
+  return view.page.evaluate(() => {
+    const [without, walls] = window.pictures.map((p) => p.data);
+    let sum = 0, count = 0;
+    for (let i = 0; i < walls.length; i += 4) {
+      const rgb = [0, 1, 2].map((k) => walls[i + k]);
+      if (rgb.reduce((d, c, k) => d + Math.abs(c - without[i + k]), 0) <= 8) continue;
+      sum += (rgb[0] + rgb[1] + rgb[2]) / 3;
+      count++;
+    }
+    return Math.round(sum / count);
+  });
+}
+
 /**
  * How well the walls on the screen cover the place the app's own arithmetic
  * has for them, 0 to 1, and how many of the line's legs are where it has them.
@@ -214,7 +235,45 @@ async function coverage(view, expected, ground) {
   }, { ...expected, ground });
 }
 
+/** The page's clock set off by some hours, for whatever the time of day decides. */
+const hoursLater = (hours) => `(() => {
+  const Real = Date, later = ${hours} * 3600e3;
+  window.Date = class extends Real {
+    constructor(...at) { super(...(at.length ? at : [Real.now() + later])); }
+    static now() { return Real.now() + later; }
+  };
+})()`;
+
 const checks = {
+  /** The walls look the same at every hour, also after the graphics were lost and the scene built again. */
+  async light({ browser, name, expect, facts }) {
+    const views = [], shown = [];
+    for (const hours of [0, 6, 12, 18]) {
+      const view = await app(browser, { init: hoursLater(hours) });
+      views.push(view);
+      await view.open('whole');
+      await view.event('groundDrawn');
+      await view.say('setCave', { ...BIG, altitude: 1500 });
+      await view.say('flyTo', { to: 'cave' });
+      await view.event('caveDrawn');
+      if (hours === 12) {
+        view.forget();
+        await view.page.evaluate(loseGraphics);
+        await view.event('graphicsRecovered');
+      }
+      shown.push(await wallBrightness(view));
+      await view.shot(`${name}-light-${hours}`);
+      if (hours === 18) {
+        await view.page.evaluate(() => window.speleolocTerrain.scene.engine.setLight('sun'));
+        facts.withSun = await wallBrightness(view);
+      }
+    }
+    facts.brightness = shown;
+    expect(Math.min(...shown) > 40, `walls are dark: ${shown.join(', ')}`);
+    expect(Math.max(...shown) - Math.min(...shown) < 6, `walls change with the hour: ${shown.join(', ')}`);
+    return views;
+  },
+
   /** Everything the screen asks for, on whole ground. */
   async view({ browser, name, expect, facts }) {
     const view = await app(browser);
@@ -385,6 +444,72 @@ const checks = {
     const beside = pictures.filter(([z, x]) => x * 360 / 2 ** z - 180 >= EAST || (x + 1) * 360 / 2 ** z - 180 <= WEST);
     facts.missingPictures = pictures.length;
     expect(beside.length === 0, `pictures asked for beside the area: ${beside.slice(0, 5).map((id) => id.join('/')).join(' ')}`);
+    return [view];
+  },
+
+  /** A map over half of the ground: there it hides the shading, beside it and where it has no picture the shading stays. */
+  async map({ browser, name, expect, facts }) {
+    const view = await app(browser);
+    await view.open('whole');
+    await view.event('groundDrawn');
+    const [longitude, latitude] = (await ask({ do: 'expected', cave: LOX })).pivot;
+    const above = { longitude: longitude - 0.003, latitude, height: 12_000, heading: 0, pitch: -90, roll: 0 };
+    /** How red the left and the right of the picture are, 0 to 1. */
+    const red = async () => {
+      await view.settled();
+      await view.page.evaluate(() => { window.pictures = []; });
+      await picture(view);
+      return view.page.evaluate(() => {
+        const { data, width, height } = window.pictures[0], share = [0, 0];
+        for (let y = 0; y < height; y += 4) {
+          for (let x = 0; x < width; x += 4) {
+            const i = (y * width + x) * 4, half = x < width / 2 ? 0 : 1;
+            if (Math.abs(x - width / 2) > width / 20 && data[i] > 3 * data[i + 1] && data[i] > 60) share[half]++;
+          }
+        }
+        return share.map((n) => +(n / ((height / 4) * (width / 8) * 0.9)).toFixed(2));
+      });
+    };
+    const west = ([left, right]) => left > 0.95 && right < 0.05;
+    const credits = () => view.page.evaluate(() => document.querySelector('.cesium-widget-credits')?.textContent);
+    await view.camera(above);
+    facts.without = await red();
+    expect(facts.without[0] < 0.05, 'the shading passes for the map');
+    await view.say('setMap', { map: 'half' });
+    facts.with = await red();
+    expect(west(facts.with), `with the map, red is ${facts.with}`);
+    facts.credits = await credits();
+    expect(facts.credits.includes('Invented map <of nobody>') && facts.credits.includes('Invented ground <of no place>'), `credits: ${facts.credits}`);
+    await view.say('setEntrances', { cave: LOX });
+    await view.settled();
+    await view.shot(`${name}-map`);
+
+    // On top still, once the shading or the ground was put there after it.
+    await view.say('setPictures', { pictures: 'none' });
+    await view.say('setPictures', { pictures: 'shading' });
+    facts.shadingAgain = await red();
+    expect(west(facts.shadingAgain), `the shading given again, red is ${facts.shadingAgain}`);
+    await view.say('open', { terrain: 'holes' });
+    await view.camera(above);
+    facts.otherGround = await red();
+    expect(west(facts.otherGround), `on other ground, red is ${facts.otherGround}`);
+    view.forget();
+    await view.page.evaluate(loseGraphics);
+    await view.event('graphicsRecovered');
+    facts.afterLoss = await red();
+    expect(west(facts.afterLoss), `after a loss, red is ${facts.afterLoss}`);
+
+    await view.say('setMap', { map: 'refused' });
+    facts.refused = await red();
+    expect(facts.refused[0] < 0.05, `a map without pictures leaves red ${facts.refused}`);
+    await view.shot(`${name}-map-refused`);
+    // Refused once, it is asked again when it is given again.
+    await view.say('setMap', { map: 'half' });
+    expect(west(await red()), 'the map did not come back');
+    await view.say('setMap', { map: null });
+    facts.gone = await red();
+    expect(facts.gone[0] < 0.05, 'the map taken away is still there');
+    expect(!(await credits()).includes('Invented map'), 'the map taken away is still credited');
     return [view];
   },
 

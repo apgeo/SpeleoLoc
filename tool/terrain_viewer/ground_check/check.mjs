@@ -17,6 +17,8 @@ if (!folder) throw new Error('usage: node check.mjs <folder> [--self-test]');
 const { invented, areas } = JSON.parse(readFileSync(join(folder, 'areas.json')));
 
 const FULL = 32767, STEPS = 64;
+/** The finest level of a square's own ground, and of the finer ground of a part of it. */
+const USUAL = 13, FINEST = 15;
 const wgs84 = Ellipsoid.WGS84;
 const rad = Math.PI / 180;
 
@@ -63,7 +65,7 @@ const server = createServer((request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname.slice(1);
   if (path.endsWith('/layer.json')) {
     const area = path.split('/')[0];
-    const available = Array.from({ length: 14 }, () => []);
+    const available = Array.from({ length: FINEST + 1 }, () => []);
     for (const key of files.keys()) {
       const [owner, z, x, y] = key.split('/');
       if (owner === area) available[z].push({ startX: +x, startY: +y, endX: +x, endY: +y });
@@ -285,6 +287,42 @@ function checkSharedEdge(first, second, eastward) {
   }
 }
 
+/**
+ * Each side of a tile of finer ground against the usual ground beyond it: what
+ * is drawn along the border of the part, and inside it while finer tiles are
+ * still coming. The two come from heights of different zooms, so they differ;
+ * the skirt under the higher one must reach the lower one.
+ */
+function checkSeams(tile, tiles) {
+  const down = tile.z - USUAL, across = 2 ** down;
+  for (const [eastward, value, dx, dy] of [
+    [true, 0, -1, 0], [true, STEPS, 1, 0], [false, 0, 0, -1], [false, STEPS, 0, 1],
+  ]) {
+    const x = Math.floor((tile.x + dx) / across), y = Math.floor((tile.y + dy) / across);
+    // Between fine tiles inside one coarse tile there is no coarse edge.
+    if (x === Math.floor(tile.x / across) && y === Math.floor(tile.y / across)) continue;
+    const beyond = areas.map((area) => tiles.get(`${area}/${USUAL}/${x}/${y}`)).find((other) => other);
+    if (!beyond) continue;
+    seams++;
+    const edge = (from, on) => from.vertices
+      .filter((v) => (eastward ? v.col : v.row) === on)
+      .map((v) => ({ ...v, at: eastward ? v.row : v.col }))
+      .sort((a, b) => a.at - b.at);
+    const fine = edge(tile, value), coarse = edge(beyond, STEPS - value);
+    const first = (eastward ? tile.y : tile.x) % across;
+    for (let at = 0; at <= STEPS; at++) {
+      const gap = along(fine, at) - along(coarse, (first * STEPS + at) / across);
+      const skirt = 5 * (gap > 0 ? tile : beyond).maximumError;
+      note(`finer ground above the usual at its edge, level ${tile.z}, m`, gap);
+      note(`finer ground below the usual at its edge, level ${tile.z}, m`, -gap);
+      note(`seam of finer ground, level ${tile.z}, share of the skirt`, Math.abs(gap) / skirt);
+      expect(Math.abs(gap) < skirt, 'seam the skirt does not cover',
+        () => `${tile.key} – ${beyond.key}: ${gap} m of ${skirt} m`);
+    }
+  }
+}
+let seams = 0;
+
 // ---- all of it
 
 async function checkAll() {
@@ -299,6 +337,7 @@ async function checkAll() {
   let within = 0, across = 0, copies = 0;
   for (const tile of tiles.values()) {
     const { area, z, x, y } = tile;
+    if (z > USUAL) checkSeams(tile, tiles);
     for (const other of areas) {
       if (other > area && files.has(`${other}/${z}/${x}/${y}`)) {
         copies++;
@@ -315,7 +354,7 @@ async function checkAll() {
       }
     }
   }
-  return { tiles: tiles.size, within, across, copies };
+  return { tiles: tiles.size, within, across, copies, seams };
 }
 
 /** Damages one tile in several ways; each must be noticed. */
@@ -362,7 +401,27 @@ async function checkTheChecks() {
     console.log(`${noticed ? 'noticed' : 'MISSED '}  ${damage}`);
   }
   files.set(key, good);
-  return missed;
+  return missed + await checkTheSeamCheck();
+}
+
+/** Lifts one tile at the border of finer ground, where there is some. */
+async function checkTheSeamCheck() {
+  const tiles = new Map();
+  for (const key of files.keys()) if (+key.split('/')[1] >= USUAL) tiles.set(key, await read(key));
+  let fine;
+  for (const tile of tiles.values()) {
+    if (tile.z !== FINEST) continue;
+    const before = seams;
+    checkSeams(tile, tiles);
+    if (seams > before) { fine = tile; break; }
+  }
+  if (!fine) return 0;
+  for (const v of fine.vertices) v.h += 25;
+  failures.clear();
+  checkSeams(fine, tiles);
+  const noticed = failures.has('seam the skirt does not cover');
+  console.log(`${noticed ? 'noticed' : 'MISSED '}  finer ground 25 m too high`);
+  return noticed ? 0 : 1;
 }
 
 let failed;
@@ -372,7 +431,7 @@ if (selfTest) {
 } else {
   const counts = await checkAll();
   console.log(`${counts.tiles} tiles in ${areas.length} area(s); ${counts.within} shared edges within an area, `
-    + `${counts.across} across areas below level 11, ${counts.copies} tiles made twice`);
+    + `${counts.across} across areas below level 11, ${counts.copies} tiles made twice, ${counts.seams} edges of finer ground against the usual`);
   console.log(`${invented ? 'invented ground, heights compared' : 'real ground, no heights to compare'}`);
   for (const name of Object.keys(worst).sort()) console.log(`  most: ${name}: ${worst[name].toPrecision(3)}`);
   for (const [kind, { count, first }] of failures) console.log(`FAILED ${kind}: ${count} times, first ${first}`);

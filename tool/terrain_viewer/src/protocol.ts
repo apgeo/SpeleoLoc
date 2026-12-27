@@ -5,7 +5,7 @@
 export const PROTOCOL = 1;
 
 export const COMMANDS = [
-  'open', 'setCave', 'setEntrances', 'setPictureLayer', 'setSurface', 'setCaveParts',
+  'open', 'setCave', 'setEntrances', 'setPictureLayer', 'setMap', 'setSurface', 'setCaveParts',
   'setCorrection', 'flyTo', 'setQuality', 'suspend', 'resume',
 ] as const;
 
@@ -25,6 +25,11 @@ export interface PictureLayer {
   url: string;
   maximumLevel: number;
   bounds: Bounds;
+}
+
+/** A map over the pictures, which show wherever it has none. */
+export interface MapLayer extends PictureLayer {
+  credit: string;
 }
 
 export type Quality = 'standard' | 'reduced';
@@ -62,6 +67,8 @@ export interface Entrance {
   longitude: number;
   latitude: number;
   isMain: boolean;
+  /** Of another cave than the one drawn. */
+  isOther: boolean;
 }
 
 /** Metres, and degrees clockwise seen from above. */
@@ -82,6 +89,7 @@ export type Command =
   | { type: 'setCave'; cave: Cave | null }
   | { type: 'setEntrances'; entrances: Entrance[] }
   | { type: 'setPictureLayer'; layer: PictureLayer | null }
+  | { type: 'setMap'; map: MapLayer | null }
   | { type: 'setSurface'; mode: 'overlay' | 'cutaway' }
   | { type: 'setCaveParts'; walls: boolean; line: boolean }
   | ({ type: 'setCorrection' } & Correction)

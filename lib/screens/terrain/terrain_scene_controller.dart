@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/screens/terrain/terrain_drawn_cave.dart';
 import 'package:speleoloc/screens/terrain/terrain_ground.dart';
+import 'package:speleoloc/screens/terrain/terrain_layers_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_placed_cave.dart';
 import 'package:speleoloc/screens/terrain/terrain_surveyed_cave.dart';
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
@@ -12,7 +13,9 @@ import 'package:speleoloc/services/terrain/areas/terrain_area_store.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_tile_source.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
+import 'package:speleoloc/services/terrain_scene/other_entrances.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_map_source.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -45,21 +48,29 @@ class TerrainSceneController extends ChangeNotifier {
     required TerrainAreaStore areas,
     required TerrainCaveLoader caves,
     required EntrancePlacementRepository placements,
+    required OtherEntrances others,
+    required this.layers,
     required this.pageTimeout,
     this.caveUuid,
     this.model,
     WorldPoint? spot,
   }) : _caves = caves,
        _placements = placements,
+       _others = others,
        _givenSpot = spot {
     _ground = TerrainGround(areas, onChanged: _onGroundChanged);
+    layers.addListener(_onLayersChanged);
   }
 
   static final _log = AppLogger.of('TerrainSceneController');
 
   final TerrainCaveLoader _caves;
   final EntrancePlacementRepository _placements;
+  final OtherEntrances _others;
   final WorldPoint? _givenSpot;
+
+  /// The maps and marks chosen for this view. Not closed with this.
+  final TerrainLayersController layers;
   late final TerrainGround _ground;
 
   /// How long the page may take to come up.
@@ -122,6 +133,13 @@ class TerrainSceneController extends ChangeNotifier {
   bool get showLine => _showLine;
   bool _showLine = true;
 
+  /// Of all the caves on this phone but this one.
+  List<NamedEntrance> _otherEntrances = const [];
+
+  /// The map the page was last given.
+  TerrainMapSource? _sentMap;
+  late bool _sentOthers;
+
   bool _groundDrawn = false;
   Timer? _pageTimer;
   bool _disposed = false;
@@ -132,7 +150,12 @@ class TerrainSceneController extends ChangeNotifier {
       _phase == TerrainScenePhase.open &&
       (!_groundDrawn || _rebuilding || (_cave?.isOnItsWay ?? false));
 
-  List<GroundCredit> get credits => _ground.tiles?.credits ?? const [];
+  /// Of everything that is drawn: the ground, then the map over it.
+  List<GroundCredit> get credits => [
+    ...?_ground.tiles?.credits,
+    if (layers.map case final map?)
+      (text: map.credit, licence: null, link: null),
+  ];
 
   /// The square to download for this place; null where there is no ground.
   ///
@@ -173,6 +196,7 @@ class TerrainSceneController extends ChangeNotifier {
           ? _caveOf(subject)
           : null;
       await _ground.open();
+      await _loadLayers();
     } catch (e, st) {
       _log.warning('the terrain view could not be prepared', e, st);
       if (!superseded()) _leaveView(TerrainScenePhase.unreadable);
@@ -196,6 +220,16 @@ class TerrainSceneController extends ChangeNotifier {
           _send,
         ),
       };
+
+  Future<void> _loadLayers() async {
+    await layers.load();
+    try {
+      _otherEntrances = await _others.beside(caveUuid);
+    } on Exception catch (e, st) {
+      // This cave can be looked at without them.
+      _log.warning('the entrances of other caves were not read', e, st);
+    }
+  }
 
   /// Takes the view off the screen, so that another 3D view does not have to
   /// share the phone's graphics memory with it. [load] brings it back.
@@ -240,6 +274,7 @@ class TerrainSceneController extends ChangeNotifier {
     _phase = phase;
     _failure = null;
     _groundDrawn = false;
+    _pageReady = false;
     _rebuilding = false;
     _surface = null;
     _walls = null;
@@ -253,6 +288,8 @@ class TerrainSceneController extends ChangeNotifier {
         _groundDrawn = false;
         // From this call on the view is given the new tiles only.
         _send(OpenTerrain(_ground.tiles!));
+        // Other caves may lie on it.
+        _sendEntrances();
         notifyListeners();
         return;
       case TerrainScenePhase.open || TerrainScenePhase.noGround:
@@ -273,6 +310,7 @@ class TerrainSceneController extends ChangeNotifier {
     switch (event) {
       case TerrainPageReopened():
         _groundDrawn = false;
+        _pageReady = false;
         _timePage();
       case TerrainSceneReady():
         _pageTimer?.cancel();
@@ -303,7 +341,32 @@ class TerrainSceneController extends ChangeNotifier {
       case TerrainEntranceTapped():
         return;
     }
+    _sendMap();
     notifyListeners();
+  }
+
+  void _onLayersChanged() {
+    if (_phase == TerrainScenePhase.open && _pageReady) {
+      _sendMap();
+      if (_sentOthers != layers.showOthers) _sendEntrances();
+    }
+    notifyListeners();
+  }
+
+  /// Gives the page the chosen map, but not before ground and cave stand: the
+  /// page finds the cave's height by waiting until all in sight has arrived,
+  /// and a slow network must not hold that up.
+  void _sendMap() {
+    if (!_groundDrawn || (_cave?.isOnItsWay ?? false)) return;
+    final map = layers.map;
+    if (identical(map, _sentMap)) return;
+    _sentMap = map;
+    _send(SetTerrainMap(map));
+  }
+
+  void _sendEntrances() {
+    _sentOthers = layers.showOthers;
+    _send(SetTerrainEntrances(_entrances()));
   }
 
   void _fail(TerrainSceneFailed event) {
@@ -316,15 +379,20 @@ class TerrainSceneController extends ChangeNotifier {
   /// The camera has been sent to the place since the page came up.
   bool _flown = false;
 
+  /// The page has been told the scene since it came up.
+  bool _pageReady = false;
+
   /// All of it: the page remembers nothing from one opening to the next.
   void _sendScene() {
     _flown = false;
     _groundDrawn = false;
+    _pageReady = true;
+    _sentMap = null;
     final spot = this.spot!;
     _send(OpenTerrain(_ground.tiles!, lookAt: _around(spot)));
     _send(SetTerrainSurface(_surfaceMode));
     _send(SetTerrainCaveParts(walls: _showWalls, line: _showLine));
-    _send(SetTerrainEntrances(_entrances()));
+    _sendEntrances();
     if (_cave case final cave?) {
       cave.draw();
       flyHome();
@@ -340,7 +408,8 @@ class TerrainSceneController extends ChangeNotifier {
 
   /// The entrances the cave can hang on. When it hangs on none, all that have
   /// coordinates: beside a cave that stands by its survey they show how well
-  /// the two agree, and without a cave they show where it is.
+  /// the two agree, and without a cave they show where it is. Then, if they
+  /// are wanted, those of other caves on the ground drawn.
   List<TerrainEntrance> _entrances() => [
     if (movableCave case final cave?)
       for (final entrance in cave.entrances)
@@ -359,13 +428,32 @@ class TerrainSceneController extends ChangeNotifier {
             latitude: place.latitude!,
             isMain: place.isMainEntrance == 1,
           ),
+    if (layers.showOthers)
+      for (final entrance in _otherEntrances)
+        if (_ground.covers(
+          WorldPoint(
+            longitude: entrance.longitude,
+            latitude: entrance.latitude,
+          ),
+        ))
+          TerrainEntrance(
+            id: '${entrance.uuid}',
+            longitude: entrance.longitude,
+            latitude: entrance.latitude,
+            isOther: true,
+          ),
   ];
 
   /// The name of the entrance the page calls [id].
-  String? entranceTitle(String id) => _subject?.entrances
-      .where((place) => '${place.uuid}' == id)
-      .firstOrNull
-      ?.title;
+  String? entranceTitle(String id) =>
+      _subject?.entrances
+          .where((place) => '${place.uuid}' == id)
+          .firstOrNull
+          ?.title ??
+      _otherEntrances
+          .where((entrance) => '${entrance.uuid}' == id)
+          .firstOrNull
+          ?.label;
 
   void _send(TerrainSceneCommand command) => unawaited(_sendNow(command));
 
@@ -442,6 +530,7 @@ class TerrainSceneController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    layers.removeListener(_onLayersChanged);
     _pageTimer?.cancel();
     unawaited(_ground.dispose());
     super.dispose();

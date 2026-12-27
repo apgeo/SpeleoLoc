@@ -6,6 +6,8 @@ import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/cave_geometry_providers.dart';
@@ -28,9 +30,11 @@ import 'fake_terrain_view.dart';
 import 'invented_terrain_area.dart';
 import 'pump_app.dart';
 
-class _Wifi implements NetworkKindProbe {
+class _Network implements NetworkKindProbe {
+  NetworkKind kind = NetworkKind.wifi;
+
   @override
-  Future<NetworkKind> current() async => NetworkKind.wifi;
+  Future<NetworkKind> current() async => kind;
 }
 
 /// A phone with one invented cave, its survey file, and whatever ground a
@@ -53,7 +57,11 @@ class TerrainViewFixture {
     container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
-        networkKindProbeProvider.overrideWithValue(_Wifi()),
+        networkKindProbeProvider.overrideWithValue(_network),
+        // No test reaches a real map server.
+        terrainMapClientProvider.overrideWithValue(
+          MockClient((_) async => throw http.ClientException('no network')),
+        ),
         terrainViewOfferedProvider.overrideWith((_) => true),
         terrainViewBuilderProvider.overrideWithValue(view.build),
         if (pageTimeout != null)
@@ -93,6 +101,8 @@ class TerrainViewFixture {
   final db = AppDatabase.forTesting(NativeDatabase.memory());
   final view = FakeTerrainView();
   final downloader = FakeTerrainDownloader();
+  final _network = _Network();
+  set network(NetworkKind kind) => _network.kind = kind;
   late final ProviderContainer container;
 
   late Uuid cave;
@@ -218,6 +228,30 @@ class TerrainViewFixture {
           ),
         ),
       );
+
+  /// An entrance of another invented cave.
+  Future<Uuid> addOtherCave({
+    String title = 'Other cave',
+    double latitude = TerrainViewFixture.latitude + 0.01,
+  }) async {
+    final other = Uuid.v7(), place = Uuid.v7();
+    await db
+        .into(db.caves)
+        .insert(CavesCompanion.insert(uuid: other, title: title));
+    await db
+        .into(db.cavePlaces)
+        .insert(
+          CavePlacesCompanion.insert(
+            uuid: place,
+            caveUuid: other,
+            title: 'Way in',
+            latitude: Value(latitude),
+            longitude: const Value(longitude),
+            isEntrance: const Value(1),
+          ),
+        );
+    return place;
+  }
 
   void addGround([GroundTileId? cell]) =>
       writeInventedArea(areas, cell ?? home);

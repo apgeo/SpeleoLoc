@@ -1,0 +1,146 @@
+import 'package:speleoloc/material.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_sizes.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_rectangle.dart';
+import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
+import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
+import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/terrain_areas/terrain_area_texts.dart';
+
+/// What a drawn rectangle would download, given what is on the phone.
+class TerrainRectangleNeeds {
+  TerrainRectangleNeeds(
+    TerrainRectangle rectangle,
+    Iterable<TerrainArea> onPhone,
+  ) {
+    final cells = {
+      for (final area in onPhone)
+        if (area.isUsableCell) area.key.cell,
+    };
+    final known = [
+      for (final area in onPhone)
+        if (area.isUsable && area.key.part != null) area,
+    ];
+    var anyGround = false;
+    for (final part in rectangle.parts) {
+      final covering = known.where((area) => area.key.cell == part.cell);
+      final missing = part.tiles.any(
+        (tile) => !covering.any((area) => area.key.part!.contains(tile)),
+      );
+      if (missing) parts.add(part);
+      anyGround |= covering.any(
+        (area) => !area.isKnownEmpty && part.tiles.any(area.key.part!.contains),
+      );
+      if (!cells.contains(part.cell)) squares.add(part.cell);
+    }
+    isKnownEmpty = parts.isEmpty && !anyGround;
+  }
+
+  /// Those parts of it that nothing is known of yet.
+  final List<FineGroundPart> parts = [];
+
+  /// The squares below it that are not on the phone. Finer ground is drawn on
+  /// theirs, so they come along.
+  final Set<GroundTileId> squares = {};
+
+  /// Whether the source was asked for all of it before and had nothing.
+  late final bool isKnownEmpty;
+
+  TerrainSize get size => TerrainAreaSizes.sum([
+    for (final _ in squares) TerrainAreaSizes.cell,
+    ...parts.map(TerrainAreaSizes.ofPart),
+  ]);
+}
+
+/// Below the map while the caver draws a rectangle for finer ground: what to
+/// do, and what the one drawn would take.
+class TerrainRectangleBar extends StatelessWidget {
+  const TerrainRectangleBar({
+    super.key,
+    required this.rectangle,
+    required this.drawing,
+    required this.needs,
+    required this.onCancel,
+    required this.onDrawAgain,
+    required this.onDownload,
+  });
+
+  final TerrainRectangle? rectangle;
+  final bool drawing;
+
+  /// Of [rectangle]; null without one, and for one that is too large.
+  final TerrainRectangleNeeds? needs;
+  final VoidCallback onCancel;
+  final VoidCallback onDrawAgain;
+  final VoidCallback onDownload;
+
+  List<String> _lines() {
+    final loc = LocServ.inst;
+    final rectangle = this.rectangle, needs = this.needs;
+    // The same words until the finger is lifted: a bar that grew would move
+    // the map under it.
+    if (rectangle == null || drawing) return [loc.t('terrain_fine_draw')];
+    final km = TerrainRectangle.kilometres(rectangle.bounds);
+    return [
+      loc.t('terrain_fine_size', {
+        'width': km.width.toStringAsFixed(1),
+        'height': km.height.toStringAsFixed(1),
+      }),
+      if (needs == null)
+        loc.t('terrain_fine_too_large')
+      else if (needs.parts.isEmpty)
+        loc.t(
+          needs.isKnownEmpty ? 'terrain_fine_known_none' : 'terrain_fine_held',
+        )
+      else
+        loc.t('terrain_fine_takes', {
+          'download': TerrainAreaTexts.download(needs.size),
+          'kept': TerrainAreaTexts.kept(needs.size),
+        }),
+      if (needs != null && needs.squares.isNotEmpty && needs.parts.isNotEmpty)
+        loc.t('terrain_fine_squares_too'),
+      loc.t('terrain_fine_corners'),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = LocServ.inst;
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 4,
+            children: [
+              for (final line in _lines()) Text(line),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                children: [
+                  TextButton(onPressed: onCancel, child: Text(loc.t('cancel'))),
+                  if (rectangle != null && !drawing) ...[
+                    TextButton(
+                      onPressed: onDrawAgain,
+                      child: Text(loc.t('terrain_fine_draw_again')),
+                    ),
+                    if (needs?.parts.isNotEmpty ?? false)
+                      FilledButton.icon(
+                        onPressed: onDownload,
+                        icon: const Icon(Icons.download),
+                        label: Text(loc.t('terrain_download')),
+                      ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

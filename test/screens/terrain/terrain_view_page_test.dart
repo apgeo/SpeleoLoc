@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,15 +7,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/material.dart';
+import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/providers/terrain_view_providers.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_viewer_page.dart';
 import 'package:speleoloc/screens/terrain/terrain_controls_bar.dart';
 import 'package:speleoloc/screens/terrain/terrain_correction_panel.dart';
+import 'package:speleoloc/screens/terrain/terrain_layers_sheet.dart';
 import 'package:speleoloc/screens/terrain/terrain_move_pad.dart';
 import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_page.dart';
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
+import 'package:speleoloc/services/map/tile_layer_sources.dart';
+import 'package:speleoloc/services/network/network_kind_probe.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
+import 'package:speleoloc/services/terrain_scene/online_map.dart';
+import 'package:speleoloc/services/terrain_scene/own_map.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
 import 'package:speleoloc/utils/app_routes.dart';
@@ -25,6 +32,7 @@ import 'package:speleoloc/widgets/terrain_areas/terrain_download_dialog.dart';
 
 import '../../support/device_profiles.dart';
 import '../../support/fake_terrain_view.dart';
+import '../../support/invented_mbtiles.dart';
 import '../../support/layout_harness.dart';
 import '../../support/pump_app.dart';
 import '../../support/terrain_view_fixture.dart';
@@ -985,6 +993,228 @@ void main() {
       );
       await leave(tester);
     });
+  });
+
+  group('the layers', () {
+    const row = ListTile;
+    Future<void> openPanel(WidgetTester tester) async {
+      await tester.tap(find.byTooltip(t('terrain_layers')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> choose(WidgetTester tester, String name) async {
+      await tester.ensureVisible(find.text(name));
+      await tester.tap(find.text(name));
+      await settle(tester);
+    }
+
+    Future<void> closePanel(WidgetTester tester) async {
+      Navigator.of(tester.element(find.byType(TerrainLayersPanel))).pop();
+      await tester.pumpAndSettle();
+    }
+
+    String offline(String map) => t('terrain_layers_offline', {'map': map});
+
+    testWidgets('every online map is marked as online only', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(phone.complete);
+      await showDrawn(tester);
+      await openPanel(tester);
+      final mark = find.text(t('terrain_layers_online_only'));
+      expect(mark, findsNWidgets(builtInTileSources.length));
+      for (final source in builtInTileSources) {
+        expect(
+          find.descendant(
+            of: find.ancestor(
+              of: find.text(source.name),
+              matching: find.byType(row),
+            ),
+            matching: mark,
+          ),
+          findsOneWidget,
+          reason: source.id,
+        );
+      }
+      expect(find.text(t('terrain_layers_own_none')), findsOneWidget);
+      await closePanel(tester);
+      await leave(tester);
+    });
+
+    testWidgets('a map is laid once the cave stands, with its credit, and '
+        'is there the next time', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(phone.complete);
+      await showDrawn(tester);
+      expect(page().all<SetTerrainMap>(), isEmpty);
+      await openPanel(tester);
+      await choose(tester, 'OpenStreetMap');
+      expect(
+        (page().all<SetTerrainMap>().single.map! as OnlineMap).source.id,
+        'osm',
+      );
+      await closePanel(tester);
+      await tester.tap(find.byIcon(Icons.copyright));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Invented survey, Nobody'), findsOneWidget);
+      expect(
+        find.textContaining('© OpenStreetMap contributors'),
+        findsOneWidget,
+      );
+      await leave(tester);
+
+      phone.view.pages.clear();
+      await show(tester);
+      await until(tester, () => phone.view.pages.isNotEmpty);
+      page().say(const TerrainSceneReady());
+      page().say(const TerrainGroundDrawn());
+      expect(
+        page().all<SetTerrainMap>(),
+        isEmpty,
+        reason: 'a slow network must not hold up the cave',
+      );
+      page().say(_drawn);
+      expect(page().all<SetTerrainMap>(), hasLength(1));
+
+      // A page opened anew by the system knows of no map.
+      page().sent.clear();
+      page()
+        ..say(const TerrainPageReopened())
+        ..say(const TerrainSceneReady())
+        ..say(const TerrainGroundDrawn())
+        ..say(_drawn);
+      expect(page().all<SetTerrainMap>(), hasLength(1));
+      await tester.pump();
+      await leave(tester);
+    });
+
+    testWidgets('without a network the shading stays, with a note', (
+      tester,
+    ) async {
+      use(TerrainViewFixture()..network = NetworkKind.none);
+      await tester.runAsync(() async {
+        await phone.complete();
+        await phone.container.read(configurationRepositoryProvider).writeJson(
+          terrainViewLayersKey,
+          {'map': 'osm'},
+        );
+      });
+      await showDrawn(tester);
+      expect(find.text(offline('OpenStreetMap')), findsOneWidget);
+      expect(page().all<SetTerrainMap>(), isEmpty);
+
+      phone.network = NetworkKind.wifi;
+      await tester.tap(find.text(t('retry')));
+      await settle(tester);
+      expect(find.text(offline('OpenStreetMap')), findsNothing);
+      final map = page().all<SetTerrainMap>().single.map!;
+
+      // The network goes while the page fetches.
+      await tester.runAsync(() async {
+        for (var i = 0; i < 6; i++) {
+          await map.tile(const SourceTileId(1, 0, 0));
+        }
+      });
+      await tester.pump();
+      expect(page().all<SetTerrainMap>().last.map, isNull);
+      expect(find.text(offline('OpenStreetMap')), findsOneWidget);
+      await leave(tester);
+    });
+
+    testWidgets('a map file of the caver is laid without a network', (
+      tester,
+    ) async {
+      use(TerrainViewFixture()..network = NetworkKind.none);
+      await tester.runAsync(() async {
+        await phone.complete();
+        final maps = Directory(p.join(phone.documents.path, 'mbtiles'))
+          ..createSync();
+        writeInventedMbTiles(
+          p.join(maps.path, 'here.mbtiles'),
+          picture: Uint8List(20),
+          bounds: '24,45,26,47',
+          name: 'Map of here',
+        );
+        writeInventedMbTiles(
+          p.join(maps.path, 'there.mbtiles'),
+          picture: Uint8List(20),
+          bounds: '1,1,2,2',
+          name: 'Map of elsewhere',
+        );
+      });
+      await showDrawn(tester);
+      await openPanel(tester);
+      final elsewhere = find.text(t('terrain_layers_not_here'));
+      expect(elsewhere, findsOneWidget);
+      expect(
+        find.ancestor(
+          of: elsewhere,
+          matching: find.widgetWithText(row, 'Map of elsewhere'),
+        ),
+        findsOneWidget,
+      );
+      await choose(tester, 'Map of here');
+      await until(tester, () => page().all<SetTerrainMap>().isNotEmpty);
+      expect(page().all<SetTerrainMap>().single.map, isA<OwnMap>());
+      await closePanel(tester);
+      await leave(tester);
+    });
+
+    testWidgets('shows the entrances of other caves on this ground, unless '
+        'they are not wanted', (tester) async {
+      use(TerrainViewFixture());
+      late Uuid other;
+      await tester.runAsync(() async {
+        await phone.complete();
+        other = await phone.addOtherCave();
+        await phone.addOtherCave(title: 'Far away', latitude: 10);
+      });
+      await showDrawn(tester);
+      final marks = page().all<SetTerrainEntrances>().single.entrances;
+      expect([for (final mark in marks) mark.isOther], [false, true]);
+      expect(marks.last.id, '$other');
+      page().say(TerrainEntranceTapped('$other'));
+      await tester.pump();
+      expect(find.text('Other cave'), findsOneWidget);
+      await drainToasts(tester);
+
+      page().sent.clear();
+      await openPanel(tester);
+      await tester.tap(find.text(t('terrain_layers_others')));
+      await tester.pumpAndSettle();
+      expect(page().all<SetTerrainEntrances>().single.entrances, hasLength(1));
+      await closePanel(tester);
+      await leave(tester);
+    });
+
+    for (final locale in ['en', 'ro']) {
+      testWidgets('fit every device, in $locale', (tester) async {
+        await tester.runAsync(() => LocServ.inst.setLocale(locale));
+        addTearDown(() => LocServ.inst.setLocale('en'));
+        use(TerrainViewFixture());
+        await tester.runAsync(phone.complete);
+        for (final profile in deviceProfiles) {
+          LayoutHarness.applyProfile(tester, profile);
+          tester.platformDispatcher.textScaleFactorTestValue =
+              profile.textScale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final before = phone.view.pages.length;
+          await show(tester);
+          await until(tester, () => phone.view.pages.length > before);
+          page()
+            ..say(const TerrainSceneReady())
+            ..say(const TerrainGroundDrawn())
+            ..say(_drawn);
+          await tester.pump();
+          await openPanel(tester);
+          expect(tester.takeException(), isNull, reason: '$profile');
+          await tester.ensureVisible(find.text(builtInTileSources.last.name));
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '$profile');
+          await closePanel(tester);
+          await leave(tester);
+        }
+      });
+    }
   });
 
   for (final locale in ['en', 'ro']) {

@@ -2,7 +2,6 @@
 import { eyeLookingAt } from '../engine/src/scene3d/camera3d.ts';
 import type { Scene3DCameraState, Scene3DCore } from '../engine/src/scene3d/scene3dEngine.ts';
 import type { CaveSphere } from './cave.ts';
-import { drawnGround } from './ground.ts';
 
 const PITCH = -40;
 /** A cave of two rooms is still shown with some of its hillside. */
@@ -18,7 +17,7 @@ export function lookingAt(
   const at = { lon: target.longitude, lat: target.latitude, height: target.height };
   for (let distance = distanceM, tries = 0; ; distance *= 1.3, tries++) {
     const eye = eyeLookingAt(at, heading, pitch, distance);
-    if (tries === 16 || eye.height > drawnGround(engine, eye.lon, eye.lat) + CLEARANCE_M) {
+    if (tries === 16 || eye.height > engine.groundHeight(eye.lon, eye.lat) + CLEARANCE_M) {
       return { longitude: eye.lon, latitude: eye.lat, height: eye.height, heading, pitch, roll: 0 };
     }
   }

@@ -28,7 +28,8 @@ class AreaConverter {
   /// subscription stops the worker at once and asks for no more tiles; loads
   /// already under way finish unheard.
   ///
-  /// Tiles wait in memory while the listener is paused.
+  /// While the listener is paused no further source tiles are asked for, so
+  /// what waits in memory is only what those already here give.
   Stream<ConvertedTile> convert(
     TerrainAreaPlan plan,
     LoadSourceTile load, {
@@ -37,6 +38,7 @@ class AreaConverter {
     late final _Run run;
     final out = StreamController<ConvertedTile>(
       onListen: () => run.start(),
+      onResume: () => run.goOn(),
       onCancel: () => run.stop(),
     );
     run = _Run(plan, load, parallelLoads, onProgress, out);
@@ -61,6 +63,12 @@ class _Run {
   Isolate? _worker;
   int _next = 0;
   int _done = 0;
+
+  /// Source tiles sent to the worker that it has not worked through.
+  int _atWorker = 0;
+
+  /// Completes when there may be room for another source tile.
+  Completer<void> _room = Completer<void>();
   bool _stopped = false;
 
   Future<void> start() async {
@@ -84,7 +92,15 @@ class _Run {
     _stopped = true;
     _inbox.close();
     _worker?.kill(priority: Isolate.immediate);
+    goOn();
     unawaited(_out.close());
+  }
+
+  /// Has whoever waits for room look again.
+  void goOn() {
+    final waited = _room;
+    _room = Completer<void>();
+    waited.complete();
   }
 
   void _fail(Object error, StackTrace stack) {
@@ -105,6 +121,9 @@ class _Run {
         if (tile != null) _out.add(tile);
         _onProgress?.call(_done, _total);
         if (_done == _total) stop();
+      case _SourceDone():
+        _atWorker--;
+        goOn();
       case [final Object error, final Object? stack]:
         // What an isolate reports of an uncaught error is text only.
         _fail(RemoteError('$error', '$stack'), StackTrace.fromString('$stack'));
@@ -113,10 +132,18 @@ class _Run {
 
   Future<void> _feed(SendPort worker) async {
     while (!_stopped && _next < _plan.sources.length) {
+      // Neither the finished tiles nor the source tiles may pile up, however
+      // slow the disk or this phone is.
+      if (_out.isPaused || _atWorker >= _parallel) {
+        await _room.future;
+        continue;
+      }
       final id = _plan.sources[_next++];
       try {
         final bytes = await _load(id);
-        if (!_stopped) worker.send((id, bytes));
+        if (_stopped) return;
+        _atWorker++;
+        worker.send((id, bytes));
       } catch (e, stack) {
         _fail(e, stack);
       }
@@ -130,6 +157,11 @@ class _Step {
   final ConvertedTile? tile;
 }
 
+/// Says that all tiles that came of one source tile have been sent.
+class _SourceDone {
+  const _SourceDone();
+}
+
 void _work((SendPort, TerrainAreaPlan) start) {
   final (reply, plan) = start;
   final conversion = AreaConversion(plan);
@@ -138,5 +170,6 @@ void _work((SendPort, TerrainAreaPlan) start) {
   inbox.listen((message) {
     final (id, bytes) = message as (SourceTileId, Uint8List?);
     conversion.add(id, bytes).forEach((tile) => reply.send(_Step(tile)));
+    reply.send(const _SourceDone());
   });
 }

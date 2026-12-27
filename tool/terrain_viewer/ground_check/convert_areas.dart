@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:speleoloc/services/terrain/convert/area_plan.dart';
 import 'package:speleoloc/services/terrain/convert/converted_tile.dart';
+import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 
 import '../../../test/support/invented_ground.dart';
@@ -11,13 +12,15 @@ import 'measured_conversion.dart';
 
 const _usage =
     '''
-usage: convert_areas.dart <output folder> <x>/<y>... [--mapterhorn <tile folder>]
+usage: convert_areas.dart <output folder> <x>/<y>[:<x0>-<y0>-<x1>-<y1>]... [--mapterhorn <tile folder>]
   <x>/<y>        a cell of ground level ${TerrainAreaPlan.cellLevel}, rows from the south
+  :<x0>-...      only the finer ground of a part of it, both corners in units
+                 of level ${FineGroundPart.unitLevel} counted from the cell's own corner
   --mapterhorn   real heights, downloaded into the tile folder once;
                  without it the ground is invented''';
 
 Future<void> main(List<String> arguments) async {
-  final cells = <GroundTileId>[];
+  final plans = <String, TerrainAreaPlan>{};
   Directory? output;
   Directory? tileFolder;
   for (var i = 0; i < arguments.length; i++) {
@@ -27,18 +30,17 @@ Future<void> main(List<String> arguments) async {
     } else if (output == null) {
       output = Directory(argument);
     } else {
-      final [x, y] = argument.split('/').map(int.parse).toList();
-      cells.add(GroundTileId(TerrainAreaPlan.cellLevel, x, y));
+      final (name, plan) = _plan(argument);
+      plans[name] = plan;
     }
   }
-  if (output == null || cells.isEmpty) {
+  if (output == null || plans.isEmpty) {
     stderr.writeln(_usage);
     exit(64);
   }
 
-  for (final cell in cells) {
-    final plan = TerrainAreaPlan(cell);
-    final folder = '${output.path}/${cell.x}_${cell.y}';
+  for (final MapEntry(key: name, value: plan) in plans.entries) {
+    final folder = '${output.path}/$name';
     void keep(ConvertedTile tile) {
       final path = switch (tile) {
         ConvertedGround(:final id) => 'ground/${id.z}/${id.x}/${id.y}.terrain',
@@ -64,12 +66,31 @@ Future<void> main(List<String> arguments) async {
           '${tiles.missing} missing';
       tiles.close();
     }
-    print('area ${cell.x}/${cell.y}: $result');
+    print('area $name: $result');
   }
   File('${output.path}/areas.json').writeAsStringSync(
     jsonEncode({
       'invented': tileFolder == null,
-      'areas': [for (final cell in cells) '${cell.x}_${cell.y}'],
+      'areas': [...plans.keys],
     }),
   );
+}
+
+/// What an argument asks for, and the folder it goes to.
+(String, TerrainAreaPlan) _plan(String argument) {
+  final [place, ...corners] = argument.split(':');
+  final [x, y] = place.split('/').map(int.parse).toList();
+  final cell = GroundTileId(TerrainAreaPlan.cellLevel, x, y);
+  if (corners.isEmpty) return ('${x}_$y', TerrainAreaPlan(cell));
+  final [x0, y0, x1, y1] = corners.single.split('-').map(int.parse).toList();
+  final units = FineGroundPart.unitsAcross(cell);
+  final part = FineGroundPart(
+    cell: cell,
+    startX: x * units + x0,
+    startY: y * units + y0,
+    endX: x * units + x1,
+    endY: y * units + y1,
+  );
+  if (!part.isValid) throw ArgumentError.value(argument, null, 'not in a cell');
+  return ('${x}_${y}_${corners.single}', TerrainAreaPlan.fine(part));
 }
