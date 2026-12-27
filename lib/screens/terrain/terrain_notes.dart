@@ -20,6 +20,7 @@ enum _Kind {
   caveFailed,
   caveWaits,
   needsCheck,
+  fit,
   cutaway,
   walls,
 }
@@ -137,6 +138,14 @@ class _TerrainNotesState extends State<TerrainNotes> {
           action: loc.t('terrain_view_adjust'),
           onAction: widget.onAdjust,
         ),
+      if (scene.showsCave)
+        if (scene.subject?.fit case final fit?)
+          (
+            kind: _Kind.fit,
+            text: TerrainViewTexts.fit(fit),
+            action: null,
+            onAction: null,
+          ),
       if (cutText != null) plain(_Kind.cutaway, cutText),
       if (wallsText != null) plain(_Kind.walls, wallsText),
     ];

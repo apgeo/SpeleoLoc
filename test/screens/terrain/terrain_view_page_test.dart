@@ -775,6 +775,39 @@ void main() {
     });
   });
 
+  for (final (others, key, params) in const [
+    (
+      <String>[],
+      'terrain_view_apart_one',
+      {'entrance': 'Upper entrance', 'distance': '1.10 km'},
+    ),
+    // Others that fit: it is about that entrance.
+    (
+      ['Middle', 'Lower'],
+      'terrain_view_apart_some',
+      {'entrances': 'Upper entrance (1.10 km)'},
+    ),
+  ]) {
+    testWidgets('coordinates far from where the survey has the entrance are '
+        'told, and the cave stands by the survey: $key', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.addCave();
+        await phone.placeBySurvey(await phone.addModel('test_cave.lox'));
+        await phone.addEntrance(latitude: TerrainViewFixture.latitude + 0.01);
+        for (final title in others) {
+          await phone.addEntrance(title: title, isMain: false);
+        }
+        phone.addGround();
+      });
+      await showDrawn(tester);
+      final cave = page().all<SetTerrainCave>().single.cave!;
+      expect(cave.placement.latitude, TerrainViewFixture.latitude);
+      expect(find.text(t(key, params)), findsOneWidget);
+      await leave(tester);
+    });
+  }
+
   group('a surveyed cave without a height', () {
     Future<void> arrange(
       WidgetTester tester,

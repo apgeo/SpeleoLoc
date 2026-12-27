@@ -41,6 +41,7 @@ void main() {
     expect(subject.surveyed!.altitudeM, 800);
     expect(subject.placements, isNull);
     expect(subject.foot, isNull);
+    expect(subject.fit, isNull);
   });
 
   test('a surveyed place goes before a correction, which is kept', () async {

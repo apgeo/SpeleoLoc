@@ -6,6 +6,7 @@ import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
 import 'package:speleoloc/services/cave_geometry/entrance_placement_repository.dart';
 import 'package:speleoloc/services/cave_geometry/same_survey.dart';
+import 'package:speleoloc/services/cave_geometry/survey_fit.dart';
 import 'package:speleoloc/services/cave_geometry/survey_foot.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry_exception.dart';
 import 'package:speleoloc/services/cave_geometry/surveyed_placements.dart';
@@ -52,6 +53,7 @@ class TerrainCaveSubject {
     required this.entrances,
     this.surveyed,
     this.foot,
+    this.fit,
     this.isOneOfSeveral = false,
   });
 
@@ -69,6 +71,9 @@ class TerrainCaveSubject {
   /// The point that is set on the ground. Not null exactly when [surveyed]
   /// has no altitude.
   final SurveyFoot? foot;
+
+  /// Set when entrances have coordinates far from where [surveyed] puts them.
+  final SurveyFit? fit;
 
   /// The entrances that can place the model; null when [surveyed] does.
   final EntrancePlacements? placements;
@@ -208,6 +213,7 @@ class TerrainCaveLoader {
       CaveGeometry? geometry,
       CavePlacement? surveyed,
       SurveyFoot? foot,
+      SurveyFit? fit,
       EntrancePlacements? placements,
       TerrainCaveProblem? problem,
     }) => TerrainCaveSubject(
@@ -215,6 +221,7 @@ class TerrainCaveLoader {
       geometry: geometry,
       surveyed: surveyed,
       foot: foot,
+      fit: fit,
       placements: placements,
       problem: problem,
       entrances: entrances,
@@ -247,6 +254,12 @@ class TerrainCaveLoader {
       model.uuid,
       fileSha256: geometry.sha256Hex,
     );
+    final placements = await _placements.find(
+      caveUuid: caveUuid,
+      modelUuid: model.uuid,
+      line: geometry.centreline,
+      fileSha256: geometry.sha256Hex,
+    );
     if (surveyed != null) {
       return subject(
         geometry: geometry,
@@ -258,14 +271,9 @@ class TerrainCaveLoader {
                 modelUuid: model.uuid,
                 line: geometry.centreline,
               ),
+        fit: SurveyFit.of(surveyed, placements.entrances),
       );
     }
-    final placements = await _placements.find(
-      caveUuid: caveUuid,
-      modelUuid: model.uuid,
-      line: geometry.centreline,
-      fileSha256: geometry.sha256Hex,
-    );
     return subject(
       geometry: geometry,
       placements: placements,
