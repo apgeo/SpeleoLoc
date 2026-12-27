@@ -196,10 +196,11 @@ class ProtectedCavesService {
     final caves = await _uuids(
       'SELECT uuid AS u FROM caves WHERE uuid IN ($linked) '
       'OR surface_area_uuid IN ($linked) '
+      'UNION SELECT cave_uuid AS u FROM cave_areas WHERE uuid IN ($linked) '
       'UNION SELECT t.cave_uuid AS u FROM cave_trips t '
       'JOIN documentation_files_to_cave_trips d ON d.cave_trip_uuid = t.uuid '
       'WHERE d.documentation_file_uuid = ? AND d.deleted_at IS NULL',
-      [document, document, document],
+      [document, document, document, document],
     );
     final places = await _uuids(
       'SELECT uuid AS u FROM cave_places WHERE uuid IN ($linked) '
