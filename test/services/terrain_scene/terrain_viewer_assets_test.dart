@@ -41,15 +41,22 @@ void main() {
   test('the vendored engine is the release, unchanged', () {
     const engine = 'tool/terrain_viewer/engine';
     final sums = File('$engine/SHA256SUMS').readAsLinesSync();
-    expect(sums, hasLength(12));
+    expect(sums, isNotEmpty);
+    final named = <String>{};
     for (final line in sums) {
       final [sum, name] = line.split(RegExp(r'\s+\*?'));
       final data = File('$engine/$name').readAsBytesSync();
       expect('${sha256.convert(data)}', sum, reason: name);
+      named.add('$engine/$name');
     }
+    final present = Directory('$engine/src')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .map((file) => file.path)
+        .toSet();
     expect(
-      Directory('$engine/src').listSync(recursive: true).whereType<File>(),
-      hasLength(12),
+      present,
+      named.where((path) => path.startsWith('$engine/src/')).toSet(),
     );
   });
 }
