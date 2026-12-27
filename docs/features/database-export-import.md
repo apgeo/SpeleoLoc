@@ -144,22 +144,31 @@ Several screens export one thing rather than everything:
 ### When protected caves are in it
 
 A club server (SilexGIS) can mark a cave as protected: its exact location
-is not for everyone. When an export holds such a cave, the app says how
-many there are before it asks where to save, and **Show the names** lists
-them. **Export anyway** goes on; **Cancel** saves nothing. Nothing is
-taken out or blurred: what you do with the file is up to you.
+is not for everyone. When one of the exports below holds such a cave, the
+app says how many there are before you choose where to save, and **Show the
+names** lists them. **Export anyway** goes on; **Cancel** saves nothing.
+Nothing is taken out or blurred: what you do with the file is up to you.
 
-The question comes with every export that can show where a cave is: the
-archive, the raw database copy, the sync archive, GPX and KML files, trip
-reports and trip maps, QR sheets and images, and a copy of a document
-linked to the cave. The first three always hold the whole database, so
-they ask about every protected cave on the phone.
+These exports ask when a protected cave is in them:
+
+- the archive, the raw database copy and the sync archive. They always hold
+  the whole database, so they ask about every protected cave on the phone;
+- GPX and KML files;
+- trip reports and trip maps;
+- QR sheets and images;
+- a copy of a document linked to the cave, to an area or place in it, or to
+  a trip there. A document that shows the cave but is not linked to it does
+  not ask.
+
+The app goes by the marks it got from the club server. It cannot ask about
+a cave the server
+[never told it about](silexgis-sync.md#what-the-app-does-not-warn-about).
 
 After an update an export may also say that it is not yet known which caves
 are protected. See
 [When it is not yet known](silexgis-sync.md#when-it-is-not-yet-known-which-caves-are-protected).
 
-Two exports do not ask. The Ruuvi sensor CSV names no cave. The copy
+Other exports do not ask. The Ruuvi sensor CSV names no cave. The copy
 offered [when the app cannot start](#when-the-app-cannot-start) cannot
 look inside the database. See
 [Protected caves](silexgis-sync.md#protected-caves) for where the mark

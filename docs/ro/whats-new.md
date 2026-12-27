@@ -56,7 +56,8 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   clubului pe peșterile a căror locație exactă este protejată, îl arată pe
   pagina peșterii și avertizează înainte ca o astfel de peșteră să plece de
   pe telefon într-un export sau într-o sincronizare FTP. După actualizare,
-  sincronizați o dată cu serverul clubului, ca să se completeze marcajele.
+  sincronizați o dată cu serverul clubului, ca să se completeze marcajele;
+  până atunci aplicația spune că încă nu le știe.
   Vedeți [Server de club](features/silexgis-sync.md#peșteri-protejate).
 - **Ture**: o tură nu mai poate fi pornită cât timp alta înregistrează pe
   acest telefon.

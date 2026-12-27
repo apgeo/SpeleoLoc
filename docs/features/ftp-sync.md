@@ -446,7 +446,8 @@ first meets one.
 - **Send anyway**: this sync and the next ones send as usual.
 - **Only receive**: archives of the others still come in, but nothing is
   sent from this phone while it holds protected caves. Your other changes
-  wait too, as an archive always holds the whole database.
+  wait too, as an archive always holds the whole database. Archives this
+  phone sent earlier stay on the server; the app does not remove them.
 
 A sync that waits shows the question on the progress page. If you leave
 the page or the app, nothing is sent, the run finishes, and the next one

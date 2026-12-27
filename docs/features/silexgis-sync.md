@@ -630,12 +630,13 @@ means that its exact location is restricted. The app keeps that mark and
 shows **Protected location** under the cave's name on its page. A cave
 counts as protected when it, its surface area, or anything inside it is.
 
-The mark follows the server: it appears, changes and goes with each sync.
-You cannot set it on the phone, and the phone never sends it back. If a
-second server guards the same cave, one of them is enough.
+The mark comes with the cave at each sync, and changes when the server sends
+the cave with another mark. You cannot set it on the phone, and the phone
+never sends it back. If a second server guards the same cave, one of them
+is enough.
 
-Protected caves stay complete on your phone. Before one leaves it by
-another way, the app warns you, and you decide:
+Protected caves stay complete on your phone. The app warns you before one
+leaves it in an export or an FTP sync, and you decide:
 
 - an export asks each time, see
   [When protected caves are in it](database-export-import.md#when-protected-caves-are-in-it);
@@ -643,8 +644,19 @@ another way, the app warns you, and you decide:
   [Protected caves are asked about](ftp-sync.md#protected-caves-are-asked-about).
 
 The mark goes along in sync archives and data exports, so a phone that
-gets the cave from yours warns too, once its app knows the mark. Sending
-the cave back to the club server needs no warning.
+gets the cave from yours warns too, once its app knows the mark.
+
+### What the app does not warn about
+
+- **A cave whose exact position you may no longer see.** The server then
+  simply stops sending that cave to your account. The phone is not told
+  why. The cave stays as it was, and if it had no mark, the app does not
+  warn.
+- **A club server.** Sending a cave to a club server does not ask. At
+  present this includes a second club server, also for a cave the first one
+  protects.
+- **Archives you sent earlier.** They stay on the FTP server, also after you
+  choose **Only receive**. Delete them there if they should not be read.
 
 ### When it is not yet known which caves are protected
 

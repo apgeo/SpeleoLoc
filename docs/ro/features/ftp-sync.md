@@ -470,7 +470,8 @@ când salvați profilul sau când o sincronizare întâlnește prima dată una.
 - **Doar primește**: arhivele celorlalți vin în continuare, dar de pe acest
   telefon nu se trimite nimic cât timp conține peșteri protejate. Așteaptă
   și celelalte modificări, deoarece o arhivă conține mereu toată baza de
-  date.
+  date. Arhivele trimise mai demult de pe acest telefon rămân pe server;
+  aplicația nu le șterge.
 
 O sincronizare care așteaptă arată întrebarea pe pagina de progres. Dacă
 părăsiți pagina sau aplicația, nu se trimite nimic, rularea se încheie, iar

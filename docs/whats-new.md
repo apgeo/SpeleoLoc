@@ -51,7 +51,7 @@ Already in the app's source, not yet in a published APK:
   exact location is protected, shows it on the cave's page, and warns
   before such a cave leaves the phone in an export or an FTP sync. Sync
   once with the club server after updating, so that the marks are filled
-  in. See [Club server](features/silexgis-sync.md#protected-caves).
+  in; until then the app says that it does not know them yet. See [Club server](features/silexgis-sync.md#protected-caves).
 - **Trips**: a trip can no longer be started while another one is
   recording on this phone.
 - **Sync and archives**: an archive entry that cannot be extracted is
