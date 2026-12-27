@@ -90,7 +90,7 @@ void main() {
         await db.close();
       }
       expect(namesOf('index'), contains('idx_documentation_files_hash'));
-      expect(readDatabaseFileVersion(file), 39);
+      expect(readDatabaseFileVersion(file), 40);
     });
   }
 

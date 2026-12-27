@@ -1395,6 +1395,36 @@ class V38ToV39Migration extends SchemaMigration {
   }
 }
 
+/// v39 → v40.
+///
+/// Keeps where a server says the file of a survey model stands. Additive and
+/// nullable on a local-only table. The models already here get theirs when
+/// the stream is next read from the beginning, which the first run against a
+/// server that sends placements does by itself.
+class V39ToV40Migration extends SchemaMigration {
+  const V39ToV40Migration();
+
+  @override
+  int get toVersion => 40;
+
+  @override
+  Future<void> apply(AppDatabase db, Migrator migrator) async {
+    final table = db.silexgisSurveyModel;
+    for (final column in <GeneratedColumn<Object>>[
+      table.placementOriginX,
+      table.placementOriginY,
+      table.placementOriginZ,
+      table.placementLongitude,
+      table.placementLatitude,
+      table.placementAltitudeM,
+      table.placementTurnDeg,
+      table.placementHorizontalScale,
+    ]) {
+      await _addColumnIfMissing(db, migrator, table, column);
+    }
+  }
+}
+
 /// Runs [statement] on [table] unless the table is absent, which only a
 /// deliberately partial database is, as [_addColumnIfMissing] explains.
 Future<void> _executeIfTableExists(
@@ -1473,6 +1503,7 @@ const List<SchemaMigration> schemaMigrations = <SchemaMigration>[
   V34ToV37Migration(),
   V37ToV38Migration(),
   V38ToV39Migration(),
+  V39ToV40Migration(),
 ];
 
 /// Seeds a row into `configurations` with ON CONFLICT IGNORE on the

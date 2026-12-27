@@ -26099,6 +26099,95 @@ class SilexgisSurveyModel extends Table
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _placementOriginXMeta = const VerificationMeta(
+    'placementOriginX',
+  );
+  late final GeneratedColumn<double> placementOriginX = GeneratedColumn<double>(
+    'placement_origin_x',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _placementOriginYMeta = const VerificationMeta(
+    'placementOriginY',
+  );
+  late final GeneratedColumn<double> placementOriginY = GeneratedColumn<double>(
+    'placement_origin_y',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _placementOriginZMeta = const VerificationMeta(
+    'placementOriginZ',
+  );
+  late final GeneratedColumn<double> placementOriginZ = GeneratedColumn<double>(
+    'placement_origin_z',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _placementLongitudeMeta =
+      const VerificationMeta('placementLongitude');
+  late final GeneratedColumn<double> placementLongitude =
+      GeneratedColumn<double>(
+        'placement_longitude',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      );
+  static const VerificationMeta _placementLatitudeMeta = const VerificationMeta(
+    'placementLatitude',
+  );
+  late final GeneratedColumn<double> placementLatitude =
+      GeneratedColumn<double>(
+        'placement_latitude',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      );
+  static const VerificationMeta _placementAltitudeMMeta =
+      const VerificationMeta('placementAltitudeM');
+  late final GeneratedColumn<double> placementAltitudeM =
+      GeneratedColumn<double>(
+        'placement_altitude_m',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      );
+  static const VerificationMeta _placementTurnDegMeta = const VerificationMeta(
+    'placementTurnDeg',
+  );
+  late final GeneratedColumn<double> placementTurnDeg = GeneratedColumn<double>(
+    'placement_turn_deg',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _placementHorizontalScaleMeta =
+      const VerificationMeta('placementHorizontalScale');
+  late final GeneratedColumn<double> placementHorizontalScale =
+      GeneratedColumn<double>(
+        'placement_horizontal_scale',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      );
   @override
   List<GeneratedColumn> get $columns => [
     profileUuid,
@@ -26113,6 +26202,14 @@ class SilexgisSurveyModel extends Table
     sha256,
     revision,
     fetchedVersionId,
+    placementOriginX,
+    placementOriginY,
+    placementOriginZ,
+    placementLongitude,
+    placementLatitude,
+    placementAltitudeM,
+    placementTurnDeg,
+    placementHorizontalScale,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -26190,6 +26287,78 @@ class SilexgisSurveyModel extends Table
         ),
       );
     }
+    if (data.containsKey('placement_origin_x')) {
+      context.handle(
+        _placementOriginXMeta,
+        placementOriginX.isAcceptableOrUnknown(
+          data['placement_origin_x']!,
+          _placementOriginXMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placement_origin_y')) {
+      context.handle(
+        _placementOriginYMeta,
+        placementOriginY.isAcceptableOrUnknown(
+          data['placement_origin_y']!,
+          _placementOriginYMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placement_origin_z')) {
+      context.handle(
+        _placementOriginZMeta,
+        placementOriginZ.isAcceptableOrUnknown(
+          data['placement_origin_z']!,
+          _placementOriginZMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placement_longitude')) {
+      context.handle(
+        _placementLongitudeMeta,
+        placementLongitude.isAcceptableOrUnknown(
+          data['placement_longitude']!,
+          _placementLongitudeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placement_latitude')) {
+      context.handle(
+        _placementLatitudeMeta,
+        placementLatitude.isAcceptableOrUnknown(
+          data['placement_latitude']!,
+          _placementLatitudeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placement_altitude_m')) {
+      context.handle(
+        _placementAltitudeMMeta,
+        placementAltitudeM.isAcceptableOrUnknown(
+          data['placement_altitude_m']!,
+          _placementAltitudeMMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placement_turn_deg')) {
+      context.handle(
+        _placementTurnDegMeta,
+        placementTurnDeg.isAcceptableOrUnknown(
+          data['placement_turn_deg']!,
+          _placementTurnDegMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placement_horizontal_scale')) {
+      context.handle(
+        _placementHorizontalScaleMeta,
+        placementHorizontalScale.isAcceptableOrUnknown(
+          data['placement_horizontal_scale']!,
+          _placementHorizontalScaleMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -26256,6 +26425,38 @@ class SilexgisSurveyModel extends Table
         DriftSqlType.string,
         data['${effectivePrefix}fetched_version_id'],
       ),
+      placementOriginX: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_origin_x'],
+      ),
+      placementOriginY: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_origin_y'],
+      ),
+      placementOriginZ: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_origin_z'],
+      ),
+      placementLongitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_longitude'],
+      ),
+      placementLatitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_latitude'],
+      ),
+      placementAltitudeM: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_altitude_m'],
+      ),
+      placementTurnDeg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_turn_deg'],
+      ),
+      placementHorizontalScale: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_horizontal_scale'],
+      ),
     );
   }
 
@@ -26292,6 +26493,14 @@ class SilexgisSurveyModelData extends DataClass
   final String? sha256;
   final String? revision;
   final String? fetchedVersionId;
+  final double? placementOriginX;
+  final double? placementOriginY;
+  final double? placementOriginZ;
+  final double? placementLongitude;
+  final double? placementLatitude;
+  final double? placementAltitudeM;
+  final double? placementTurnDeg;
+  final double? placementHorizontalScale;
   const SilexgisSurveyModelData({
     required this.profileUuid,
     required this.modelId,
@@ -26305,6 +26514,14 @@ class SilexgisSurveyModelData extends DataClass
     this.sha256,
     this.revision,
     this.fetchedVersionId,
+    this.placementOriginX,
+    this.placementOriginY,
+    this.placementOriginZ,
+    this.placementLongitude,
+    this.placementLatitude,
+    this.placementAltitudeM,
+    this.placementTurnDeg,
+    this.placementHorizontalScale,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -26345,6 +26562,32 @@ class SilexgisSurveyModelData extends DataClass
     if (!nullToAbsent || fetchedVersionId != null) {
       map['fetched_version_id'] = Variable<String>(fetchedVersionId);
     }
+    if (!nullToAbsent || placementOriginX != null) {
+      map['placement_origin_x'] = Variable<double>(placementOriginX);
+    }
+    if (!nullToAbsent || placementOriginY != null) {
+      map['placement_origin_y'] = Variable<double>(placementOriginY);
+    }
+    if (!nullToAbsent || placementOriginZ != null) {
+      map['placement_origin_z'] = Variable<double>(placementOriginZ);
+    }
+    if (!nullToAbsent || placementLongitude != null) {
+      map['placement_longitude'] = Variable<double>(placementLongitude);
+    }
+    if (!nullToAbsent || placementLatitude != null) {
+      map['placement_latitude'] = Variable<double>(placementLatitude);
+    }
+    if (!nullToAbsent || placementAltitudeM != null) {
+      map['placement_altitude_m'] = Variable<double>(placementAltitudeM);
+    }
+    if (!nullToAbsent || placementTurnDeg != null) {
+      map['placement_turn_deg'] = Variable<double>(placementTurnDeg);
+    }
+    if (!nullToAbsent || placementHorizontalScale != null) {
+      map['placement_horizontal_scale'] = Variable<double>(
+        placementHorizontalScale,
+      );
+    }
     return map;
   }
 
@@ -26372,6 +26615,30 @@ class SilexgisSurveyModelData extends DataClass
       fetchedVersionId: fetchedVersionId == null && nullToAbsent
           ? const Value.absent()
           : Value(fetchedVersionId),
+      placementOriginX: placementOriginX == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementOriginX),
+      placementOriginY: placementOriginY == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementOriginY),
+      placementOriginZ: placementOriginZ == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementOriginZ),
+      placementLongitude: placementLongitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementLongitude),
+      placementLatitude: placementLatitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementLatitude),
+      placementAltitudeM: placementAltitudeM == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementAltitudeM),
+      placementTurnDeg: placementTurnDeg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementTurnDeg),
+      placementHorizontalScale: placementHorizontalScale == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementHorizontalScale),
     );
   }
 
@@ -26395,6 +26662,30 @@ class SilexgisSurveyModelData extends DataClass
       fetchedVersionId: serializer.fromJson<String?>(
         json['fetched_version_id'],
       ),
+      placementOriginX: serializer.fromJson<double?>(
+        json['placement_origin_x'],
+      ),
+      placementOriginY: serializer.fromJson<double?>(
+        json['placement_origin_y'],
+      ),
+      placementOriginZ: serializer.fromJson<double?>(
+        json['placement_origin_z'],
+      ),
+      placementLongitude: serializer.fromJson<double?>(
+        json['placement_longitude'],
+      ),
+      placementLatitude: serializer.fromJson<double?>(
+        json['placement_latitude'],
+      ),
+      placementAltitudeM: serializer.fromJson<double?>(
+        json['placement_altitude_m'],
+      ),
+      placementTurnDeg: serializer.fromJson<double?>(
+        json['placement_turn_deg'],
+      ),
+      placementHorizontalScale: serializer.fromJson<double?>(
+        json['placement_horizontal_scale'],
+      ),
     );
   }
   @override
@@ -26413,6 +26704,16 @@ class SilexgisSurveyModelData extends DataClass
       'sha256': serializer.toJson<String?>(sha256),
       'revision': serializer.toJson<String?>(revision),
       'fetched_version_id': serializer.toJson<String?>(fetchedVersionId),
+      'placement_origin_x': serializer.toJson<double?>(placementOriginX),
+      'placement_origin_y': serializer.toJson<double?>(placementOriginY),
+      'placement_origin_z': serializer.toJson<double?>(placementOriginZ),
+      'placement_longitude': serializer.toJson<double?>(placementLongitude),
+      'placement_latitude': serializer.toJson<double?>(placementLatitude),
+      'placement_altitude_m': serializer.toJson<double?>(placementAltitudeM),
+      'placement_turn_deg': serializer.toJson<double?>(placementTurnDeg),
+      'placement_horizontal_scale': serializer.toJson<double?>(
+        placementHorizontalScale,
+      ),
     };
   }
 
@@ -26429,6 +26730,14 @@ class SilexgisSurveyModelData extends DataClass
     Value<String?> sha256 = const Value.absent(),
     Value<String?> revision = const Value.absent(),
     Value<String?> fetchedVersionId = const Value.absent(),
+    Value<double?> placementOriginX = const Value.absent(),
+    Value<double?> placementOriginY = const Value.absent(),
+    Value<double?> placementOriginZ = const Value.absent(),
+    Value<double?> placementLongitude = const Value.absent(),
+    Value<double?> placementLatitude = const Value.absent(),
+    Value<double?> placementAltitudeM = const Value.absent(),
+    Value<double?> placementTurnDeg = const Value.absent(),
+    Value<double?> placementHorizontalScale = const Value.absent(),
   }) => SilexgisSurveyModelData(
     profileUuid: profileUuid ?? this.profileUuid,
     modelId: modelId ?? this.modelId,
@@ -26444,6 +26753,30 @@ class SilexgisSurveyModelData extends DataClass
     fetchedVersionId: fetchedVersionId.present
         ? fetchedVersionId.value
         : this.fetchedVersionId,
+    placementOriginX: placementOriginX.present
+        ? placementOriginX.value
+        : this.placementOriginX,
+    placementOriginY: placementOriginY.present
+        ? placementOriginY.value
+        : this.placementOriginY,
+    placementOriginZ: placementOriginZ.present
+        ? placementOriginZ.value
+        : this.placementOriginZ,
+    placementLongitude: placementLongitude.present
+        ? placementLongitude.value
+        : this.placementLongitude,
+    placementLatitude: placementLatitude.present
+        ? placementLatitude.value
+        : this.placementLatitude,
+    placementAltitudeM: placementAltitudeM.present
+        ? placementAltitudeM.value
+        : this.placementAltitudeM,
+    placementTurnDeg: placementTurnDeg.present
+        ? placementTurnDeg.value
+        : this.placementTurnDeg,
+    placementHorizontalScale: placementHorizontalScale.present
+        ? placementHorizontalScale.value
+        : this.placementHorizontalScale,
   );
   SilexgisSurveyModelData copyWithCompanion(SilexgisSurveyModelCompanion data) {
     return SilexgisSurveyModelData(
@@ -26465,6 +26798,30 @@ class SilexgisSurveyModelData extends DataClass
       fetchedVersionId: data.fetchedVersionId.present
           ? data.fetchedVersionId.value
           : this.fetchedVersionId,
+      placementOriginX: data.placementOriginX.present
+          ? data.placementOriginX.value
+          : this.placementOriginX,
+      placementOriginY: data.placementOriginY.present
+          ? data.placementOriginY.value
+          : this.placementOriginY,
+      placementOriginZ: data.placementOriginZ.present
+          ? data.placementOriginZ.value
+          : this.placementOriginZ,
+      placementLongitude: data.placementLongitude.present
+          ? data.placementLongitude.value
+          : this.placementLongitude,
+      placementLatitude: data.placementLatitude.present
+          ? data.placementLatitude.value
+          : this.placementLatitude,
+      placementAltitudeM: data.placementAltitudeM.present
+          ? data.placementAltitudeM.value
+          : this.placementAltitudeM,
+      placementTurnDeg: data.placementTurnDeg.present
+          ? data.placementTurnDeg.value
+          : this.placementTurnDeg,
+      placementHorizontalScale: data.placementHorizontalScale.present
+          ? data.placementHorizontalScale.value
+          : this.placementHorizontalScale,
     );
   }
 
@@ -26482,7 +26839,15 @@ class SilexgisSurveyModelData extends DataClass
           ..write('sizeBytes: $sizeBytes, ')
           ..write('sha256: $sha256, ')
           ..write('revision: $revision, ')
-          ..write('fetchedVersionId: $fetchedVersionId')
+          ..write('fetchedVersionId: $fetchedVersionId, ')
+          ..write('placementOriginX: $placementOriginX, ')
+          ..write('placementOriginY: $placementOriginY, ')
+          ..write('placementOriginZ: $placementOriginZ, ')
+          ..write('placementLongitude: $placementLongitude, ')
+          ..write('placementLatitude: $placementLatitude, ')
+          ..write('placementAltitudeM: $placementAltitudeM, ')
+          ..write('placementTurnDeg: $placementTurnDeg, ')
+          ..write('placementHorizontalScale: $placementHorizontalScale')
           ..write(')'))
         .toString();
   }
@@ -26501,6 +26866,14 @@ class SilexgisSurveyModelData extends DataClass
     sha256,
     revision,
     fetchedVersionId,
+    placementOriginX,
+    placementOriginY,
+    placementOriginZ,
+    placementLongitude,
+    placementLatitude,
+    placementAltitudeM,
+    placementTurnDeg,
+    placementHorizontalScale,
   );
   @override
   bool operator ==(Object other) =>
@@ -26517,7 +26890,15 @@ class SilexgisSurveyModelData extends DataClass
           other.sizeBytes == this.sizeBytes &&
           other.sha256 == this.sha256 &&
           other.revision == this.revision &&
-          other.fetchedVersionId == this.fetchedVersionId);
+          other.fetchedVersionId == this.fetchedVersionId &&
+          other.placementOriginX == this.placementOriginX &&
+          other.placementOriginY == this.placementOriginY &&
+          other.placementOriginZ == this.placementOriginZ &&
+          other.placementLongitude == this.placementLongitude &&
+          other.placementLatitude == this.placementLatitude &&
+          other.placementAltitudeM == this.placementAltitudeM &&
+          other.placementTurnDeg == this.placementTurnDeg &&
+          other.placementHorizontalScale == this.placementHorizontalScale);
 }
 
 class SilexgisSurveyModelCompanion
@@ -26534,6 +26915,14 @@ class SilexgisSurveyModelCompanion
   final Value<String?> sha256;
   final Value<String?> revision;
   final Value<String?> fetchedVersionId;
+  final Value<double?> placementOriginX;
+  final Value<double?> placementOriginY;
+  final Value<double?> placementOriginZ;
+  final Value<double?> placementLongitude;
+  final Value<double?> placementLatitude;
+  final Value<double?> placementAltitudeM;
+  final Value<double?> placementTurnDeg;
+  final Value<double?> placementHorizontalScale;
   final Value<int> rowid;
   const SilexgisSurveyModelCompanion({
     this.profileUuid = const Value.absent(),
@@ -26548,6 +26937,14 @@ class SilexgisSurveyModelCompanion
     this.sha256 = const Value.absent(),
     this.revision = const Value.absent(),
     this.fetchedVersionId = const Value.absent(),
+    this.placementOriginX = const Value.absent(),
+    this.placementOriginY = const Value.absent(),
+    this.placementOriginZ = const Value.absent(),
+    this.placementLongitude = const Value.absent(),
+    this.placementLatitude = const Value.absent(),
+    this.placementAltitudeM = const Value.absent(),
+    this.placementTurnDeg = const Value.absent(),
+    this.placementHorizontalScale = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SilexgisSurveyModelCompanion.insert({
@@ -26563,6 +26960,14 @@ class SilexgisSurveyModelCompanion
     this.sha256 = const Value.absent(),
     this.revision = const Value.absent(),
     this.fetchedVersionId = const Value.absent(),
+    this.placementOriginX = const Value.absent(),
+    this.placementOriginY = const Value.absent(),
+    this.placementOriginZ = const Value.absent(),
+    this.placementLongitude = const Value.absent(),
+    this.placementLatitude = const Value.absent(),
+    this.placementAltitudeM = const Value.absent(),
+    this.placementTurnDeg = const Value.absent(),
+    this.placementHorizontalScale = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : profileUuid = Value(profileUuid),
        modelId = Value(modelId),
@@ -26582,6 +26987,14 @@ class SilexgisSurveyModelCompanion
     Expression<String>? sha256,
     Expression<String>? revision,
     Expression<String>? fetchedVersionId,
+    Expression<double>? placementOriginX,
+    Expression<double>? placementOriginY,
+    Expression<double>? placementOriginZ,
+    Expression<double>? placementLongitude,
+    Expression<double>? placementLatitude,
+    Expression<double>? placementAltitudeM,
+    Expression<double>? placementTurnDeg,
+    Expression<double>? placementHorizontalScale,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -26597,6 +27010,16 @@ class SilexgisSurveyModelCompanion
       if (sha256 != null) 'sha256': sha256,
       if (revision != null) 'revision': revision,
       if (fetchedVersionId != null) 'fetched_version_id': fetchedVersionId,
+      if (placementOriginX != null) 'placement_origin_x': placementOriginX,
+      if (placementOriginY != null) 'placement_origin_y': placementOriginY,
+      if (placementOriginZ != null) 'placement_origin_z': placementOriginZ,
+      if (placementLongitude != null) 'placement_longitude': placementLongitude,
+      if (placementLatitude != null) 'placement_latitude': placementLatitude,
+      if (placementAltitudeM != null)
+        'placement_altitude_m': placementAltitudeM,
+      if (placementTurnDeg != null) 'placement_turn_deg': placementTurnDeg,
+      if (placementHorizontalScale != null)
+        'placement_horizontal_scale': placementHorizontalScale,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -26614,6 +27037,14 @@ class SilexgisSurveyModelCompanion
     Value<String?>? sha256,
     Value<String?>? revision,
     Value<String?>? fetchedVersionId,
+    Value<double?>? placementOriginX,
+    Value<double?>? placementOriginY,
+    Value<double?>? placementOriginZ,
+    Value<double?>? placementLongitude,
+    Value<double?>? placementLatitude,
+    Value<double?>? placementAltitudeM,
+    Value<double?>? placementTurnDeg,
+    Value<double?>? placementHorizontalScale,
     Value<int>? rowid,
   }) {
     return SilexgisSurveyModelCompanion(
@@ -26629,6 +27060,15 @@ class SilexgisSurveyModelCompanion
       sha256: sha256 ?? this.sha256,
       revision: revision ?? this.revision,
       fetchedVersionId: fetchedVersionId ?? this.fetchedVersionId,
+      placementOriginX: placementOriginX ?? this.placementOriginX,
+      placementOriginY: placementOriginY ?? this.placementOriginY,
+      placementOriginZ: placementOriginZ ?? this.placementOriginZ,
+      placementLongitude: placementLongitude ?? this.placementLongitude,
+      placementLatitude: placementLatitude ?? this.placementLatitude,
+      placementAltitudeM: placementAltitudeM ?? this.placementAltitudeM,
+      placementTurnDeg: placementTurnDeg ?? this.placementTurnDeg,
+      placementHorizontalScale:
+          placementHorizontalScale ?? this.placementHorizontalScale,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -26678,6 +27118,32 @@ class SilexgisSurveyModelCompanion
     if (fetchedVersionId.present) {
       map['fetched_version_id'] = Variable<String>(fetchedVersionId.value);
     }
+    if (placementOriginX.present) {
+      map['placement_origin_x'] = Variable<double>(placementOriginX.value);
+    }
+    if (placementOriginY.present) {
+      map['placement_origin_y'] = Variable<double>(placementOriginY.value);
+    }
+    if (placementOriginZ.present) {
+      map['placement_origin_z'] = Variable<double>(placementOriginZ.value);
+    }
+    if (placementLongitude.present) {
+      map['placement_longitude'] = Variable<double>(placementLongitude.value);
+    }
+    if (placementLatitude.present) {
+      map['placement_latitude'] = Variable<double>(placementLatitude.value);
+    }
+    if (placementAltitudeM.present) {
+      map['placement_altitude_m'] = Variable<double>(placementAltitudeM.value);
+    }
+    if (placementTurnDeg.present) {
+      map['placement_turn_deg'] = Variable<double>(placementTurnDeg.value);
+    }
+    if (placementHorizontalScale.present) {
+      map['placement_horizontal_scale'] = Variable<double>(
+        placementHorizontalScale.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -26699,6 +27165,14 @@ class SilexgisSurveyModelCompanion
           ..write('sha256: $sha256, ')
           ..write('revision: $revision, ')
           ..write('fetchedVersionId: $fetchedVersionId, ')
+          ..write('placementOriginX: $placementOriginX, ')
+          ..write('placementOriginY: $placementOriginY, ')
+          ..write('placementOriginZ: $placementOriginZ, ')
+          ..write('placementLongitude: $placementLongitude, ')
+          ..write('placementLatitude: $placementLatitude, ')
+          ..write('placementAltitudeM: $placementAltitudeM, ')
+          ..write('placementTurnDeg: $placementTurnDeg, ')
+          ..write('placementHorizontalScale: $placementHorizontalScale, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -48372,6 +48846,14 @@ typedef $SilexgisSurveyModelCreateCompanionBuilder =
       Value<String?> sha256,
       Value<String?> revision,
       Value<String?> fetchedVersionId,
+      Value<double?> placementOriginX,
+      Value<double?> placementOriginY,
+      Value<double?> placementOriginZ,
+      Value<double?> placementLongitude,
+      Value<double?> placementLatitude,
+      Value<double?> placementAltitudeM,
+      Value<double?> placementTurnDeg,
+      Value<double?> placementHorizontalScale,
       Value<int> rowid,
     });
 typedef $SilexgisSurveyModelUpdateCompanionBuilder =
@@ -48388,6 +48870,14 @@ typedef $SilexgisSurveyModelUpdateCompanionBuilder =
       Value<String?> sha256,
       Value<String?> revision,
       Value<String?> fetchedVersionId,
+      Value<double?> placementOriginX,
+      Value<double?> placementOriginY,
+      Value<double?> placementOriginZ,
+      Value<double?> placementLongitude,
+      Value<double?> placementLatitude,
+      Value<double?> placementAltitudeM,
+      Value<double?> placementTurnDeg,
+      Value<double?> placementHorizontalScale,
       Value<int> rowid,
     });
 
@@ -48462,6 +48952,46 @@ class $SilexgisSurveyModelFilterComposer
     column: $table.fetchedVersionId,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<double> get placementOriginX => $composableBuilder(
+    column: $table.placementOriginX,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get placementOriginY => $composableBuilder(
+    column: $table.placementOriginY,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get placementOriginZ => $composableBuilder(
+    column: $table.placementOriginZ,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get placementLongitude => $composableBuilder(
+    column: $table.placementLongitude,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get placementLatitude => $composableBuilder(
+    column: $table.placementLatitude,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get placementAltitudeM => $composableBuilder(
+    column: $table.placementAltitudeM,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get placementTurnDeg => $composableBuilder(
+    column: $table.placementTurnDeg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get placementHorizontalScale => $composableBuilder(
+    column: $table.placementHorizontalScale,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $SilexgisSurveyModelOrderingComposer
@@ -48532,6 +49062,46 @@ class $SilexgisSurveyModelOrderingComposer
     column: $table.fetchedVersionId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<double> get placementOriginX => $composableBuilder(
+    column: $table.placementOriginX,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get placementOriginY => $composableBuilder(
+    column: $table.placementOriginY,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get placementOriginZ => $composableBuilder(
+    column: $table.placementOriginZ,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get placementLongitude => $composableBuilder(
+    column: $table.placementLongitude,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get placementLatitude => $composableBuilder(
+    column: $table.placementLatitude,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get placementAltitudeM => $composableBuilder(
+    column: $table.placementAltitudeM,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get placementTurnDeg => $composableBuilder(
+    column: $table.placementTurnDeg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get placementHorizontalScale => $composableBuilder(
+    column: $table.placementHorizontalScale,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $SilexgisSurveyModelAnnotationComposer
@@ -48585,6 +49155,46 @@ class $SilexgisSurveyModelAnnotationComposer
     column: $table.fetchedVersionId,
     builder: (column) => column,
   );
+
+  GeneratedColumn<double> get placementOriginX => $composableBuilder(
+    column: $table.placementOriginX,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get placementOriginY => $composableBuilder(
+    column: $table.placementOriginY,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get placementOriginZ => $composableBuilder(
+    column: $table.placementOriginZ,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get placementLongitude => $composableBuilder(
+    column: $table.placementLongitude,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get placementLatitude => $composableBuilder(
+    column: $table.placementLatitude,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get placementAltitudeM => $composableBuilder(
+    column: $table.placementAltitudeM,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get placementTurnDeg => $composableBuilder(
+    column: $table.placementTurnDeg,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get placementHorizontalScale => $composableBuilder(
+    column: $table.placementHorizontalScale,
+    builder: (column) => column,
+  );
 }
 
 class $SilexgisSurveyModelTableManager
@@ -48634,6 +49244,14 @@ class $SilexgisSurveyModelTableManager
                 Value<String?> sha256 = const Value.absent(),
                 Value<String?> revision = const Value.absent(),
                 Value<String?> fetchedVersionId = const Value.absent(),
+                Value<double?> placementOriginX = const Value.absent(),
+                Value<double?> placementOriginY = const Value.absent(),
+                Value<double?> placementOriginZ = const Value.absent(),
+                Value<double?> placementLongitude = const Value.absent(),
+                Value<double?> placementLatitude = const Value.absent(),
+                Value<double?> placementAltitudeM = const Value.absent(),
+                Value<double?> placementTurnDeg = const Value.absent(),
+                Value<double?> placementHorizontalScale = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SilexgisSurveyModelCompanion(
                 profileUuid: profileUuid,
@@ -48648,6 +49266,14 @@ class $SilexgisSurveyModelTableManager
                 sha256: sha256,
                 revision: revision,
                 fetchedVersionId: fetchedVersionId,
+                placementOriginX: placementOriginX,
+                placementOriginY: placementOriginY,
+                placementOriginZ: placementOriginZ,
+                placementLongitude: placementLongitude,
+                placementLatitude: placementLatitude,
+                placementAltitudeM: placementAltitudeM,
+                placementTurnDeg: placementTurnDeg,
+                placementHorizontalScale: placementHorizontalScale,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -48664,6 +49290,14 @@ class $SilexgisSurveyModelTableManager
                 Value<String?> sha256 = const Value.absent(),
                 Value<String?> revision = const Value.absent(),
                 Value<String?> fetchedVersionId = const Value.absent(),
+                Value<double?> placementOriginX = const Value.absent(),
+                Value<double?> placementOriginY = const Value.absent(),
+                Value<double?> placementOriginZ = const Value.absent(),
+                Value<double?> placementLongitude = const Value.absent(),
+                Value<double?> placementLatitude = const Value.absent(),
+                Value<double?> placementAltitudeM = const Value.absent(),
+                Value<double?> placementTurnDeg = const Value.absent(),
+                Value<double?> placementHorizontalScale = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SilexgisSurveyModelCompanion.insert(
                 profileUuid: profileUuid,
@@ -48678,6 +49312,14 @@ class $SilexgisSurveyModelTableManager
                 sha256: sha256,
                 revision: revision,
                 fetchedVersionId: fetchedVersionId,
+                placementOriginX: placementOriginX,
+                placementOriginY: placementOriginY,
+                placementOriginZ: placementOriginZ,
+                placementLongitude: placementLongitude,
+                placementLatitude: placementLatitude,
+                placementAltitudeM: placementAltitudeM,
+                placementTurnDeg: placementTurnDeg,
+                placementHorizontalScale: placementHorizontalScale,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

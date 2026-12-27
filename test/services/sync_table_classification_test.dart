@@ -39,6 +39,8 @@ const _localOnlyTables = <String>{
   'silexgis_server_link',
   'silexgis_trip_entry',
   'silexgis_raster_entry',
+  // With where each model's file stands in the world, which is the server's
+  // word for this account alone: never merged, never sent back.
   'silexgis_survey_model',
 };
 

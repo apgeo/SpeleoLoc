@@ -1030,6 +1030,15 @@ CREATE INDEX IF NOT EXISTS idx_silexgis_raster_entry_map
 --
 -- `is_current` marks the model the browser represents the cave by; it is one
 -- of the hints that choose which model opens, after the phone's own default.
+--
+-- The `placement_*` columns say where the listed file stands in the world, as
+-- the installation sent it: the point of the file, the world point it is at,
+-- the turn from the file's north to true north counted anticlockwise, and
+-- ground metres per metre of the file in plan. All but the altitude are null
+-- together, while the installation has not read that file; the altitude alone
+-- when the file's heights only count from each other. They are the numbers of
+-- the file `sha256` is of, and of no other. They give the cave's position as
+-- the file does, so they go with the row.
 CREATE TABLE IF NOT EXISTS silexgis_survey_model (
     profile_uuid        TEXT(36) NOT NULL,
     model_id            BLOB NOT NULL MAPPED BY `const UuidConverter()`,
@@ -1043,6 +1052,14 @@ CREATE TABLE IF NOT EXISTS silexgis_survey_model (
     sha256              TEXT(64),
     revision            TEXT,
     fetched_version_id  TEXT(36),
+    placement_origin_x          REAL,
+    placement_origin_y          REAL,
+    placement_origin_z          REAL,
+    placement_longitude         REAL,
+    placement_latitude          REAL,
+    placement_altitude_m        REAL,
+    placement_turn_deg          REAL,
+    placement_horizontal_scale  REAL,
     PRIMARY KEY (profile_uuid, model_id)
 );
 
