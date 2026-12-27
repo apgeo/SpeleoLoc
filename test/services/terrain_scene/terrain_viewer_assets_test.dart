@@ -32,6 +32,7 @@ void main() {
     expect(text('ENGINE_LICENSE.txt'), contains('AFFERO GENERAL PUBLIC'));
     expect(text('ENGINE_NOTICE.txt'), contains('AGPL-3.0-or-later'));
     expect(text('CESIUM_LICENSE.md'), contains('Apache License'));
+    expect(text('OTHER_LICENSES.txt'), contains('quickselect'));
     expect(
       text('VERSIONS.txt'),
       contains('SilexGIS 3D engine ${TerrainViewerAssets.engineVersion}\n'),
@@ -41,7 +42,7 @@ void main() {
   test('the vendored engine is the release, unchanged', () {
     const engine = 'tool/terrain_viewer/engine';
     final sums = File('$engine/SHA256SUMS').readAsLinesSync();
-    expect(sums, hasLength(12));
+    expect(sums, hasLength(13));
     for (final line in sums) {
       final [sum, name] = line.split(RegExp(r'\s+\*?'));
       final data = File('$engine/$name').readAsBytesSync();
@@ -49,7 +50,7 @@ void main() {
     }
     expect(
       Directory('$engine/src').listSync(recursive: true).whereType<File>(),
-      hasLength(12),
+      hasLength(13),
     );
   });
 }

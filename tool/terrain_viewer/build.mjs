@@ -32,7 +32,7 @@ for (const name of new Set([...sums.keys(), ...vendored])) {
 
 const files = new Map();
 const bundle = await build({
-  entryPoints: [join(here, 'src/page.ts')], bundle: true, minify: true, format: 'iife', target, write: false,
+  entryPoints: [join(here, 'src/page.ts')], bundle: true, minify: true, format: 'iife', target, write: false, metafile: true,
   outdir: join(here, 'out'), legalComments: 'none', external: ['zlib', 'http', 'https', 'url'],
   loader: { '.png': 'dataurl', '.svg': 'dataurl', '.gif': 'dataurl' },
   define: { CESIUM_BASE_URL: '"../cesium/"' }, logLevel: 'warning',
@@ -57,6 +57,20 @@ await Promise.all(walk(join(cesium, 'Build/Cesium')).filter((name) => wanted.som
 files.set('licenses/ENGINE_LICENSE.txt', readFileSync(join(engine, 'LICENSE')));
 files.set('licenses/ENGINE_NOTICE.txt', readFileSync(join(engine, 'NOTICE')));
 files.set('licenses/CESIUM_LICENSE.md', readFileSync(join(cesium, 'LICENSE.md')));
+// CesiumJS lists most of the libraries it brings, but not all.
+const plain = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+const listed = plain(files.get('licenses/CESIUM_LICENSE.md').toString());
+const bundled = new Set(Object.values(bundle.metafile.outputs).flatMap(({ inputs }) => Object.entries(inputs))
+  .filter(([, { bytesInOutput }]) => bytesInOutput > 0)
+  .map(([path]) => /.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(path)?.[1])
+  .filter((name) => name && name !== 'cesium' && !name.startsWith('@cesium/')));
+const unlisted = [...bundled].filter((name) => !listed.includes(plain(name.split('/').at(-1)))).sort();
+files.set('licenses/OTHER_LICENSES.txt', Buffer.from(unlisted.map((name) => {
+  const dir = join(here, 'node_modules', name);
+  const licence = readdirSync(dir).find((file) => /^licen[cs]e/i.test(file));
+  if (!licence) throw new Error(`${name} is bundled, and says nothing of its licence`);
+  return `${name} ${packageOf(name).version}\n\n${readFileSync(join(dir, licence), 'utf8').trim()}\n`;
+}).join('\n\n')));
 files.set('licenses/VERSIONS.txt', Buffer.from([
   `SilexGIS 3D engine ${release}`,
   `CesiumJS ${packageOf('cesium').version} (@cesium/engine ${packageOf('@cesium/engine').version})`, '',
