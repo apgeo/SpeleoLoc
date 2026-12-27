@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:speleoloc/material.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
+import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 
 /// What one square of the map shows. Squares nothing is known of have none.
@@ -39,9 +40,16 @@ class TerrainSquare {
 /// [gridZoom], where a square can be told from its neighbours. Marked
 /// squares are drawn at every zoom.
 class TerrainSquaresLayer extends StatelessWidget {
-  const TerrainSquaresLayer({required this.squares, super.key});
+  const TerrainSquaresLayer({
+    required this.squares,
+    this.finer = const {},
+    super.key,
+  });
 
   final Map<GroundTileId, TerrainSquare> squares;
+
+  /// Where finer ground was asked for, and whether there was any.
+  final Map<FineGroundPart, bool> finer;
 
   /// Here a square is 32 pixels wide.
   static const double gridZoom = 7;
@@ -56,6 +64,7 @@ class TerrainSquaresLayer extends StatelessWidget {
           origin: camera.pixelOrigin,
           zoom: camera.zoom,
           squares: squares,
+          finer: finer,
         ),
       ),
     );
@@ -67,12 +76,14 @@ class TerrainSquaresPainter extends CustomPainter {
     required this.origin,
     required this.zoom,
     required this.squares,
+    this.finer = const {},
   }) : _world = 256 * math.pow(2, zoom).toDouble();
 
   /// The map's top left corner, in pixels of the whole world.
   final Offset origin;
   final double zoom;
   final Map<GroundTileId, TerrainSquare> squares;
+  final Map<FineGroundPart, bool> finer;
 
   final double _world;
 
@@ -85,10 +96,12 @@ class TerrainSquaresPainter extends CustomPainter {
   static const Color _onPhone = Color(0xFF1B7F3B);
   static const Color _coming = Color(0xFF0B57A4);
   static const Color _selected = Color(0xFFC2410C);
+  static const Color _finer = Color(0xFF0B4F24);
+  static const Color _noFiner = Color(0xFF5F6368);
 
-  double _x(int column) => column / TerrainGrid.columns * _world - origin.dx;
+  double _x(num column) => column / TerrainGrid.columns * _world - origin.dx;
 
-  double _y(int row) {
+  double _y(num row) {
     final latitude = (row * TerrainGrid.cellDegrees - 90).clamp(
       -TerrainGrid.maxLatitude,
       TerrainGrid.maxLatitude,
@@ -122,6 +135,34 @@ class TerrainSquaresPainter extends CustomPainter {
         if (rect.overlaps(Offset.zero & size))
           _paintSquare(canvas, rect, square);
       }
+    }
+    finer.forEach((part, found) => _paintPart(canvas, size, part, found));
+  }
+
+  void _paintPart(Canvas canvas, Size size, FineGroundPart part, bool found) {
+    final units = FineGroundPart.unitsAcross(part.cell);
+    for (final turn in const [-1, 0, 1]) {
+      final around = turn * TerrainGrid.columns;
+      final rect = Rect.fromLTRB(
+        _x(part.startX / units + around),
+        _y((part.endY + 1) / units),
+        _x((part.endX + 1) / units + around),
+        _y(part.startY / units),
+      );
+      if (!rect.overlaps(Offset.zero & size)) continue;
+      final color = found ? _finer : _noFiner;
+      canvas
+        ..drawRect(rect, Paint()..color = color.withValues(alpha: 0.35))
+        ..drawRect(
+          rect,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = color,
+        );
+      if (rect.width < 28 || rect.height < 24) continue;
+      final icon = found ? Icons.zoom_in : Icons.block;
+      _paintSign(canvas, rect, _glyph(icon), color, icon);
     }
   }
 
@@ -233,5 +274,6 @@ class TerrainSquaresPainter extends CustomPainter {
   bool shouldRepaint(TerrainSquaresPainter old) =>
       old.origin != origin ||
       old.zoom != zoom ||
-      !identical(old.squares, squares);
+      !identical(old.squares, squares) ||
+      !identical(old.finer, finer);
 }

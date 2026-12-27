@@ -61,7 +61,7 @@ abstract final class TerrainAreaSizes {
     // As wide as the unit, or twice that.
     final shift = FineGroundPart.unitLevel + 1 - zoom;
     final columns = (part.endX >> shift) - (part.startX >> shift) + 3;
-    final step = 180 / (1 << FineGroundPart.unitLevel);
+    const step = 180 / (1 << FineGroundPart.unitLevel);
     double row(int y) {
       final s = math.sin((y * step - 90) * math.pi / 180);
       return (0.5 - math.log((1 + s) / (1 - s)) / (4 * math.pi)) * (1 << zoom);

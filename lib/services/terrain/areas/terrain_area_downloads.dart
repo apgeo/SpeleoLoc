@@ -87,8 +87,9 @@ class TerrainAreaDownloads extends ChangeNotifier {
   }
 
   /// Adds [cells], and after them the finer ground of [parts], to what is
-  /// being downloaded. Those already under way stay as they are. [mayCost] says the caver agreed to a network that may cost
-  /// money; without it such a network stops the download.
+  /// being downloaded. Those already under way stay as they are. [mayCost]
+  /// says the caver agreed to a network that may cost money; without it such a
+  /// network stops the download.
   void start(
     Iterable<GroundTileId> cells, {
     Iterable<FineGroundPart> parts = const [],

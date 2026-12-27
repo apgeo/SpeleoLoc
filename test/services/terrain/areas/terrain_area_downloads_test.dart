@@ -3,6 +3,7 @@ import 'package:speleoloc/services/network/network_kind_probe.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_network_gate.dart';
+import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 
 import '../../../support/fake_terrain_downloader.dart';
@@ -102,6 +103,41 @@ void main() {
     await pumpEventQueue();
     expect(downloader.begun, [a, b, c]);
     expect([for (final item in downloads.items) item.cell], [a, c]);
+  });
+
+  test('finer ground comes after its square, and is cancelled alone or with '
+      'it', () async {
+    const units = 1 << 4;
+    FineGroundPart part(GroundTileId cell, int column) => FineGroundPart(
+      cell: cell,
+      startX: cell.x * units + column,
+      startY: cell.y * units,
+      endX: cell.x * units + column,
+      endY: cell.y * units,
+    );
+    final one = part(a, 1), two = part(a, 2), other = part(b, 1);
+    downloads.start([a], parts: [one, two, other], mayCost: false);
+    await pumpEventQueue();
+    downloader.finish();
+    await pumpEventQueue();
+    expect(downloader.parts, [null, one]);
+    downloader.finish(found: false);
+    await pumpEventQueue();
+    expect(downloads.items[1].foundNothing, isTrue);
+    expect(downloads.of(a)!.foundNothing, isFalse);
+
+    downloads.cancelPart(two);
+    await pumpEventQueue();
+    expect(downloader.parts, [null, one, two, other]);
+    downloads
+      ..start([], parts: [two], mayCost: false)
+      ..cancelCell(b);
+    await pumpEventQueue();
+    expect(downloader.parts.last, two);
+    downloads.cancelCell(a);
+    await pumpEventQueue();
+    expect(downloads.isRunning, isFalse);
+    expect(downloads.items.where((item) => item.isPending), isEmpty);
   });
 
   test('cancelling all stops', () async {

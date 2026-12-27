@@ -75,16 +75,19 @@ class _TerrainAreasPageState extends ConsumerState<TerrainAreasPage> {
     ),
   );
 
-  Future<void> _delete(TerrainArea area) async {
+  Future<void> _delete(TerrainArea area, {required bool hasFiner}) async {
     final loc = LocServ.inst;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(loc.t('terrain_areas_delete_title')),
         content: Text(
-          loc.t('terrain_areas_delete_message', {
-            'area': TerrainAreaTexts.cell(area.key.cell),
-          }),
+          [
+            loc.t('terrain_areas_delete_message', {
+              'area': TerrainAreaTexts.place(area.key.cell, area.key.part),
+            }),
+            if (hasFiner) loc.t('terrain_areas_delete_finer'),
+          ].join('\n\n'),
         ),
         actions: [
           TextButton(
@@ -102,7 +105,12 @@ class _TerrainAreasPageState extends ConsumerState<TerrainAreasPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    ref.read(terrainAreaDownloadsProvider).cancelCell(area.key.cell);
+    final downloads = ref.read(terrainAreaDownloadsProvider);
+    if (area.key.part case final part?) {
+      downloads.cancelPart(part);
+    } else {
+      downloads.cancelCell(area.key.cell);
+    }
     try {
       await ref.read(terrainAreaStoreProvider).delete(area.key);
     } catch (e, st) {
@@ -111,11 +119,27 @@ class _TerrainAreasPageState extends ConsumerState<TerrainAreasPage> {
     }
   }
 
+  /// Square by square, the finer ground after the square it lies in.
+  static List<TerrainArea>? _inOrder(List<TerrainArea>? areas) {
+    if (areas == null) return null;
+    int rank(TerrainArea a) => a.key.part == null ? 0 : 1;
+    return [...areas]..sort((a, b) {
+      final (one, two) = (a.key.cell, b.key.cell);
+      final by = one.x != two.x
+          ? one.x - two.x
+          : one.y != two.y
+          ? one.y - two.y
+          : rank(a) - rank(b);
+      return by != 0 ? by : a.key.fileName.compareTo(b.key.fileName);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = LocServ.inst;
     final stored = ref.watch(terrainAreasProvider);
-    final areas = stored.valueOrNull;
+    final areas = _inOrder(stored.valueOrNull);
+    final squares = areas?.where((a) => a.key.part == null).length ?? 0;
     return Scaffold(
       appBar: AppBar(title: Text(loc.t('settings_terrain_areas'))),
       body: areas == null
@@ -136,8 +160,8 @@ class _TerrainAreasPageState extends ConsumerState<TerrainAreasPage> {
                       Text(
                         areas.isEmpty
                             ? loc.t('terrain_areas_empty')
-                            : loc.plural('terrain_areas_total', areas.length, {
-                                'count': '${areas.length}',
+                            : loc.plural('terrain_areas_total', squares, {
+                                'count': '$squares',
                                 'size': formatByteSize(
                                   areas.fold(0, (sum, a) => sum + a.sizeBytes),
                                 ),
@@ -155,11 +179,33 @@ class _TerrainAreasPageState extends ConsumerState<TerrainAreasPage> {
                   _AreaTile(
                     key: ValueKey(area.key),
                     area: area,
-                    caves: _caves[area.key.cell] ?? const [],
-                    onDelete: () => unawaited(_delete(area)),
-                    onDownloadAgain: () => unawaited(
-                      offerTerrainDownload(context, ref, {area.key.cell}),
+                    // Named with their square, not with a part of it.
+                    caves: area.key.part == null
+                        ? _caves[area.key.cell] ?? const []
+                        : const [],
+                    onDelete: () => unawaited(
+                      _delete(
+                        area,
+                        hasFiner:
+                            area.key.part == null &&
+                            areas.any(
+                              (a) =>
+                                  a.key.part != null &&
+                                  a.key.cell == area.key.cell,
+                            ),
+                      ),
                     ),
+                    onDownloadAgain: () => unawaited(switch (area.key.part) {
+                      null => offerTerrainDownload(context, ref, {
+                        area.key.cell,
+                      }),
+                      final part => offerTerrainDownload(
+                        context,
+                        ref,
+                        const {},
+                        parts: [part],
+                      ),
+                    }),
                   ),
               ],
             ),
@@ -192,11 +238,16 @@ class _AreaTile extends StatelessWidget {
     final names = caves.take(_named).join(', ');
     return ExpansionTile(
       leading: Icon(
-        info == null || info.damaged ? Icons.warning_amber : Icons.terrain,
+        info == null || info.damaged
+            ? Icons.warning_amber
+            : area.key.part == null
+            ? Icons.terrain
+            : Icons.zoom_in,
       ),
-      title: Text(TerrainAreaTexts.cell(area.key.cell)),
+      title: Text(TerrainAreaTexts.place(area.key.cell, area.key.part)),
       subtitle: Text(
         [
+          if (area.key.part != null) loc.t('terrain_fine_name'),
           if (caves.length > _named)
             loc.t('terrain_areas_caves_more', {
               'names': names,
@@ -206,6 +257,10 @@ class _AreaTile extends StatelessWidget {
             loc.t('terrain_areas_caves', {'names': names}),
           if (info == null)
             loc.t('terrain_areas_outdated')
+          else if (area.isKnownEmpty)
+            loc.t('terrain_fine_none_since', {
+              'date': dateFormat.format(info.created.toLocal()),
+            })
           else
             loc.t('terrain_areas_size_date', {
               'size': size,

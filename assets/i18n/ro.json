@@ -2217,5 +2217,22 @@
   "terrain_adjust_reset": "Anulează tot",
   "terrain_adjust_saved": "Așezarea a fost salvată pe acest dispozitiv.",
   "terrain_adjust_not_mapped": "Intrarea nu mai este pusă la o stație a acestui model, așa că nu s-a salvat nimic.",
-  "terrain_adjust_failed": "Așezarea nu a putut fi salvată."
+  "terrain_adjust_failed": "Așezarea nu a putut fi salvată.",
+  "terrain_areas_delete_finer": "Se șterge și relieful mai detaliat de pe ea.",
+  "terrain_fine_name": "Relief mai detaliat",
+  "terrain_fine_begin": "Relief mai detaliat…",
+  "terrain_fine_draw": "Trageți cu degetul pe hartă pentru a desena dreptunghiul care să primească relief mai detaliat. Pentru a muta întâi harta, anulați.",
+  "terrain_fine_draw_again": "Desenați din nou",
+  "terrain_fine_size": "Dreptunghi de circa {width} × {height} km",
+  "terrain_fine_takes": "{download} de descărcat, {kept} păstrați",
+  "terrain_fine_squares_too": "Relieful obișnuit de acolo nu este încă pe acest dispozitiv și se descarcă împreună cu acesta.",
+  "terrain_fine_corners": "Trageți de un colț pentru a schimba mărimea. Unul mai mic ocupă mai puțin.",
+  "terrain_fine_too_large": "Este prea mare pentru o singură descărcare. Micșorați dreptunghiul.",
+  "terrain_fine_held": "Relieful mai detaliat al acestui loc este deja pe dispozitiv.",
+  "terrain_fine_known_none": "Aici nu există relief mai detaliat. A mai fost cerut; relieful obișnuit este cel mai bun disponibil.",
+  "terrain_fine_none": "Aici nu există relief mai detaliat. Relieful obișnuit este cel mai bun disponibil.",
+  "terrain_fine_none_since": "Nu există aici, conform cererii din {date}",
+  "terrain_fine_title": "Descărcați relief mai detaliat?",
+  "terrain_fine_privacy": "Relieful vine de la {site}. Acel site vede exact dreptunghiul desenat, circa {area} km², și, ca orice site, adresa de internet a acestui dispozitiv.",
+  "terrain_fine_privacy_cave": "Un dreptunghi spune mult mai mult decât un pătrat întreg: unul mic, desenat în jurul unei peșteri, arată aproximativ unde se află peștera. Dacă acest lucru contează, desenați-l mai mare, cu peștera departe de mijlocul lui."
 }

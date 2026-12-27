@@ -26,10 +26,10 @@ class TerrainDownloadsCard extends ConsumerWidget {
     final done = items
         .where((item) => item.state == TerrainDownloadState.done)
         .length;
-    final failed = {
+    final failed = [
       for (final item in items)
-        if (item.state == TerrainDownloadState.failed) item.cell,
-    };
+        if (item.state == TerrainDownloadState.failed) item,
+    ];
     return Card(
       margin: const EdgeInsets.all(8),
       child: Padding(
@@ -80,8 +80,17 @@ class TerrainDownloadsCard extends ConsumerWidget {
                   ),
                   if (failed.isNotEmpty)
                     TextButton(
-                      onPressed: () =>
-                          unawaited(offerTerrainDownload(context, ref, failed)),
+                      onPressed: () => unawaited(
+                        offerTerrainDownload(
+                          context,
+                          ref,
+                          {
+                            for (final item in failed)
+                              if (item.part == null) item.cell,
+                          },
+                          parts: [for (final item in failed) ?item.part],
+                        ),
+                      ),
                       child: Text(loc.t('retry')),
                     ),
                 ],
@@ -107,13 +116,22 @@ class _DownloadTile extends StatelessWidget {
     return ListTile(
       dense: true,
       contentPadding: EdgeInsets.zero,
-      title: Text(TerrainAreaTexts.cell(item.cell)),
+      title: Text(
+        [
+          TerrainAreaTexts.place(item.cell, item.part),
+          if (item.part != null) loc.t('terrain_fine_name'),
+        ].join('\n'),
+      ),
       subtitle: switch (item.state) {
         TerrainDownloadState.waiting => Text(loc.t('terrain_download_waiting')),
         TerrainDownloadState.running => LinearProgressIndicator(
           value: item.progress,
         ),
-        TerrainDownloadState.done => Text(loc.t('terrain_download_done')),
+        TerrainDownloadState.done => Text(
+          loc.t(
+            item.foundNothing ? 'terrain_fine_none' : 'terrain_download_done',
+          ),
+        ),
         TerrainDownloadState.failed => Text(
           TerrainAreaTexts.problem(item.problem!),
           style: TextStyle(color: scheme.error),
@@ -126,7 +144,10 @@ class _DownloadTile extends StatelessWidget {
           tooltip: loc.t('terrain_download_cancel'),
           onPressed: onCancel,
         ),
-        TerrainDownloadState.done => Icon(Icons.check, color: scheme.primary),
+        TerrainDownloadState.done =>
+          item.foundNothing
+              ? const Icon(Icons.info_outline)
+              : Icon(Icons.check, color: scheme.primary),
         TerrainDownloadState.failed => Icon(
           Icons.error_outline,
           color: scheme.error,
