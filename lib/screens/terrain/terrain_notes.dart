@@ -21,6 +21,7 @@ enum _Kind {
   caveWaits,
   needsCheck,
   fit,
+  dispute,
   cutaway,
   walls,
 }
@@ -143,6 +144,17 @@ class _TerrainNotesState extends State<TerrainNotes> {
           (
             kind: _Kind.fit,
             text: TerrainViewTexts.fit(fit),
+            action: null,
+            onAction: null,
+          ),
+      if (scene.showsCave)
+        if (scene.subject?.dispute case final dispute?)
+          (
+            kind: _Kind.dispute,
+            text: loc.t('terrain_view_servers_apart', {
+              'distance': TerrainViewTexts.distance(dispute.distanceM),
+              'server': dispute.server,
+            }),
             action: null,
             onAction: null,
           ),

@@ -8,6 +8,7 @@ import 'package:speleoloc/providers/terrain_view_providers.dart';
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/cave_geometry/placement_correction.dart';
 import 'package:speleoloc/services/cave_geometry/survey_foot.dart';
+import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
 
 import '../../support/terrain_view_fixture.dart';
@@ -75,6 +76,33 @@ void main() {
     expect(subject.problem, isNull);
     expect(subject.surveyed, isNull);
     expect(subject.placements!.chosen, isNotNull);
+  });
+
+  test('two servers that place one file differently are not told apart in '
+      'silence', () async {
+    final model = await phone.addModel('test_cave.lox');
+    await phone.container
+        .read(silexgisProfileRepositoryProvider)
+        .save(
+          const SilexgisProfile(
+            profileUuid: 'invented-1',
+            displayName: 'First',
+            baseUrl: 'https://one.example',
+          ),
+        );
+    await phone.placeBySurvey(model, profile: 'invented-1');
+    await phone.placeBySurvey(model, profile: 'invented-2');
+    expect((await load()).dispute, isNull);
+
+    await phone.placeBySurvey(
+      model,
+      profile: 'invented-3',
+      latitude: TerrainViewFixture.latitude + 0.001,
+    );
+    final subject = await load();
+    expect(subject.surveyed!.latitude, TerrainViewFixture.latitude);
+    expect(subject.dispute!.server, 'First');
+    expect(subject.dispute!.distanceM, closeTo(111.1, 0.2));
   });
 
   group('without a height', () {

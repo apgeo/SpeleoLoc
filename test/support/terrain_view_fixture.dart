@@ -196,10 +196,11 @@ class TerrainViewFixture {
     double latitude = TerrainViewFixture.latitude,
     double longitude = TerrainViewFixture.longitude,
     String? sha256Hex,
+    String profile = 'invented-profile',
   }) => container
       .read(silexgisSurveyModelsProvider)
       .record(
-        'invented-profile',
+        profile,
         Uuid.v7(),
         cave,
         model.uuid,

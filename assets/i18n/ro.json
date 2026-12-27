@@ -2234,6 +2234,7 @@
   "terrain_view_apart_one": "Coordonatele intrării „{entrance}” sunt la {distance} de locul unde o pune topografia. Peștera este desenată acolo unde spune topografia. Pot fi greșite coordonatele, stația la care este pusă intrarea sau poziția dată de topografie.",
   "terrain_view_apart_most": "Intrări ale căror coordonate sunt departe de locul unde le pune topografia: {far} din {total}, de obicei cu {distance}. Peștera este desenată acolo unde spune topografia. Pot fi greșite coordonatele, stațiile la care sunt puse intrările sau poziția dată de topografie.",
   "terrain_view_apart_some": "Coordonate aflate departe de locul unde topografia pune intrarea: {entrances}. Restul intrărilor care au putut fi comparate se potrivesc cu topografia, așa că verificați coordonatele de aici și stația.",
+  "terrain_view_servers_apart": "Serverele dumneavoastră SilexGIS pun această peșteră în locuri aflate la până la {distance} unul de altul. Este desenată acolo unde o are „{server}”, care nu este neapărat cel corect.",
   "terrain_view_graphics_lost": "Dispozitivul a oprit grafica. Vederea se desenează din nou…",
   "terrain_view_cut_angle": "Priviți mai de sus ca să vedeți relieful decupat.",
   "terrain_view_cut_below": "Relieful se decupează doar când îl priviți de deasupra.",

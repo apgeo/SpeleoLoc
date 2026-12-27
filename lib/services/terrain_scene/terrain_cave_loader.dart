@@ -9,6 +9,7 @@ import 'package:speleoloc/services/cave_geometry/same_survey.dart';
 import 'package:speleoloc/services/cave_geometry/survey_fit.dart';
 import 'package:speleoloc/services/cave_geometry/survey_foot.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry_exception.dart';
+import 'package:speleoloc/services/cave_geometry/surveyed_place.dart';
 import 'package:speleoloc/services/cave_geometry/surveyed_placements.dart';
 import 'package:speleoloc/services/cave_model/cave_model_locator.dart';
 import 'package:speleoloc/services/cave_model/survey_model_format.dart';
@@ -54,6 +55,7 @@ class TerrainCaveSubject {
     this.surveyed,
     this.foot,
     this.fit,
+    this.dispute,
     this.isOneOfSeveral = false,
   });
 
@@ -74,6 +76,10 @@ class TerrainCaveSubject {
 
   /// Set when entrances have coordinates far from where [surveyed] puts them.
   final SurveyFit? fit;
+
+  /// Set when another server has the cave elsewhere than [surveyed]: by how
+  /// much, and the name of the server whose place that is.
+  final ({String server, double distanceM})? dispute;
 
   /// The entrances that can place the model; null when [surveyed] does.
   final EntrancePlacements? placements;
@@ -102,12 +108,14 @@ class TerrainCaveLoader {
     required CaveGeometryCache geometry,
     required EntrancePlacementRepository placements,
     required SurveyedPlacements surveyed,
+    required Future<String?> Function(String source) serverName,
     required Future<File?> Function(String fileName) findFile,
   }) : _models = models,
        _places = places,
        _geometry = geometry,
        _placements = placements,
        _surveyed = surveyed,
+       _serverName = serverName,
        _findFile = findFile;
 
   static final _log = AppLogger.of('TerrainCaveLoader');
@@ -117,6 +125,7 @@ class TerrainCaveLoader {
   final CaveGeometryCache _geometry;
   final EntrancePlacementRepository _placements;
   final SurveyedPlacements _surveyed;
+  final Future<String?> Function(String source) _serverName;
   final Future<File?> Function(String fileName) _findFile;
 
   /// The cave with [model], or with the first of its models that can be
@@ -193,9 +202,10 @@ class TerrainCaveLoader {
 
   Future<bool> _isPlaced(DocumentationFile model) async =>
       switch (model.fileHash) {
-        final hash? =>
-          await _surveyed.surveyedPlacement(model.uuid, fileSha256: hash) !=
-              null,
+        final hash? => (await _surveyed.surveyedPlacements(
+          model.uuid,
+          fileSha256: hash,
+        )).isNotEmpty,
         null => false,
       };
 
@@ -214,6 +224,7 @@ class TerrainCaveLoader {
       CavePlacement? surveyed,
       SurveyFoot? foot,
       SurveyFit? fit,
+      ({String server, double distanceM})? dispute,
       EntrancePlacements? placements,
       TerrainCaveProblem? problem,
     }) => TerrainCaveSubject(
@@ -222,6 +233,7 @@ class TerrainCaveLoader {
       surveyed: surveyed,
       foot: foot,
       fit: fit,
+      dispute: dispute,
       placements: placements,
       problem: problem,
       entrances: entrances,
@@ -250,9 +262,12 @@ class TerrainCaveLoader {
             TerrainCaveProblem.notShown,
       );
     }
-    final surveyed = await _surveyed.surveyedPlacement(
-      model.uuid,
-      fileSha256: geometry.sha256Hex,
+    final place = SurveyedPlace.of(
+      await _surveyed.surveyedPlacements(
+        model.uuid,
+        fileSha256: geometry.sha256Hex,
+      ),
+      geometry.centreline,
     );
     final placements = await _placements.find(
       caveUuid: caveUuid,
@@ -260,10 +275,18 @@ class TerrainCaveLoader {
       line: geometry.centreline,
       fileSha256: geometry.sha256Hex,
     );
-    if (surveyed != null) {
+    if (place != null) {
+      final surveyed = place.placement;
       return subject(
         geometry: geometry,
         surveyed: surveyed,
+        dispute: switch (place.apartM) {
+          final apart? => (
+            server: await _serverName(place.source) ?? '?',
+            distanceM: apart,
+          ),
+          null => null,
+        },
         foot: surveyed.altitudeM != null
             ? null
             : await _placements.footOf(

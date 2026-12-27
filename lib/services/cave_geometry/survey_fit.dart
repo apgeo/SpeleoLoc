@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
 
@@ -51,12 +49,9 @@ class SurveyFit {
     return sorted[(sorted.length - 1) ~/ 2];
   }
 
-  static double _distanceM(CavePlacement surveyed, PlacementEntrance at) {
-    final by = surveyed.toWorld(at.filePoint);
-    final perMetre = degreesPerMetreAt(at.latitude);
-    final across = (by.longitude - at.longitude + 540) % 360 - 180;
-    final east = across / perMetre.east;
-    final north = (by.latitude - at.latitude) / perMetre.north;
-    return math.sqrt(east * east + north * north);
-  }
+  static double _distanceM(CavePlacement surveyed, PlacementEntrance at) =>
+      groundDistanceM(
+        WorldPoint(longitude: at.longitude, latitude: at.latitude),
+        surveyed.toWorld(at.filePoint),
+      );
 }

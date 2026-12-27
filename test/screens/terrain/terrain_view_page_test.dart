@@ -808,6 +808,29 @@ void main() {
     });
   }
 
+  testWidgets('two servers that put the cave at two places are told', (
+    tester,
+  ) async {
+    use(TerrainViewFixture());
+    await tester.runAsync(() async {
+      await phone.complete();
+      await phone.placeBySurvey(phone.model!, profile: 'invented-1');
+      await phone.placeBySurvey(
+        phone.model!,
+        profile: 'invented-2',
+        latitude: TerrainViewFixture.latitude + 0.00001,
+      );
+    });
+    await showDrawn(tester);
+    expect(
+      find.text(
+        t('terrain_view_servers_apart', {'distance': '1.1 m', 'server': '?'}),
+      ),
+      findsOneWidget,
+    );
+    await leave(tester);
+  });
+
   group('a surveyed cave without a height', () {
     Future<void> arrange(
       WidgetTester tester,
