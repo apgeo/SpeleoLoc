@@ -513,6 +513,48 @@ const checks = {
     return [view];
   },
 
+  /** Around a rectangle of finer ground the finest pictures are missing: there the coarser ones stay, as without the rectangle. */
+  async finer({ browser, name, expect, facts }) {
+    const view = await app(browser);
+    await view.open();
+    const [, south, east, north] = await ask({ do: 'part' });
+    // Its eastern edge down the middle of the screen, from near enough to want the finest pictures.
+    const above = { longitude: east, latitude: (south + north) / 2, height: 4500, heading: 0, pitch: -90, roll: 0 };
+    await view.page.evaluate(() => { window.pictures = []; });
+    const wanted = (z) => view.missing.filter((path) => path.startsWith('pictures/') && path.split('/')[2] === String(z)).length;
+    for (const [terrain, pictures] of [['whole', 'none'], ['whole', 'shading'], ['finer', 'shading']]) {
+      view.forget();
+      await view.say('open', { terrain });
+      await view.event('groundDrawn');
+      await view.say('setPictures', { pictures });
+      await view.camera(above);
+      await picture(view);
+      facts[`${terrain} ${pictures}`] = `missing of zoom 13 and 14: ${wanted(13)}, ${wanted(14)}`;
+      await view.shot(`${name}-finer-${terrain}-${pictures}`);
+    }
+    expect(wanted(13) + wanted(14) > 0, 'the finest pictures were not wanted beside the rectangle, so this shows nothing');
+    /** How far one picture is from another in the left and the right half, 0 to 255. */
+    const apart = (a, b) => view.page.evaluate(([a, b]) => {
+      const one = window.pictures[a], other = window.pictures[b], { width, height } = one, sum = [0, 0], count = [0, 0];
+      for (let y = 0; y < height; y += 2) {
+        for (let x = 0; x < width; x += 2) {
+          // The credits are in the lowest rows, and the edge is a strip.
+          if (Math.abs(x - width / 2) < width / 20 || y > height * 0.9) continue;
+          const i = (y * width + x) * 4, half = x < width / 2 ? 0 : 1;
+          for (let k = 0; k < 3; k++) sum[half] += Math.abs(one.data[i + k] - other.data[i + k]) / 3;
+          count[half]++;
+        }
+      }
+      return sum.map((s, half) => +(s / count[half]).toFixed(2));
+    }, [a, b]);
+    facts.inside_outside = { shadingOrNone: await apart(0, 1), finerOrNot: await apart(1, 2) };
+    const { shadingOrNone, finerOrNot } = facts.inside_outside;
+    expect(shadingOrNone[1] > 10, 'the shading cannot be told from bare ground here');
+    expect(finerOrNot[1] < shadingOrNone[1] / 10, `beside the rectangle the picture is another by ${finerOrNot[1]}`);
+    expect(finerOrNot[0] > finerOrNot[1] * 3, 'inside the rectangle no finer picture is drawn');
+    return [view];
+  },
+
   /** Graphics that cannot cut the ground, as in the Android emulators: it says so, and the cave stays in sight. */
   async uncut({ browser, name, expect, facts }) {
     const view = await app(browser, {

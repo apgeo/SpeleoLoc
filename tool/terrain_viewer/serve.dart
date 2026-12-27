@@ -13,7 +13,9 @@ import 'package:speleoloc/services/cave_geometry/lox_reader.dart';
 import 'package:speleoloc/services/cave_geometry/placement_correction.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry.dart';
 import 'package:speleoloc/services/cave_model/survey_model_format.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_rectangle.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_tile_source.dart';
+import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_map_source.dart';
@@ -27,6 +29,15 @@ import '../../test/support/invented_terrain.dart';
 /// A cell somewhere in the ocean; the hills on it are a formula.
 const _cell = GroundTileId(9, 426, 384);
 
+/// Finer ground, from the middle of the cell to the east and north.
+final _part = FineGroundPart(
+  cell: _cell,
+  startX: _cell.x * 16 + 8,
+  startY: _cell.y * 16 + 8,
+  endX: _cell.x * 16 + 9,
+  endY: _cell.y * 16 + 9,
+);
+
 typedef _Site = ({TerrainSceneServer server, TerrainSceneMessages messages});
 
 Future<void> main() async {
@@ -35,6 +46,7 @@ Future<void> main() async {
   final whole = await InventedTerrain.convert(_cell);
   final terrains = {
     'whole': whole,
+    'finer': await whole.withFiner(_part),
     // Finest tiles left out in a pattern: the area does not claim them.
     'holes': _without(whole, 'holes', claimed: false),
     // The same tiles claimed and missing, as in a damaged file.
@@ -60,6 +72,9 @@ Future<void> main() async {
         await site!.server.stop();
       case 'message':
         answer = site!.messages.of(await _command(order, terrains, caves));
+      case 'part':
+        final (:west, :south, :east, :north) = TerrainRectangle.boundsOf(_part);
+        answer = [west, south, east, north];
       case 'expected':
         answer = await _expected(order, caves);
     }
