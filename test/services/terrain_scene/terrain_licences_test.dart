@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/material.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_licences.dart';
