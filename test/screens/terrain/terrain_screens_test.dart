@@ -498,6 +498,44 @@ void main() {
       await leave(tester);
     });
 
+    testWidgets('left without its square is not shown, and the square is '
+        'offered', (tester) async {
+      writeInventedPart(areas, part(8, 8, 12, 12));
+      await begin(tester);
+      await drag(tester, middle(9, 9), middle(11, 11));
+      expect(text('terrain_fine_held'), findsNothing);
+      expect(text('terrain_fine_lacks_square'), findsOneWidget);
+      expect(find.textContaining('to download'), findsOneWidget);
+      expect(text('terrain_download'), findsOneWidget);
+
+      // Said and offered without a rectangle too.
+      await tester.tap(text('cancel'));
+      await tester.pump();
+      expect(text('terrain_fine_lacks_square'), findsOneWidget);
+      await tester.tap(text('terrain_fine_fetch_square'));
+      await settleWithRealTime(tester, rounds: 3);
+      await tester.tap(text('terrain_download').last);
+      await settleWithRealTime(tester, rounds: 3);
+      expect(downloader.begun, [home]);
+      expect(downloader.parts, [null]);
+      // Now it is on its way.
+      expect(text('terrain_fine_lacks_square'), findsNothing);
+      container.read(terrainAreaDownloadsProvider).cancelAll();
+      await leave(tester);
+    });
+
+    testWidgets('that does not exist needs no square', (tester) async {
+      writeInventedPart(areas, part(8, 8, 12, 12), found: false);
+      await begin(tester);
+      await drag(tester, middle(9, 9), middle(11, 11));
+      expect(text('terrain_fine_known_none'), findsOneWidget);
+      expect(text('terrain_download'), findsNothing);
+      await tester.tap(text('cancel'));
+      await tester.pump();
+      expect(text('terrain_fine_lacks_square'), findsNothing);
+      await leave(tester);
+    });
+
     testWidgets('is listed after its square, and goes with it', (tester) async {
       final next = GroundTileId(home.z, home.x + 1, home.y);
       writeInventedPart(areas, part(8, 8, 12, 12));

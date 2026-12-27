@@ -2292,6 +2292,8 @@
   "terrain_fine_corners": "Trageți de un colț pentru a schimba mărimea. Unul mai mic ocupă mai puțin.",
   "terrain_fine_too_large": "Este prea mare pentru o singură descărcare. Micșorați dreptunghiul.",
   "terrain_fine_held": "Relieful mai detaliat al acestui loc este deja pe dispozitiv.",
+  "terrain_fine_lacks_square": "Pe acest dispozitiv există relief mai detaliat, dar nu se afișează: lipsește relieful obișnuit al pătratului său.",
+  "terrain_fine_fetch_square": "Descarcă relieful obișnuit",
   "terrain_fine_known_none": "Aici nu există relief mai detaliat. A mai fost cerut; relieful obișnuit este cel mai bun disponibil.",
   "terrain_fine_none": "Aici nu există relief mai detaliat. Relieful obișnuit este cel mai bun disponibil.",
   "terrain_fine_none_since": "Nu există aici, conform cererii din {date}",

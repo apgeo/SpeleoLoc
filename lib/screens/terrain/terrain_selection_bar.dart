@@ -10,6 +10,7 @@ class TerrainSelectionBar extends StatelessWidget {
     required this.onClear,
     required this.onDownload,
     required this.onDrawFiner,
+    this.onDownloadLacking,
     super.key,
   });
 
@@ -22,6 +23,10 @@ class TerrainSelectionBar extends StatelessWidget {
 
   /// Begins drawing a rectangle for finer ground.
   final VoidCallback onDrawFiner;
+
+  /// Downloads the squares that finer ground on the phone lies on and that are
+  /// missing; null when none is.
+  final VoidCallback? onDownloadLacking;
 
   @override
   Widget build(BuildContext context) {
@@ -51,16 +56,29 @@ class TerrainSelectionBar extends StatelessWidget {
                     'count': '$again',
                   }),
                 ),
-              if (selected == 0)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton.icon(
-                    onPressed: onDrawFiner,
-                    icon: const Icon(Icons.crop_free),
-                    label: Text(loc.t('terrain_fine_begin')),
-                  ),
-                )
-              else
+              if (selected == 0) ...[
+                if (onDownloadLacking != null) ...[
+                  const SizedBox(height: 4),
+                  Text(loc.t('terrain_fine_lacks_square')),
+                ],
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  children: [
+                    TextButton.icon(
+                      onPressed: onDrawFiner,
+                      icon: const Icon(Icons.crop_free),
+                      label: Text(loc.t('terrain_fine_begin')),
+                    ),
+                    if (onDownloadLacking != null)
+                      FilledButton.icon(
+                        onPressed: onDownloadLacking,
+                        icon: const Icon(Icons.download),
+                        label: Text(loc.t('terrain_fine_fetch_square')),
+                      ),
+                  ],
+                ),
+              ] else
                 Wrap(
                   alignment: WrapAlignment.end,
                   spacing: 8,

@@ -2240,6 +2240,8 @@
   "terrain_fine_corners": "Drag a corner to change its size. A smaller one takes less.",
   "terrain_fine_too_large": "This is too large for one download. Make the rectangle smaller.",
   "terrain_fine_held": "The finer ground of this place is already on this device.",
+  "terrain_fine_lacks_square": "Finer ground is on this device but is not shown: the ordinary ground of its square is missing.",
+  "terrain_fine_fetch_square": "Download the ordinary ground",
   "terrain_fine_known_none": "There is no finer ground here. It was asked for before; the ordinary ground is the best there is.",
   "terrain_fine_none": "There is no finer ground here. The ordinary ground is the best there is.",
   "terrain_fine_none_since": "None here, as asked on {date}",
