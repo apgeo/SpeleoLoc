@@ -2250,5 +2250,10 @@
   "terrain_layers_online_only": "Online only",
   "terrain_layers_others": "Entrances of other caves",
   "terrain_layers_offline": "“{map}” is online only and cannot be reached now. The shaded relief is shown instead.",
-  "terrain_layers_unreadable": "The map file “{map}” could not be read. The shaded relief is shown instead."
+  "terrain_layers_unreadable": "The map file “{map}” could not be read. The shaded relief is shown instead.",
+  "terrain_layers_withheld": "“{map}” is not shown: the location of this cave is protected, and the maker of an online map sees which place is looked at. The shaded relief is shown instead.",
+  "terrain_layers_withheld_unknown": "“{map}” is not shown: it is not yet known whether the location of this cave is protected, and the maker of an online map sees which place is looked at. The shaded relief is shown instead.",
+  "terrain_layers_show_here": "Show the map for this cave now",
+  "terrain_layers_online_protected": "The location of this cave is protected. If you choose an online map here, its maker sees where the cave is.",
+  "terrain_layers_online_unknown": "It is not yet known whether the location of this cave is protected. If you choose an online map here, its maker sees where the cave is."
 }

@@ -4,6 +4,7 @@ import 'package:speleoloc/material.dart';
 import 'package:speleoloc/screens/terrain/terrain_layers_controller.dart';
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/map/map_mbtiles_config.dart';
+import 'package:speleoloc/services/protected_caves/cave_guard.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_tile_source.dart';
 import 'package:speleoloc/services/terrain_scene/own_map.dart';
 import 'package:speleoloc/utils/app_colors.dart';
@@ -59,9 +60,14 @@ class TerrainLayersPanel extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
         child: Text(loc.t(key), style: Theme.of(context).textTheme.titleSmall),
       );
-      Widget text(String key) => Padding(
+      Widget text(String key, {bool isWarning = false}) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Text(loc.t(key), style: quiet),
+        child: Text(
+          loc.t(key),
+          style: isWarning
+              ? const TextStyle(fontWeight: FontWeight.bold)
+              : quiet,
+        ),
       );
       return ListView(
         shrinkWrap: true,
@@ -73,10 +79,10 @@ class TerrainLayersPanel extends StatelessWidget {
           ),
           const Divider(),
           RadioGroup<String>(
-            groupValue: layers.chosenId,
-            onChanged: (id) {
-              if (id != null) unawaited(layers.choose(id));
-            },
+            groupValue: layers.shownId,
+            onChanged: (id) => unawaited(
+              layers.choose(id ?? TerrainLayersController.shadingId),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -85,6 +91,9 @@ class TerrainLayersPanel extends StatelessWidget {
                   dense: true,
                   value: TerrainLayersController.shadingId,
                   title: Text(loc.t('terrain_layers_shading')),
+                  // Shown in place of a withheld map it can be chosen for
+                  // good, though it is marked already.
+                  toggleable: layers.shownId != layers.chosenId,
                 ),
                 heading('terrain_layers_own'),
                 if (layers.ownMaps.isEmpty) text('terrain_layers_own_none'),
@@ -99,6 +108,13 @@ class TerrainLayersPanel extends StatelessWidget {
                   ),
                 heading('terrain_layers_online'),
                 text('terrain_layers_online_text'),
+                if (layers.guard != CaveGuard.none)
+                  text(
+                    layers.guard == CaveGuard.protected
+                        ? 'terrain_layers_online_protected'
+                        : 'terrain_layers_online_unknown',
+                    isWarning: true,
+                  ),
                 for (final source in layers.onlineMaps)
                   RadioListTile<String>(
                     dense: true,

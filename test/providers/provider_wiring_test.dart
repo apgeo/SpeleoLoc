@@ -80,6 +80,7 @@ void main() {
     'ftpProfileRepositoryProvider': ftpProfileRepositoryProvider,
     'ftpProtectedCavesConsentProvider': ftpProtectedCavesConsentProvider,
     'protectedCavesServiceProvider': protectedCavesServiceProvider,
+    'caveGuardCheckProvider': caveGuardCheckProvider,
     'ftpSyncControllerProvider': ftpSyncControllerProvider,
     'silexgisTokenStoreProvider': silexgisTokenStoreProvider,
     'silexgisAuthRegistryProvider': silexgisAuthRegistryProvider,

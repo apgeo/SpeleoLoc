@@ -7,6 +7,7 @@ import 'package:speleoloc/screens/terrain/terrain_scene_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_surveyed_cave.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_texts.dart';
 import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
+import 'package:speleoloc/services/protected_caves/cave_guard.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
@@ -108,11 +109,23 @@ class _TerrainNotesState extends State<TerrainNotes> {
             switch (problem) {
               TerrainMapProblem.offline => 'terrain_layers_offline',
               TerrainMapProblem.unreadable => 'terrain_layers_unreadable',
+              TerrainMapProblem.withheld =>
+                scene.layers.guard == CaveGuard.protected
+                    ? 'terrain_layers_withheld'
+                    : 'terrain_layers_withheld_unknown',
             },
             {'map': scene.layers.chosenName ?? ''},
           ),
-          action: loc.t('retry'),
-          onAction: () => unawaited(scene.layers.tryAgain()),
+          action: loc.t(
+            problem == TerrainMapProblem.withheld
+                ? 'terrain_layers_show_here'
+                : 'retry',
+          ),
+          onAction: () => unawaited(
+            problem == TerrainMapProblem.withheld
+                ? scene.layers.showHere()
+                : scene.layers.tryAgain(),
+          ),
         ),
       if (scene.caveFailed) plain(_Kind.caveFailed, 'terrain_view_cave_failed'),
       if (scene.movableCave?.entrance.needsCheck ?? false)

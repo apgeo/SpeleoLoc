@@ -14,6 +14,7 @@ import 'package:speleoloc/services/map/map_mbtiles_config.dart';
 import 'package:speleoloc/services/map/mbtiles_reader.dart';
 import 'package:speleoloc/services/map/mbtiles_registry.dart';
 import 'package:speleoloc/services/network/network_kind_probe.dart';
+import 'package:speleoloc/services/protected_caves/cave_guard.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/services/terrain_scene/online_map.dart';
 import 'package:speleoloc/services/terrain_scene/own_map.dart';
@@ -39,8 +40,10 @@ void main() {
   late ConfigurationRepository config;
   late StreamController<MbTilesFileChange> changes;
   late _Network network;
+  late CaveGuard guard;
 
   setUp(() {
+    guard = CaveGuard.none;
     folder = Directory.systemTemp.createTempSync('terrain_layers_');
     db = AppDatabase.forTesting(NativeDatabase.memory());
     config = ConfigurationRepository(db);
@@ -72,6 +75,7 @@ void main() {
       mapChanges: changes.stream,
       network: network,
       client: MockClient((_) async => throw http.ClientException('gone')),
+      readGuard: () async => guard,
     );
     addTearDown(layers.dispose);
     return layers;
@@ -152,6 +156,63 @@ void main() {
     expect(layers.problem, isNull);
     expect(layers.map, isNotNull);
   });
+
+  for (final guarded in [CaveGuard.protected, CaveGuard.unknown]) {
+    group('for a cave whose protection is ${guarded.name}', () {
+      setUp(() => guard = guarded);
+
+      test('a kept online map waits to be asked for, each time', () async {
+        await config.writeJson(terrainViewLayersKey, {'map': 'osm'});
+        final layers = open();
+        await layers.load();
+        expect(layers.map, isNull);
+        expect(layers.problem, TerrainMapProblem.withheld);
+        expect(layers.chosenId, 'osm');
+        expect(layers.shownId, TerrainLayersController.shadingId);
+        await layers.tryAgain();
+        expect(layers.map, isNull);
+
+        await layers.showHere();
+        expect(layers.map, isA<OnlineMap>());
+        expect(layers.problem, isNull);
+        // Read again after another screen was in front.
+        await layers.load();
+        expect(layers.map, isA<OnlineMap>());
+
+        final next = open();
+        await next.load();
+        expect(next.map, isNull, reason: 'the yes was for the other view');
+      });
+
+      test('choosing one is asking for it', () async {
+        final layers = open();
+        await layers.load();
+        expect(layers.problem, isNull, reason: 'nothing was withheld');
+        await layers.choose('osm');
+        expect(layers.map, isA<OnlineMap>());
+        await layers.choose('opentopomap');
+        expect(layers.map, isA<OnlineMap>());
+      });
+
+      test('a file of the caver is drawn', () async {
+        writeInventedMbTiles(path('mine.mbtiles'), picture: _picture);
+        await config.writeJson(terrainViewLayersKey, {
+          'map': mbTilesBaseLayerId('mine.mbtiles'),
+        });
+        final layers = open();
+        await layers.load();
+        expect(layers.map, isA<OwnMap>());
+        await layers.choose(TerrainLayersController.shadingId);
+        await config.writeJson(terrainViewLayersKey, {'map': 'osm'});
+        await layers.load();
+        expect(
+          layers.problem,
+          TerrainMapProblem.withheld,
+          reason: 'only an online map is asking for one',
+        );
+      });
+    });
+  }
 
   test('draws a file of the caver without any network', () async {
     network.kind = NetworkKind.none;

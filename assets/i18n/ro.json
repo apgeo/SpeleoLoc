@@ -2302,5 +2302,10 @@
   "terrain_layers_online_only": "Doar online",
   "terrain_layers_others": "Intrările altor peșteri",
   "terrain_layers_offline": "„{map}” este doar online și nu poate fi accesată acum. Se afișează în schimb relieful umbrit.",
-  "terrain_layers_unreadable": "Fișierul de hartă „{map}” nu a putut fi citit. Se afișează în schimb relieful umbrit."
+  "terrain_layers_unreadable": "Fișierul de hartă „{map}” nu a putut fi citit. Se afișează în schimb relieful umbrit.",
+  "terrain_layers_withheld": "„{map}” nu se afișează: locația acestei peșteri este protejată, iar autorul unei hărți online vede ce loc este privit. Se afișează în schimb relieful umbrit.",
+  "terrain_layers_withheld_unknown": "„{map}” nu se afișează: încă nu se știe dacă locația acestei peșteri este protejată, iar autorul unei hărți online vede ce loc este privit. Se afișează în schimb relieful umbrit.",
+  "terrain_layers_show_here": "Afișează acum harta pentru această peșteră",
+  "terrain_layers_online_protected": "Locația acestei peșteri este protejată. Dacă alegeți aici o hartă online, autorul ei vede unde se află peștera.",
+  "terrain_layers_online_unknown": "Încă nu se știe dacă locația acestei peșteri este protejată. Dacă alegeți aici o hartă online, autorul ei vede unde se află peștera."
 }

@@ -12,6 +12,7 @@ import 'package:speleoloc/providers/terrain_view_providers.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_viewer_page.dart';
 import 'package:speleoloc/screens/terrain/terrain_controls_bar.dart';
 import 'package:speleoloc/screens/terrain/terrain_correction_panel.dart';
+import 'package:speleoloc/screens/terrain/terrain_layers_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_layers_sheet.dart';
 import 'package:speleoloc/screens/terrain/terrain_move_pad.dart';
 import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
@@ -34,6 +35,7 @@ import '../../support/device_profiles.dart';
 import '../../support/fake_terrain_view.dart';
 import '../../support/invented_mbtiles.dart';
 import '../../support/layout_harness.dart';
+import '../../support/protection_marks.dart';
 import '../../support/pump_app.dart';
 import '../../support/terrain_view_fixture.dart';
 import '../../support/toast_host.dart';
@@ -1036,6 +1038,8 @@ void main() {
         );
       }
       expect(find.text(t('terrain_layers_own_none')), findsOneWidget);
+      expect(find.text(t('terrain_layers_online_protected')), findsNothing);
+      expect(find.text(t('terrain_layers_online_unknown')), findsNothing);
       await closePanel(tester);
       await leave(tester);
     });
@@ -1117,6 +1121,81 @@ void main() {
       await tester.pump();
       expect(page().all<SetTerrainMap>().last.map, isNull);
       expect(find.text(offline('OpenStreetMap')), findsOneWidget);
+      await leave(tester);
+    });
+
+    testWidgets('a kept online map is not laid over a protected cave until '
+        'the caver asks for it there', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.complete();
+        await markProtection(phone.db, phone.cave);
+        await phone.container.read(configurationRepositoryProvider).writeJson(
+          terrainViewLayersKey,
+          {'map': 'osm'},
+        );
+      });
+      await showDrawn(tester);
+      final note = find.text(
+        t('terrain_layers_withheld', {'map': 'OpenStreetMap'}),
+      );
+      expect(note, findsOneWidget);
+      expect(page().all<SetTerrainMap>(), isEmpty);
+
+      await openPanel(tester);
+      expect(find.text(t('terrain_layers_online_protected')), findsOneWidget);
+      expect(
+        tester
+            .widget<RadioGroup<String>>(find.byType(RadioGroup<String>))
+            .groupValue,
+        TerrainLayersController.shadingId,
+      );
+      await closePanel(tester);
+
+      await tester.tap(find.text(t('terrain_layers_show_here')));
+      await settle(tester);
+      expect(note, findsNothing);
+      expect(page().all<SetTerrainMap>().single.map, isA<OnlineMap>());
+      await leave(tester);
+
+      phone.view.pages.clear();
+      await showDrawn(tester);
+      expect(note, findsOneWidget);
+      expect(page().all<SetTerrainMap>(), isEmpty);
+      // The shading, though marked already, can be chosen for good.
+      await openPanel(tester);
+      await choose(tester, t('terrain_layers_shading'));
+      await closePanel(tester);
+      expect(note, findsNothing);
+      await openPanel(tester);
+      await choose(tester, 'OpenTopoMap');
+      await closePanel(tester);
+      expect(page().all<SetTerrainMap>().single.map, isA<OnlineMap>());
+      await leave(tester);
+    });
+
+    testWidgets('while it is not known which caves are protected, this one '
+        'may be', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.complete();
+        await leaveMarksMissing(phone.db, phone.cave);
+        await phone.container.read(configurationRepositoryProvider).writeJson(
+          terrainViewLayersKey,
+          {'map': 'osm'},
+        );
+      });
+      await showDrawn(tester);
+      expect(
+        find.text(
+          t('terrain_layers_withheld_unknown', {'map': 'OpenStreetMap'}),
+        ),
+        findsOneWidget,
+      );
+      expect(page().all<SetTerrainMap>(), isEmpty);
+      await openPanel(tester);
+      expect(find.text(t('terrain_layers_online_unknown')), findsOneWidget);
+      await closePanel(tester);
       await leave(tester);
     });
 

@@ -22,6 +22,7 @@ import 'package:speleoloc/screens/terrain/terrain_scene_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_texts.dart';
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
+import 'package:speleoloc/services/protected_caves/cave_guard.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
@@ -81,12 +82,17 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
   void initState() {
     super.initState();
     final maps = ref.read(mbTilesRegistryProvider);
+    final guards = ref.read(caveGuardCheckProvider);
     _layers = TerrainLayersController(
       config: ref.read(configurationRepositoryProvider),
       scanMaps: maps.scan,
       mapChanges: maps.changes,
       network: ref.read(networkKindProbeProvider),
       client: ref.read(terrainMapClientProvider),
+      readGuard: () async => switch (widget.caveUuid) {
+        final cave? => await guards.ofCave(cave),
+        null => CaveGuard.none,
+      },
     );
     _scene = TerrainSceneController(
       others: ref.read(otherEntrancesProvider),
