@@ -640,9 +640,10 @@ const checks = {
 
   /**
    * No drawing surface is made after the scene's: in some WebViews that leaves
-   * the scene's empty.
+   * the scene's empty. And where the picture stays empty all the same, the
+   * page says so and does not report the ground as drawn.
    */
-  async blank({ browser, expect, facts }) {
+  async blank({ browser, name, expect, facts }) {
     const surfaces = () => {
       const { getContext } = HTMLCanvasElement.prototype;
       const seen = new Set();
@@ -664,7 +665,27 @@ const checks = {
     await good.event('caveDrawn');
     facts.surfaces = await good.page.evaluate(() => window.surfaces.map((s) => (s.isConnected ? 'scene' : 'trial')));
     expect(facts.surfaces.join() === 'trial,scene', `drawing surfaces in this order: ${facts.surfaces}`);
-    return [good];
+
+    const empty = await app(browser, {
+      // Whatever goes to the screen is lost, what goes to textures is not.
+      init: () => {
+        const { prototype } = WebGL2RenderingContext;
+        for (const draw of ['drawArrays', 'drawElements']) {
+          const real = prototype[draw];
+          prototype[draw] = function (...how) {
+            if (!this.canvas.isConnected || this.getParameter(this.FRAMEBUFFER_BINDING)) real.apply(this, how);
+          };
+        }
+      },
+    });
+    await empty.open('whole');
+    for (let i = 0; i < 600 && !empty.events.some((e) => /failed|groundDrawn/.test(e.type)); i++) {
+      await empty.page.waitForTimeout(100);
+    }
+    await empty.shot(`${name}-blank`);
+    facts.empty = empty.events.filter((e) => /failed|groundDrawn/.test(e.type)).map((e) => e.code ?? e.type).join();
+    expect(facts.empty === 'drawing', `an empty picture is reported as ${facts.empty || 'nothing'}`);
+    return [good, empty];
   },
 
   /** Lost again while the scene is being built anew: the end, and never reported as recovered. */

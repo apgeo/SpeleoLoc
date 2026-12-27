@@ -13,6 +13,7 @@ import type {
 } from '../engine/src/scene3d/scene3dEngine.ts';
 import { LoadedCave, NO_CORRECTION } from './cave.ts';
 import { lookingAt, northUp, wholeCave } from './framing.ts';
+import { showsOnly } from './picture.ts';
 import { pin } from './pin.ts';
 import {
   fail, tell, type Bounds, type Cave, type CaveLines, type Correction, type Entrance, type Flight, type MapLayer,
@@ -31,6 +32,12 @@ const EDGE = 1e-6;
 
 /** The engine draws none, and black above a ridge reads as night. */
 const SKY = '#a9bccb';
+
+/** Degrees. A camera tilted down this far has ground in the middle of the picture. */
+const STEEP = -20;
+
+/** How often an empty picture is looked at again, a second apart, before it is taken for what it is. */
+const EMPTY_LOOKS = 3;
 
 /** What the ground costs; the scene's own setting is 2 pixels and 100 tiles. */
 const DETAIL: Record<Quality, { maximumScreenSpaceError: number; tileCacheSize: number } | undefined> = {
@@ -328,7 +335,40 @@ export class TerrainScene {
   }
 
   private async reportGround(): Promise<void> {
-    if (await this.settled()) tell('groundDrawn', this.graphics);
+    const build = this.build;
+    // Between two pictures the camera may have moved, so one that is empty is
+    // not yet a failure.
+    for (let looks = 0; ; looks++) {
+      if (!(await this.settled())) return;
+      const nothing = await this.showsNothing();
+      if (build !== this.build) return;
+      if (!nothing) break;
+      if (looks === EMPTY_LOOKS) {
+        fail('drawing', 'the ground is there, and the picture is empty');
+        return;
+      }
+      await wait(1000);
+    }
+    tell('groundDrawn', this.graphics);
+  }
+
+  /**
+   * The bare sky on the whole screen, though the camera looks down at the
+   * ground. From inside a hillside, where a cave may put it, that is right.
+   */
+  private async showsNothing(): Promise<boolean> {
+    const aimedAtGround = () => {
+      const { longitude, latitude, height, pitch } = this.engine.getCamera();
+      return pitch < STEEP && height > (this.engine.groundHeightIfDrawn(longitude, latitude) ?? Infinity);
+    };
+    if (this.suspended || !aimedAtGround()) return false;
+    try {
+      const empty = await showsOnly(await this.engine.captureImage(), SKY);
+      return empty && !this.suspended && aimedAtGround();
+    } catch {
+      // A picture that cannot be read says nothing about what is on the screen.
+      return false;
+    }
   }
 
   /** Waits until the view is complete. False when this scene ended before that. */
