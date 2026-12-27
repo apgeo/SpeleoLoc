@@ -623,6 +623,34 @@ Neither asks for confirmation at sync time. The confirmation was the delete
 itself. If you are unsure, take a backup before syncing — see
 [Database export, import and backup](database-export-import.md).
 
+## Protected caves
+
+The server can mark a cave, an area or a single place as protected, which
+means that its exact location is restricted. The app keeps that mark and
+shows **Protected location** under the cave's name on its page. A cave
+counts as protected when it, its surface area, or anything inside it is.
+
+The mark follows the server: it appears, changes and goes with each sync.
+You cannot set it on the phone, and the phone never sends it back. If a
+second server guards the same cave, one of them is enough.
+
+Protected caves stay complete on your phone. Before one leaves it by
+another way, the app warns you, and you decide:
+
+- an export asks each time, see
+  [When protected caves are in it](database-export-import.md#when-protected-caves-are-in-it);
+- FTP sync asks once per server, see
+  [Protected caves are asked about](ftp-sync.md#protected-caves-are-asked-about).
+
+The mark goes along in sync archives and data exports, so a phone that
+gets the cave from yours warns too, once its app knows the mark. Sending
+the cave back to the club server needs no warning.
+
+> **After updating from a version without this mark, sync once with the
+> club server.** That sync reads all caves again and fills in the marks.
+> Until then the app does not know which caves are protected and does not
+> warn.
+
 ## Needs your attention
 
 When a run leaves something for you to decide or to know, a **Needs your

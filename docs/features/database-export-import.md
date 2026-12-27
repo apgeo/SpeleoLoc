@@ -141,6 +141,26 @@ Several screens export one thing rather than everything:
 - Ruuvi history has its own **Export CSV** — see
   [Ruuvi sensors](ruuvi-sensors.md).
 
+### When protected caves are in it
+
+A club server (SilexGIS) can mark a cave as protected: its exact location
+is not for everyone. When an export holds such a cave, the app says how
+many there are before it asks where to save, and **Show the names** lists
+them. **Export anyway** goes on; **Cancel** saves nothing. Nothing is
+taken out or blurred: what you do with the file is up to you.
+
+The question comes with every export that can show where a cave is: the
+archive, the raw database copy, the sync archive, GPX and KML files, trip
+reports and trip maps, QR sheets and images, and a copy of a document
+linked to the cave. The first three always hold the whole database, so
+they ask about every protected cave on the phone.
+
+Two exports do not ask. The Ruuvi sensor CSV names no cave. The copy
+offered [when the app cannot start](#when-the-app-cannot-start) cannot
+look inside the database. See
+[Protected caves](silexgis-sync.md#protected-caves) for where the mark
+comes from.
+
 ## Importing an archive
 
 **Settings → Data Export / Import → Import Archive**, then pick the zip.

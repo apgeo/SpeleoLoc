@@ -455,6 +455,30 @@ coechipierul: după ce o lăsați să treacă, puteți vedea ce s-a șters în
 [istoricul modificărilor](sync-and-change-log.md#change-log), dar nu
 puteți recupera înregistrările de acolo.
 
+## Peșterile protejate sunt întrebate
+
+O sincronizare trimite tot ce este pe telefon, iar oricine poate citi
+dosarul poate citi și asta. Când un server de club a marcat peșteri de pe
+acest telefon ca [protejate](silexgis-sync.md#peșteri-protejate),
+aplicația întreabă o dată pentru fiecare server înainte să le trimită:
+când salvați profilul sau când o sincronizare întâlnește prima dată una.
+
+- **Trimite oricum**: această sincronizare și următoarele trimit ca de
+  obicei.
+- **Doar primește**: arhivele celorlalți vin în continuare, dar de pe acest
+  telefon nu se trimite nimic cât timp conține peșteri protejate. Așteaptă
+  și celelalte modificări, deoarece o arhivă conține mereu toată baza de
+  date.
+
+O sincronizare care așteaptă arată întrebarea pe pagina de progres. Dacă
+părăsiți pagina sau aplicația, nu se trimite nimic, rularea se încheie, iar
+următoarea întreabă din nou.
+
+Răspunsul este valabil pentru acel server și acel dosar, pe acest telefon.
+Îl vedeți sub profil, în **Sincronizare FTP / SFTP**, unde **Schimbă** vă
+lasă să alegeți din nou. Dacă îndreptați profilul spre alt server sau alt
+dosar, aplicația întreabă iar.
+
 ## Întreținerea pe server
 
 SpeleoLoc nu șterge niciodată fișierele altui dispozitiv din folderul de

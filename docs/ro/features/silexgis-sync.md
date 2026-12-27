@@ -683,6 +683,37 @@ Niciuna nu cere confirmare în momentul sincronizării. Confirmarea a fost
 de a sincroniza — vedeți [Export, import și copie de siguranță a bazei de
 date](database-export-import.md).
 
+## Peșteri protejate
+
+Serverul poate marca o peșteră, o zonă sau un singur loc ca protejat,
+adică locația exactă este restricționată. Aplicația păstrează acest marcaj
+și arată **Locație protejată** sub numele peșterii, pe pagina ei. O
+peșteră este socotită protejată când ea, zona ei de suprafață sau ceva din
+interiorul ei este protejat.
+
+Marcajul urmează serverul: apare, se schimbă și dispare la fiecare
+sincronizare. Nu îl puteți pune de pe telefon, iar telefonul nu îl trimite
+niciodată înapoi. Dacă un al doilea server protejează aceeași peșteră,
+este de ajuns unul dintre ele.
+
+Peșterile protejate rămân complete pe telefon. Înainte ca una să plece de
+pe el pe altă cale, aplicația vă avertizează, iar dumneavoastră hotărâți:
+
+- un export întreabă de fiecare dată, vedeți
+  [Când conține peșteri protejate](database-export-import.md#când-conține-peșteri-protejate);
+- sincronizarea FTP întreabă o dată pentru fiecare server, vedeți
+  [Peșterile protejate sunt întrebate](ftp-sync.md#peșterile-protejate-sunt-întrebate).
+
+Marcajul merge împreună cu arhivele de sincronizare și cu exporturile de
+date, așa că și telefonul care primește peștera de la al dumneavoastră
+avertizează, dacă aplicația de pe el cunoaște marcajul. Trimiterea
+peșterii înapoi la serverul clubului nu are nevoie de avertisment.
+
+> **După actualizarea de la o versiune fără acest marcaj, sincronizați o
+> dată cu serverul clubului.** Acea sincronizare recitește toate peșterile
+> și completează marcajele. Până atunci aplicația nu știe care peșteri
+> sunt protejate și nu avertizează.
+
 ## Necesită atenția ta
 
 Când o rulare lasă ceva de decis sau de știut pentru dumneavoastră, sub
