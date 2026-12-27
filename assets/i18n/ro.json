@@ -122,6 +122,8 @@
   "database_file_not_found": "Fișierul bazei de date nu a fost găsit",
   "database_export_success": "Baza de date a fost exportată",
   "database_export_failed": "Exportul a eșuat",
+  "protected_location": "Locație protejată",
+  "protected_location_hint": "SilexGIS restricționează locația exactă a acestei peșteri sau a unui loc din ea. Aplicația întreabă înainte ca ea să plece de pe acest telefon.",
   "protected_export_title": "Exportul conține peșteri protejate",
   "protected_export_body_one": "Acest export conține {count} peșteră a cărei locație exactă este protejată în SilexGIS. Oricine primește fișierul poate afla unde se află.",
   "protected_export_body_few": "Acest export conține {count} peșteri a căror locație exactă este protejată în SilexGIS. Oricine primește fișierul poate afla unde se află.",

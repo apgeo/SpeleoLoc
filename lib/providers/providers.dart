@@ -244,6 +244,11 @@ final protectedCavesServiceProvider = Provider<ProtectedCavesService>(
   (ref) => ProtectedCavesService(ref.watch(appDatabaseProvider)),
 );
 
+/// Whether a cave's page shows it as protected, following each sync.
+final caveProtectedProvider = StreamProvider.autoDispose.family<bool, Uuid>(
+  (ref, cave) => ref.watch(protectedCavesServiceProvider).watchCave(cave),
+);
+
 /// Singleton orchestrator for one-tap FTP sync. Exposed as a ChangeNotifier
 /// so UI can react to live progress via `ref.watch(...).progress`.
 final ftpSyncControllerProvider = ChangeNotifierProvider<FtpSyncController>(

@@ -13,6 +13,7 @@ import 'package:speleoloc/widgets/product_tour.dart';
 
 import '../support/device_profiles.dart';
 import '../support/layout_harness.dart';
+import '../support/protection_marks.dart';
 
 /// The places list is driven by a strip of icon-only buttons and a status
 /// pair on every row. None of them may rest on an icon or a colour alone.
@@ -138,6 +139,57 @@ void main() {
       find.textContaining('${LocServ.inst.t('trip_history')} (2)'),
       findsOneWidget,
     );
+    await unmount(tester);
+  });
+
+  testWidgets('says that the cave is protected as soon as a sync brings it, '
+      'beside its area, and no longer when it is not', (tester) async {
+    await open(
+      tester,
+      seed: () async {
+        final area = Uuid.v7();
+        await db
+            .into(db.surfaceAreas)
+            .insert(
+              SurfaceAreasCompanion.insert(
+                uuid: area,
+                title: 'An invented massif with a very long name indeed',
+              ),
+            );
+        await db.customStatement('UPDATE caves SET surface_area_uuid = ?', [
+          area.bytes,
+        ]);
+      },
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    final mark = find.text(LocServ.inst.t('protected_location'));
+    final area = find.textContaining('An invented massif');
+    expect(mark, findsNothing);
+    expect(area, findsOneWidget);
+
+    await tester.runAsync(() => markProtection(db, caveUuid));
+    await settle();
+    expect(mark, findsOneWidget);
+    expect(area, findsOneWidget);
+    await tester.tap(mark);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.text(LocServ.inst.t('protected_location_hint')),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 7));
+
+    await tester.runAsync(() => markProtection(db, caveUuid, on: false));
+    await settle();
+    expect(mark, findsNothing);
     await unmount(tester);
   });
 }

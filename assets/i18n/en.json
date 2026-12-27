@@ -118,6 +118,8 @@
   "database_file_not_found": "Database file not found",
   "database_export_success": "Database exported",
   "database_export_failed": "Export failed",
+  "protected_location": "Protected location",
+  "protected_location_hint": "SilexGIS restricts the exact location of this cave, or of a place in it. The app asks before it leaves this phone.",
   "protected_export_title": "Protected caves included",
   "protected_export_body_one": "This export includes {count} cave whose exact location is protected in SilexGIS. Anyone who gets the file may learn where it is.",
   "protected_export_body_other": "This export includes {count} caves whose exact location is protected in SilexGIS. Anyone who gets the file may learn where they are.",

@@ -89,6 +89,19 @@ class ProtectedCavesService {
     ]..sort((a, b) => compareNames(a.title, b.title));
   }
 
+  /// Whether an export of [cave] would ask, now and after each change of the
+  /// marks.
+  Stream<bool> watchCave(Uuid cave) async* {
+    Future<bool> check() async =>
+        (await protectedCavesIn(LeavingCaves({cave}))).isNotEmpty;
+    yield await check();
+    await for (final _ in _db.tableUpdates(
+      TableUpdateQuery.onTable(_db.locationProtection),
+    )) {
+      yield await check();
+    }
+  }
+
   /// The protected caves, of [among] when given.
   Future<List<ProtectedCave>> _caves({Set<Uuid>? among}) async {
     if (among != null && among.isEmpty) return const [];
