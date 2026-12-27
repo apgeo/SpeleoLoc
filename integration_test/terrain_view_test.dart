@@ -14,6 +14,7 @@ import 'package:speleoloc/services/terrain_scene/terrain_cave.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
 import 'package:speleoloc/widgets/terrain_view/terrain_view_controller.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import '../test/support/invented_ground.dart';
 import '../test/support/invented_terrain.dart';
@@ -30,6 +31,26 @@ const _expectOffline = bool.fromEnvironment('TERRAIN_EXPECT_OFFLINE');
 /// `--dart-define=TERRAIN_HOLD_SECONDS=<n>` keeps each view on screen that
 /// long, for a look at the device.
 const _holdSeconds = int.fromEnvironment('TERRAIN_HOLD_SECONDS');
+
+/// How many colours the scene's picture holds. An empty one has a single one;
+/// the invented hills alone have hundreds.
+const _countColours = '''
+(async () => {
+  window.colours = -1;
+  const { engine } = window.speleolocTerrain.scene;
+  const picture = await createImageBitmap(await engine.captureImage());
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 100;
+  const context = canvas.getContext('2d');
+  context.drawImage(picture, 0, 0, 100, 100);
+  const { data } = context.getImageData(0, 0, 100, 100);
+  const seen = new Set();
+  for (let i = 0; i < data.length; i += 4) {
+    seen.add(data[i] << 16 | data[i + 1] << 8 | data[i + 2]);
+  }
+  window.colours = seen.size;
+})();
+''';
 
 /// A cell somewhere in the ocean; the hills on it are a formula.
 const _cell = GroundTileId(9, 426, 384);
@@ -96,6 +117,24 @@ void main() {
       }
     }
 
+    /// The page's messages say what it meant to draw, not what can be seen.
+    Future<void> expectPicture(String what) async {
+      final web = tester
+          .widget<WebViewWidget>(find.byType(WebViewWidget))
+          .platform
+          .params
+          .controller;
+      await web.runJavaScript(_countColours);
+      var colours = -1;
+      for (var i = 0; i < 100 && colours < 0; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        final answer = await web.runJavaScriptReturningResult('window.colours');
+        colours = num.parse('$answer').toInt();
+      }
+      print('TERRAIN $what: $colours colours');
+      expect(colours, greaterThan(50), reason: 'the picture of the $what');
+    }
+
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
@@ -112,6 +151,7 @@ void main() {
     await controller.send(OpenTerrain(terrain));
     final ground = await next<TerrainGroundDrawn>();
     took('ground drawn, WebGL ${ground.webglVersion}, ${ground.renderer}');
+    await expectPicture('ground');
     print('TERRAIN hold area');
     await hold();
 
@@ -145,6 +185,7 @@ void main() {
         4,
       ),
     );
+    await expectPicture('cave');
     print('TERRAIN hold cave');
     await hold();
 
@@ -166,6 +207,7 @@ void main() {
     );
     await next<TerrainCaveDrawn>();
     took('drawn again after coming back');
+    await expectPicture('cave after coming back');
 
     // Emulators' drivers do not really cut. The page has to notice, or the
     // ground hides the cave.
