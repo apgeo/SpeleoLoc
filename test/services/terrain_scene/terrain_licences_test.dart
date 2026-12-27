@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/material.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_licences.dart';
+import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/about_app_dialog.dart';
 
@@ -61,13 +62,15 @@ void main() {
     expect(source, contains(licence.substring(licence.indexOf('ISC'))));
   });
 
-  test('a build without the view does not list them', () async {
-    LicenseRegistry.reset();
-    registerTerrainLicences(() => _fromDisk, isBuiltIn: false);
-    expect(await LicenseRegistry.licenses.toList(), isEmpty);
-    registerTerrainLicences(() => _fromDisk, isBuiltIn: true);
-    expect(await LicenseRegistry.licenses.toList(), hasLength(4));
-  });
+  test(
+    'every build lists them, also one that does not offer the view',
+    () async {
+      expect(BuildConfig.terrain3dEnabled, isFalse);
+      LicenseRegistry.reset();
+      registerTerrainLicences(() => _fromDisk);
+      expect(await LicenseRegistry.licenses.toList(), hasLength(4));
+    },
+  );
 
   testWidgets('they can be read from the about dialog', (tester) async {
     await tester.runAsync(() async {
@@ -75,7 +78,7 @@ void main() {
       await LocServ.inst.load();
     });
     LicenseRegistry.reset();
-    registerTerrainLicences(() => _fromDisk, isBuiltIn: true);
+    registerTerrainLicences(() => _fromDisk);
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(

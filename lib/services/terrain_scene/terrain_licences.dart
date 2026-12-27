@@ -3,19 +3,16 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:speleoloc/services/loopback_site.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_viewer_assets.dart';
-import 'package:speleoloc/utils/build_config.dart';
 
 /// Puts the licences of what the 3D terrain view is made of on the app's
 /// licence page. Flutter collects those of the Dart packages by itself, but
 /// knows nothing of a page kept among the assets or of code ported into the
 /// app.
 ///
-/// Read only when the licence page is opened.
-void registerTerrainLicences(
-  AssetBytesLoader Function() loader, {
-  bool isBuiltIn = BuildConfig.terrain3dEnabled,
-}) {
-  if (isBuiltIn) LicenseRegistry.addLicense(() => terrainLicences(loader()));
+/// Also in a build that does not offer the view: the page and the engine are
+/// among its assets all the same. Read only when the licence page is opened.
+void registerTerrainLicences(AssetBytesLoader Function() loader) {
+  LicenseRegistry.addLicense(() => terrainLicences(loader()));
 }
 
 @visibleForTesting
