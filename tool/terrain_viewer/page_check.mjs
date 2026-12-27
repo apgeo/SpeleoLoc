@@ -638,6 +638,35 @@ const checks = {
     return [view];
   },
 
+  /**
+   * No drawing surface is made after the scene's: in some WebViews that leaves
+   * the scene's empty.
+   */
+  async blank({ browser, expect, facts }) {
+    const surfaces = () => {
+      const { getContext } = HTMLCanvasElement.prototype;
+      const seen = new Set();
+      window.surfaces = [];
+      HTMLCanvasElement.prototype.getContext = function (kind, ...more) {
+        const context = getContext.call(this, kind, ...more);
+        if (context && /webgl/.test(kind) && !seen.has(this)) {
+          seen.add(this);
+          window.surfaces.push(this);
+        }
+        return context;
+      };
+    };
+    const good = await app(browser, { init: surfaces });
+    await good.open('whole');
+    await good.event('groundDrawn');
+    await good.say('setCave', { cave: LOX, onGround: true });
+    await good.say('setSurface', { mode: 'cutaway' });
+    await good.event('caveDrawn');
+    facts.surfaces = await good.page.evaluate(() => window.surfaces.map((s) => (s.isConnected ? 'scene' : 'trial')));
+    expect(facts.surfaces.join() === 'trial,scene', `drawing surfaces in this order: ${facts.surfaces}`);
+    return [good];
+  },
+
   /** Lost again while the scene is being built anew: the end, and never reported as recovered. */
   async secondLoss({ browser, expect, facts }) {
     const view = await app(browser);

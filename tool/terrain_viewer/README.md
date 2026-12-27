@@ -33,6 +33,10 @@ looked at. On a device: `integration_test/terrain_view_test.dart`.
 - Some drivers do not cut the ground, the Android emulators' among them. The
   engine tries it once and then says `cutawayAvailable: false`; the check
   `uncut` holds it to that.
+- No WebGL surface is made after the scene's. In the WebView of the Android 14
+  emulator any second one leaves the scene's empty until it changes size, so
+  the page has the engine try its cut before there is a scene; the check
+  `blank` holds it to that.
 - The engine keeps ground, pictures and models whose address is unchanged, so
   whatever changes the content is in the address.
 - It never asks again for a picture it was refused, so a map laid on the ground

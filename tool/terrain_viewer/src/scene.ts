@@ -2,7 +2,10 @@
 // objects, so that it can be built again after the graphics were lost.
 //
 // Uses the engine's public members only.
+// @ts-expect-error The library exports its shaders but leaves them out of its type declarations.
+import { _shadersVectorCommon as cuttingShader } from 'cesium';
 import { cameraFloorFor, caveFootprint } from '../engine/src/scene3d/caveFootprint3d.ts';
+import { groundCutWorks } from '../engine/src/scene3d/cutProbe.ts';
 import { acquireScene3D, type Scene3DSession } from '../engine/src/scene3d/scene3dContext.ts';
 import type {
   Scene3DCameraState, Scene3DCore, Scene3DGraphics, Scene3DMarker, Scene3DPolyline,
@@ -231,6 +234,10 @@ export class TerrainScene {
     const wanted = this.want();
     const build = ++this.build;
     this.groundAttached = false;
+    // The engine tries the cut while it makes the scene, on a drawing surface
+    // of its own. In some WebViews a second one leaves the first empty until
+    // it changes size. Tried before there is a scene, it is not tried again.
+    groundCutWorks(cuttingShader);
     try {
       this.session = acquireScene3D(this.container);
     } catch (error) {
