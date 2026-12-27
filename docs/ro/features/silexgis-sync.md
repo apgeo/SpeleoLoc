@@ -580,6 +580,12 @@ clubului pentru peșterile purtate, împreună cu locurile puse la stațiile
 lor. Au pagina lor: [Modele 3D de topografie — Cu
 SilexGIS](3d-models.md#cu-silexgis).
 
+Modelele aduc și poziția lor topografiată, pentru vederea terenului 3D.
+Pentru modelele aflate pe server dinainte ca acesta să o poată trimite, un
+administrator rulează acolo o singură dată, după actualizare,
+**Administrare → Întreținere → Datele topografiilor**. Vedeți
+[Unde stă peștera în terenul 3D](3d-models.md#unde-stă-peștera-în-terenul-3d).
+
 ## Rularea unei sincronizări
 
 Două butoane pe cardul **Sincronizare**, ambele dezactivate până când este

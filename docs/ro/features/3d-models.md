@@ -56,6 +56,33 @@ din nou pe modelul care l-a înlocuit.
 Un model atașat pe telefon pleacă spre SilexGIS ca date topografice; devine
 unul dintre modelele clubului doar când cineva îl face model în browser.
 
+### Unde stă peștera în terenul 3D
+
+În versiunile care au vederea **Teren 3D**, un model venit din SilexGIS este
+desenat în interiorul dealului la poziția lui topografiată: SilexGIS află
+din topografie locul, altitudinea și direcția nordului și le trimite odată
+cu modelul. O astfel de peșteră nu poartă nota **Așezată aproximativ** și nu
+poate fi mutată cu mâna. Dacă ați mutat-o cu mâna înainte, corecția se
+păstrează, dar nu este folosită.
+
+- **Înălțime estimată** deasupra peșterii înseamnă că topografia spune unde
+  este peștera, dar nu și la ce altitudine. Peștera atârnă atunci de
+  intrarea ei, pusă pe relief, așa că intrarea trebuie asociată cu o stație
+  a modelului.
+- Când o peșteră are și un `.lox`, și un `.3d` ale aceleiași topografii, se
+  desenează cel care are poziție topografiată, iar altfel `.lox`-ul.
+  SilexGIS nu dă o poziție proprie unui `.3d` făcut împreună cu un `.lox`,
+  așa că, dacă deschideți chiar dumneavoastră acel `.3d`, el rămâne așezat
+  aproximativ.
+- După ce clubul înlocuiește un model, poziția nouă este folosită de îndată
+  ce și fișierul nou este pe telefon.
+
+O peșteră din SilexGIS care încă poartă nota **Așezată aproximativ** ține de
+obicei de un model pe care SilexGIS l-a citit înainte să poată face asta.
+După actualizarea serverului, un administrator rulează acolo o singură dată
+**Administrare → Întreținere → Datele topografiilor**; pozițiile sosesc apoi
+la următoarele sincronizări.
+
 ## Privitul
 
 - Un deget rotește modelul, două măresc și deplasează.

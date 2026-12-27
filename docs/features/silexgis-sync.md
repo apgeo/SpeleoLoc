@@ -529,6 +529,12 @@ When the installation offers **3D survey models**, the club's models of the
 caves you carry, and the places put at their stations, travel too. That has
 its own page: [3D survey models — With SilexGIS](3d-models.md#with-silexgis).
 
+The models also bring their surveyed position, for the 3D terrain view. For
+models that were on the server before it could send this, an administrator
+runs **Administration → Maintenance → Survey dates** there once after the
+update. See
+[Where the cave stands in the 3D terrain](3d-models.md#where-the-cave-stands-in-the-3d-terrain).
+
 ## Running a sync
 
 Two buttons on the **Sync** card, both disabled until a selection is chosen
