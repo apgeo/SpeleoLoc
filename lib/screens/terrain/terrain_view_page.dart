@@ -156,6 +156,11 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
   /// another source on this phone too.
   String? _groundSource() {
     final square = _scene.square, sourceId = _scene.groundSourceId;
+    if (sourceId != null && sourceId != TerrainSource.id) {
+      // Its installation may have corrected the heights the cave is drawn
+      // against; the store takes the answer over, and the ground follows.
+      ref.watch(offeredGroundsProvider);
+    }
     final areas = ref.watch(terrainAreasProvider).valueOrNull;
     if (square == null || sourceId == null || areas == null) return null;
     final others = areas.any(

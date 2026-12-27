@@ -15,8 +15,11 @@ import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_store.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_http.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_network_gate.dart';
+import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/widgets/map/map_tile_http_client.dart';
+
+final _log = AppLogger.of('TerrainAreaProviders');
 
 /// The ground areas on this phone.
 ///
@@ -73,12 +76,21 @@ final silexgisTerrainGroundsProvider = FutureProvider<SilexgisTerrainGrounds?>((
 });
 
 /// What those installations say of their ground now: asked anew by each screen
-/// that shows it.
+/// that shows it. The areas on the phone take over the heights they name.
 final offeredGroundsProvider = FutureProvider.autoDispose<OfferedGrounds>((
   ref,
 ) async {
+  final store = ref.watch(terrainAreaStoreProvider);
   final grounds = await ref.watch(silexgisTerrainGroundsProvider.future);
-  return await grounds?.ask() ?? OfferedGrounds.unknown;
+  if (grounds == null) return OfferedGrounds.unknown;
+  final answer = await grounds.ask();
+  try {
+    await store.tellHeightOffsets(answer.heightOffsetsM);
+  } on FileSystemException catch (e, st) {
+    // The areas count as before until the next answer.
+    _log.warning('Heights of terrain areas were not taken over', e, st);
+  }
+  return answer;
 });
 
 final serverGroundDownloaderProvider = Provider<ServerGroundDownloader>((ref) {

@@ -33,6 +33,7 @@ class SilexgisTerrainGrounds {
     final answers = await Future.wait(profiles.map(_answerOf));
     final offered = <String, ServerGround>{};
     final had = <String, Set<String>>{};
+    final offsets = <String, double>{};
     for (final (index, grounds) in answers.indexed) {
       if (grounds == null) continue;
       final profile = profiles[index];
@@ -46,6 +47,7 @@ class SilexgisTerrainGrounds {
           version: ground.version,
         );
         all.add(origin.sourceId);
+        offsets[origin.sourceId] = ground.surveyHeightOffsetM;
         final address = addressOf(ground.url, profile.baseUri);
         if (address == null) {
           _log.warning('a ground has an address that cannot be used');
@@ -65,7 +67,11 @@ class SilexgisTerrainGrounds {
         );
       }
     }
-    return OfferedGrounds([...offered.values], had: had);
+    return OfferedGrounds(
+      [...offered.values],
+      had: had,
+      heightOffsetsM: offsets,
+    );
   }
 
   Future<List<SyncTerrainGround>?> _answerOf(SilexgisProfile profile) async {

@@ -12,12 +12,16 @@ import 'package:speleoloc/screens/settings/terrain_areas_page.dart';
 import 'package:speleoloc/screens/terrain/terrain_area_picker_page.dart';
 import 'package:speleoloc/screens/terrain/terrain_rectangle_bar.dart';
 import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
+import 'package:speleoloc/screens/terrain/terrain_view_page.dart';
 import 'package:speleoloc/services/network/network_kind_probe.dart';
 import 'package:speleoloc/services/terrain/areas/ground_wish.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_store.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_rectangle.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
 import 'package:speleoloc/state/ground_wish_notifier.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -537,6 +541,53 @@ void main() {
       phone.addGround();
       expect((await show()).isOnOtherGround, isFalse);
       expect(text('terrain_download'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a height the server has put right since holds for ground on the '
+      'phone, in the view that is open and without a connection later', (
+    tester,
+  ) async {
+    withServer();
+    await tester.runAsync(() async {
+      await phone.addCave();
+      await phone.addModel('test_cave.lox');
+      await phone.placeBySurvey(phone.model!);
+      phone.addServerGround(inventedServerGround());
+    });
+    club.grounds = [InventedInstallation.ground(offset: 41.5)];
+    final answer = Completer<void>();
+    club.delay = answer.future;
+    await pumpScreen(
+      tester,
+      container,
+      TerrainViewPage(
+        title: 'Invented cave',
+        caveUuid: phone.cave,
+        model: phone.model,
+      ),
+    );
+    await until(tester, () => phone.view.pages.isNotEmpty, what: 'a view');
+    final page = phone.view.page..say(const TerrainSceneReady());
+    final first = page.all<OpenTerrain>().single.source;
+    expect(first.heightOffsetM, 0);
+
+    answer.complete();
+    await until(tester, () => page.all<OpenTerrain>().length == 2);
+    final second = page.all<OpenTerrain>().last.source;
+    expect(second.heightOffsetM, 41.5);
+    expect(second.setId, isNot(first.setId));
+    expect(page.all<SetTerrainCave>(), hasLength(2));
+    expect(phone.serverDownloader.begun, isEmpty);
+    await leave(tester);
+
+    club.reachable = false;
+    container.invalidate(offeredGroundsProvider);
+    await tester.runAsync(() async {
+      // Read by a store that was told nothing, as after a restart.
+      final later = TerrainAreaStore(() async => phone.areas);
+      expect((await later.list()).single.info!.heightOffsetM, 41.5);
+      later.dispose();
     });
   });
 
