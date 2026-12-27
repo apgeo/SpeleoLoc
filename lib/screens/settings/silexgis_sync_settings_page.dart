@@ -23,6 +23,8 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/uuid.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
+import 'package:speleoloc/widgets/silexgis_place_code_settings_warning.dart';
+import 'package:speleoloc/widgets/silexgis_server_text.dart';
 import 'package:speleoloc/widgets/silexgis_sync_report_card.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
@@ -170,6 +172,9 @@ class _SilexgisSyncSettingsPageState
                     const SizedBox(height: 12),
                     SilexgisSyncReportCard(progress: progress),
                   ],
+                  SilexgisPlaceCodeSettingsWarning(
+                    profileUuid: profile.profileUuid,
+                  ),
                   const SizedBox(height: 12),
                   SilexgisServedPartsCard(profile: profile),
                 ],
@@ -309,8 +314,8 @@ class _SilexgisSyncSettingsPageState
         SnackBarService.showError(LocServ.inst.t('silexgis_sign_in_not_kept'));
       }
     } on SilexgisException catch (e) {
-      // The server's own sentence, not a diagnosis this application invented.
-      if (mounted) SnackBarService.showError(e.message);
+      // What the server said, never a diagnosis this application invented.
+      if (mounted) SnackBarService.showError(silexgisFailureText(e));
     }
   }
 
@@ -412,7 +417,7 @@ class _SilexgisSyncSettingsPageState
       }
       await _reload();
     } on SilexgisException catch (e) {
-      if (mounted) SnackBarService.showError(e.message);
+      if (mounted) SnackBarService.showError(silexgisFailureText(e));
     } finally {
       // The session owns its HTTP clients; left open, each pick of a set
       // would keep a connection pool alive.
@@ -633,7 +638,7 @@ class _RunCard extends StatelessWidget {
             if (progress.message.isNotEmpty) ...<Widget>[
               const SizedBox(height: 8),
               Text(
-                progress.message,
+                silexgisRunMessage(progress),
                 style: TextStyle(
                   color: progress.phase == SilexgisSyncPhase.failed
                       ? Theme.of(context).colorScheme.error

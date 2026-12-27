@@ -89,6 +89,13 @@ class ConfigKey {
   static const String silexgisDefaultProfileUuid =
       'silexgis_default_profile_uuid';
 
+  /// JSON map `{ profileUuid: { "setId": …, "settings": {…} } }` — the
+  /// place-code part of the settings document each server's sync set carried
+  /// on the last read. Device-local: it describes what a server said, and
+  /// is only ever compared with this device's own settings.
+  static const String silexgisServerPlaceCodeSettings =
+      'silexgis_server_place_code_settings';
+
   /// Active trip log generation method id (see [TripLogMethod]).
   static const String tripLogMethod = 'trip_log_method';
   static const String tripLogRegenerateOnEdit = 'trip_log_regenerate_on_edit';

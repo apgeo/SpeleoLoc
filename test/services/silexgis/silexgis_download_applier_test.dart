@@ -904,8 +904,13 @@ void main() {
         // The identifier stays the row's identity for ever, but its revision
         // here is gone: if the caver recreates it, it is new to this server.
         expect(await localState.readRevision(profile, placeId), isNull);
-        // Still an import: removing a row the club removed is not local work.
-        expect(await db.select(db.changeLog).get(), isEmpty);
+        // Logged as the caver's own delete is, so the phones this one swaps
+        // archives with remove it too rather than handing it back.
+        final logged = await db.select(db.changeLog).get();
+        expect(
+          logged.map((e) => (e.entityTable, e.entityUuid, e.changeType)),
+          <(String, Uuid, int)>[('cave_places', placeId, ChangeType.delete)],
+        );
       },
     );
 

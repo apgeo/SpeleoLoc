@@ -139,4 +139,34 @@ class PlaceStationMappingRepository implements IPlaceStationMappingRepository {
         );
         return true;
       });
+
+  /// Only the station names of a model's file tell whether a mapping still
+  /// points somewhere, and only the 3D viewer reads them, so the check runs
+  /// on each device when the model is shown. What it writes is derived from
+  /// that file, not a caver's edit: it is neither stamped nor logged. A
+  /// stamped write would read as an edit not yet sent, which would hold back
+  /// the server's next version of the mapping — the one that may fix it.
+  @override
+  Future<int> reviewMissingStations(
+    Uuid documentationFileUuid,
+    Set<String> stations,
+  ) => _db.transaction(() async {
+    // A model listing no stations at all was not read, not emptied.
+    if (stations.isEmpty) return 0;
+    var flagged = 0;
+    for (final m in await _forModel(documentationFileUuid).get()) {
+      if (m.splayEast != null || m.splayNorth != null || m.splayUp != null) {
+        continue;
+      }
+      final gone = !stations.contains(m.station);
+      if (gone == (m.needsReview == 1)) continue;
+      await (_db.update(
+        _db.cavePlaceModelStations,
+      )..where((t) => t.uuid.equalsValue(m.uuid))).write(
+        CavePlaceModelStationsCompanion(needsReview: Value(gone ? 1 : 0)),
+      );
+      if (gone) flagged++;
+    }
+    return flagged;
+  });
 }

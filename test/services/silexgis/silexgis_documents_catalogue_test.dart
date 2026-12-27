@@ -19,6 +19,7 @@ import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_http.dart';
 import 'package:speleoloc/services/silexgis/silexgis_link_removal_follower.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_own_document_linker.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sync_api.dart';
 import 'package:speleoloc/services/user_repository.dart';
@@ -142,6 +143,15 @@ void main() {
           json: p,
         ),
     ]);
+    final linker = SilexgisDocumentLinker(
+      db: db,
+      logger: logger,
+      catalogue: catalogue,
+      copies: copies,
+      serverLinks: serverLinks,
+      profileUuid: profileUuid,
+      clock: clock,
+    );
     return SilexgisDocumentsRunner(
       db: db,
       api: SilexgisSyncApi(
@@ -160,14 +170,14 @@ void main() {
         profileUuid: profileUuid,
         clock: clock,
       ),
-      linker: SilexgisDocumentLinker(
+      linker: linker,
+      ownLinker: SilexgisOwnDocumentLinker(
         db: db,
-        logger: logger,
+        localState: localState,
         catalogue: catalogue,
         copies: copies,
-        serverLinks: serverLinks,
+        linker: linker,
         profileUuid: profileUuid,
-        clock: clock,
       ),
       removals: SilexgisLinkRemovalFollower(
         db: db,
@@ -533,7 +543,8 @@ void main() {
       );
     });
 
-    test('a file of the caver\'s own is not hung by the catalogue', () async {
+    test('a file of the caver\'s own that never went up is not hung by the '
+        'catalogue', () async {
       await db
           .into(db.documentationFiles)
           .insert(
@@ -612,7 +623,7 @@ void main() {
       );
     }
 
-    test('a fetched document\'s link goes, unlogged, and is not held '
+    test('a fetched document\'s link goes, logged, and is not held '
         'there any more', () async {
       await document(fetched: true);
       await db.into(db.caves).insert(Cave(uuid: caveId, title: 'Invented'));
@@ -620,6 +631,7 @@ void main() {
         page(links: <Map<String, Object?>>[link('link-1')]),
       ]);
       expect(await links(), hasLength(1));
+      final hung = (await links()).single.uuid;
 
       final report = await read(<Map<String, Object?>>[
         page(tombstones: <Map<String, Object?>>[tombstone('link-1')]),
@@ -629,7 +641,15 @@ void main() {
       expect(await links(), isEmpty);
       // Neither a link to send again nor a removal to send.
       expect(await serverLinks.readAll(profileUuid), isEmpty);
-      expect(await db.select(db.changeLog).get(), isEmpty);
+      // Logged as the caver's own removal is, so the phones this one swaps
+      // archives with take it down too rather than handing it back.
+      final logged = await db.select(db.changeLog).get();
+      expect(
+        logged.map((e) => (e.entityTable, e.entityUuid, e.changeType)),
+        <(String, Uuid, int)>[
+          ('documentation_files_to_geofeatures', hung, ChangeType.delete),
+        ],
+      );
     });
 
     test('the caver\'s own document follows a link taken down while the '
@@ -758,4 +778,186 @@ void main() {
       expect(await links(), hasLength(1));
     });
   });
+
+  group(
+    'the caver\'s own document is hung again where the server hangs it',
+    () {
+      final otherCave = Uuid.v7();
+
+      Map<String, Object?> tombstone(String id) => <String, Object?>{
+        'id': id,
+        'deletedAt': '2026-10-28T07:00Z',
+      };
+
+      Future<List<DocumentationFilesToGeofeature>> links() =>
+          db.select(db.documentationFilesToGeofeatures).get();
+
+      Future<List<DocumentationFilesToGeofeature>> linksOn(Uuid target) async =>
+          <DocumentationFilesToGeofeature>[
+            for (final l in await links())
+              if (l.geofeatureUuid == target) l,
+          ];
+
+      Future<void> hung(Uuid target, {String? sentAs}) async {
+        await db
+            .into(db.documentationFilesToGeofeatures)
+            .insert(
+              DocumentationFilesToGeofeaturesCompanion.insert(
+                uuid: Uuid.v7(),
+                geofeatureType: GeofeatureType.cave.dbValue,
+                documentationFileUuid: documentId,
+                geofeatureUuid: Value(target),
+              ),
+            );
+        if (sentAs == null) return;
+        await serverLinks.record(
+          profileUuid,
+          SilexgisServerLinkEntry(
+            documentUuid: documentId,
+            targetKind: SyncDocumentLink.targetFeature,
+            targetId: target,
+            linkId: sentAs,
+          ),
+        );
+      }
+
+      /// The caver's own photo, sent from this phone and hung on two caves
+      /// there, so that a link taken off one of them is followed here.
+      Future<void> sentAndHungOnTwoCaves() async {
+        await db
+            .into(db.documentationFiles)
+            .insert(
+              DocumentationFilesCompanion.insert(
+                uuid: documentId,
+                title: 'Mine',
+                fileName: 'documentation_files/doc_mine.jpg',
+                fileSize: 1024,
+                fileType: 'photo',
+              ),
+            );
+        await localState.writeRevision(
+          profileUuid,
+          documentId,
+          entityTable: SilexgisHeldDocumentUpdater.entityTable,
+          revision: 'version-1',
+        );
+        await db.into(db.caves).insert(Cave(uuid: caveId, title: 'Invented'));
+        await db.into(db.caves).insert(Cave(uuid: otherCave, title: 'Other'));
+        await hung(caveId, sentAs: 'link-1');
+        await hung(otherCave, sentAs: 'link-2');
+        await read(<Map<String, Object?>>[
+          page(
+            links: <Map<String, Object?>>[
+              link('link-1'),
+              link('link-2', target: otherCave),
+            ],
+          ),
+        ]);
+        expect(await links(), hasLength(2));
+      }
+
+      test('detached on the website and attached again later', () async {
+        await sentAndHungOnTwoCaves();
+        await read(<Map<String, Object?>>[
+          page(tombstones: <Map<String, Object?>>[tombstone('link-1')]),
+        ]);
+        expect(await linksOn(caveId), isEmpty);
+        expect(
+          (await serverLinks.readAll(profileUuid)).keys,
+          isNot(contains((documentId, caveId))),
+        );
+
+        final report = await read(<Map<String, Object?>>[
+          page(links: <Map<String, Object?>>[link('link-3')]),
+        ]);
+
+        expect(report.linked, 1);
+        final relinked = (await linksOn(caveId)).single;
+        expect(relinked.documentationFileUuid, documentId);
+        expect(relinked.geofeatureType, GeofeatureType.cave.dbValue);
+        expect(await linksOn(otherCave), hasLength(1));
+        // Held there under its new identifier, so it is not sent again.
+        final held = await serverLinks.readAll(profileUuid);
+        expect(held[(documentId, caveId)]!.linkId, 'link-3');
+        // Archive partners followed the website's removal, and follow the
+        // link back up: the old link's deletion and the new one's insert.
+        final logged = await db.select(db.changeLog).get();
+        expect(<(int, Uuid)>{
+          for (final entry in logged) (entry.changeType, entry.entityUuid),
+        }, contains((ChangeType.insert, relinked.uuid)));
+        expect(
+          logged.where((e) => e.changeType == ChangeType.delete),
+          hasLength(1),
+        );
+
+        // Once.
+        expect((await read(<Map<String, Object?>>[page()])).linked, 0);
+        expect(await links(), hasLength(2));
+      });
+
+      test('a link the caver took down here and has not sent stays down, '
+          'even when the website hangs it again', () async {
+        await sentAndHungOnTwoCaves();
+        await (db.delete(
+          db.documentationFilesToGeofeatures,
+        )..where((t) => t.geofeatureUuid.equalsValue(caveId))).go();
+
+        final report = await read(<Map<String, Object?>>[
+          page(
+            links: <Map<String, Object?>>[link('link-3')],
+            tombstones: <Map<String, Object?>>[tombstone('link-1')],
+          ),
+        ]);
+
+        expect(report.linked, 0);
+        expect(await linksOn(caveId), isEmpty);
+        // Still held there: the removal is what goes up.
+        final held = await serverLinks.readAll(profileUuid);
+        expect(held[(documentId, caveId)]!.linkId, 'link-3');
+      });
+
+      test('a link hung here already is not hung twice', () async {
+        await sentAndHungOnTwoCaves();
+        // Hung here and not yet sent when the website hangs the same pair.
+        final thirdCave = Uuid.v7();
+        await db.into(db.caves).insert(Cave(uuid: thirdCave, title: 'Third'));
+        await hung(thirdCave);
+
+        final report = await read(<Map<String, Object?>>[
+          page(
+            links: <Map<String, Object?>>[
+              link('link-4', target: thirdCave),
+              // The same pair listed twice.
+              link('link-5', target: thirdCave),
+            ],
+          ),
+        ]);
+
+        expect(report.linked, 0);
+        expect(await linksOn(thirdCave), hasLength(1));
+        expect(await links(), hasLength(3));
+        expect(
+          (await serverLinks.readAll(profileUuid)).keys,
+          contains((documentId, thirdCave)),
+        );
+      });
+
+      test('a document deleted here is not hung again', () async {
+        await sentAndHungOnTwoCaves();
+        await read(<Map<String, Object?>>[
+          page(tombstones: <Map<String, Object?>>[tombstone('link-1')]),
+        ]);
+        await (db.update(db.documentationFiles)
+              ..where((t) => t.uuid.equalsValue(documentId)))
+            .write(const DocumentationFilesCompanion(deletedAt: Value(1)));
+
+        final report = await read(<Map<String, Object?>>[
+          page(links: <Map<String, Object?>>[link('link-3')]),
+        ]);
+
+        expect(report.linked, 0);
+        expect(await linksOn(caveId), isEmpty);
+      });
+    },
+  );
 }

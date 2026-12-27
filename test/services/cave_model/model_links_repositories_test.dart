@@ -123,6 +123,124 @@ void main() {
     expect(station.splayEast, isNull);
   });
 
+  group('checked against the stations of a new version of the model', () {
+    late Uuid other;
+
+    setUp(() async {
+      await places.addCavePlace(cave, 'Sump');
+      other = (await places.getCavePlaces(
+        cave,
+      )).firstWhere((p) => p.title == 'Sump').uuid;
+    });
+
+    Future<CavePlaceModelStation> of(Uuid p) async =>
+        (await mappings.mappingsForModel(
+          model,
+        )).firstWhere((m) => m.cavePlaceUuid == p);
+
+    Future<int> logged() async =>
+        (await db
+                .customSelect(
+                  'SELECT COUNT(*) AS n FROM change_log WHERE entity_table = ?',
+                  variables: const [
+                    Variable<String>('cave_place_model_stations'),
+                  ],
+                )
+                .getSingle())
+            .read<int>('n');
+
+    test('a place whose station is gone is flagged for review, one whose '
+        'station is there is left alone', () async {
+      await mappings.saveMapping(
+        cavePlaceUuid: place,
+        caveUuid: cave,
+        documentationFileUuid: model,
+        station: 'cave.main.3',
+      );
+      await mappings.saveMapping(
+        cavePlaceUuid: other,
+        caveUuid: cave,
+        documentationFileUuid: model,
+        station: 'cave.main.9',
+      );
+      final before = await of(other);
+      final writes = await logged();
+
+      final flagged = await mappings.reviewMissingStations(model, {
+        'cave.main.3',
+        'cave.main.4',
+      });
+
+      expect(flagged, 1);
+      final gone = await of(other);
+      expect(gone.needsReview, 1);
+      expect(gone.updatedAt, before.updatedAt);
+      expect((await of(place)).needsReview, 0);
+      // Not an edit of the caver's: nothing is logged to be sent, and the
+      // gone mapping keeps its stamp, so the server's next version of it is
+      // still taken.
+      expect(await logged(), writes);
+      expect((await of(other)).station, 'cave.main.9');
+    });
+
+    test(
+      'a second check counts nothing new; a station back clears the flag',
+      () async {
+        await mappings.saveMapping(
+          cavePlaceUuid: place,
+          caveUuid: cave,
+          documentationFileUuid: model,
+          station: 'cave.main.3',
+        );
+        expect(await mappings.reviewMissingStations(model, {'x.1'}), 1);
+        expect(await mappings.reviewMissingStations(model, {'x.1'}), 0);
+        expect((await of(place)).needsReview, 1);
+
+        expect(await mappings.reviewMissingStations(model, {'cave.main.3'}), 0);
+        expect((await of(place)).needsReview, 0);
+      },
+    );
+
+    test('a splay end stays to be reviewed whatever the check finds', () async {
+      await mappings.saveMapping(
+        cavePlaceUuid: place,
+        caveUuid: cave,
+        documentationFileUuid: model,
+        station: 'cave.main.3',
+        splay: const ModelSplayOffset(1, 0, 0),
+      );
+      expect(await mappings.reviewMissingStations(model, {'cave.main.3'}), 0);
+      expect((await of(place)).needsReview, 1);
+      expect(await mappings.reviewMissingStations(model, {'x.1'}), 0);
+      expect((await of(place)).needsReview, 1);
+    });
+
+    test('the mappings of another model are not touched', () async {
+      await mappings.saveMapping(
+        cavePlaceUuid: place,
+        caveUuid: cave,
+        documentationFileUuid: otherModel,
+        station: 'cave.main.3',
+      );
+      expect(await mappings.reviewMissingStations(model, {'x.1'}), 0);
+      expect(
+        (await mappings.mappingsForModel(otherModel)).single.needsReview,
+        0,
+      );
+    });
+
+    test('an empty station list flags nothing', () async {
+      await mappings.saveMapping(
+        cavePlaceUuid: place,
+        caveUuid: cave,
+        documentationFileUuid: model,
+        station: 'cave.main.3',
+      );
+      expect(await mappings.reviewMissingStations(model, const {}), 0);
+      expect((await of(place)).needsReview, 0);
+    });
+  });
+
   test('removing a mapping leaves a tombstone', () async {
     await mappings.saveMapping(
       cavePlaceUuid: place,

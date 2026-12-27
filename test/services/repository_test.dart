@@ -266,6 +266,48 @@ void main() {
       expect(await defRepo.mapUuidsPinning(b), await perMapLoop(b));
       expect(await defRepo.mapUuidsPinning(Uuid.v7()), isEmpty);
     });
+
+    test('scaling a map\'s points moves them all and logs each move', () async {
+      final caveUuid = await caveRepo.addCave('C');
+      await cavePlaceRepo.addCavePlace(caveUuid, 'P');
+      await cavePlaceRepo.addCavePlace(caveUuid, 'Q');
+      final places = await cavePlaceRepo.getCavePlaces(caveUuid);
+      Future<Uuid> addMap(String name) async {
+        final uuid = Uuid.v7();
+        await rasterMapRepo.addRasterMap(
+          RasterMapsCompanion.insert(
+            uuid: uuid,
+            title: name,
+            mapType: 'plane view',
+            fileName: 'cave_x/$name.png',
+            caveUuid: caveUuid,
+          ),
+        );
+        return uuid;
+      }
+
+      final map = await addMap('m');
+      final other = await addMap('n');
+      await defRepo.saveDefinition(places[0].uuid, map, 50, 40);
+      await defRepo.saveDefinition(places[1].uuid, map, 11, 0);
+      await defRepo.saveDefinition(places[0].uuid, other, 50, 40);
+      final logged = (await db.select(db.changeLog).get()).length;
+
+      final moved = await defRepo.scaleDefinitionsForRasterMap(
+        map,
+        scaleX: 2,
+        scaleY: 1.5,
+      );
+
+      expect(moved, 2);
+      final p = await defRepo.findDefinition(places[0].uuid, map);
+      expect((p!.xCoordinate, p.yCoordinate), (100, 60));
+      final q = await defRepo.findDefinition(places[1].uuid, map);
+      expect((q!.xCoordinate, q.yCoordinate), (22, 0));
+      final untouched = await defRepo.findDefinition(places[0].uuid, other);
+      expect((untouched!.xCoordinate, untouched.yCoordinate), (50, 40));
+      expect((await db.select(db.changeLog).get()).length, logged + 2);
+    });
   });
 
   group('RasterMapRepository', () {

@@ -150,6 +150,10 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
   /// Whether an installation handed this trip down as another phone's.
   bool _received = false;
 
+  /// The named caver of each received scan made by someone other than the
+  /// recording's own caver.
+  Map<Uuid, String> _scannedBy = const <Uuid, String>{};
+
   /// Not known to be another phone's recording, so ending it here cannot cut
   /// one short: this device recorded it, or no device was stored with it,
   /// and then nobody but the caver here can close it. A recording received
@@ -326,9 +330,9 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
       placesById = {for (var p in places) p.uuid: p};
     }
 
-    final received = await ref
-        .read(silexgisTripOriginServiceProvider)
-        .isReceived(trip.uuid);
+    final origin = ref.read(silexgisTripOriginServiceProvider);
+    final received = await origin.isReceived(trip.uuid);
+    final scannedBy = await origin.scannedBy(trip.uuid);
 
     // Load raster maps for the cave
     List<RasterMap> rasterMaps = [];
@@ -352,6 +356,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
         _loadFailed = false;
         _trip = trip;
         _received = received;
+        _scannedBy = scannedBy;
         _cave = cave;
         _points = points;
         _placesById = placesById;
@@ -1317,6 +1322,7 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
               place: place,
               timeLabel: timeLabel,
               pictureCount: _pointDocs[pt.uuid]?.length ?? 0,
+              scannedBy: _scannedBy[pt.uuid],
               onOpenPlace: place == null
                   ? null
                   : () => AppRoutes.pushCavePlace(

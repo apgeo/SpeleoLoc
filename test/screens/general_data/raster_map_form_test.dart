@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:speleoloc/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/general_data/raster_map_form.dart';
@@ -271,6 +273,166 @@ void main() {
     gated!.gate.complete();
     await settle(tester);
     expect(await result, isTrue);
+  });
+
+  group('replacing the picture of a map with points', () {
+    late RasterMap map;
+    late Uuid place;
+
+    Uint8List png(int width, int height) =>
+        img.encodePng(img.Image(width: width, height: height));
+
+    /// Opens the form on a stored map whose 200 × 100 picture has one point
+    /// at (50, 40).
+    Future<void> openPinnedMap(WidgetTester tester) async {
+      await tester.runAsync(() async {
+        caveUuid = await container
+            .read(caveRepositoryProvider)
+            .addCave('Invented cave');
+        final folder = Directory('${docs.path}/cave_$caveUuid');
+        await folder.create(recursive: true);
+        await File('${folder.path}/old.png').writeAsBytes(png(200, 100));
+        final maps = container.read(rasterMapRepositoryProvider);
+        await maps.addRasterMap(
+          RasterMapsCompanion.insert(
+            uuid: Uuid.v7(),
+            title: 'Main passage',
+            mapType: 'plane view',
+            fileName: 'cave_$caveUuid/old.png',
+            fileHash: const Value('invented-old-hash'),
+            caveUuid: caveUuid,
+          ),
+        );
+        map = (await maps.getRasterMaps(caveUuid)).single;
+        final places = container.read(cavePlaceRepositoryProvider);
+        await places.addCavePlace(caveUuid, 'Invented chamber');
+        place = (await places.getCavePlaces(caveUuid)).single.uuid;
+        await container
+            .read(definitionRepositoryProvider)
+            .saveDefinition(place, map.uuid, 50, 40);
+      });
+      navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(navigatorKey: navigator, home: const Scaffold()),
+        ),
+      );
+      result = navigator.currentState!.push<bool>(
+        MaterialPageRoute(
+          builder: (_) => RasterMapForm(caveUuid: caveUuid, rasterMap: map),
+        ),
+      );
+      await settle(tester);
+    }
+
+    Future<void> pickPng(WidgetTester tester, int width, int height) async {
+      pickQueue.add(
+        (await tester.runAsync(() async {
+          final f = File('${source.path}/new_${width}x$height.png');
+          await f.writeAsBytes(png(width, height));
+          return f.path;
+        }))!,
+      );
+      await tester.tap(find.widgetWithText(ElevatedButton, 'select_image'));
+      await settle(tester);
+    }
+
+    Future<(int?, int?)> point(WidgetTester tester) async {
+      final d = await tester.runAsync(
+        () => container
+            .read(definitionRepositoryProvider)
+            .findDefinition(place, map.uuid),
+      );
+      return (d!.xCoordinate, d.yCoordinate);
+    }
+
+    Future<String> storedFileName(WidgetTester tester) async =>
+        (await tester.runAsync(
+          () => container
+              .read(rasterMapRepositoryProvider)
+              .getRasterMaps(caveUuid),
+        ))!.single.fileName;
+
+    testWidgets('warns, and moving the points scales them with the picture', (
+      tester,
+    ) async {
+      await openPinnedMap(tester);
+      await pickPng(tester, 400, 200);
+      saveAction(tester)();
+      await settle(tester);
+
+      expect(find.text('raster_map_pins_title'), findsOneWidget);
+      expect(find.text('raster_map_pins_scalable'), findsOneWidget);
+      await tester.tap(find.text('raster_map_pins_scale'));
+      await settle(tester);
+
+      expect(await result, isTrue);
+      expect(await point(tester), (100, 80));
+      expect(await storedFileName(tester), isNot('cave_$caveUuid/old.png'));
+    });
+
+    testWidgets('keeping the points stores the picture and leaves them', (
+      tester,
+    ) async {
+      await openPinnedMap(tester);
+      await pickPng(tester, 400, 200);
+      saveAction(tester)();
+      await settle(tester);
+
+      await tester.tap(find.text('raster_map_pins_keep'));
+      await settle(tester);
+
+      expect(await result, isTrue);
+      expect(await point(tester), (50, 40));
+      expect(await storedFileName(tester), isNot('cave_$caveUuid/old.png'));
+    });
+
+    testWidgets('cancel goes back to the form and saves nothing', (
+      tester,
+    ) async {
+      await openPinnedMap(tester);
+      await pickPng(tester, 400, 200);
+      saveAction(tester)();
+      await settle(tester);
+
+      await tester.tap(find.text('cancel'));
+      await settle(tester);
+
+      expect(find.byType(RasterMapForm), findsOneWidget);
+      expect(await point(tester), (50, 40));
+      expect(await storedFileName(tester), 'cave_$caveUuid/old.png');
+      navigator.currentState!.pop();
+      await settle(tester);
+    });
+
+    testWidgets('a picture of another shape is warned of without moving', (
+      tester,
+    ) async {
+      await openPinnedMap(tester);
+      await pickPng(tester, 300, 300);
+      saveAction(tester)();
+      await settle(tester);
+
+      expect(find.text('raster_map_pins_not_scalable'), findsOneWidget);
+      expect(find.text('raster_map_pins_scale'), findsNothing);
+      await tester.tap(find.text('raster_map_pins_keep'));
+      await settle(tester);
+
+      expect(await result, isTrue);
+      expect(await point(tester), (50, 40));
+    });
+
+    testWidgets('a picture of the very same size asks nothing', (tester) async {
+      await openPinnedMap(tester);
+      await pickPng(tester, 200, 100);
+      saveAction(tester)();
+      await settle(tester);
+
+      expect(find.text('raster_map_pins_title'), findsNothing);
+      expect(await result, isTrue);
+      expect(await point(tester), (50, 40));
+    });
   });
 
   testWidgets('a cancelled picker changes nothing', (tester) async {

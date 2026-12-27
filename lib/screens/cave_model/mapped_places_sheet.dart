@@ -43,13 +43,16 @@ class _MappedPlacesSheetState extends State<MappedPlacesSheet> {
         final needle = _filter.toLowerCase();
         bool shown(CavePlace p) =>
             needle.isEmpty || p.title.toLowerCase().contains(needle);
+        bool absent(CavePlace p) =>
+            c.unresolved.contains(p.uuid) ||
+            c.stationGone(c.mappingOf(p.uuid)!);
         final drawn = [
           for (final p in c.mappedPlaces)
-            if (!c.unresolved.contains(p.uuid) && shown(p)) p,
+            if (!absent(p) && shown(p)) p,
         ];
         final missing = [
           for (final p in c.mappedPlaces)
-            if (c.unresolved.contains(p.uuid) && shown(p)) p,
+            if (absent(p) && shown(p)) p,
         ];
         final unmappedCount = c.unmappedPlaces.length;
         return ListView(
@@ -111,7 +114,11 @@ class _MappedPlacesSheetState extends State<MappedPlacesSheet> {
     bool missing = false,
   }) {
     final mapping = c.mappingOf(place.uuid)!;
-    final splay = mapping.needsReview == 1;
+    final note = c.splayOf(mapping) != null
+        ? LocServ.inst.t('model_mapped_splay_review')
+        : c.stationGone(mapping)
+        ? LocServ.inst.t('model_mapped_station_gone')
+        : null;
     return ListTile(
       leading: Icon(
         missing ? Icons.location_disabled : Icons.place,
@@ -119,9 +126,7 @@ class _MappedPlacesSheetState extends State<MappedPlacesSheet> {
       ),
       title: Text(place.title),
       subtitle: Text(
-        splay
-            ? '${mapping.station} · ${LocServ.inst.t('model_mapped_splay_review')}'
-            : mapping.station,
+        note == null ? mapping.station : '${mapping.station} · $note',
       ),
       onTap: missing ? null : () => widget.onFly(place),
       trailing: Row(

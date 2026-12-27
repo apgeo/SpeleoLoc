@@ -57,6 +57,11 @@ deci schimbarea strategiei sau a salt-ului de hash pe un telefon o
 schimbă pentru toți cei care folosesc acel set de date. Vedeți
 [Sincronizarea și istoricul modificărilor](sync-and-change-log.md).
 
+Serverul de club nu le transportă. Când clubul își păstrează acolo propriile
+setări pentru codurile locurilor și acestea diferă de cele ale telefonului,
+ambele file arată un card care numește setările diferite; vedeți
+[Server de club (SilexGIS)](silexgis-sync.md#setările-codurilor-locurilor).
+
 ## Cum își primește un loc codul
 
 1. **Tastați-l** în câmpul **Identificator cod loc** din formularul

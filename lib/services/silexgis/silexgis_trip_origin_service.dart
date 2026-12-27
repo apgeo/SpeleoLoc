@@ -24,7 +24,8 @@ class SilexgisReceivedTrips {
 }
 
 /// Which of the trips list's recordings are another phone's, read from the
-/// active installation — so the list can keep them out of the way.
+/// active installation — so the list can keep them out of the way — and who
+/// the installation says recorded and scanned them.
 ///
 /// Answers only with an active server profile: without one, every recording
 /// on the device is shown as it always was.
@@ -52,12 +53,7 @@ class SilexgisTripOriginService {
     if (profile == null) return null;
     final recordings = await _trips.receivedRecordings(profile.profileUuid);
     if (recordings.isEmpty) return null;
-    // Named only through the directory as last read: a caver it no longer
-    // lists, or a directory no longer offered, names nobody.
-    final names = <String, String>{
-      for (final caver in await _people.readDirectory(profile.profileUuid))
-        caver.caverId: caver.fullName,
-    };
+    final names = await _names(profile.profileUuid);
     return SilexgisReceivedTrips(
       installation: profile.displayName,
       recordings: recordings.keys.toSet(),
@@ -67,4 +63,33 @@ class SilexgisTripOriginService {
       },
     );
   }
+
+  /// The name of the caver who made each scan of [recording], for a recording
+  /// received from the active installation, and only for scans whose caver is
+  /// not the recording's own: naming the same caver on every scan would only
+  /// repeat the trips list.
+  Future<Map<Uuid, String>> scannedBy(Uuid recording) async {
+    final profile = await _profiles.getDefaultProfile();
+    if (profile == null) return const <Uuid, String>{};
+    final authors = await _trips.authorsOf(profile.profileUuid, recording);
+    if (!authors.received) return const <Uuid, String>{};
+    final others = <Uuid, String>{
+      for (final MapEntry(key: scan, value: caver) in authors.scannedBy.entries)
+        if (caver != authors.recordedBy) scan: caver,
+    };
+    if (others.isEmpty) return const <Uuid, String>{};
+    final names = await _names(profile.profileUuid);
+    return <Uuid, String>{
+      for (final MapEntry(key: scan, value: caver) in others.entries)
+        scan: ?names[caver],
+    };
+  }
+
+  // Named only through the directory as last read: a caver it no longer
+  // lists, or a directory no longer offered, names nobody.
+  Future<Map<String, String>> _names(String profileUuid) async =>
+      <String, String>{
+        for (final caver in await _people.readDirectory(profileUuid))
+          caver.caverId: caver.fullName,
+      };
 }
