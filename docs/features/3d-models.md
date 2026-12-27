@@ -65,8 +65,15 @@ note and cannot be moved by hand. If you had moved it by hand before, that
 correction is kept but not used.
 
 - **Height is estimated** over the cave means the survey says where the cave
-  is but not how high. The cave then hangs on its entrance, which is set on
-  the ground, so the entrance has to be mapped to a station of the model.
+  is but not how high. The cave is then set on the ground by its entrance,
+  if that is mapped to a station of the model; the entrance needs no
+  coordinates for this. When none is mapped, a station the survey marks as an
+  entrance is used, or else the highest one. Tap the note to see which.
+- When an entrance's own coordinates are more than 100 m from where the
+  survey puts it, a note says how far. The cave stays where the survey says.
+  The coordinates, the station or the survey's position may be wrong.
+- When two of your SilexGIS servers give the same file different positions, a
+  note says how far apart they are and whose position is drawn.
 - When a cave has both a `.lox` and a `.3d` of the same survey, the one with
   a surveyed position is drawn, and otherwise the `.lox`. SilexGIS gives the
   `.3d` that was made together with a `.lox` no position of its own, so if

@@ -66,9 +66,18 @@ poate fi mutată cu mâna. Dacă ați mutat-o cu mâna înainte, corecția se
 păstrează, dar nu este folosită.
 
 - **Înălțime estimată** deasupra peșterii înseamnă că topografia spune unde
-  este peștera, dar nu și la ce altitudine. Peștera atârnă atunci de
-  intrarea ei, pusă pe relief, așa că intrarea trebuie asociată cu o stație
-  a modelului.
+  este peștera, dar nu și la ce altitudine. Peștera este atunci pusă pe
+  relief după intrarea ei, dacă aceasta este asociată cu o stație a
+  modelului; intrarea nu are nevoie de coordonate pentru asta. Dacă nu este
+  asociată niciuna, se folosește o stație pe care topografia o marchează ca
+  intrare sau, dacă nu există, cea mai înaltă. Atingeți nota ca să vedeți
+  care.
+- Când coordonatele unei intrări sunt la peste 100 m de locul unde o pune
+  topografia, o notă spune la ce distanță. Peștera rămâne unde spune
+  topografia. Pot fi greșite coordonatele, stația sau poziția topografiei.
+- Când două dintre serverele dumneavoastră SilexGIS dau aceluiași fișier
+  poziții diferite, o notă spune cât de departe sunt una de alta și a cui
+  poziție este desenată.
 - Când o peșteră are și un `.lox`, și un `.3d` ale aceleiași topografii, se
   desenează cel care are poziție topografiată, iar altfel `.lox`-ul.
   SilexGIS nu dă o poziție proprie unui `.3d` făcut împreună cu un `.lox`,
