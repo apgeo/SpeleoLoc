@@ -163,6 +163,8 @@ const String cavePlacesNavBarSortAscKey = 'cave_places_navbar_sort_asc';
 const String mapScreenPrefsKey = 'map_screen_prefs';
 // The 3D terrain view's own choice of map and marks (JSON).
 const String terrainViewLayersKey = 'terrain_view_layers';
+// Where ground for it is downloaded from: a GroundWish name.
+const String terrainGroundWishKey = 'terrain_ground_wish';
 const String mapMbtilesConfigKey = 'map_mbtiles_config';
 
 // App-wide coordinate display format (decimal / dms / utm), see

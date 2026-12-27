@@ -13,18 +13,20 @@ import '../../support/invented_terrain.dart';
 
 /// Three ground tiles and one picture of nothing: what the bytes mean is the
 /// engine's to know.
-InventedTerrain fewTiles(String setId) => InventedTerrain(
-  setId: setId,
-  areas: const [(west: 20, south: 40, east: 20.5, north: 40.5)],
-  groundTiles: {
-    const GroundTileId(0, 0, 0): _gzip([1]),
-    const GroundTileId(0, 1, 0): _gzip([2]),
-    const GroundTileId(1, 3, 1): _gzip([3, 3]),
-  },
-  pictureTiles: {
-    const SourceTileId(2, 1, 3): Uint8List.fromList([9, 9]),
-  },
-);
+InventedTerrain fewTiles(String setId, {double heightOffsetM = 0}) =>
+    InventedTerrain(
+      setId: setId,
+      heightOffsetM: heightOffsetM,
+      areas: const [(west: 20, south: 40, east: 20.5, north: 40.5)],
+      groundTiles: {
+        const GroundTileId(0, 0, 0): _gzip([1]),
+        const GroundTileId(0, 1, 0): _gzip([2]),
+        const GroundTileId(1, 3, 1): _gzip([3, 3]),
+      },
+      pictureTiles: {
+        const SourceTileId(2, 1, 3): Uint8List.fromList([9, 9]),
+      },
+    );
 
 Uint8List _gzip(List<int> data) => Uint8List.fromList(gzip.encode(data));
 

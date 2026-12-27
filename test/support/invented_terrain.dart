@@ -16,6 +16,7 @@ class InventedTerrain implements TerrainTileSource {
     required this.areas,
     required this.groundTiles,
     required this.pictureTiles,
+    this.heightOffsetM = 0,
   });
 
   /// Converts [cell], and leaves out the tiles [without] names from what it
@@ -66,6 +67,9 @@ class InventedTerrain implements TerrainTileSource {
   List<GroundCredit> get credits => const [
     (text: 'Invented ground <of no place>', licence: null, link: null),
   ];
+
+  @override
+  final double heightOffsetM;
 
   @override
   int get picturesToZoom =>

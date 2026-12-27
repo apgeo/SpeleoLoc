@@ -4,12 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/providers/device_storage_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/providers/terrain_view_providers.dart';
+import 'package:speleoloc/services/silexgis/silexgis_session.dart';
+import 'package:speleoloc/services/silexgis/silexgis_terrain_grounds.dart';
+import 'package:speleoloc/services/terrain/areas/offered_grounds.dart';
+import 'package:speleoloc/services/terrain/areas/server_ground_downloader.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloader.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_store.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_http.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_network_gate.dart';
+import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/widgets/map/map_tile_http_client.dart';
 
 /// The ground areas on this phone.
@@ -51,6 +57,46 @@ final terrainNetworkGateProvider = Provider<TerrainNetworkGate>((ref) {
   );
 });
 
+/// Asks the caver's SilexGIS installations for their ground; null where this
+/// build, or this phone, does not offer both SilexGIS and the 3D view.
+final silexgisTerrainGroundsProvider = FutureProvider<SilexgisTerrainGrounds?>((
+  ref,
+) async {
+  if (!BuildConfig.silexgisEnabled) return null;
+  final profiles = ref.watch(silexgisProfileRepositoryProvider);
+  final signIns = ref.watch(silexgisAuthRegistryProvider);
+  if (!await ref.watch(terrainViewOfferedProvider.future)) return null;
+  return SilexgisTerrainGrounds(
+    profiles: profiles.list,
+    sessionBuilder: (profile) => SilexgisSession.signedIn(profile, signIns),
+  );
+});
+
+/// What those installations say of their ground now: asked anew by each screen
+/// that shows it.
+final offeredGroundsProvider = FutureProvider.autoDispose<OfferedGrounds>((
+  ref,
+) async {
+  final grounds = await ref.watch(silexgisTerrainGroundsProvider.future);
+  return await grounds?.ask() ?? OfferedGrounds.unknown;
+});
+
+final serverGroundDownloaderProvider = Provider<ServerGroundDownloader>((ref) {
+  final clock = ref.watch(clockProvider);
+  return ServerGroundDownloader(
+    store: ref.watch(terrainAreaStoreProvider),
+    http: TerrainHttp(
+      mapTileHttpClient,
+      // An installation's web server may ask for a rest.
+      patience: const Duration(minutes: 3),
+      stayOnHost: true,
+      clock: clock,
+    ),
+    freeBytes: ref.watch(deviceStorageProvider).freeBytes,
+    clock: clock,
+  );
+});
+
 /// The one queue of ground downloads, shared by every screen that starts or
 /// shows them.
 final terrainAreaDownloadsProvider =
@@ -63,6 +109,7 @@ final terrainAreaDownloadsProvider =
           freeBytes: storage.freeBytes,
           clock: ref.watch(clockProvider),
         ),
+        serverDownloader: ref.watch(serverGroundDownloaderProvider),
         network: ref.watch(terrainNetworkGateProvider),
         keepScreenOn: storage.keepScreenOn,
       );

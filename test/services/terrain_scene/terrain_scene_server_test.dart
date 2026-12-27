@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/services/cave_geometry/cave_geometry_cache.dart';
 import 'package:speleoloc/services/cave_geometry/walls_glb_placement.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_scene_message.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_server.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_viewer_assets.dart';
 
@@ -77,6 +79,27 @@ void main() {
       placement.longitude,
       placement.latitude,
     ]);
+  });
+
+  test('ground that counts its heights from elsewhere raises a cave that has '
+      'its own, and no other', () async {
+    final placement = placed(cave.centreline);
+    final messages = TerrainSceneMessages(server);
+    Future<double> topOf(TerrainCave cave) async {
+      final sent = jsonDecode(messages.of(SetTerrainCave(cave))) as Map;
+      final (_, body, _) = await get((sent['cave'] as Map)['lines'] as String);
+      return (jsonDecode(utf8.decode(body)) as Map)['topAltitude'] as double;
+    }
+
+    final surveyed = TerrainCave(cave, placement);
+    final standing = TerrainCave.onGround(cave, placement);
+    messages.of(OpenTerrain(fewTiles('a')));
+    final top = await topOf(surveyed), top2 = await topOf(standing);
+    messages.of(OpenTerrain(fewTiles('b', heightOffsetM: 41.5)));
+    expect(await topOf(surveyed), closeTo(top + 41.5, 1e-3));
+    expect(await topOf(standing), top2);
+    messages.of(OpenTerrain(fewTiles('c')));
+    expect(await topOf(surveyed), top);
   });
 
   test(

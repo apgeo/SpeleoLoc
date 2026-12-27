@@ -17,6 +17,9 @@ class TerrainSceneMessages {
   /// What the ground's shading is, for as long as that ground is drawn.
   Map<String, Object?>? _shading;
 
+  /// How much higher than from sea level that ground counts.
+  double _heightOffsetM = 0;
+
   /// The message for [command]. From here on the server answers for what it
   /// names, and for nothing it replaces.
   String of(TerrainSceneCommand command) => jsonEncode({
@@ -74,6 +77,7 @@ class TerrainSceneMessages {
   Map<String, Object?> _open(OpenTerrain open) {
     final source = open.source;
     final served = _server.serveGround(source);
+    _heightOffsetM = source.heightOffsetM;
     return {
       'type': 'open',
       'terrain': {
@@ -117,7 +121,7 @@ class TerrainSceneMessages {
       _server.withdrawCave();
       return null;
     }
-    final served = _server.serveCave(cave);
+    final served = _server.serveCave(cave.raisedBy(_heightOffsetM));
     return {
       'id': served.id,
       'lines': served.lines,

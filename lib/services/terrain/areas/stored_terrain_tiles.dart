@@ -35,6 +35,13 @@ class StoredTerrainTiles implements TerrainTileSource {
           if (a.key.part == null) TerrainGrid.boundsOf(a.key.cell),
       ],
       credits = {for (final a in areas) ...a.info!.credits}.toList(),
+      sourceId = areas.first.key.sourceId,
+      // They differ only when an administrator put the number right for the
+      // same tiles, and then the last one told is the right one.
+      heightOffsetM = areas
+          .map((a) => a.info!)
+          .reduce((a, b) => b.created.isAfter(a.created) ? b : a)
+          .heightOffsetM,
       // The coarse pictures reach round the world, but only around the areas
       // are they worth drawing.
       pictureBounds = TerrainGrid.boundsAround([
@@ -80,6 +87,11 @@ class StoredTerrainTiles implements TerrainTileSource {
 
   @override
   final String setId;
+
+  /// The source of all of it, as `TerrainAreaKey` names it.
+  final String sourceId;
+  @override
+  final double heightOffsetM;
   @override
   final List<GeoBounds> areas;
   @override

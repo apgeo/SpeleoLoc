@@ -58,7 +58,11 @@ class TerrainSceneController extends ChangeNotifier {
        _placements = placements,
        _others = others,
        _givenSpot = spot {
-    _ground = TerrainGround(areas, onChanged: _onGroundChanged);
+    _ground = TerrainGround(
+      areas,
+      place: () => this.spot,
+      onChanged: _onGroundChanged,
+    );
     layers.addListener(_onLayersChanged);
   }
 
@@ -138,6 +142,9 @@ class TerrainSceneController extends ChangeNotifier {
 
   /// The map the page was last given.
   TerrainMapSource? _sentMap;
+
+  /// How high the ground it was last given counts sea level.
+  double _sentOffsetM = 0;
   late bool _sentOthers;
 
   bool _groundDrawn = false;
@@ -156,6 +163,9 @@ class TerrainSceneController extends ChangeNotifier {
     if (layers.map case final map?)
       (text: map.credit, licence: null, link: null),
   ];
+
+  /// The source of the ground drawn; null without any.
+  String? get groundSourceId => _ground.tiles?.sourceId;
 
   /// The square to download for this place; null where there is no ground.
   ///
@@ -287,7 +297,7 @@ class TerrainSceneController extends ChangeNotifier {
       case TerrainScenePhase.open when _ground.covers(spot!):
         _groundDrawn = false;
         // From this call on the view is given the new tiles only.
-        _send(OpenTerrain(_ground.tiles!));
+        _openGround();
         // Other caves may lie on it.
         _sendEntrances();
         notifyListeners();
@@ -364,6 +374,15 @@ class TerrainSceneController extends ChangeNotifier {
     _send(SetTerrainMap(map));
   }
 
+  void _openGround({GeoBounds? lookAt}) {
+    final tiles = _ground.tiles!;
+    _send(OpenTerrain(tiles, lookAt: lookAt));
+    if (tiles.heightOffsetM == _sentOffsetM) return;
+    _sentOffsetM = tiles.heightOffsetM;
+    // Ground of another source came in its place, with other heights.
+    _cave?.draw();
+  }
+
   void _sendEntrances() {
     _sentOthers = layers.showOthers;
     _send(SetTerrainEntrances(_entrances()));
@@ -389,7 +408,8 @@ class TerrainSceneController extends ChangeNotifier {
     _pageReady = true;
     _sentMap = null;
     final spot = this.spot!;
-    _send(OpenTerrain(_ground.tiles!, lookAt: _around(spot)));
+    _sentOffsetM = _ground.tiles!.heightOffsetM;
+    _openGround(lookAt: _around(spot));
     _send(SetTerrainSurface(_surfaceMode));
     _send(SetTerrainCaveParts(walls: _showWalls, line: _showLine));
     _sendEntrances();

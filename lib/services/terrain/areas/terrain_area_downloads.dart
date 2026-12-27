@@ -2,9 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
+import 'package:speleoloc/services/terrain/areas/server_ground.dart';
+import 'package:speleoloc/services/terrain/areas/server_ground_downloader.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloader.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_network_gate.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_source.dart';
 import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -13,13 +17,27 @@ enum TerrainDownloadState { waiting, running, done, failed }
 
 /// One area in the list of downloads.
 class TerrainAreaDownload {
-  TerrainAreaDownload._(this.cell, [this.part]);
+  TerrainAreaDownload._(
+    this.cell, {
+    this.part,
+    this.ground,
+    Set<TerrainAreaKey> replaced = const {},
+  }) : _replaced = replaced;
 
   final GroundTileId cell;
 
   /// The part of [cell] that finer ground is fetched for; null for the cell's
   /// own ground.
   final FineGroundPart? part;
+
+  /// The ready-made ground it is copied from; null for the open service.
+  final ServerGround? ground;
+
+  /// Older copies of [cell] that go once this one is there.
+  final Set<TerrainAreaKey> _replaced;
+
+  String get sourceId => ground?.sourceId ?? TerrainSource.id;
+
   final _cancel = DownloadCancel();
 
   TerrainDownloadState get state => _state;
@@ -48,13 +66,16 @@ class TerrainAreaDownload {
 class TerrainAreaDownloads extends ChangeNotifier {
   TerrainAreaDownloads({
     required TerrainAreaDownloader downloader,
+    required ServerGroundDownloader serverDownloader,
     required TerrainNetworkGate network,
     required Future<void> Function(bool on) keepScreenOn,
   }) : _downloader = downloader,
+       _serverDownloader = serverDownloader,
        _network = network,
        _keepScreenOn = keepScreenOn;
 
   final TerrainAreaDownloader _downloader;
+  final ServerGroundDownloader _serverDownloader;
   final TerrainNetworkGate _network;
   final Future<void> Function(bool on) _keepScreenOn;
 
@@ -76,33 +97,60 @@ class TerrainAreaDownloads extends ChangeNotifier {
       ? 0
       : _items.fold(0.0, (sum, item) => sum + item.progress) / _items.length;
 
-  /// The download of the cell's own ground.
-  TerrainAreaDownload? of(GroundTileId cell) => _find(cell, null);
-
-  TerrainAreaDownload? _find(GroundTileId cell, FineGroundPart? part) {
+  /// The download of the cell's own ground, whichever source it is from; one
+  /// under way before one that has ended.
+  TerrainAreaDownload? of(GroundTileId cell) {
+    TerrainAreaDownload? found;
     for (final item in _items) {
-      if (item.cell == cell && item.part == part) return item;
+      if (item.cell != cell || item.part != null) continue;
+      if (item.isPending) return item;
+      found = item;
+    }
+    return found;
+  }
+
+  TerrainAreaDownload? _find(
+    GroundTileId cell,
+    FineGroundPart? part,
+    String sourceId,
+  ) {
+    for (final item in _items) {
+      if (item.cell == cell && item.part == part && item.sourceId == sourceId) {
+        return item;
+      }
     }
     return null;
   }
 
-  /// Adds [cells], and after them the finer ground of [parts], to what is
+  /// Adds [cells], from [ground] or else from the open service, and after them
+  /// the finer ground of [parts], which only that service has, to what is
   /// being downloaded. Those already under way stay as they are. [mayCost]
   /// says the caver agreed to a network that may cost money; without it such a
-  /// network stops the download.
+  /// network stops the download. The areas [replaced] go once the new ones of
+  /// their cells are there.
   void start(
     Iterable<GroundTileId> cells, {
     Iterable<FineGroundPart> parts = const [],
+    ServerGround? ground,
+    Set<TerrainAreaKey> replaced = const {},
     required bool mayCost,
   }) {
     // What was agreed to for the areas under way still holds.
     _mayCost = mayCost || (_running && _mayCost);
     if (!_running) _items.clear();
     for (final item in [
-      for (final cell in cells) TerrainAreaDownload._(cell),
-      for (final part in parts) TerrainAreaDownload._(part.cell, part),
+      for (final cell in cells)
+        TerrainAreaDownload._(
+          cell,
+          ground: ground,
+          replaced: {
+            for (final key in replaced)
+              if (key.cell == cell) key,
+          },
+        ),
+      for (final part in parts) TerrainAreaDownload._(part.cell, part: part),
     ]) {
-      final earlier = _find(item.cell, item.part);
+      final earlier = _find(item.cell, item.part, item.sourceId);
       if (earlier?.isPending ?? false) continue;
       _items
         ..remove(earlier)
@@ -119,18 +167,20 @@ class TerrainAreaDownloads extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Stops the download of [cell] and of finer ground on it, where it is
-  /// waiting or under way. Before its area is deleted, which would otherwise
-  /// come back.
-  void cancelCell(GroundTileId cell) {
+  /// Stops the download of [cell] from the source [sourceId], and of finer
+  /// ground on it, where it is waiting or under way. Before its area is
+  /// deleted, which would otherwise come back.
+  void cancelCell(GroundTileId cell, {String sourceId = TerrainSource.id}) {
     for (final item in items) {
-      if (item.cell == cell && item.isPending) cancel(item);
+      if (item.cell == cell && item.sourceId == sourceId && item.isPending) {
+        cancel(item);
+      }
     }
   }
 
   /// The same for the finer ground of [part] alone.
   void cancelPart(FineGroundPart part) {
-    final item = _find(part.cell, part);
+    final item = _find(part.cell, part, TerrainSource.id);
     if (item != null && item.isPending) cancel(item);
   }
 
@@ -155,9 +205,12 @@ class TerrainAreaDownloads extends ChangeNotifier {
       for (var item = _next(); item != null; item = _next()) {
         final problem = await _download(item);
         if (problem == null) continue;
-        if (_stopsTheRest(problem)) {
-          for (final other in _items) {
-            if (other.isPending) _fail(other, problem);
+        final reach = _reachOf(problem);
+        for (final other in _items) {
+          if (!other.isPending) continue;
+          if (reach == _Reach.all ||
+              (reach == _Reach.source && other.sourceId == item.sourceId)) {
+            _fail(other, problem);
           }
         }
         _notify();
@@ -186,20 +239,7 @@ class TerrainAreaDownloads extends ChangeNotifier {
         throw const TerrainDownloadException(TerrainDownloadProblem.offline);
       }
       await _checkCost();
-      final found = await _downloader.download(
-        item.cell,
-        part: item.part,
-        cancel: item._cancel,
-        // The phone may leave the Wi-Fi at any time. That there is no network
-        // for a moment does not end the download: it tries again.
-        mayFetch: _checkCost,
-        onProgress: (done, total) {
-          final percent = done * 100 ~/ total;
-          if (percent == item._percent) return;
-          item._percent = percent;
-          _notify();
-        },
-      );
+      final found = await _fetch(item);
       item
         .._state = TerrainDownloadState.done
         .._foundNothing = !found
@@ -217,6 +257,38 @@ class TerrainAreaDownloads extends ChangeNotifier {
     }
   }
 
+  /// Whether there was any ground.
+  Future<bool> _fetch(TerrainAreaDownload item) async {
+    void onProgress(int done, int total) {
+      final percent = done * 100 ~/ total;
+      if (percent == item._percent) return;
+      item._percent = percent;
+      _notify();
+    }
+
+    // The phone may leave the Wi-Fi at any time, so the cost is asked about as
+    // it goes. That there is no network for a moment does not end the
+    // download: it tries again.
+    if (item.ground case final ground?) {
+      await _serverDownloader.download(
+        ground,
+        item.cell,
+        replaced: item._replaced,
+        cancel: item._cancel,
+        mayFetch: _checkCost,
+        onProgress: onProgress,
+      );
+      return true;
+    }
+    return _downloader.download(
+      item.cell,
+      part: item.part,
+      cancel: item._cancel,
+      mayFetch: _checkCost,
+      onProgress: onProgress,
+    );
+  }
+
   Future<void> _checkCost() async {
     if (await _network.current() == TerrainNetwork.ask && !_mayCost) {
       throw const TerrainDownloadException(TerrainDownloadProblem.needsWifi);
@@ -230,18 +302,18 @@ class TerrainAreaDownloads extends ChangeNotifier {
       .._problem = problem;
   }
 
-  /// Whether the next area would meet the same problem.
-  static bool _stopsTheRest(TerrainDownloadProblem problem) =>
-      switch (problem) {
-        TerrainDownloadProblem.offline ||
-        TerrainDownloadProblem.needsWifi ||
-        TerrainDownloadProblem.busy ||
-        TerrainDownloadProblem.service ||
-        TerrainDownloadProblem.diskFull => true,
-        TerrainDownloadProblem.damaged ||
-        TerrainDownloadProblem.storage ||
-        TerrainDownloadProblem.cancelled => false,
-      };
+  /// Which other downloads would meet the same problem.
+  static _Reach _reachOf(TerrainDownloadProblem problem) => switch (problem) {
+    TerrainDownloadProblem.offline ||
+    TerrainDownloadProblem.needsWifi ||
+    TerrainDownloadProblem.diskFull => _Reach.all,
+    TerrainDownloadProblem.busy ||
+    TerrainDownloadProblem.service => _Reach.source,
+    TerrainDownloadProblem.damaged ||
+    TerrainDownloadProblem.groundGone ||
+    TerrainDownloadProblem.storage ||
+    TerrainDownloadProblem.cancelled => _Reach.one,
+  };
 
   Future<void> _setScreenOn(bool on) async {
     try {
@@ -265,3 +337,5 @@ class TerrainAreaDownloads extends ChangeNotifier {
     super.dispose();
   }
 }
+
+enum _Reach { all, source, one }

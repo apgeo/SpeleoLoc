@@ -15,6 +15,7 @@ import 'package:speleoloc/utils/localization.dart';
 enum _Kind {
   graphicsLost,
   map,
+  groundSource,
   caveProblem,
   caveFailed,
   needsCheck,
@@ -39,6 +40,7 @@ class TerrainNotes extends StatefulWidget {
   const TerrainNotes({
     super.key,
     required this.scene,
+    this.groundSource,
     required this.onFixProblem,
     required this.onExplainPlacement,
     required this.onExplainHeight,
@@ -46,6 +48,10 @@ class TerrainNotes extends StatefulWidget {
   });
 
   final TerrainSceneController scene;
+
+  /// Where the ground drawn is from, when there is some of another source
+  /// around it, which is not drawn.
+  final String? groundSource;
 
   /// Opens the screen that puts the cave's problem right.
   final ValueChanged<TerrainCaveProblem> onFixProblem;
@@ -113,6 +119,13 @@ class _TerrainNotesState extends State<TerrainNotes> {
           ),
           action: loc.t('retry'),
           onAction: () => unawaited(scene.layers.tryAgain()),
+        ),
+      if (widget.groundSource case final source?)
+        (
+          kind: _Kind.groundSource,
+          text: loc.t('terrain_view_ground_source', {'source': source}),
+          action: null,
+          onAction: null,
         ),
       if (scene.caveFailed) plain(_Kind.caveFailed, 'terrain_view_cave_failed'),
       if (scene.movableCave?.entrance.needsCheck ?? false)

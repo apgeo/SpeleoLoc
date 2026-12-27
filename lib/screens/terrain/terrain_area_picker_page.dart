@@ -15,11 +15,15 @@ import 'package:speleoloc/screens/terrain/terrain_rectangle_layer.dart';
 import 'package:speleoloc/screens/terrain/terrain_selection_bar.dart';
 import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
+import 'package:speleoloc/services/terrain/areas/drawn_ground.dart';
+import 'package:speleoloc/services/terrain/areas/ground_wish.dart';
+import 'package:speleoloc/services/terrain/areas/offered_grounds.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_rectangle.dart';
 import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
+import 'package:speleoloc/state/ground_wish_notifier.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
@@ -144,7 +148,9 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
     _asking = true;
     try {
       final started = await offerTerrainDownload(context, ref, {..._selected});
-      if (started && mounted) setState(_selected.clear);
+      if (started != null && mounted) {
+        setState(() => _selected.removeAll(started));
+      }
     } finally {
       _asking = false;
     }
@@ -170,7 +176,7 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
         needs.squares,
         parts: needs.parts,
       );
-      if (started && mounted) _endFiner();
+      if (started != null && mounted) _endFiner();
     } finally {
       _asking = false;
     }
@@ -197,10 +203,24 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
   Widget _content(BuildContext context) {
     final areas =
         ref.watch(terrainAreasProvider).valueOrNull ?? const <TerrainArea>[];
+    final grounds =
+        ref.watch(offeredGroundsProvider).valueOrNull ?? OfferedGrounds.unknown;
     final onPhone = {
-      for (final area in areas)
-        if (area.isUsableCell) area.key.cell,
+      for (final cell in {
+        for (final area in areas)
+          if (area.isUsableCell) area.key.cell,
+      })
+        cell: _signOf(areas.drawnAt(cell)!, grounds),
     };
+    final replacedByService = {
+      for (final area in areas)
+        if (area.isUsableCell && area.key.isFromService) area.key.cell,
+    };
+    // Otherwise the sizes, and what is replaced, depend on an answer that is
+    // asked for with the download.
+    final onlyService =
+        grounds.offered.isEmpty ||
+        ref.watch(groundWishProvider).valueOrNull == GroundWish.mapterhorn;
     final coming = {
       for (final item in ref.watch(terrainAreaDownloadsProvider).items)
         if (item.isPending && item.part == null) item.cell: item.progress,
@@ -214,9 +234,9 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
         ? null
         : TerrainRectangleNeeds(rectangle, areas);
     final map = _mapView(finer, {
-      for (final cell in {...onPhone, ...coming.keys, ..._selected})
+      for (final cell in {...onPhone.keys, ...coming.keys, ..._selected})
         cell: TerrainSquare(
-          onPhone: onPhone.contains(cell),
+          ground: onPhone[cell] ?? SquareGround.none,
           selected: _selected.contains(cell),
           progress: coming[cell],
         ),
@@ -241,7 +261,11 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
           else
             TerrainSelectionBar(
               selected: _selected.length,
-              again: _selected.where(onPhone.contains).length,
+              again: onlyService
+                  ? _selected.where(replacedByService.contains).length
+                  : 0,
+              tellsSize: onlyService,
+              notes: _notesOn(onPhone.values.toSet()),
               onClear: () => setState(_selected.clear),
               onDownload: () => unawaited(_download()),
               onDrawFiner: _drawFiner,
@@ -268,6 +292,25 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
         ),
       ],
     );
+  }
+
+  static SquareGround _signOf(TerrainArea drawn, OfferedGrounds grounds) =>
+      switch (drawn.info!.origin) {
+        null => SquareGround.fromService,
+        final origin when grounds.isOutOfDate(origin) => SquareGround.outOfDate,
+        _ => SquareGround.fromServer,
+      };
+
+  static List<String> _notesOn(Set<SquareGround> signs) {
+    final loc = LocServ.inst;
+    return [
+      if (signs.contains(SquareGround.fromService) &&
+          (signs.contains(SquareGround.fromServer) ||
+              signs.contains(SquareGround.outOfDate)))
+        loc.t('terrain_picker_two_sources'),
+      if (signs.contains(SquareGround.outOfDate))
+        loc.t('terrain_picker_out_of_date'),
+    ];
   }
 
   Widget _mapView(

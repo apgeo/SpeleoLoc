@@ -23,6 +23,19 @@ class TerrainCave {
     _checkAltitude();
   }
 
+  /// The same cave [metres] higher, for ground that counts its heights from
+  /// elsewhere than sea level. One that stands on the ground stays as it is:
+  /// it takes its height from that ground already.
+  TerrainCave raisedBy(double metres) => standsOnGround || metres == 0
+      ? this
+      : TerrainCave(
+          geometry,
+          placement.withPointAt(
+            placement.filePoint,
+            altitudeM: placement.altitudeM! + metres,
+          ),
+        );
+
   final CaveGeometry geometry;
   final CavePlacement placement;
   final bool standsOnGround;

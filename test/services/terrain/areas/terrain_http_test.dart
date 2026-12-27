@@ -148,4 +148,27 @@ void main() {
       fails(TerrainDownloadProblem.cancelled),
     );
   });
+
+  test('told to stay on its host, it does not follow to another', () async {
+    final elsewhere = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => elsewhere.close(force: true));
+    var reached = 0;
+    elsewhere.listen((request) {
+      reached++;
+      request.response.add(file);
+      unawaited(request.response.close());
+    });
+    answer = (_, response) async {
+      response
+        ..statusCode = HttpStatus.found
+        ..headers.set('location', 'http://localhost:${elsewhere.port}/x');
+      await response.close();
+    };
+    final staying = TerrainHttp(client, wait: (_) async {}, stayOnHost: true);
+    await expectLater(
+      staying.fetch(uri, DownloadCancel()),
+      fails(TerrainDownloadProblem.service),
+    );
+    expect(reached, 0);
+  });
 }

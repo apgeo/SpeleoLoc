@@ -57,6 +57,7 @@ abstract final class TerrainAreaTexts {
         TerrainDownloadProblem.service => 'terrain_problem_service',
         TerrainDownloadProblem.damaged => 'terrain_problem_damaged',
         TerrainDownloadProblem.diskFull => 'terrain_problem_disk_full',
+        TerrainDownloadProblem.groundGone => 'terrain_problem_ground_gone',
         TerrainDownloadProblem.storage ||
         TerrainDownloadProblem.cancelled => 'terrain_problem_storage',
       });

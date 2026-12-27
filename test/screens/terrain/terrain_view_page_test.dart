@@ -35,6 +35,7 @@ import '../../support/fake_terrain_view.dart';
 import '../../support/invented_mbtiles.dart';
 import '../../support/layout_harness.dart';
 import '../../support/pump_app.dart';
+import '../../support/invented_terrain_area.dart';
 import '../../support/terrain_view_fixture.dart';
 import '../../support/toast_host.dart';
 
@@ -42,6 +43,9 @@ const _drawn = TerrainCaveDrawn(cave: 'c1', walls: TerrainWallsState.drawn);
 
 /// The screen around the 3D terrain, with the view replaced by a stand-in.
 /// Every cave and place is invented.
+String _groundNote(String source) =>
+    LocServ.inst.t('terrain_view_ground_source', {'source': source});
+
 void main() {
   useLayoutHarness();
 
@@ -707,6 +711,23 @@ void main() {
       expect(find.text(t('terrain_view_walls')), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsNothing);
       expect(page().all<SetTerrainEntrances>().single.entrances, hasLength(1));
+      await leave(tester);
+    });
+
+    testWidgets('is drawn anew when ground that counts its heights from '
+        'elsewhere takes the place of the other', (tester) async {
+      await arrange(tester);
+      expect(find.text(_groundNote('Mapterhorn')), findsNothing);
+      phone.addServerGround(inventedServerGround(heightOffsetM: 41.5));
+      await tester.runAsync(phone.announceGround);
+      await until(tester, () => page().all<OpenTerrain>().length == 2);
+      await settle(tester);
+      // The one downloaded last, alone.
+      final source = page().all<OpenTerrain>().last.source;
+      expect(source.heightOffsetM, 41.5);
+      expect(source.areas, hasLength(1));
+      expect(page().all<SetTerrainCave>(), hasLength(2));
+      expect(find.text(_groundNote('Clubul Speo Example')), findsOneWidget);
       await leave(tester);
     });
 

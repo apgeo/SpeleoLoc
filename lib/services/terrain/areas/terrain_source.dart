@@ -8,6 +8,7 @@ abstract final class TerrainSource {
   /// In the names of the area files, so never to be changed.
   static const String id = 'mapterhorn';
 
+  static const String name = 'Mapterhorn';
   static const String siteName = 'mapterhorn.com';
 
   static const GroundCredit credit = (
