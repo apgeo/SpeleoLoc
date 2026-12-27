@@ -202,9 +202,9 @@ flutter:
     # dankez's LochViewer as the SilexGIS fork releases it for hosts (MIT),
     # vendored unchanged by tool/refresh_lochviewer.sh — one release at a time.
     - assets/lochviewer/host/
-    - assets/lochviewer/v2.5.28-slx.13/
-    - assets/lochviewer/v2.5.28-slx.13/assets/
-    - assets/lochviewer/v2.5.28-slx.13/licenses/
+    - assets/lochviewer/v2.5.28-slx.14/
+    - assets/lochviewer/v2.5.28-slx.14/assets/
+    - assets/lochviewer/v2.5.28-slx.14/licenses/
     # The 3D terrain view: our page built with the SilexGIS 3D engine
     # (AGPL-3.0-or-later) and CesiumJS (Apache-2.0), their licences beside it.
     # Written by tool/terrain_viewer/build.mjs, one engine release at a time.
