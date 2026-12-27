@@ -454,6 +454,52 @@ const checks = {
     return [view];
   },
 
+  /** Finer ground in the middle of the usual: it is used, the cave stands on it, and nothing opens along its border. */
+  async finer({ browser, name, expect, facts }) {
+    const view = await app(browser);
+    const asked = new Set();
+    view.page.on('response', (response) => {
+      const level = /\/(\d+)\/\d+\/\d+\.terrain$/.exec(response.url())?.[1];
+      if (level && response.status() === 200) asked.add(+level);
+    });
+    await view.open('finer');
+    await view.say('setCave', { cave: LOX, onGround: true });
+    await view.say('setEntrances', { cave: LOX });
+    await view.say('flyTo', { to: 'cave' });
+    await view.event('groundDrawn');
+    const cave = await view.event('caveDrawn');
+    await view.settled();
+    await view.shot(`${name}-finer-cave`);
+    facts.levels = `to ${Math.max(...asked)}`;
+    facts.stands = cave.groundHeightM;
+    expect(asked.has(15), `ground was asked for ${facts.levels} only`);
+
+    // Along the western border of the finer ground, from above and aslant.
+    const unit = 180 / 2 ** 13, border = (426 * 16 + 7) * unit - 180;
+    const latitude = (384 * 16 + 8.5) * unit - 90;
+    const empty = async () => {
+      await view.page.evaluate(() => { window.pictures = []; });
+      await picture(view);
+      return view.page.evaluate(() => {
+        const { data } = window.pictures[0];
+        let gone = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const near = (colour) => colour.every((c, k) => Math.abs(data[i + k] - c) < 4);
+          if (near([0, 0, 0]) || near([169, 188, 203])) gone++;
+        }
+        return gone;
+      });
+    };
+    facts.empty = [];
+    for (const [height, pitch, south] of [[3500, -90, 0], [2700, -50, 0.004], [6000, -60, 0.02]]) {
+      await view.camera({ longitude: border, latitude: latitude - south, height, heading: 0, pitch, roll: 0 });
+      facts.empty.push(await empty());
+      await view.shot(`${name}-finer-border-${height}`);
+    }
+    expect(facts.empty.every((n) => n === 0), `pixels without ground: ${facts.empty}`);
+    return [view];
+  },
+
   /** Graphics that cannot cut the ground, as in the Android emulators: it says so, and the cave stays in sight. */
   async uncut({ browser, name, expect, facts }) {
     const view = await app(browser, {

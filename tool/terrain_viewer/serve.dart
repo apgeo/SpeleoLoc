@@ -14,6 +14,7 @@ import 'package:speleoloc/services/cave_geometry/placement_correction.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry.dart';
 import 'package:speleoloc/services/cave_model/survey_model_format.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_tile_source.dart';
+import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_map_source.dart';
@@ -40,6 +41,18 @@ Future<void> main() async {
     // The same tiles claimed and missing, as in a damaged file.
     'damaged': _without(whole, 'damaged', claimed: true),
   };
+  // The cave's own square of units, and those around it.
+  const middle = 1 << (FineGroundPart.unitLevel - 9 - 1);
+  final (west, south) = (_cell.x * 16 + middle - 1, _cell.y * 16 + middle - 1);
+  terrains['finer'] = await whole.withFiner(
+    FineGroundPart(
+      cell: _cell,
+      startX: west,
+      startY: south,
+      endX: west + 2,
+      endY: south + 2,
+    ),
+  );
   final sites = <int, _Site>{};
   print(jsonEncode({'ready': true}));
 
@@ -253,8 +266,9 @@ Future<TerrainSceneCommand> _command(
   throw ArgumentError.value(order['command'], 'command');
 }
 
-/// The cave the way the page should have it: where each corner of the walls and each end of the line stands by the placement's own
-/// arithmetic, read from the survey file and not from the GLB.
+/// The cave the way the page should have it: where each corner of the walls and
+/// each end of the line stands by the placement's own arithmetic, read from
+/// the survey file and not from the GLB.
 Future<Map<String, Object?>> _expected(
   Map<String, dynamic> order,
   CaveGeometryCache caves,

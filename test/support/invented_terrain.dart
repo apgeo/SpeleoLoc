@@ -4,6 +4,7 @@ import 'package:speleoloc/services/terrain/areas/terrain_tile_source.dart';
 import 'package:speleoloc/services/terrain/convert/area_converter.dart';
 import 'package:speleoloc/services/terrain/convert/area_plan.dart';
 import 'package:speleoloc/services/terrain/convert/converted_tile.dart';
+import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 
 import 'invented_ground.dart';
@@ -30,19 +31,38 @@ class InventedTerrain implements TerrainTileSource {
       groundTiles: {},
       pictureTiles: {},
     );
+    await terrain._add(TerrainAreaPlan(cell), without);
+    return terrain;
+  }
+
+  /// This and the finer ground of [part].
+  Future<InventedTerrain> withFiner(FineGroundPart part) async {
+    final terrain = InventedTerrain(
+      setId: '$setId $part',
+      areas: areas,
+      groundTiles: {...groundTiles},
+      pictureTiles: {...pictureTiles},
+    );
+    await terrain._add(TerrainAreaPlan.fine(part), null);
+    return terrain;
+  }
+
+  Future<void> _add(
+    TerrainAreaPlan plan,
+    bool Function(GroundTileId id)? without,
+  ) async {
     final tiles = const AreaConverter().convert(
-      TerrainAreaPlan(cell),
+      plan,
       (id) async => inventedSourceTile(id),
     );
     await for (final tile in tiles) {
       switch (tile) {
         case ConvertedGround(:final id, :final data):
-          if (!(without?.call(id) ?? false)) terrain.groundTiles[id] = data;
+          if (!(without?.call(id) ?? false)) groundTiles[id] = data;
         case ConvertedPicture(:final id, :final data):
-          terrain.pictureTiles[id] = data;
+          pictureTiles[id] = data;
       }
     }
-    return terrain;
   }
 
   static GeoBounds _boundsOf(GroundTileId tile) {
