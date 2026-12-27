@@ -25,6 +25,18 @@ enum EntrancePlacementProblem {
   stationNotInFile,
 }
 
+/// The point of [line] a place is mapped to: its station, or the end of the
+/// wall shot from there. Null when the station is not in this file.
+SurveyPoint? mappedPoint(CavePlaceModelStation mapping, SurveyCentreline line) {
+  final station = line.stationNamed(mapping.station)?.position;
+  if (station == null) return null;
+  return SurveyPoint(
+    station.x + (mapping.splayEast ?? 0),
+    station.y + (mapping.splayNorth ?? 0),
+    station.z + (mapping.splayUp ?? 0),
+  );
+}
+
 /// An entrance that says where a survey model stands: it has coordinates,
 /// and is mapped to a station of the model's file.
 class PlacementEntrance {
@@ -53,8 +65,7 @@ class PlacementEntrance {
   final double longitude;
   final double latitude;
 
-  /// The entrance in the file's own coordinates: its station, or the end of
-  /// the wall shot from there that it is mapped to.
+  /// The entrance in the file's own coordinates.
   final SurveyPoint filePoint;
 
   /// What the caver saved for this entrance, or no correction.
@@ -171,8 +182,8 @@ class EntrancePlacements {
         failed(EntrancePlacementProblem.notMapped);
         continue;
       }
-      final station = line.stationNamed(mapping.station)?.position;
-      if (station == null) {
+      final point = mappedPoint(mapping, line);
+      if (point == null) {
         failed(EntrancePlacementProblem.stationNotInFile);
         continue;
       }
@@ -181,11 +192,7 @@ class EntrancePlacements {
           place,
           mapping,
           fileSha256,
-          filePoint: SurveyPoint(
-            station.x + (mapping.splayEast ?? 0),
-            station.y + (mapping.splayNorth ?? 0),
-            station.z + (mapping.splayUp ?? 0),
-          ),
+          filePoint: point,
           saved: savedOf[place.uuid],
         ),
       );

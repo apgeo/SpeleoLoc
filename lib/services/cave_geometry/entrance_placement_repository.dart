@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
 import 'package:speleoloc/services/cave_geometry/placement_correction.dart';
+import 'package:speleoloc/services/cave_geometry/survey_foot.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/utils/clock.dart';
@@ -42,6 +43,18 @@ class EntrancePlacementRepository {
     )..where((t) => t.documentationFileUuid.equalsValue(modelUuid))).get(),
     line: line,
     fileSha256: fileSha256,
+  );
+
+  /// The point the model in [modelUuid] is set on the ground by when its
+  /// survey says where the cave is but not how high.
+  Future<SurveyFoot> footOf({
+    required Uuid caveUuid,
+    required Uuid modelUuid,
+    required SurveyCentreline line,
+  }) async => SurveyFoot.of(
+    places: await _places.getCavePlaces(caveUuid),
+    mappings: await _mappings.mappingsForModel(modelUuid),
+    line: line,
   );
 
   /// Keeps [correction] for [entrance] and makes it the one its model stands

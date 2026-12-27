@@ -1,3 +1,4 @@
+import 'package:speleoloc/services/cave_geometry/survey_foot.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -31,6 +32,26 @@ abstract final class TerrainViewTexts {
         TerrainCaveProblem.notMapped => 'terrain_view_not_mapped',
         TerrainCaveProblem.stationNotInFile => 'terrain_view_station_missing',
       });
+
+  /// Why the height of a cave that is otherwise exactly placed is not sure.
+  static String estimatedHeight(SurveyFoot foot) {
+    final loc = LocServ.inst;
+    final name = foot.name ?? '?';
+    return switch (foot.reason) {
+      SurveyFootReason.mappedEntrance => loc.t(
+        'terrain_view_height_estimated_text',
+        {'entrance': name},
+      ),
+      SurveyFootReason.markedEntrance => loc.t(
+        'terrain_view_height_marked_text',
+        {'station': name},
+      ),
+      SurveyFootReason.highestStation => loc.t(
+        'terrain_view_height_highest_text',
+        {'station': name},
+      ),
+    };
+  }
 
   /// What the button that puts [problem] right says; null when there is
   /// nothing the app can open for it.

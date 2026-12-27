@@ -212,7 +212,7 @@ class TerrainSceneController extends ChangeNotifier {
           subject.geometry!,
           surveyed,
           _send,
-          entrance: subject.placements?.chosen,
+          groundedAt: subject.foot,
         ),
         null => TerrainPlacedCave(
           subject.geometry!,

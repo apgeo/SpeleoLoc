@@ -6,7 +6,7 @@ import 'package:speleoloc/screens/terrain/terrain_layers_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_scene_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_surveyed_cave.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_texts.dart';
-import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
+import 'package:speleoloc/services/cave_geometry/survey_foot.dart';
 import 'package:speleoloc/services/protected_caves/cave_guard.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
@@ -53,7 +53,7 @@ class TerrainNotes extends StatefulWidget {
   final VoidCallback onExplainPlacement;
 
   /// Says why the height of a cave that is otherwise exactly placed is not.
-  final ValueChanged<PlacementEntrance> onExplainHeight;
+  final ValueChanged<SurveyFoot> onExplainHeight;
   final VoidCallback onAdjust;
 
   @override

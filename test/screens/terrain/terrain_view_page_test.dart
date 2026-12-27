@@ -745,6 +745,78 @@ void main() {
     });
   });
 
+  group('a surveyed cave without a height', () {
+    Future<void> arrange(
+      WidgetTester tester,
+      Future<void> Function() entrances,
+    ) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.addCave();
+        await phone.placeBySurvey(
+          await phone.addModel('test_cave.lox'),
+          altitudeM: null,
+        );
+        await entrances();
+        phone.addGround();
+      });
+      await showDrawn(tester);
+      await tester.tap(find.text(t('terrain_view_height_estimated')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('needs no coordinates of the entrance it stands by', (
+      tester,
+    ) async {
+      await arrange(
+        tester,
+        () => phone.addEntrance(latitude: null, longitude: null),
+      );
+      expect(find.text(t('terrain_view_no_coordinates')), findsNothing);
+      expect(page().all<SetTerrainCave>().single.cave!.standsOnGround, isTrue);
+      expect(find.textContaining('“Upper entrance”'), findsOneWidget);
+      expect(find.text(t('terrain_view_fix_station')), findsNothing);
+      await leave(tester);
+    });
+
+    testWidgets('stands by a station of the survey when no entrance is '
+        'mapped, and leads to where one is', (tester) async {
+      await arrange(tester, () => phone.addEntrance(station: null));
+      expect(find.text(t('terrain_view_not_mapped')), findsNothing);
+      final cave = page().all<SetTerrainCave>().single.cave!;
+      expect(
+        cave.footPoint,
+        cave.geometry.centreline.stationNamed('test_cave.main.0')!.position,
+      );
+      expect(
+        find.text(
+          t('terrain_view_height_marked_text', {'station': 'test_cave.main.0'}),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(t('terrain_view_fix_station')));
+      await until(
+        tester,
+        () => find.byType(CaveModelViewerPage).evaluate().isNotEmpty,
+      );
+      final viewer = tester.widget<CaveModelViewerPage>(
+        find.byType(CaveModelViewerPage),
+      );
+      expect(viewer.choosesStation, isTrue);
+      expect(phone.view.shown, 0);
+      await leave(tester);
+    });
+
+    testWidgets('is placed with no entrance at all', (tester) async {
+      await arrange(tester, () async {});
+      expect(find.text(t('terrain_view_no_entrance')), findsNothing);
+      expect(find.text(t('terrain_view_fix_places')), findsOneWidget);
+      await tester.tap(find.text(t('close')));
+      await tester.pumpAndSettle();
+      await leave(tester);
+    });
+  });
+
   group('placing by hand', () {
     Future<void> openPanel(WidgetTester tester) async {
       await tester.tap(find.text(t('terrain_view_adjust')).last);

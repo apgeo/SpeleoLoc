@@ -7,6 +7,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/providers/terrain_view_providers.dart';
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/cave_geometry/placement_correction.dart';
+import 'package:speleoloc/services/cave_geometry/survey_foot.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
 
 import '../../support/terrain_view_fixture.dart';
@@ -39,6 +40,7 @@ void main() {
     expect(subject.surveyed!.basis, CavePlacementBasis.surveyed);
     expect(subject.surveyed!.altitudeM, 800);
     expect(subject.placements, isNull);
+    expect(subject.foot, isNull);
   });
 
   test('a surveyed place goes before a correction, which is kept', () async {
@@ -82,14 +84,44 @@ void main() {
       final subject = await load();
       expect(subject.problem, isNull);
       expect(subject.surveyed!.altitudeM, isNull);
-      expect(subject.placements!.chosen!.title, 'Upper entrance');
+      expect(subject.foot!.reason, SurveyFootReason.mappedEntrance);
+      expect(subject.foot!.name, 'Upper entrance');
     });
 
-    test('an entrance at no station has to be given one', () async {
+    test('that entrance needs no coordinates', () async {
       final model = await phone.addModel('test_cave.lox');
-      await phone.addEntrance(station: null);
+      await phone.addEntrance(latitude: null, longitude: null);
       await phone.placeBySurvey(model, altitudeM: null);
-      expect((await load()).problem, TerrainCaveProblem.notMapped);
+      final subject = await load();
+      expect(subject.problem, isNull);
+      expect(subject.foot!.name, 'Upper entrance');
+      expect(
+        subject.foot!.point,
+        subject.geometry!.centreline.stationNamed('test_cave.main.1')!.position,
+      );
+    });
+
+    test('and is not needed at all', () async {
+      final model = await phone.addModel('test_cave.lox');
+      await phone.placeBySurvey(model, altitudeM: null);
+      for (final add in [
+        () async {},
+        () => phone.addEntrance(station: null),
+        () => phone.addEntrance(
+          title: 'Lower entrance',
+          station: 'of.another.version',
+        ),
+      ]) {
+        await add();
+        final subject = await load();
+        expect(subject.problem, isNull);
+        expect(subject.surveyed, isNotNull);
+        expect(
+          subject.foot!.reason,
+          isNot(SurveyFootReason.mappedEntrance),
+          reason: 'the survey has to do',
+        );
+      }
     });
   });
 

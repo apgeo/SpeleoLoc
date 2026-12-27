@@ -21,7 +21,7 @@ import 'package:speleoloc/screens/terrain/terrain_problem_navigation.dart';
 import 'package:speleoloc/screens/terrain/terrain_scene_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_texts.dart';
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
-import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
+import 'package:speleoloc/services/cave_geometry/survey_foot.dart';
 import 'package:speleoloc/services/protected_caves/cave_guard.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
@@ -237,26 +237,34 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
     }
   }
 
-  void _explainHeight(PlacementEntrance entrance) => unawaited(
-    showDialog<void>(
+  Future<void> _explainHeight(SurveyFoot foot) async {
+    // An entrance at its station is as good as it gets.
+    final better = switch (foot.reason) {
+      SurveyFootReason.mappedEntrance => null,
+      _ when _scene.subject!.entrances.isEmpty => TerrainCaveProblem.noEntrance,
+      _ => TerrainCaveProblem.notMapped,
+    };
+    final improve = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
         title: Text(LocServ.inst.t('terrain_view_height_estimated')),
-        content: Text(
-          LocServ.inst.t('terrain_view_height_estimated_text', {
-            'entrance': entrance.title,
-          }),
-        ),
+        content: Text(TerrainViewTexts.estimatedHeight(foot)),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(context, false),
             child: Text(LocServ.inst.t('close')),
           ),
+          if (better != null)
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(TerrainViewTexts.fix(better)!),
+            ),
         ],
       ),
-    ),
-  );
+    );
+    if (improve == true && mounted) _fix(better!);
+  }
 
   void _showCredits() => unawaited(
     showDialog<void>(
@@ -438,7 +446,7 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
                   scene: _scene,
                   onFixProblem: _fix,
                   onExplainPlacement: () => unawaited(_explainPlacement()),
-                  onExplainHeight: _explainHeight,
+                  onExplainHeight: (foot) => unawaited(_explainHeight(foot)),
                   onAdjust: _beginAdjusting,
                 ),
               ),

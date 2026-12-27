@@ -6,6 +6,7 @@ import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
 import 'package:speleoloc/services/cave_geometry/entrance_placement_repository.dart';
 import 'package:speleoloc/services/cave_geometry/same_survey.dart';
+import 'package:speleoloc/services/cave_geometry/survey_foot.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry_exception.dart';
 import 'package:speleoloc/services/cave_geometry/surveyed_placements.dart';
 import 'package:speleoloc/services/cave_model/cave_model_locator.dart';
@@ -50,6 +51,7 @@ class TerrainCaveSubject {
     required this.problem,
     required this.entrances,
     this.surveyed,
+    this.foot,
     this.isOneOfSeveral = false,
   });
 
@@ -61,11 +63,14 @@ class TerrainCaveSubject {
   final CaveGeometry? geometry;
 
   /// Where the survey itself puts the cave, which goes before any entrance
-  /// and before what the caver corrected by hand. Without an altitude the
-  /// cave is set on the ground at the entrance chosen in [placements].
+  /// and before what the caver corrected by hand.
   final CavePlacement? surveyed;
 
-  /// The entrances that can place the model; null when [surveyed] needs none.
+  /// The point that is set on the ground. Not null exactly when [surveyed]
+  /// has no altitude.
+  final SurveyFoot? foot;
+
+  /// The entrances that can place the model; null when [surveyed] does.
   final EntrancePlacements? placements;
 
   /// Null exactly when the cave can be drawn.
@@ -202,12 +207,14 @@ class TerrainCaveLoader {
     TerrainCaveSubject subject({
       CaveGeometry? geometry,
       CavePlacement? surveyed,
+      SurveyFoot? foot,
       EntrancePlacements? placements,
       TerrainCaveProblem? problem,
     }) => TerrainCaveSubject(
       model: model,
       geometry: geometry,
       surveyed: surveyed,
+      foot: foot,
       placements: placements,
       problem: problem,
       entrances: entrances,
@@ -240,8 +247,18 @@ class TerrainCaveLoader {
       model.uuid,
       fileSha256: geometry.sha256Hex,
     );
-    if (surveyed?.altitudeM != null) {
-      return subject(geometry: geometry, surveyed: surveyed);
+    if (surveyed != null) {
+      return subject(
+        geometry: geometry,
+        surveyed: surveyed,
+        foot: surveyed.altitudeM != null
+            ? null
+            : await _placements.footOf(
+                caveUuid: caveUuid,
+                modelUuid: model.uuid,
+                line: geometry.centreline,
+              ),
+      );
     }
     final placements = await _placements.find(
       caveUuid: caveUuid,
@@ -251,7 +268,6 @@ class TerrainCaveLoader {
     );
     return subject(
       geometry: geometry,
-      surveyed: surveyed,
       placements: placements,
       problem: switch (placements.problem) {
         null => null,
