@@ -29,9 +29,12 @@ const _extraModel = String.fromEnvironment('CAVE_MODEL_PATH');
 /// screen that long, for a look at the device.
 const _holdSeconds = int.fromEnvironment('CAVE_MODEL_HOLD_SECONDS');
 
-/// Where the second viewer's compact strip puts its last control on a
-/// phone, in logical pixels from the model's top right corner.
-const _openFullFromRight = 33.0;
+/// Where the second viewer's compact strip puts "open the full viewer" on a
+/// phone, in logical pixels from the model's top right corner: the last
+/// control but one, before the switch to the slim toolbar. Its middle is at
+/// about 60 where the WebView reports a mouse (the emulator) and 79 where it
+/// reports a finger; this lies within the control in both.
+const _openFullFromRight = 67.0;
 const _stripMiddle = 33.0;
 
 /// The viewer settings as the test sets them, never read from or written to
@@ -250,8 +253,7 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 2));
       await tester.pump();
 
-      // The strip's last control, "Open the full viewer", at the top right
-      // of the model.
+      // The strip's "Open the full viewer", at the top right of the model.
       final model = tester.getRect(find.byType(CaveViewWebView));
       await tester.tapAt(
         Offset(model.right - _openFullFromRight, model.top + _stripMiddle),
