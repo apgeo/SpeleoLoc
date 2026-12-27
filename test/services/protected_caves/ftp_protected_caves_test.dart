@@ -6,6 +6,7 @@ import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
+import 'package:speleoloc/services/protected_caves/protection_marks_coverage.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_protected_caves_consent.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_progress.dart';
 
@@ -95,11 +96,14 @@ void main() {
     expect(now().pendingProtectedCaves!.titles, ['Invented cave']);
     expect(now().pendingProtectedCaves!.serverName, fakeFtpProfile.displayName);
 
-    peer.controller.answerProtectedCaves(send: true);
+    peer.controller.answerProtectedCaves((
+      send: true,
+      takeMarksAsComplete: false,
+    ));
     await run;
     expect(now().phase, FtpSyncPhase.completed, reason: now().errorMessage);
     expect(now().pendingProtectedCaves, isNull);
-    expect(now().notSentForProtectedCaves, isFalse);
+    expect(now().unsent, isNull);
     expect(folder.archives, hasLength(1));
 
     await changeSomething();
@@ -121,7 +125,10 @@ void main() {
     };
     await startAndWaitForQuestion();
     steps.clear();
-    peer.controller.answerProtectedCaves(send: true);
+    peer.controller.answerProtectedCaves((
+      send: true,
+      takeMarksAsComplete: false,
+    ));
     await run;
     expect(steps.first, FtpFolderStep.connect);
     expect(steps, contains(FtpFolderStep.upload));
@@ -138,10 +145,13 @@ void main() {
 
     await markProtection(phone.db, cave);
     await startAndWaitForQuestion();
-    peer.controller.answerProtectedCaves(send: false);
+    peer.controller.answerProtectedCaves((
+      send: false,
+      takeMarksAsComplete: false,
+    ));
     await run;
     expect(now().phase, FtpSyncPhase.completed, reason: now().errorMessage);
-    expect(now().notSentForProtectedCaves, isTrue);
+    expect(now().unsent, FtpUnsentReason.protectedCaves);
     expect(folder.archives, hasLength(1));
     expect(
       (await phone.caves.getCaves()).map((c) => c.title),
@@ -150,13 +160,13 @@ void main() {
 
     await changeSomething();
     await syncUnasked();
-    expect(now().notSentForProtectedCaves, isTrue);
+    expect(now().unsent, FtpUnsentReason.protectedCaves);
     expect(folder.archives, hasLength(1));
 
     // Once nothing is protected any more, what waited goes out by itself.
     await markProtection(phone.db, cave, on: false);
     await syncUnasked();
-    expect(now().notSentForProtectedCaves, isFalse);
+    expect(now().unsent, isNull);
     expect(folder.archives, hasLength(2));
   });
 
@@ -180,7 +190,10 @@ void main() {
     expect(nowReceived, greaterThan(synced!));
 
     await startAndWaitForQuestion();
-    peer.controller.answerProtectedCaves(send: true);
+    peer.controller.answerProtectedCaves((
+      send: true,
+      takeMarksAsComplete: false,
+    ));
     await run;
     expect(now().finishedUnsent, isFalse);
     expect((await finishTimes()).$1, greaterThan(nowReceived!));
@@ -243,7 +256,10 @@ void main() {
 
       peer.controller.setAttended(true);
       await startAndWaitForQuestion();
-      peer.controller.answerProtectedCaves(send: true);
+      peer.controller.answerProtectedCaves((
+        send: true,
+        takeMarksAsComplete: false,
+      ));
       await run;
       expect(folder.archives, hasLength(1));
     });
@@ -253,8 +269,123 @@ void main() {
     await markProtection(phone.db, cave);
     peer.controller.setAttended(false);
     await syncUnasked();
-    expect(now().notSentForProtectedCaves, isTrue);
+    expect(now().unsent, FtpUnsentReason.protectedCaves);
     expect(folder.archives, isEmpty);
+  });
+
+  group('while marks are missing', () {
+    late ProtectionMarksCoverage coverage;
+
+    setUp(() async {
+      coverage = ProtectionMarksCoverage(phone.db);
+      await leaveMarksMissing(phone.db, cave);
+    });
+
+    Future<bool?> lasting() =>
+        FtpProtectedCavesConsent(phone.db).answerFor(fakeFtpProfile);
+
+    Future<void> answer({required bool send, bool putAway = false}) async {
+      peer.controller.answerProtectedCaves((
+        send: send,
+        takeMarksAsComplete: putAway,
+      ));
+      await run;
+      expect(now().phase, FtpSyncPhase.completed, reason: now().errorMessage);
+    }
+
+    test('a yes sends once, and each sync asks until they are read', () async {
+      await startAndWaitForQuestion();
+      expect(folder.archives, isEmpty);
+      expect(now().pendingProtectedCaves!.titles, isEmpty);
+      expect(now().pendingProtectedCaves!.marksMissing, isTrue);
+      await answer(send: true);
+      expect(folder.archives, hasLength(1));
+      expect(await lasting(), isNull);
+
+      await changeSomething();
+      await startAndWaitForQuestion();
+      await answer(send: true);
+      expect(folder.archives, hasLength(2));
+
+      await coverage.readToEnd(inventedInstallation);
+      await changeSomething();
+      await syncUnasked();
+      expect(folder.archives, hasLength(3));
+    });
+
+    test('a yes to the caves already known does not last either', () async {
+      await markProtection(phone.db, cave);
+      await startAndWaitForQuestion();
+      expect(now().pendingProtectedCaves!.titles, ['Invented cave']);
+      expect(now().pendingProtectedCaves!.marksMissing, isTrue);
+      await answer(send: true);
+
+      await coverage.readToEnd(inventedInstallation);
+      await changeSomething();
+      await startAndWaitForQuestion();
+      expect(now().pendingProtectedCaves!.marksMissing, isFalse);
+      await answer(send: true);
+      expect(await lasting(), isTrue);
+    });
+
+    test('"not now" sends nothing and does not last', () async {
+      await startAndWaitForQuestion();
+      await answer(send: false);
+      expect(folder.archives, isEmpty);
+      expect(now().unsent, FtpUnsentReason.marksMissing);
+      expect(now().unsentKey, 'ftp_protection_unknown_not_sent');
+      expect(await lasting(), isNull);
+
+      await coverage.readToEnd(inventedInstallation);
+      await syncUnasked();
+      expect(folder.archives, hasLength(1));
+    });
+
+    test('nothing is sent unasked in the background', () async {
+      peer.controller.setAttended(false);
+      await syncUnasked();
+      expect(now().unsent, FtpUnsentReason.marksMissing);
+      expect(folder.archives, isEmpty);
+    });
+
+    test('an answer given for good before still stands', () async {
+      final consent = FtpProtectedCavesConsent(phone.db);
+      await consent.remember(fakeFtpProfile, send: true);
+      await syncUnasked();
+      expect(folder.archives, hasLength(1));
+
+      await changeSomething();
+      await markProtection(phone.db, cave);
+      await consent.remember(fakeFtpProfile, send: false);
+      await syncUnasked();
+      expect(now().unsent, FtpUnsentReason.protectedCaves);
+      expect(folder.archives, hasLength(1));
+    });
+
+    test('"only receive" without a known protected cave asks', () async {
+      await FtpProtectedCavesConsent(
+        phone.db,
+      ).remember(fakeFtpProfile, send: false);
+      await startAndWaitForQuestion();
+      await answer(send: true);
+      expect(folder.archives, hasLength(1));
+      expect(await lasting(), isFalse);
+    });
+
+    test('a caver without that server any more is not asked again', () async {
+      await startAndWaitForQuestion();
+      await answer(send: true, putAway: true);
+      await changeSomething();
+      await syncUnasked();
+      expect(folder.archives, hasLength(2));
+
+      // A cave that is known to be protected is still asked about.
+      await changeSomething();
+      await markProtection(phone.db, cave);
+      await startAndWaitForQuestion();
+      await answer(send: false);
+      expect(await lasting(), isFalse);
+    });
   });
 
   test('the answer belongs to one server and folder', () async {

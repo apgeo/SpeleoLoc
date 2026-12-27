@@ -709,10 +709,24 @@ date, așa că și telefonul care primește peștera de la al dumneavoastră
 avertizează, dacă aplicația de pe el cunoaște marcajul. Trimiterea
 peșterii înapoi la serverul clubului nu are nevoie de avertisment.
 
-> **După actualizarea de la o versiune fără acest marcaj, sincronizați o
-> dată cu serverul clubului.** Acea sincronizare recitește toate peșterile
-> și completează marcajele. Până atunci aplicația nu știe care peșteri
-> sunt protejate și nu avertizează.
+### Când încă nu se știe care peșteri sunt protejate
+
+După actualizarea de la o versiune fără acest marcaj, sincronizați o dată
+cu serverul clubului. Acea sincronizare recitește toate peșterile și
+completează marcajele. Dacă este întreruptă, următoarea continuă de acolo.
+
+Până se încheie, fiecare export spune că încă nu se știe care peșteri sunt
+protejate, iar sincronizarea FTP întreabă de fiecare dată înainte să
+trimită. Puteți continua oricum.
+
+Dacă acel server nu mai există sau nu mai sincronizați cu el, bifați **Nu
+mai sincronizez cu acel server. Nu mai aminti acest lucru.** înainte să
+continuați. De atunci aplicația întreabă doar despre peșterile pe care le
+știe deja ca protejate.
+
+Un telefon fără peșteri de pe un server de club nu vede niciodată acest
+lucru. Nici unul care uitase serverul înainte de actualizare: nimic de pe
+el nu mai spune ce peșteri au venit de acolo.
 
 ## Necesită atenția ta
 

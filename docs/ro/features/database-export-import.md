@@ -169,6 +169,10 @@ arhiva, copia brută a bazei de date, arhiva de sincronizare, fișierele GPX
 copia unui document legat de peșteră. Primele trei conțin mereu toată baza
 de date, așa că întreabă despre toate peșterile protejate de pe telefon.
 
+După o actualizare, un export poate spune și că încă nu se știe care peșteri
+sunt protejate. Vedeți
+[Când încă nu se știe](silexgis-sync.md#când-încă-nu-se-știe-care-peșteri-sunt-protejate).
+
 Două exporturi nu întreabă. Fișierul CSV al senzorilor Ruuvi nu numește
 nicio peșteră. Copia oferită
 [când aplicația nu poate porni](#când-aplicația-nu-poate-porni) nu poate

@@ -134,8 +134,7 @@ class _FtpSyncProgressPageState extends ConsumerState<FtpSyncProgressPage>
             progress: progress,
             onApplyDeletions: controller.applyPendingDeletions,
             onKeepRecords: controller.skipPendingDeletions,
-            onAnswerProtectedCaves: (send) =>
-                controller.answerProtectedCaves(send: send),
+            onAnswerProtectedCaves: controller.answerProtectedCaves,
           ),
           _LogTab(entries: progress.log),
           const ChangeLogPage(embedded: true),
@@ -172,7 +171,7 @@ class _ProgressTab extends StatelessWidget {
   final FtpSyncProgress progress;
   final VoidCallback onApplyDeletions;
   final VoidCallback onKeepRecords;
-  final ValueChanged<bool> onAnswerProtectedCaves;
+  final ValueChanged<FtpProtectedCavesAnswer> onAnswerProtectedCaves;
   const _ProgressTab({
     required this.progress,
     required this.onApplyDeletions,
@@ -201,8 +200,7 @@ class _ProgressTab extends StatelessWidget {
         ],
         if (progress.pendingProtectedCaves case final question?) ...[
           FtpProtectedCavesCard(
-            serverName: question.serverName,
-            titles: question.titles,
+            question: question,
             onAnswer: onAnswerProtectedCaves,
           ),
           const SizedBox(height: 16),
@@ -235,10 +233,10 @@ class _ProgressTab extends StatelessWidget {
             icon: Icons.warning_amber_outlined,
           ),
         ],
-        if (progress.finishedUnsent) ...[
+        if (progress.unsentKey case final key?) ...[
           const SizedBox(height: 12),
           _MessageBanner(
-            message: LocServ.inst.t('ftp_protected_not_sent'),
+            message: LocServ.inst.t(key),
             color: Colors.orange,
             icon: Icons.shield_outlined,
             onOpenSettings: () => Navigator.push(

@@ -268,10 +268,16 @@ class _FtpSyncDrawerCardState extends ConsumerState<FtpSyncDrawerCard> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              if (progress.pendingProtectedCaves != null)
-                _orangeLine(LocServ.inst.t('ftp_protected_waiting')),
-              if (progress.finishedUnsent)
-                _orangeLine(LocServ.inst.t('ftp_protected_not_sent')),
+              if (progress.pendingProtectedCaves case final question?)
+                _orangeLine(
+                  LocServ.inst.t(
+                    question.titles.isEmpty
+                        ? 'ftp_protection_unknown_waiting'
+                        : 'ftp_protected_waiting',
+                  ),
+                ),
+              if (progress.unsentKey case final key?)
+                _orangeLine(LocServ.inst.t(key)),
               if (isRunning) ...[
                 const SizedBox(height: 4),
                 LinearProgressIndicator(

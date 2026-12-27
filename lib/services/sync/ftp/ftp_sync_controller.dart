@@ -110,7 +110,7 @@ class FtpSyncController extends ChangeNotifier {
   /// Completed with the user's answer to sending protected caves, or with
   /// null when the question goes unanswered, while a run waits on it in
   /// [FtpSyncPhase.awaitingConfirmation].
-  Completer<bool?>? _protectedCavesAnswer;
+  Completer<FtpProtectedCavesAnswer?>? _protectedCavesAnswer;
 
   late final _protectedCaves = ProtectedCavesService(_db);
   late final _protectedCavesConsent = FtpProtectedCavesConsent(_db);
@@ -262,11 +262,12 @@ class FtpSyncController extends ChangeNotifier {
     _answerDeletions(apply: false);
   }
 
-  /// Answers [FtpSyncProgress.pendingProtectedCaves]: with [send] the run
+  /// Answers [FtpSyncProgress.pendingProtectedCaves]: with `send` the run
   /// uploads this device's data, without it the run only receives. Later
-  /// runs with this server go by the same answer.
-  void answerProtectedCaves({required bool send}) =>
-      _answerProtectedCaves(send);
+  /// runs with this server go by the same answer, unless it was given while
+  /// marks were missing.
+  void answerProtectedCaves(FtpProtectedCavesAnswer answer) =>
+      _answerProtectedCaves(answer);
 
   /// Takes the question a run waits on as "not now" when nobody answered
   /// it — the page asking was left. Nothing is deleted: the archive is left
@@ -301,17 +302,23 @@ class FtpSyncController extends ChangeNotifier {
     if (answer != null && !answer.isCompleted) answer.complete(apply);
   }
 
-  void _answerProtectedCaves(bool? send) {
+  void _answerProtectedCaves(FtpProtectedCavesAnswer? given) {
     final answer = _protectedCavesAnswer;
-    if (answer != null && !answer.isCompleted) answer.complete(send);
+    if (answer != null && !answer.isCompleted) answer.complete(given);
   }
 
-  /// Whether this device's data may go to [profile]'s server. It always may
-  /// while no protected cave is in it; otherwise the user's answer for that
-  /// server decides, asked for when there is none. [onAsked] is called when
-  /// the run waited for it. Throws [TransferCancelledException] when the run
-  /// is cancelled or paused meanwhile.
-  Future<bool> _maySendProtectedCaves(
+  /// Why this device's data must not go to [profile]'s server, or null when it
+  /// may. It always may while no protected cave is in it and the marks are
+  /// all here; otherwise the user's answer for that server decides, asked for
+  /// when there is none. [onAsked] is called when the run waited for it.
+  /// Throws [TransferCancelledException] when the run is cancelled or paused
+  /// meanwhile.
+  ///
+  /// While marks are missing the answer is for this run only: a yes would
+  /// otherwise cover caves nobody has named yet, and a no would outlast the
+  /// sync that names them. "Only receive" speaks of protected caves, so with
+  /// none known it does not decide either.
+  Future<FtpUnsentReason?> _reasonNotToSend(
     FtpProfile profile,
     CancelToken token, {
     required void Function() onAsked,
@@ -319,24 +326,26 @@ class FtpSyncController extends ChangeNotifier {
     final caves = await _protectedCaves.protectedCavesIn(
       const LeavingEverything(),
     );
-    if (caves.isEmpty) return true;
+    final marksMissing = !await _protectedCaves.coverage.isComplete();
+    if (caves.isEmpty && !marksMissing) return null;
     final known = await _protectedCavesConsent.answerFor(profile);
-    if (known != null) {
+    if (known != null && (known || caves.isNotEmpty)) {
       _appendLog(
         known ? FtpSyncLogLevel.info : FtpSyncLogLevel.warning,
         '${caves.length} protected cave(s) on this device: '
         '${known ? 'sent, as you chose' : 'nothing is sent, as you chose'} '
         'for this server',
       );
-      return known;
+      return known ? null : FtpUnsentReason.protectedCaves;
     }
     if (_attended) {
-      final answer = Completer<bool?>();
+      final answer = Completer<FtpProtectedCavesAnswer?>();
       _protectedCavesAnswer = answer;
       _appendLog(
         FtpSyncLogLevel.warning,
-        'This device holds ${caves.length} protected cave(s). Waiting for '
-        'your answer before anything is sent.',
+        'This device holds ${caves.length} protected cave(s)'
+        '${marksMissing ? ', and maybe more not known yet' : ''}. '
+        'Waiting for your answer before anything is sent.',
       );
       _emit(
         (s) => s.copyWith(
@@ -346,25 +355,35 @@ class FtpSyncController extends ChangeNotifier {
           pendingProtectedCaves: FtpPendingProtectedCaves(
             serverName: profile.displayName,
             titles: [for (final cave in caves) cave.title],
+            marksMissing: marksMissing,
           ),
         ),
       );
-      final bool? send;
+      final FtpProtectedCavesAnswer? given;
       try {
-        send = await answer.future;
+        given = await answer.future;
         token.throwIfCancelled();
       } finally {
         _protectedCavesAnswer = null;
         _emit((s) => s.copyWith(clearPendingProtectedCaves: true));
       }
       onAsked();
-      if (send != null) {
-        await _protectedCavesConsent.remember(profile, send: send);
+      if (given != null) {
+        final send = given.send;
+        if (!marksMissing) {
+          await _protectedCavesConsent.remember(profile, send: send);
+        } else if (given.takeMarksAsComplete) {
+          await _protectedCaves.coverage.takeAsComplete();
+        }
         _appendLog(
           FtpSyncLogLevel.info,
-          send ? 'Sending protected caves accepted' : 'Only receiving chosen',
+          '${send ? 'Sending protected caves accepted' : 'Only receiving chosen'}'
+          '${marksMissing ? ' for this sync' : ''}',
         );
-        return send;
+        if (send) return null;
+        return marksMissing
+            ? FtpUnsentReason.marksMissing
+            : FtpUnsentReason.protectedCaves;
       }
     }
     _appendLog(
@@ -372,7 +391,9 @@ class FtpSyncController extends ChangeNotifier {
       'The question about protected caves was not answered: nothing is sent '
       'this time, and the next sync asks again.',
     );
-    return false;
+    return marksMissing
+        ? FtpUnsentReason.marksMissing
+        : FtpUnsentReason.protectedCaves;
   }
 
   /// Stops the run until the user answers whether [archiveName] may delete
@@ -1167,16 +1188,16 @@ class FtpSyncController extends ChangeNotifier {
       // Decide whether to upload: only if the local DB had unsynced changes
       // *before* the import phase. Pure import-only runs leave the server
       // untouched (matching the 4-quadrant decision matrix).
-      final heldForProtectedCaves =
-          localChanged &&
-          !await _maySendProtectedCaves(
-            profile,
-            token,
-            onAsked: () => reconnectNeeded = true,
-          );
-      if (!localChanged || heldForProtectedCaves) {
-        if (heldForProtectedCaves) {
-          _emit((s) => s.copyWith(notSentForProtectedCaves: true));
+      final unsent = localChanged
+          ? await _reasonNotToSend(
+              profile,
+              token,
+              onAsked: () => reconnectNeeded = true,
+            )
+          : null;
+      if (!localChanged || unsent != null) {
+        if (unsent != null) {
+          _emit((s) => s.copyWith(unsent: unsent));
         } else {
           _appendLog(
             FtpSyncLogLevel.info,
@@ -1215,7 +1236,7 @@ class FtpSyncController extends ChangeNotifier {
           return;
         }
         await _markFinished(
-          heldForProtectedCaves
+          unsent != null
               ? ConfigKey.ftpLastReceivedAt
               : ConfigKey.ftpLastSyncedAt,
         );
@@ -1223,7 +1244,7 @@ class FtpSyncController extends ChangeNotifier {
         _emit(
           (s) => s.copyWith(
             phase: FtpSyncPhase.completed,
-            statusMessage: heldForProtectedCaves
+            statusMessage: unsent != null
                 ? 'ftp_phase_completed_not_sent'
                 : unseen.isEmpty
                 ? 'ftp_phase_completed_nothing'
@@ -1236,7 +1257,7 @@ class FtpSyncController extends ChangeNotifier {
         _appendLog(
           FtpSyncLogLevel.info,
           _withWarningCount(
-            heldForProtectedCaves
+            unsent != null
                 ? 'Sync finished — downloaded ${unseen.length} archive(s); '
                       'the changes made here were not sent'
                 : unseen.isEmpty

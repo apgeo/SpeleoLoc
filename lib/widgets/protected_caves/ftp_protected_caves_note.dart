@@ -13,6 +13,9 @@ import 'package:speleoloc/widgets/snack_bar_service.dart';
 /// What happens to protected caves on one FTP server, under its entry in the
 /// settings, with a way to change it. Nothing while the phone holds no
 /// protected cave and nothing was ever answered.
+///
+/// While marks are missing a yes is not taken here: it would be for good, and
+/// about caves nobody has named yet. Each sync asks instead.
 class FtpProtectedCavesNote extends ConsumerStatefulWidget {
   const FtpProtectedCavesNote({
     super.key,
@@ -34,6 +37,7 @@ class FtpProtectedCavesNote extends ConsumerStatefulWidget {
 class _FtpProtectedCavesNoteState extends ConsumerState<FtpProtectedCavesNote> {
   bool? _answer;
   List<String> _titles = const [];
+  bool _marksMissing = false;
 
   @override
   void initState() {
@@ -43,16 +47,17 @@ class _FtpProtectedCavesNoteState extends ConsumerState<FtpProtectedCavesNote> {
 
   Future<void> _load() async {
     try {
-      final (answer, caves) = await (
+      final service = ref.read(protectedCavesServiceProvider);
+      final (answer, caves, complete) = await (
         ref.read(ftpProtectedCavesConsentProvider).answerFor(widget.profile),
-        ref
-            .read(protectedCavesServiceProvider)
-            .protectedCavesIn(const LeavingEverything()),
+        service.protectedCavesIn(const LeavingEverything()),
+        service.coverage.isComplete(),
       ).wait;
       if (!mounted) return;
       setState(() {
         _answer = answer;
         _titles = [for (final cave in caves) cave.title];
+        _marksMissing = !complete;
       });
     } on Object catch (e, st) {
       // The sync itself checks again before it sends anything.
@@ -61,7 +66,12 @@ class _FtpProtectedCavesNoteState extends ConsumerState<FtpProtectedCavesNote> {
       ).warning('protected caves not checked', e, st);
       return;
     }
-    if (widget.askNow && _answer == null && _titles.isNotEmpty) await _ask();
+    if (widget.askNow &&
+        _answer == null &&
+        _titles.isNotEmpty &&
+        !_marksMissing) {
+      await _ask();
+    }
   }
 
   Future<void> _ask() async {
@@ -84,7 +94,9 @@ class _FtpProtectedCavesNoteState extends ConsumerState<FtpProtectedCavesNote> {
 
   @override
   Widget build(BuildContext context) {
-    if (_answer == null && _titles.isEmpty) return const SizedBox.shrink();
+    if (_answer == null && _titles.isEmpty && !_marksMissing) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
       child: Row(
@@ -95,22 +107,26 @@ class _FtpProtectedCavesNoteState extends ConsumerState<FtpProtectedCavesNote> {
             child: Text(
               LocServ.inst.t(switch (_answer) {
                 true => 'ftp_protected_note_send',
+                false when _titles.isNotEmpty || !_marksMissing =>
+                  'ftp_protected_note_receive_only',
+                _ when _marksMissing => 'ftp_protection_unknown_note',
                 false => 'ftp_protected_note_receive_only',
                 null => 'ftp_protected_note_open',
               }),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
-          TextButton(
-            onPressed: () => unawaited(_ask()),
-            child: Text(
-              LocServ.inst.t(
-                _answer == null
-                    ? 'ftp_protected_choose'
-                    : 'ftp_protected_change',
+          if (!_marksMissing || _answer == true)
+            TextButton(
+              onPressed: () => unawaited(_ask()),
+              child: Text(
+                LocServ.inst.t(
+                  _answer == null
+                      ? 'ftp_protected_choose'
+                      : 'ftp_protected_change',
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

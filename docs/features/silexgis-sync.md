@@ -646,10 +646,23 @@ The mark goes along in sync archives and data exports, so a phone that
 gets the cave from yours warns too, once its app knows the mark. Sending
 the cave back to the club server needs no warning.
 
-> **After updating from a version without this mark, sync once with the
-> club server.** That sync reads all caves again and fills in the marks.
-> Until then the app does not know which caves are protected and does not
-> warn.
+### When it is not yet known which caves are protected
+
+After updating from a version without this mark, sync once with the club
+server. That sync reads all caves again and fills in the marks. If it is
+cut short, the next one goes on from there.
+
+Until it has finished, every export says that it is not yet known which
+caves are protected, and FTP sync asks each time before it sends. You can
+go on all the same.
+
+If that server is gone, or you no longer sync with it, tick **I no longer
+sync with that server. Do not mention this again.** before you go on. After
+that the app asks only about caves it already knows to be protected.
+
+A phone without caves from a club server never sees this. Nor does one that
+had forgotten the server before the update: nothing on it tells any more
+which caves came from there.
 
 ## Needs your attention
 

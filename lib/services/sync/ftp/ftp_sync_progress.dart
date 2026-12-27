@@ -86,15 +86,35 @@ class FtpPendingDeletions {
 }
 
 /// The protected caves a run would send to a server the user has not yet
-/// allowed them on.
+/// allowed them on. There may be none by name while [marksMissing].
 class FtpPendingProtectedCaves {
   const FtpPendingProtectedCaves({
     required this.serverName,
     required this.titles,
+    required this.marksMissing,
   });
 
   final String serverName;
   final List<String> titles;
+
+  /// Whether other caves may be protected too, as their marks have not all
+  /// been read. The answer then holds for this run only.
+  final bool marksMissing;
+}
+
+/// The answer to [FtpPendingProtectedCaves]. With `takeMarksAsComplete` the
+/// user no longer expects the missing marks.
+typedef FtpProtectedCavesAnswer = ({bool send, bool takeMarksAsComplete});
+
+/// Why a run left this device's changes unsent.
+enum FtpUnsentReason {
+  /// Protected caves are among its data, and the user has not allowed them on
+  /// this server.
+  protectedCaves,
+
+  /// It is not known which caves are protected, and the user did not say to
+  /// send them all the same.
+  marksMissing,
 }
 
 /// Immutable snapshot of in-flight progress. A new instance is emitted by
@@ -165,10 +185,8 @@ class FtpSyncProgress {
   /// protected caves.
   final FtpPendingProtectedCaves? pendingProtectedCaves;
 
-  /// True once the run left this device's changes unsent because protected
-  /// caves are among its data and the user has not allowed them on this
-  /// server.
-  final bool notSentForProtectedCaves;
+  /// Set once the run left this device's changes unsent.
+  final FtpUnsentReason? unsent;
 
   const FtpSyncProgress({
     required this.phase,
@@ -189,7 +207,7 @@ class FtpSyncProgress {
     this.stepEta,
     this.pendingDeletions,
     this.pendingProtectedCaves,
-    this.notSentForProtectedCaves = false,
+    this.unsent,
   });
 
   /// Initial idle state; used when no sync has ever run in this session.
@@ -221,13 +239,20 @@ class FtpSyncProgress {
 
   /// True when the run ended well but kept this device's changes back, so
   /// that nothing shows it as a complete sync.
-  bool get finishedUnsent =>
-      phase == FtpSyncPhase.completed && notSentForProtectedCaves;
+  bool get finishedUnsent => phase == FtpSyncPhase.completed && unsent != null;
 
   /// The translation key naming where the run is, or how it ended.
   String get phaseKey => finishedUnsent
       ? 'ftp_phase_completed_not_sent'
       : 'ftp_phase_${phase.name}';
+
+  /// The translation key saying why nothing was sent; null when it was, or
+  /// there was nothing to send.
+  String? get unsentKey => switch (finishedUnsent ? unsent : null) {
+    FtpUnsentReason.protectedCaves => 'ftp_protected_not_sent',
+    FtpUnsentReason.marksMissing => 'ftp_protection_unknown_not_sent',
+    null => null,
+  };
 
   /// True while the run waits for an answer from the user.
   bool get hasPendingQuestion =>
@@ -309,7 +334,7 @@ class FtpSyncProgress {
     bool clearPendingDeletions = false,
     FtpPendingProtectedCaves? pendingProtectedCaves,
     bool clearPendingProtectedCaves = false,
-    bool? notSentForProtectedCaves,
+    FtpUnsentReason? unsent,
   }) {
     return FtpSyncProgress(
       phase: phase ?? this.phase,
@@ -340,8 +365,7 @@ class FtpSyncProgress {
       pendingProtectedCaves: clearPendingProtectedCaves
           ? null
           : (pendingProtectedCaves ?? this.pendingProtectedCaves),
-      notSentForProtectedCaves:
-          notSentForProtectedCaves ?? this.notSentForProtectedCaves,
+      unsent: unsent ?? this.unsent,
     );
   }
 }

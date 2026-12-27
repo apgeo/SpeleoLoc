@@ -2,6 +2,7 @@ import 'dart:math' show min;
 
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/protected_caves/protection_marks_coverage.dart';
 import 'package:speleoloc/utils/name_order.dart';
 
 /// What is about to leave the phone.
@@ -46,7 +47,7 @@ typedef ProtectedCave = ({Uuid uuid, String title});
 ///
 /// The one place that decides it, so that every way out asks about the same
 /// caves and the mark on a cave's page appears exactly when an export of that
-/// cave would ask.
+/// cave would name it.
 ///
 /// Protection is inherited along containment, as on the server: a guarded
 /// surface area, cave or cave area guards what is inside it here, even a
@@ -55,6 +56,10 @@ class ProtectedCavesService {
   ProtectedCavesService(this._db);
 
   final AppDatabase _db;
+
+  /// Whether the answers here can be relied on: a cave whose mark is missing
+  /// counts as not protected.
+  late final coverage = ProtectionMarksCoverage(_db);
 
   /// How many identifiers one statement names, up to three times over. A
   /// SQLite build may allow no more than 999 variables.

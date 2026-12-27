@@ -1,12 +1,14 @@
 import 'package:speleoloc/material.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_sync_progress.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/protected_caves/protected_cave_names.dart';
+import 'package:speleoloc/widgets/protected_caves/protection_unknown_notice.dart';
 
-/// The question whether protected caves may be sent to an FTP server: what
-/// it means, and that the answer is kept. Shared by the run that waits on it
-/// and the FTP settings, so both ask in the same words.
-class _QuestionText extends StatelessWidget {
-  const _QuestionText({required this.serverName, required this.titles});
+/// How many protected caves would go to an FTP server, and who may then learn
+/// where they are. Shared by the run that waits on the answer and the FTP
+/// settings, so both ask in the same words.
+class _CavesText extends StatelessWidget {
+  const _CavesText({required this.serverName, required this.titles});
 
   final String serverName;
   final List<String> titles;
@@ -16,30 +18,35 @@ class _QuestionText extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      // The settings also ask when nothing is protected any more, to change
-      // an answer given earlier.
-      if (titles.isEmpty)
-        Text(LocServ.inst.t('ftp_protected_none'))
-      else ...[
-        Text(
-          LocServ.inst.plural('ftp_protected_body', titles.length, {
-            'count': '${titles.length}',
-            'server': serverName,
-          }),
-        ),
-        ProtectedCaveNames(titles: titles),
-      ],
-      const SizedBox(height: 8),
       Text(
-        LocServ.inst.t('ftp_protected_hint'),
-        style: Theme.of(context).textTheme.bodySmall,
+        LocServ.inst.plural('ftp_protected_body', titles.length, {
+          'count': '${titles.length}',
+          'server': serverName,
+        }),
       ),
+      ProtectedCaveNames(titles: titles),
     ],
   );
 }
 
-/// Asks in the settings. True sends, false only receives, null when the
-/// caver left the question open.
+/// What becomes of the answer.
+class _HintText extends StatelessWidget {
+  const _HintText(this.textKey);
+
+  final String textKey;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Text(
+      LocServ.inst.t(textKey),
+      style: Theme.of(context).textTheme.bodySmall,
+    ),
+  );
+}
+
+/// Asks in the settings, for good. True sends, false only receives, null when
+/// the caver left the question open.
 Future<bool?> showFtpProtectedCavesDialog(
   BuildContext context, {
   required String serverName,
@@ -49,7 +56,19 @@ Future<bool?> showFtpProtectedCavesDialog(
   builder: (ctx) => AlertDialog(
     scrollable: true,
     title: Text(LocServ.inst.t('ftp_protected_title')),
-    content: _QuestionText(serverName: serverName, titles: titles),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Also asked when nothing is known to be protected, to change an
+        // answer given earlier.
+        if (titles.isEmpty)
+          Text(LocServ.inst.t('ftp_protected_none'))
+        else
+          _CavesText(serverName: serverName, titles: titles),
+        const _HintText('ftp_protected_hint'),
+      ],
+    ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(ctx, false),
@@ -63,67 +82,108 @@ Future<bool?> showFtpProtectedCavesDialog(
   ),
 );
 
-/// The same question inline, for a sync that waits on it.
-class FtpProtectedCavesCard extends StatelessWidget {
+/// The question a sync waits on, inline. While marks are missing the answer
+/// is for that sync only, and the card says so.
+class FtpProtectedCavesCard extends StatefulWidget {
   const FtpProtectedCavesCard({
     super.key,
-    required this.serverName,
-    required this.titles,
+    required this.question,
     required this.onAnswer,
   });
 
-  final String serverName;
-  final List<String> titles;
-
-  /// True sends, false only receives.
-  final ValueChanged<bool> onAnswer;
+  final FtpPendingProtectedCaves question;
+  final ValueChanged<FtpProtectedCavesAnswer> onAnswer;
 
   @override
-  Widget build(BuildContext context) => Card(
-    shape: RoundedRectangleBorder(
-      side: const BorderSide(color: Colors.orange),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.shield_outlined, color: Colors.orange),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  LocServ.inst.t('ftp_protected_title'),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          _QuestionText(serverName: serverName, titles: titles),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 8,
+  State<FtpProtectedCavesCard> createState() => _FtpProtectedCavesCardState();
+}
+
+class _FtpProtectedCavesCardState extends State<FtpProtectedCavesCard> {
+  bool _putAway = false;
+
+  void _answer({required bool send}) =>
+      widget.onAnswer((send: send, takeMarksAsComplete: send && _putAway));
+
+  @override
+  Widget build(BuildContext context) {
+    final question = widget.question;
+    final missing = question.marksMissing;
+    return Card(
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: Colors.orange),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                OutlinedButton(
-                  onPressed: () => onAnswer(false),
-                  child: Text(LocServ.inst.t('ftp_protected_receive_only')),
-                ),
-                FilledButton(
-                  onPressed: () => onAnswer(true),
-                  child: Text(LocServ.inst.t('ftp_protected_send')),
+                const Icon(Icons.shield_outlined, color: Colors.orange),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    LocServ.inst.t(
+                      question.titles.isEmpty
+                          ? 'protection_unknown_title'
+                          : 'ftp_protected_title',
+                    ),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            if (question.titles.isEmpty)
+              Text(
+                LocServ.inst.t('ftp_protection_unknown_body', {
+                  'server': question.serverName,
+                }),
+              )
+            else
+              _CavesText(
+                serverName: question.serverName,
+                titles: question.titles,
+              ),
+            if (missing) ...[
+              const SizedBox(height: 8),
+              ProtectionUnknownNotice(
+                putAway: _putAway,
+                onPutAway: (value) => setState(() => _putAway = value),
+              ),
+            ],
+            _HintText(
+              missing ? 'ftp_protection_unknown_hint' : 'ftp_protected_hint',
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => _answer(send: false),
+                    child: Text(
+                      LocServ.inst.t(
+                        missing
+                            ? 'ftp_protected_not_now'
+                            : 'ftp_protected_receive_only',
+                      ),
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: () => _answer(send: true),
+                    child: Text(LocServ.inst.t('ftp_protected_send')),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

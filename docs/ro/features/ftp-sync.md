@@ -476,6 +476,13 @@ O sincronizare care așteaptă arată întrebarea pe pagina de progres. Dacă
 părăsiți pagina sau aplicația, nu se trimite nimic, rularea se încheie, iar
 următoarea întreabă din nou.
 
+După o actualizare se poate ca
+[încă să nu se știe](silexgis-sync.md#când-încă-nu-se-știe-care-peșteri-sunt-protejate)
+care peșteri sunt protejate. Atunci fiecare sincronizare întreabă înainte
+să trimită, cu **Trimite oricum** și **Nu acum**, iar răspunsul este doar
+pentru acea sincronizare. O sincronizare cu serverul clubului încheie
+această stare.
+
 Răspunsul este valabil pentru acel server și acel dosar, pe acest telefon.
 Îl vedeți sub profil, în **Sincronizare FTP / SFTP**, unde **Schimbă** vă
 lasă să alegeți din nou. Dacă îndreptați profilul spre alt server sau alt

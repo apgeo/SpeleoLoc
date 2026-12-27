@@ -452,6 +452,12 @@ A sync that waits shows the question on the progress page. If you leave
 the page or the app, nothing is sent, the run finishes, and the next one
 asks again.
 
+After an update it may
+[not yet be known](silexgis-sync.md#when-it-is-not-yet-known-which-caves-are-protected)
+which caves are protected. Each sync then asks before it sends, with **Send
+anyway** and **Not now**, and the answer is for that sync only. A sync with
+the club server ends this.
+
 The answer belongs to that server and folder, and to this phone. It is
 shown under the profile in **FTP / SFTP sync**, where **Change** lets
 you choose again. Pointing the profile at another server or folder asks

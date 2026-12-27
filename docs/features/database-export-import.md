@@ -155,6 +155,10 @@ reports and trip maps, QR sheets and images, and a copy of a document
 linked to the cave. The first three always hold the whole database, so
 they ask about every protected cave on the phone.
 
+After an update an export may also say that it is not yet known which caves
+are protected. See
+[When it is not yet known](silexgis-sync.md#when-it-is-not-yet-known-which-caves-are-protected).
+
 Two exports do not ask. The Ruuvi sensor CSV names no cave. The copy
 offered [when the app cannot start](#when-the-app-cannot-start) cannot
 look inside the database. See
