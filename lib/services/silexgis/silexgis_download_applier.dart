@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/data/source/database/sqlite_failure.dart';
 import 'package:speleoloc/services/change_logger.dart';
+import 'package:speleoloc/services/protected_caves/location_protection_repository.dart';
 import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/services/silexgis/model/sync_download_page.dart';
@@ -124,6 +125,7 @@ class SilexgisDownloadApplier {
   final ICavePlaceRepository _places;
   final String _profileUuid;
   final SilexgisFeatureMapper _mapper;
+  late final _protection = LocationProtectionRepository(_db);
   final _log = AppLogger.of('SilexgisDownloadApplier');
 
   /// Rows whose container is neither local nor yet downloaded, carried to the
@@ -142,6 +144,9 @@ class SilexgisDownloadApplier {
 
   /// Rows held for a reviewer, read once per page with [_agreed].
   Set<Uuid> _held = const <Uuid>{};
+
+  /// This installation's key among the protection marks, read with [_agreed].
+  String _serverKey = '';
 
   /// Tombstones of rows inside a container that holds the caver's unsent
   /// work, waiting for the container's own tombstone or for the end of the
@@ -261,6 +266,7 @@ class SilexgisDownloadApplier {
             _profileUuid,
             SyncUploadSection.rows,
           )).keys.toSet();
+          _serverKey = await _protection.serverKeyOf(_profileUuid);
           await body();
         }),
       );
@@ -318,6 +324,7 @@ class SilexgisDownloadApplier {
     // within a single page a child may precede its parent, and sorting the
     // arrays would break the cursor's meaning.
     final revisions = <SilexgisRevisionEntry>[];
+    final served = <Uuid, SyncFeatureRow>{};
     Future<void> drain({required bool settling}) async {
       var progressed = true;
       while (progressed && queue.isNotEmpty) {
@@ -336,6 +343,12 @@ class SilexgisDownloadApplier {
             case _Outcome.deferred:
               continue;
           }
+          // Whatever became of the row: the mark is the installation's word
+          // on where the record is, so an unsent edit that keeps the row as
+          // it is here does not keep an old mark on it.
+          if (mapped.uuid case final uuid? when await _isHere(mapped, uuid)) {
+            served[uuid] = mapped.row;
+          }
           queue.remove(mapped);
           progressed = true;
         }
@@ -352,12 +365,21 @@ class SilexgisDownloadApplier {
     _pending.addAll(queue);
 
     await _localState.writeRevisions(_profileUuid, revisions);
+    await _protection.storeServed(_serverKey, served);
     return SilexgisApplyReport(
       inserted: inserted,
       updated: updated,
       skipped: skipped,
     );
   }
+
+  Future<bool> _isHere(MappedFeature mapped, Uuid uuid) => switch (mapped) {
+    MappedSurfaceArea() => _exists(_db.surfaceAreas, uuid),
+    MappedCave() => _exists(_db.caves, uuid),
+    MappedCaveArea() => _exists(_db.caveAreas, uuid),
+    MappedCavePlace() => _exists(_db.cavePlaces, uuid),
+    UnmappedFeature() => Future<bool>.value(false),
+  };
 
   Future<_Outcome> _write(
     MappedFeature mapped,
@@ -783,7 +805,8 @@ class SilexgisDownloadApplier {
 
   /// Keeps a row the server removed while it holds unsent work, and puts it to
   /// the caver. Its revision goes with the server's row: there is nothing left
-  /// there to write to, so nothing of it is sent while the caver decides.
+  /// there to write to, so nothing of it is sent while the caver decides. Its
+  /// protection mark stays with it, since the position does.
   Future<void> _keepRemovedThere(
     String table,
     Uuid uuid, {
@@ -808,6 +831,7 @@ class SilexgisDownloadApplier {
   /// Forgets what this installation knew of rows that are gone from it.
   Future<void> _forget(List<Uuid> uuids) async {
     await _localState.forgetRevisions(_profileUuid, uuids);
+    await _protection.forget(_serverKey, uuids);
     await _heldRows.clear(_profileUuid, SyncUploadSection.rows, uuids);
   }
 

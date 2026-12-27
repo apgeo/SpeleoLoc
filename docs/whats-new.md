@@ -47,6 +47,11 @@ Already in the app's source, not yet in a published APK:
   longer moves the "changes only" baseline. **Export database** names
   each copy with its time, so on iOS it no longer replaces the last one.
   See [Database export, import and backup](features/database-export-import.md).
+- **Protected caves**: the app keeps the club server's mark on caves whose
+  exact location is protected, shows it on the cave's page, and warns
+  before such a cave leaves the phone in an export or an FTP sync. Sync
+  once with the club server after updating, so that the marks are filled
+  in. See [Club server](features/silexgis-sync.md#protected-caves).
 - **Trips**: a trip can no longer be started while another one is
   recording on this phone.
 - **Sync and archives**: an archive entry that cannot be extracted is

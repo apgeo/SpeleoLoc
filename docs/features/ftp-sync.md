@@ -431,6 +431,28 @@ asks. If you are unsure, check with the team-mate first: you can look at
 what was deleted in the [change log](sync-and-change-log.md#change-log)
 once you have let it through, but not get the records back from there.
 
+## Protected caves are asked about
+
+A sync sends everything on the phone, and anyone who can read the folder
+can read it. When a club server has marked caves on this phone as
+[protected](silexgis-sync.md#protected-caves), the app asks once per
+server before it sends them: when you save the profile, or when a sync
+first meets one.
+
+- **Send anyway**: this sync and the next ones send as usual.
+- **Only receive**: archives of the others still come in, but nothing is
+  sent from this phone while it holds protected caves. Your other changes
+  wait too, as an archive always holds the whole database.
+
+A sync that waits shows the question on the progress page. If you leave
+the page or the app, nothing is sent, the run finishes, and the next one
+asks again.
+
+The answer belongs to that server and folder, and to this phone. It is
+shown under the profile in **FTP / SFTP sync**, where **Change** lets
+you choose again. Pointing the profile at another server or folder asks
+anew.
+
 ## Housekeeping on the server
 
 SpeleoLoc never deletes another device's files, nor any finished archive,

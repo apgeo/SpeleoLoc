@@ -9,6 +9,7 @@ import 'package:speleoloc/services/sync/ftp/ftp_sync_controller.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_progress.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/protected_caves/ftp_protected_caves_question.dart';
 import 'package:speleoloc/widgets/sync_deletion_consent.dart';
 
 /// Detailed view of an in-flight or just-finished FTP sync.
@@ -37,13 +38,13 @@ class _FtpSyncProgressPageState extends ConsumerState<FtpSyncProgressPage>
 
   @override
   void dispose() {
-    // Leaving the page with the deletion question open answers it "not
+    // Leaving the page with a question open answers it "not
     // now": the run must not stay open waiting for someone who has gone.
     // Answering notifies the controller's provider, which may not change
     // while the tree is being torn down, so it waits for that to finish.
     final controller = _controller;
     if (controller != null) {
-      scheduleMicrotask(controller.leavePendingDeletionsUnanswered);
+      scheduleMicrotask(controller.leaveQuestionUnanswered);
     }
     _tabController.dispose();
     super.dispose();
@@ -58,7 +59,7 @@ class _FtpSyncProgressPageState extends ConsumerState<FtpSyncProgressPage>
     final isPaused = progress.isPaused;
     // The run waits on a question shown on the Progress tab: bring it into
     // view once, then leave the user free to read the log before answering.
-    final awaiting = progress.pendingDeletions != null;
+    final awaiting = progress.hasPendingQuestion;
     if (awaiting && !_pendingShown) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _tabController.animateTo(0);
@@ -133,6 +134,8 @@ class _FtpSyncProgressPageState extends ConsumerState<FtpSyncProgressPage>
             progress: progress,
             onApplyDeletions: controller.applyPendingDeletions,
             onKeepRecords: controller.skipPendingDeletions,
+            onAnswerProtectedCaves: (send) =>
+                controller.answerProtectedCaves(send: send),
           ),
           _LogTab(entries: progress.log),
           const ChangeLogPage(embedded: true),
@@ -169,10 +172,12 @@ class _ProgressTab extends StatelessWidget {
   final FtpSyncProgress progress;
   final VoidCallback onApplyDeletions;
   final VoidCallback onKeepRecords;
+  final ValueChanged<bool> onAnswerProtectedCaves;
   const _ProgressTab({
     required this.progress,
     required this.onApplyDeletions,
     required this.onKeepRecords,
+    required this.onAnswerProtectedCaves,
   });
 
   @override
@@ -191,6 +196,14 @@ class _ProgressTab extends StatelessWidget {
             updates: pending.updates,
             onApply: onApplyDeletions,
             onKeep: onKeepRecords,
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (progress.pendingProtectedCaves case final question?) ...[
+          FtpProtectedCavesCard(
+            serverName: question.serverName,
+            titles: question.titles,
+            onAnswer: onAnswerProtectedCaves,
           ),
           const SizedBox(height: 16),
         ],
@@ -220,6 +233,19 @@ class _ProgressTab extends StatelessWidget {
             message: progress.warningMessage!,
             color: Colors.orange,
             icon: Icons.warning_amber_outlined,
+          ),
+        ],
+        if (progress.phase == FtpSyncPhase.completed &&
+            progress.notSentForProtectedCaves) ...[
+          const SizedBox(height: 12),
+          _MessageBanner(
+            message: LocServ.inst.t('ftp_protected_not_sent'),
+            color: Colors.orange,
+            icon: Icons.shield_outlined,
+            onOpenSettings: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const FtpSyncSettingsPage()),
+            ),
           ),
         ],
         if (progress.isPaused) ...[

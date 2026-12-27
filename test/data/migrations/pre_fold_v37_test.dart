@@ -90,18 +90,22 @@ void main() {
         await db.close();
       }
       expect(namesOf('index'), contains('idx_documentation_files_hash'));
-      expect(readDatabaseFileVersion(file), 38);
+      expect(readDatabaseFileVersion(file), 39);
     });
   }
 
-  test('a file at 38 as this build writes it is left alone', () async {
+  test('a whole file at 38 takes only the steps after it', () async {
     final before = namesOf('table');
     // The steps to 37 would clear this; they are not to run.
-    onRaw(
-      (raw) => raw.execute(
-        "UPDATE configurations SET is_synced = 1 WHERE title = 'invented_key'",
-      ),
-    );
+    onRaw((raw) {
+      raw
+        ..execute(
+          "UPDATE configurations SET is_synced = 1 "
+          "WHERE title = 'invented_key'",
+        )
+        ..execute('DROP TABLE location_protection')
+        ..userVersion = 38;
+    });
 
     final db = AppDatabase.file(file);
     await db.customSelect('SELECT 1').get();

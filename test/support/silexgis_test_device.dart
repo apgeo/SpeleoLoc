@@ -46,7 +46,8 @@ class SilexgisTestDevice {
   /// A device signed in to [server] with a chain of its own, carrying the
   /// server's one set. [uploadsNewRoots] is the profile's switch; on, a cave
   /// made here travels. The network is not known here, so files go only while
-  /// [filesOnlyOverWifi] is off.
+  /// [filesOnlyOverWifi] is off. [database] is a database file an earlier
+  /// phone left, upgraded as it opens; without it the phone starts empty.
   static Future<SilexgisTestDevice> create(
     FakeSilexgisServer server, {
     required Clock clock,
@@ -54,8 +55,11 @@ class SilexgisTestDevice {
     bool uploadsNewRoots = true,
     bool sendsFiles = true,
     bool filesOnlyOverWifi = false,
+    File? database,
   }) async {
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = AppDatabase.forTesting(
+      database == null ? NativeDatabase.memory() : NativeDatabase(database),
+    );
     late ChangeLogger loggerRef;
     final users = UserRepository(db, () => loggerRef);
     final currentUser = CurrentUserService(

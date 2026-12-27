@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/protected_caves/location_protection_repository.dart';
 import 'package:speleoloc/services/sync/sync_merge_state.dart';
 import 'package:speleoloc/services/sync/sync_schema.dart';
 
@@ -161,6 +162,8 @@ class SyncTombstoneApplier {
         updateKind: UpdateKind.update,
       );
     }
+    // A guarded position does not become free by its record being merged.
+    await LocationProtectionRepository(_db).move(from, into);
     await _remove(table, from);
     _state.mergedInto[from] = into;
     return true;

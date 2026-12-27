@@ -16,6 +16,8 @@
 -- has to remember to skip it. The other local-only tables are
 -- `ruuvi_sensor_history`, `media_qr_scan_cache`, `cave_model_placement`,
 -- `archive_held_row` and the `silexgis_*` tables at the end of this file.
+-- `location_protection` is neither: it travels in an archive, but beside the
+-- merged tables rather than as one of them.
 --
 -- `place_code_identifier` (PCI) and `qr_code_resource_identifier` (QCRI)
 -- are user-facing alphanumeric identifiers on cave_places. PCI is the
@@ -623,6 +625,36 @@ CREATE TABLE IF NOT EXISTS silexgis_row_revision (
 
 CREATE INDEX IF NOT EXISTS idx_silexgis_row_revision_table
     ON silexgis_row_revision(profile_uuid, entity_table);
+
+-- Table: location_protection
+-- What a SilexGIS installation says about the position of a cave, or of a
+-- place, area or surface area: whether it is guarded there, by the row itself
+-- or by anything containing it. The app warns before such a position leaves
+-- the phone, and withholds nothing.
+--
+-- Kept apart from the row it is about. The mark is the installation's word
+-- and not the caver's: as a column it would be compared, logged and sent back
+-- like an edit, and a new column of an archived table would have older apps
+-- refuse every archive of this one.
+--
+-- One entry per installation, since two may hold the same cave and disagree;
+-- one that says guarded is enough. `server_key` stands for the installation's
+-- address and is the same on every phone, unlike a profile's identifier, so
+-- an installation that lifts a protection reaches the entry it once made on
+-- any phone. It is a digest, because archives reach people who need not learn
+-- which server the club runs.
+--
+-- Entries travel in archives: a phone that receives the cave warns too.
+-- `server_updated_at` is the row's own stamp on the installation, which moves
+-- when its protection does, so the newer of two entries is told without any
+-- phone's clock.
+CREATE TABLE IF NOT EXISTS location_protection (
+    entity_uuid        BLOB NOT NULL MAPPED BY `const UuidConverter()`,
+    server_key         TEXT(64) NOT NULL,
+    is_protected       BOOLEAN NOT NULL,
+    server_updated_at  INTEGER NOT NULL,  -- microseconds since the epoch
+    PRIMARY KEY (entity_uuid, server_key)
+);
 
 -- Table: silexgis_stream_cursor
 -- LOCAL ONLY, for the same reason as `silexgis_sync_state`: a cursor that

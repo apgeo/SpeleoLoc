@@ -52,6 +52,12 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   diferențial. **Exportă baza de date** pune ora în numele fiecărei copii,
   așa că pe iOS nu o mai înlocuiește pe cea anterioară. Vedeți
   [Export, import și copie de siguranță a bazei de date](features/database-export-import.md).
+- **Peșteri protejate**: aplicația păstrează marcajul pus de serverul
+  clubului pe peșterile a căror locație exactă este protejată, îl arată pe
+  pagina peșterii și avertizează înainte ca o astfel de peșteră să plece de
+  pe telefon într-un export sau într-o sincronizare FTP. După actualizare,
+  sincronizați o dată cu serverul clubului, ca să se completeze marcajele.
+  Vedeți [Server de club](features/silexgis-sync.md#peșteri-protejate).
 - **Ture**: o tură nu mai poate fi pornită cât timp alta înregistrează pe
   acest telefon.
 - **Sincronizare și arhive**: o intrare de arhivă care nu poate fi

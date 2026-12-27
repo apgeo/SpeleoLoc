@@ -374,6 +374,8 @@ class SilexgisLocalStateRepository {
   /// maps and survey models. Files fetched from it stay, and so do recordings
   /// and maps read from it: they are the caver's now, and the register of what
   /// each one is a copy of is not about any one installation.
+  /// So do its protection marks: the caves they are about stay here, no less
+  /// guarded for the phone having signed out.
   /// Signing a profile out, or deleting it, leaves no trace to be sent back to
   /// a server that no longer knows this device.
   Future<void> forgetProfile(String profileUuid) async {

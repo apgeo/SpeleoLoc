@@ -5,6 +5,7 @@ import 'package:speleoloc/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/cave_place_qr_generator.dart';
 import 'package:speleoloc/utils/constants.dart';
@@ -17,6 +18,7 @@ import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/generated_qr_image_grid.dart';
 import 'package:speleoloc/widgets/pdf_file_view.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/widgets/protected_caves/confirm_protected_export.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// Viewer screen for generated QR code PDFs and images.
@@ -359,6 +361,17 @@ class _GeneratedQRCodeViewerState extends ConsumerState<GeneratedQRCodeViewer>
   Future<void> _exportResult(BuildContext context) async {
     final result = _result;
     if (result == null) return;
+    final places = widget.cavePlaces;
+    if (!await confirmProtectedExport(
+      context,
+      ref.read(protectedCavesServiceProvider),
+      places != null
+          ? LeavingPlaces({for (final place in places) place.uuid})
+          : LeavingCaves({widget.caveUuid!}),
+    )) {
+      return;
+    }
+    if (!context.mounted) return;
     final loc = LocServ.inst;
     final exporter = widget.exporter;
 

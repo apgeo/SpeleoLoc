@@ -4,6 +4,7 @@ import 'package:speleoloc/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:speleoloc/services/database_restore_helper.dart';
+import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/services/storage/database_file_export_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/build_config.dart';
@@ -15,6 +16,7 @@ import 'package:speleoloc/screens/settings/sql_command_runner.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/utils/constants.dart';
+import 'package:speleoloc/widgets/protected_caves/confirm_protected_export.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
@@ -286,6 +288,14 @@ class _SettingsDatabasePageState extends ConsumerState<SettingsDatabasePage>
   }
 
   Future<void> _exportDatabase(BuildContext context) async {
+    if (!await confirmProtectedExport(
+      context,
+      ref.read(protectedCavesServiceProvider),
+      const LeavingEverything(),
+    )) {
+      return;
+    }
+    if (!context.mounted) return;
     try {
       final saved = await ref
           .read(databaseSnapshotExporterProvider)

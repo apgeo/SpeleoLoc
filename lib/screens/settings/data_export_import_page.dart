@@ -13,6 +13,7 @@ import 'package:speleoloc/screens/dialogs/confirm_with_export_dialog.dart';
 import 'package:speleoloc/screens/settings/archive_progress_dialog.dart';
 import 'package:speleoloc/screens/settings/database_file_error_text.dart';
 import 'package:speleoloc/services/data_archive_service.dart';
+import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/services/storage/saf_storage_service.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/services/test_archive_import_service.dart';
@@ -23,6 +24,7 @@ import 'package:speleoloc/services/database_restore_helper.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/widgets/protected_caves/confirm_protected_export.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/sync_conflict_dialog.dart';
 
@@ -188,7 +190,18 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
 
   /// Exports the archive. [fullCopy] ignores the "changes only" switch: a
   /// copy taken before data is replaced must hold everything.
+  ///
+  /// The database goes whole whatever the settings, so all protected caves
+  /// here are in it.
   Future<void> _export(BuildContext context, {bool fullCopy = false}) async {
+    if (!await confirmProtectedExport(
+      context,
+      ref.read(protectedCavesServiceProvider),
+      const LeavingEverything(),
+    )) {
+      return;
+    }
+    if (!context.mounted) return;
     String outputDir;
     if (Platform.isAndroid) {
       // Scoped storage: build the archive in the app cache first, then let

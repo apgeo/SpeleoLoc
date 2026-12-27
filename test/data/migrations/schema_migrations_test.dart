@@ -126,6 +126,7 @@ void main() {
         34,
         37,
         38,
+        39,
       ]);
       expect(appliedFor(6), [
         7,
@@ -157,6 +158,7 @@ void main() {
         34,
         37,
         38,
+        39,
       ]);
 
       // From v7: every migration from v8 onward fires.
@@ -190,6 +192,7 @@ void main() {
         34,
         37,
         38,
+        39,
       ]);
 
       // Mid-ladder upgrade: only the remaining steps fire.
@@ -220,6 +223,7 @@ void main() {
         34,
         37,
         38,
+        39,
       ]);
       expect(appliedFor(16), [
         17,
@@ -242,6 +246,7 @@ void main() {
         34,
         37,
         38,
+        39,
       ]);
       expect(appliedFor(17), [
         18,
@@ -263,6 +268,7 @@ void main() {
         34,
         37,
         38,
+        39,
       ]);
       expect(appliedFor(18), [
         19,
@@ -283,6 +289,7 @@ void main() {
         34,
         37,
         38,
+        39,
       ]);
 
       expect(appliedFor(19), [
@@ -303,6 +310,7 @@ void main() {
         34,
         37,
         38,
+        39,
       ]);
       expect(appliedFor(20), [
         21,
@@ -321,6 +329,7 @@ void main() {
         34,
         37,
         38,
+        39,
       ]);
       expect(appliedFor(21), [
         22,
@@ -338,6 +347,7 @@ void main() {
         34,
         37,
         38,
+        39,
       ]);
       expect(appliedFor(22), [
         23,
@@ -354,6 +364,7 @@ void main() {
         34,
         37,
         38,
+        39,
       ]);
       expect(appliedFor(23), [
         24,
@@ -369,28 +380,44 @@ void main() {
         34,
         37,
         38,
+        39,
       ]);
-      expect(appliedFor(24), [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 37, 38]);
-      expect(appliedFor(25), [26, 27, 28, 29, 30, 31, 32, 33, 34, 37, 38]);
-      expect(appliedFor(26), [27, 28, 29, 30, 31, 32, 33, 34, 37, 38]);
-      expect(appliedFor(27), [28, 29, 30, 31, 32, 33, 34, 37, 38]);
-      expect(appliedFor(28), [29, 30, 31, 32, 33, 34, 37, 38]);
+      expect(appliedFor(24), [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        37,
+        38,
+        39,
+      ]);
+      expect(appliedFor(25), [26, 27, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39]);
+      expect(appliedFor(26), [27, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39]);
+      expect(appliedFor(27), [28, 29, 30, 31, 32, 33, 34, 37, 38, 39]);
+      expect(appliedFor(28), [29, 30, 31, 32, 33, 34, 37, 38, 39]);
 
-      expect(appliedFor(29), [30, 31, 32, 33, 34, 37, 38]);
-      expect(appliedFor(30), [31, 32, 33, 34, 37, 38]);
-      expect(appliedFor(31), [32, 33, 34, 37, 38]);
-      expect(appliedFor(32), [33, 34, 37, 38]);
+      expect(appliedFor(29), [30, 31, 32, 33, 34, 37, 38, 39]);
+      expect(appliedFor(30), [31, 32, 33, 34, 37, 38, 39]);
+      expect(appliedFor(31), [32, 33, 34, 37, 38, 39]);
+      expect(appliedFor(32), [33, 34, 37, 38, 39]);
 
-      expect(appliedFor(33), [34, 37, 38]);
+      expect(appliedFor(33), [34, 37, 38, 39]);
       // Databases development builds stamped 35 or 36 take the same step.
-      expect(appliedFor(34), [37, 38]);
-      expect(appliedFor(35), [37, 38]);
-      expect(appliedFor(36), [37, 38]);
+      expect(appliedFor(34), [37, 38, 39]);
+      expect(appliedFor(35), [37, 38, 39]);
+      expect(appliedFor(36), [37, 38, 39]);
 
-      expect(appliedFor(37), [38]);
+      expect(appliedFor(37), [38, 39]);
+      expect(appliedFor(38), [39]);
 
       // Already current: nothing fires.
-      expect(appliedFor(38), isEmpty);
+      expect(appliedFor(39), isEmpty);
     });
   });
 }

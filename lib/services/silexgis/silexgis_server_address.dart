@@ -110,6 +110,15 @@ abstract final class SilexgisServerAddress {
         l.path == r.path;
   }
 
+  /// One text for every way of writing an address [sameServer] takes for the
+  /// same server.
+  static String identityOf(String address) {
+    final uri = Uri.tryParse(address.trim());
+    if (uri == null) return address.trim();
+    final n = _normalise(uri);
+    return '${n.scheme}://${n.host}:${n.port}${n.path}';
+  }
+
   static Uri _normalise(Uri uri) =>
       uri.replace(path: uri.path.replaceFirst(RegExp(r'/+$'), ''));
 

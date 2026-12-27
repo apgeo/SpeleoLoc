@@ -56,6 +56,21 @@ void main() {
     expect(await theirs.readString(ConfigKey.ftpDefaultProfileUuid), isNull);
   });
 
+  test('keeps this device\'s answer about protected caves, not the '
+      'exporter\'s', () async {
+    final incoming = ConfigurationRepository(after);
+    await incoming.writeJson(ConfigKey.ftpProtectedCavesConsent, {
+      'invented server': true,
+    });
+    final carried = await DevicePreferencesCarryOver.capture(before);
+    // Also when the archive's profiles are taken over.
+    await carried.applyTo(after, adoptFtpProfiles: (_) async {});
+    expect(
+      await incoming.readString(ConfigKey.ftpProtectedCavesConsent),
+      isNull,
+    );
+  });
+
   test(
     'keeps which trip this device records into, not the exporter\'s',
     () async {

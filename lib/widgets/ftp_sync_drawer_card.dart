@@ -267,6 +267,11 @@ class _FtpSyncDrawerCardState extends ConsumerState<FtpSyncDrawerCard> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+              if (progress.pendingProtectedCaves != null)
+                _orangeLine(LocServ.inst.t('ftp_protected_waiting')),
+              if (progress.phase == FtpSyncPhase.completed &&
+                  progress.notSentForProtectedCaves)
+                _orangeLine(LocServ.inst.t('ftp_protected_not_sent')),
               if (isRunning) ...[
                 const SizedBox(height: 4),
                 LinearProgressIndicator(
@@ -312,6 +317,16 @@ class _FtpSyncDrawerCardState extends ConsumerState<FtpSyncDrawerCard> {
       ),
     );
   }
+
+  Widget _orangeLine(String text) => Padding(
+    padding: const EdgeInsets.only(top: 2),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 10, color: Colors.orange),
+      maxLines: 3,
+      overflow: TextOverflow.ellipsis,
+    ),
+  );
 
   String _subLabel(FtpSyncProgress p) {
     final pieces = <String>[];

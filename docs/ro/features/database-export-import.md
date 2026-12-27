@@ -154,6 +154,28 @@ Câteva ecrane exportă un singur lucru, nu totul:
 - Istoricul Ruuvi are propriul **Exportă CSV** — vedeți
   [Senzori Ruuvi](ruuvi-sensors.md).
 
+### Când conține peșteri protejate
+
+Un server de club (SilexGIS) poate marca o peșteră ca protejată: locația
+ei exactă nu este pentru oricine. Când un export conține o astfel de
+peșteră, aplicația spune câte sunt înainte să întrebe unde se salvează,
+iar **Arată numele** le listează. **Exportă oricum** continuă;
+**Anulează** nu salvează nimic. Nu se scoate și nu se estompează nimic:
+ce faceți cu fișierul rămâne la alegerea dumneavoastră.
+
+Întrebarea apare la fiecare export care poate arăta unde este o peșteră:
+arhiva, copia brută a bazei de date, arhiva de sincronizare, fișierele GPX
+și KML, rapoartele și hărțile de tură, foile și imaginile cu coduri QR și
+copia unui document legat de peșteră. Primele trei conțin mereu toată baza
+de date, așa că întreabă despre toate peșterile protejate de pe telefon.
+
+Două exporturi nu întreabă. Fișierul CSV al senzorilor Ruuvi nu numește
+nicio peșteră. Copia oferită
+[când aplicația nu poate porni](#când-aplicația-nu-poate-porni) nu poate
+privi în baza de date. Vedeți
+[Peșteri protejate](silexgis-sync.md#peșteri-protejate) pentru originea
+acestui marcaj.
+
 ## Importul unei arhive
 
 **Setări → Export / Import Date → Importă Arhivă**, apoi alegeți zip-ul.
