@@ -311,6 +311,7 @@ class TerrainAreaDownloads extends ChangeNotifier {
     TerrainDownloadProblem.service => _Reach.source,
     TerrainDownloadProblem.damaged ||
     TerrainDownloadProblem.faulty ||
+    TerrainDownloadProblem.lessThanKept ||
     TerrainDownloadProblem.groundGone ||
     TerrainDownloadProblem.storage ||
     TerrainDownloadProblem.cancelled => _Reach.one,

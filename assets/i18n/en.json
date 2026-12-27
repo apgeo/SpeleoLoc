@@ -2252,6 +2252,7 @@
   "terrain_layers_offline": "“{map}” is online only and cannot be reached now. The shaded relief is shown instead.",
   "terrain_layers_unreadable": "The map file “{map}” could not be read. The shaded relief is shown instead.",
   "terrain_problem_faulty": "The server's ground for this square is faulty: too much of it cannot be read, or it is far larger than it should be. Trying again does not help. Take this square from another source, and tell whoever runs the server.",
+  "terrain_problem_less": "The server gives less of this ground now than the copy on this device has. That copy was kept.",
   "terrain_problem_ground_gone": "The server no longer has this ground. Look at what it offers now, or get the ground from elsewhere.",
   "terrain_server_privacy": "The ground comes from {site}, where you are signed in. That server sees which squares are asked for and the internet address of this device, so it can tell that it is you. It is not told where in a square a cave is.",
   "terrain_source_asking": "Asking your server which ground it has…",

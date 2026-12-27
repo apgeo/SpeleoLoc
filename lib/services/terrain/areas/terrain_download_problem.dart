@@ -19,6 +19,10 @@ enum TerrainDownloadProblem {
   /// Asking again brings the same.
   faulty,
 
+  /// The copy on the phone has clearly more of the square than the server
+  /// gives now, and stays.
+  lessThanKept,
+
   /// The server no longer has the ground that was chosen, or has none for
   /// this square.
   groundGone,

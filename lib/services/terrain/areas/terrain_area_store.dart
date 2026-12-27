@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
 import 'package:speleoloc/services/terrain/areas/drawn_ground.dart';
+import 'package:speleoloc/services/terrain/areas/ground_detail.dart';
 import 'package:speleoloc/services/terrain/areas/source_tile_cache.dart';
 import 'package:speleoloc/services/terrain/areas/stored_terrain_tiles.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
@@ -68,6 +69,13 @@ class TerrainAreaStore {
     areas.sort((a, b) => a.key.fileName.compareTo(b.key.fileName));
     return areas;
   });
+
+  /// How much ground the area [key] has in its square; null where there is no
+  /// such area, or it is damaged, so that any other is better.
+  Future<GroundDetail?> detailOf(TerrainAreaKey key) async {
+    final path = p.join((await _ensureDirectory()).path, key.fileName);
+    return Isolate.run(() => TerrainAreaFile.detailAt(path, key));
+  }
 
   /// The usable areas of one source as one set of tiles, or null when there
   /// are none. Finer ground counts only where its cell is there too: without

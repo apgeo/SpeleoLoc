@@ -12,6 +12,7 @@ import 'package:speleoloc/services/terrain/areas/server_ground_downloader.dart';
 import 'package:speleoloc/services/terrain/areas/server_ground_gathering.dart';
 import 'package:speleoloc/services/terrain/areas/stored_terrain_tiles.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_file.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_sizes.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_store.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
@@ -355,6 +356,63 @@ void main() {
       // None of the tiles of the old one were used.
       expect(server.tiles, hasLength(planOf().fetched.length));
       expect(names(), [nameOf(server)]);
+    });
+  });
+
+  group('a copy that is on the phone', () {
+    /// Lets [some] of the tiles of the square's finest level go missing.
+    void lose(bool Function(GroundTileId id) some) => server.answer = (uri) {
+      final id = FakeServerGround.tileOf(uri);
+      return id != null && id.z == 13 && some(id)
+          ? http.Response('', 404)
+          : null;
+    };
+    late File file;
+    late List<int> before;
+    setUp(() async {
+      await download();
+      file = File(p.join(folder.path, nameOf(server)));
+      before = file.readAsBytesSync();
+      clock.advance(const Duration(days: 1));
+    });
+
+    test('stays when the server has lost much of it since', () async {
+      for (final some in <bool Function(GroundTileId)>[
+        (_) => true,
+        (id) => id.x.isEven,
+      ]) {
+        lose(some);
+        await expectLater(
+          download(),
+          fails(TerrainDownloadProblem.lessThanKept),
+        );
+        expect(names(), [nameOf(server)]);
+        expect(file.readAsBytesSync(), before);
+      }
+      server.answer = null;
+      await download();
+      expect((await store.list()).single.info!.created, clock.now());
+    });
+
+    test('goes for one that lacks a few tiles', () async {
+      lose((id) => id.x == 426 * 16);
+      await download();
+      expect((await store.list()).single.info!.created, clock.now());
+    });
+
+    test('goes for anything when it is damaged', () async {
+      TerrainAreaFile.markDamaged(file.path);
+      lose((_) => true);
+      await download();
+      expect((await store.list()).single.info!.damaged, isFalse);
+    });
+
+    test('of an earlier version stays too when it is clearly better', () async {
+      final old = (await store.list()).single.key;
+      server = FakeServerGround(version: '1.1.0-bbbbbbbbbbbb', toLevel: 11);
+      await download(replaced: {old});
+      expect((await store.list()).map((a) => a.key), hasLength(2));
+      expect(file.readAsBytesSync(), before);
     });
   });
 

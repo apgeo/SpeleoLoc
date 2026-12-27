@@ -1,9 +1,11 @@
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
 import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
+import 'package:speleoloc/services/terrain/areas/ground_detail.dart';
 import 'package:speleoloc/services/terrain/areas/ground_manifest.dart';
 import 'package:speleoloc/services/terrain/areas/isolate_worker.dart';
 import 'package:speleoloc/services/terrain/areas/server_ground.dart';
@@ -64,8 +66,10 @@ class ServerGroundDownloader {
   /// [TerrainDownloadException]; for the rest it behaves as
   /// `TerrainAreaDownloader.download` does.
   ///
-  /// The areas [replaced] go once the new one is there: copies of the same
-  /// cell from ground its server no longer has.
+  /// A copy of the same ground that is clearly better stays, and the download
+  /// fails: the server may have lost tiles it still names. The areas
+  /// [replaced], copies of the same cell from earlier versions of the ground,
+  /// go once the new one is there, unless they are clearly better.
   Future<void> download(
     ServerGround ground,
     GroundTileId cell, {
@@ -79,17 +83,21 @@ class ServerGroundDownloader {
       fullLevel: TerrainAreaPlan.standardLevel,
       cell: cell,
     );
+    late final GroundDetail made;
     await _making.run(
       key,
       neededBytes: TerrainAreaSizes.serverCell.neededBytes,
       make: (draft) async {
         try {
-          await _make(draft, ground, cancel, mayFetch, onProgress);
+          made = await _make(draft, ground, cancel, mayFetch, onProgress);
         } on TerrainDownloadException catch (e) {
-          // Neither gets better by going on from there, and those of ground
-          // that is gone fit no other.
-          if (e.problem == TerrainDownloadProblem.faulty ||
-              e.problem == TerrainDownloadProblem.groundGone) {
+          // Going on from there would only end the same way. Tiles of ground
+          // that is gone fit no other, and those once missing may be back.
+          if (const {
+            TerrainDownloadProblem.faulty,
+            TerrainDownloadProblem.lessThanKept,
+            TerrainDownloadProblem.groundGone,
+          }.contains(e.problem)) {
             await draft.discardTiles();
           }
           rethrow;
@@ -99,6 +107,8 @@ class ServerGroundDownloader {
     for (final old in replaced) {
       if (old == key) continue;
       try {
+        final had = await _store.detailOf(old);
+        if (had?.isClearlyBetterThan(made) ?? false) continue;
         await _store.delete(old);
       } on FileSystemException catch (e, st) {
         // The new one is there, which is what was asked for.
@@ -107,7 +117,7 @@ class ServerGroundDownloader {
     }
   }
 
-  Future<void> _make(
+  Future<GroundDetail> _make(
     TerrainAreaDraft draft,
     ServerGround ground,
     DownloadCancel cancel,
@@ -145,17 +155,29 @@ class ServerGroundDownloader {
       draft.tiles.folder.path,
       ground.heightOffsetM,
     );
+    final GroundDetail made;
     try {
-      var tiles = 0, inCell = 0;
+      var tiles = 0, inCell = 0, level = 0;
       for (final id in plan.kept) {
         _checkNot(cancel);
         if (await _addGround(making, id)) {
           tiles++;
-          if (id.z >= TerrainAreaPlan.cellLevel && _isIn(cell, id)) inCell++;
+          if (id.z >= TerrainAreaPlan.cellLevel && _isIn(cell, id)) {
+            inCell++;
+            level = math.max(level, id.z);
+          }
         }
         step();
       }
       if (inCell == 0) throw _gone;
+      made = GroundDetail(tiles: inCell, level: level);
+      final held = await _store.detailOf(draft.key);
+      if (held != null && held.isClearlyBetterThan(made)) {
+        throw TerrainDownloadException(
+          TerrainDownloadProblem.lessThanKept,
+          '$made, and $held on the phone',
+        );
+      }
       for (final id in plan.pictures) {
         _checkNot(cancel);
         await _addPicture(making, id);
@@ -181,6 +203,7 @@ class ServerGroundDownloader {
       await making.close();
     }
     await _making.publish(draft, cancel);
+    return made;
   }
 
   static const _gone = TerrainDownloadException(

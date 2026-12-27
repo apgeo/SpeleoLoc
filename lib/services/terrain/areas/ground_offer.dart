@@ -16,8 +16,10 @@ class GroundOffer {
   /// Those of the squares it has anything of.
   final Set<GroundTileId> cells;
 
-  /// Copies of [cells] from ground the same installation no longer has. This
-  /// takes their place.
+  /// Copies of [cells] from other versions of the same ground. This takes
+  /// their place. Those of the installation's other grounds stay, also when it
+  /// has them no longer: nothing says that this one came in their stead, and
+  /// they cannot be had again.
   final Set<TerrainAreaKey> replaced;
 
   static final _log = AppLogger.of('GroundOffer');
@@ -46,7 +48,8 @@ class GroundOffer {
               if (covered.contains(area.key.cell))
                 if (area.info?.origin case final origin?
                     when origin.server == ground.origin.server &&
-                        grounds.isOutOfDate(origin))
+                        origin.groundId == ground.origin.groundId &&
+                        origin.version != ground.origin.version)
                   area.key,
           },
         );

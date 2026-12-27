@@ -270,10 +270,12 @@ void main() {
 
     testWidgets('says that ground of another source stays, and that the older '
         'copy of the same goes', (tester) async {
-      final old = inventedServerGround(id: 'g-0');
+      final old = inventedServerGround(version: 'v-0');
       phone
         ..addGround()
-        ..addServerGround(old);
+        ..addServerGround(old)
+        // The server had this one beside it, and has it no longer.
+        ..addServerGround(inventedServerGround(id: 'g-0'));
       await choose(tester, {home});
       expect(text('terrain_source_both_kept'), findsOneWidget);
       expect(text('terrain_source_replaces'), findsOneWidget);
