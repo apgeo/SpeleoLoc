@@ -649,6 +649,10 @@ leaves it in an export or an FTP sync, and you decide:
 - FTP sync asks once per server, see
   [Protected caves are asked about](ftp-sync.md#protected-caves-are-asked-about).
 
+In builds that have the **3D terrain** view, an online map is not laid over
+a protected cave until you ask for it there, because the map's maker sees
+which place is looked at. That holds until you leave the view.
+
 The mark goes along in sync archives and data exports, so a phone that
 gets the cave from yours warns too, once its app knows the mark.
 
