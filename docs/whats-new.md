@@ -67,6 +67,17 @@ Already in the app's source, not yet in a published APK:
   outside what the server accepts stay on the phone instead of failing the
   whole upload; leftovers of interrupted map and document downloads are
   cleaned up.
+  What was deleted on the server is also deleted on the phones you swap
+  archives with. The server's refusals are explained in your language. The
+  decisions page can show your version beside the server's. A trip received
+  from another caver names who made each scan, and a photo of yours that is
+  linked again on the server is linked on the phone too. You are warned when
+  the phone codes places differently from the server. Deleting a photo or
+  document on the decisions page now also deletes its file. See
+  [Club server sync](features/silexgis-sync.md).
+- **3D models and maps**: opening a newer version of a model marks the
+  places whose station it no longer has, and replacing the picture of a map
+  that has points on it asks first.
 - **Offline maps (MBTiles)**: an imported file can be deleted from
   **Settings → Map**, which also clears its role and its place in the
   map's layer choice. An interrupted import no longer leaves a broken
