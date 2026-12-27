@@ -6,16 +6,26 @@ import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
 import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 
+/// Which ground a square has on this phone, if any.
+enum SquareGround {
+  none,
+  fromService,
+  fromServer,
+
+  /// From an installation that has other ground by now.
+  outOfDate,
+}
+
 /// What one square of the map shows. Squares nothing is known of have none.
 @immutable
 class TerrainSquare {
   const TerrainSquare({
-    this.onPhone = false,
+    this.ground = SquareGround.none,
     this.selected = false,
     this.progress,
   });
 
-  final bool onPhone;
+  final SquareGround ground;
   final bool selected;
 
   /// From 0 to 1 while the area waits or is being downloaded, else null.
@@ -24,12 +34,12 @@ class TerrainSquare {
   @override
   bool operator ==(Object other) =>
       other is TerrainSquare &&
-      other.onPhone == onPhone &&
+      other.ground == ground &&
       other.selected == selected &&
       other.progress == progress;
 
   @override
-  int get hashCode => Object.hash(onPhone, selected, progress);
+  int get hashCode => Object.hash(ground, selected, progress);
 }
 
 /// The fixed squares ground is downloaded in, drawn over a map that is not
@@ -94,6 +104,7 @@ class TerrainSquaresPainter extends CustomPainter {
   static const Color _line = Color(0x99000000);
   static const Color _lineHalo = Color(0x99FFFFFF);
   static const Color _onPhone = Color(0xFF1B7F3B);
+  static const Color _outOfDate = Color(0xFF6B4E00);
   static const Color _coming = Color(0xFF0B57A4);
   static const Color _selected = Color(0xFFC2410C);
   static const Color _finer = Color(0xFF0B4F24);
@@ -202,9 +213,11 @@ class TerrainSquaresPainter extends CustomPainter {
     final progress = square.progress;
     final base = progress != null
         ? _coming
-        : square.onPhone
-        ? _onPhone
-        : null;
+        : switch (square.ground) {
+            SquareGround.none => null,
+            SquareGround.outOfDate => _outOfDate,
+            _ => _onPhone,
+          };
     if (base != null) {
       canvas
         ..drawRect(rect, Paint()..color = base.withValues(alpha: 0.3))
@@ -231,8 +244,13 @@ class TerrainSquaresPainter extends CustomPainter {
     if (rect.width < 28) return;
     if (progress != null) {
       _paintSign(canvas, rect, '${(progress * 100).floor()}%', _coming);
-    } else if (square.onPhone) {
-      _paintSign(canvas, rect, _glyph(Icons.check), _onPhone, Icons.check);
+    } else if (base != null) {
+      final icon = switch (square.ground) {
+        SquareGround.outOfDate => Icons.update,
+        SquareGround.fromServer => Icons.dns,
+        _ => Icons.check,
+      };
+      _paintSign(canvas, rect, _glyph(icon), base, icon);
     } else if (square.selected) {
       _paintSign(canvas, rect, _glyph(Icons.add), _selected, Icons.add);
     }

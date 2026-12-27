@@ -7,6 +7,8 @@ class TerrainSelectionBar extends StatelessWidget {
   const TerrainSelectionBar({
     required this.selected,
     required this.again,
+    this.tellsSize = true,
+    this.notes = const [],
     required this.onClear,
     required this.onDownload,
     required this.onDrawFiner,
@@ -17,6 +19,13 @@ class TerrainSelectionBar extends StatelessWidget {
 
   /// How many of them are on the phone already.
   final int again;
+
+  /// Whether it is known what they take. It depends on where they come from,
+  /// which may be decided later.
+  final bool tellsSize;
+
+  /// What the signs on the map mean, beyond the plain ones.
+  final List<String> notes;
   final VoidCallback onClear;
   final VoidCallback onDownload;
 
@@ -39,6 +48,10 @@ class TerrainSelectionBar extends StatelessWidget {
               Text(
                 selected == 0
                     ? loc.t('terrain_picker_tap')
+                    : !tellsSize
+                    ? loc.plural('terrain_picker_chosen', selected, {
+                        'count': '$selected',
+                      })
                     : loc.plural('terrain_picker_selected', selected, {
                         'count': '$selected',
                         'download': TerrainAreaTexts.downloadSize(selected),
@@ -50,6 +63,14 @@ class TerrainSelectionBar extends StatelessWidget {
                   loc.plural('terrain_picker_again', again, {
                     'count': '$again',
                   }),
+                ),
+              for (final note in notes)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    note,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
               if (selected == 0)
                 Align(

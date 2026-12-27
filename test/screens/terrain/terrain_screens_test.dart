@@ -33,6 +33,7 @@ import 'package:speleoloc/widgets/terrain_areas/terrain_download_dialog.dart';
 import 'package:speleoloc/widgets/terrain_areas/terrain_downloads_card.dart';
 
 import '../../support/device_profiles.dart';
+import '../../support/fake_server_ground_downloader.dart';
 import '../../support/fake_terrain_downloader.dart';
 import '../../support/invented_terrain_area.dart';
 import '../../support/layout_harness.dart';
@@ -62,6 +63,7 @@ void main() {
   late AppDatabase db;
   late _Network network;
   late FakeTerrainDownloader downloader;
+  late FakeServerGroundDownloader serverDownloader;
   late ProviderContainer container;
 
   setUp(() {
@@ -75,6 +77,7 @@ void main() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     network = _Network();
     downloader = FakeTerrainDownloader();
+    serverDownloader = FakeServerGroundDownloader();
     container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
@@ -85,6 +88,7 @@ void main() {
         terrainAreaDownloadsProvider.overrideWith(
           (ref) => TerrainAreaDownloads(
             downloader: downloader,
+            serverDownloader: serverDownloader,
             network: ref.watch(terrainNetworkGateProvider),
             keepScreenOn: (_) async {},
           ),
@@ -199,10 +203,15 @@ void main() {
       writeInventedArea(areas, home);
       await pumpScreen(tester, container, const TerrainAreaPickerPage());
       await settleWithRealTime(tester);
-      expect(squares(tester), {home: const TerrainSquare(onPhone: true)});
+      expect(squares(tester), {
+        home: const TerrainSquare(ground: SquareGround.fromService),
+      });
       await tapAt(tester, homeMiddle);
       expect(squares(tester), {
-        home: const TerrainSquare(onPhone: true, selected: true),
+        home: const TerrainSquare(
+          ground: SquareGround.fromService,
+          selected: true,
+        ),
       });
       expect(
         find.text(
@@ -537,7 +546,7 @@ void main() {
       TerrainSquaresPainter(
         origin: Offset.zero,
         zoom: zoom,
-        squares: {home: const TerrainSquare(onPhone: true)},
+        squares: {home: const TerrainSquare(ground: SquareGround.fromService)},
       ).paint(canvas, size);
       return canvas.invocations.length;
     }
@@ -560,7 +569,7 @@ void main() {
       TerrainSquaresPainter(
         origin: camera.pixelOrigin,
         zoom: camera.zoom,
-        squares: {home: const TerrainSquare(onPhone: true)},
+        squares: {home: const TerrainSquare(ground: SquareGround.fromService)},
       ).paint(canvas, camera.nonRotatedSize);
       final rect =
           canvas.invocations

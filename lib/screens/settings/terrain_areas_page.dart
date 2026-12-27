@@ -5,8 +5,11 @@ import 'package:speleoloc/material.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/providers/terrain_area_providers.dart';
 import 'package:speleoloc/screens/terrain/terrain_area_picker_page.dart';
+import 'package:speleoloc/services/terrain/areas/ground_wish.dart';
+import 'package:speleoloc/services/terrain/areas/offered_grounds.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_source.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/constants.dart';
@@ -15,6 +18,7 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/name_order.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/terrain_areas/ground_wish_setting.dart';
 import 'package:speleoloc/widgets/terrain_areas/terrain_area_texts.dart';
 import 'package:speleoloc/widgets/terrain_areas/terrain_credits_list.dart';
 import 'package:speleoloc/widgets/terrain_areas/terrain_download_dialog.dart';
@@ -109,7 +113,7 @@ class _TerrainAreasPageState extends ConsumerState<TerrainAreasPage> {
     if (area.key.part case final part?) {
       downloads.cancelPart(part);
     } else {
-      downloads.cancelCell(area.key.cell);
+      downloads.cancelCell(area.key.cell, sourceId: area.key.sourceId);
     }
     try {
       await ref.read(terrainAreaStoreProvider).delete(area.key);
@@ -118,6 +122,20 @@ class _TerrainAreasPageState extends ConsumerState<TerrainAreasPage> {
       SnackBarService.showError(loc.t('terrain_areas_delete_failed'));
     }
   }
+
+  /// From where it came the first time, as far as that still has it.
+  Future<void> _downloadAgain(TerrainArea area) => switch (area.key.part) {
+    null => offerTerrainDownload(
+      context,
+      ref,
+      {area.key.cell},
+      wish: area.key.isFromService
+          ? GroundWish.mapterhorn
+          : GroundWish.silexgis,
+      server: area.info?.origin?.server,
+    ),
+    final part => offerTerrainDownload(context, ref, const {}, parts: [part]),
+  };
 
   /// Square by square, the finer ground after the square it lies in.
   static List<TerrainArea>? _inOrder(List<TerrainArea>? areas) {
@@ -139,6 +157,9 @@ class _TerrainAreasPageState extends ConsumerState<TerrainAreasPage> {
     final loc = LocServ.inst;
     final stored = ref.watch(terrainAreasProvider);
     final areas = _inOrder(stored.valueOrNull);
+    final grounds =
+        ref.watch(offeredGroundsProvider).valueOrNull ?? OfferedGrounds.unknown;
+    final fromServer = areas?.any((a) => !a.key.isFromService) ?? false;
     final squares = areas?.where((a) => a.key.part == null).length ?? 0;
     return Scaffold(
       appBar: AppBar(title: Text(loc.t('settings_terrain_areas'))),
@@ -172,6 +193,7 @@ class _TerrainAreasPageState extends ConsumerState<TerrainAreasPage> {
                         icon: const Icon(Icons.map_outlined),
                         label: Text(loc.t('terrain_areas_choose')),
                       ),
+                      if (grounds.offered.isNotEmpty) const GroundWishSetting(),
                     ],
                   ),
                 ),
@@ -183,6 +205,13 @@ class _TerrainAreasPageState extends ConsumerState<TerrainAreasPage> {
                     caves: area.key.part == null
                         ? _caves[area.key.cell] ?? const []
                         : const [],
+                    source: area.key.isFromService
+                        ? (fromServer ? TerrainSource.name : null)
+                        : area.info?.origin?.serverName,
+                    isOutOfDate: switch (area.info?.origin) {
+                      null => false,
+                      final origin => grounds.isOutOfDate(origin),
+                    },
                     onDelete: () => unawaited(
                       _delete(
                         area,
@@ -191,21 +220,12 @@ class _TerrainAreasPageState extends ConsumerState<TerrainAreasPage> {
                             areas.any(
                               (a) =>
                                   a.key.part != null &&
-                                  a.key.cell == area.key.cell,
+                                  a.key.cell == area.key.cell &&
+                                  a.key.sourceId == area.key.sourceId,
                             ),
                       ),
                     ),
-                    onDownloadAgain: () => unawaited(switch (area.key.part) {
-                      null => offerTerrainDownload(context, ref, {
-                        area.key.cell,
-                      }),
-                      final part => offerTerrainDownload(
-                        context,
-                        ref,
-                        const {},
-                        parts: [part],
-                      ),
-                    }),
+                    onDownloadAgain: () => unawaited(_downloadAgain(area)),
                   ),
               ],
             ),
@@ -217,6 +237,8 @@ class _AreaTile extends StatelessWidget {
   const _AreaTile({
     required this.area,
     required this.caves,
+    required this.source,
+    required this.isOutOfDate,
     required this.onDelete,
     required this.onDownloadAgain,
     super.key,
@@ -227,6 +249,12 @@ class _AreaTile extends StatelessWidget {
 
   final TerrainArea area;
   final List<String> caves;
+
+  /// Where it was downloaded from, where that needs telling.
+  final String? source;
+
+  /// Its installation has other ground by now. It stays as good as it was.
+  final bool isOutOfDate;
   final VoidCallback onDelete;
   final VoidCallback onDownloadAgain;
 
@@ -240,6 +268,8 @@ class _AreaTile extends StatelessWidget {
       leading: Icon(
         info == null || info.damaged
             ? Icons.warning_amber
+            : isOutOfDate
+            ? Icons.update
             : area.key.part == null
             ? Icons.terrain
             : Icons.zoom_in,
@@ -266,6 +296,9 @@ class _AreaTile extends StatelessWidget {
               'size': size,
               'date': dateFormat.format(info.created.toLocal()),
             }),
+          if (source case final source?)
+            loc.t('terrain_areas_from', {'source': source}),
+          if (isOutOfDate) loc.t('terrain_areas_out_of_date'),
           if (info != null && info.damaged) loc.t('terrain_areas_damaged'),
         ].join('\n'),
       ),

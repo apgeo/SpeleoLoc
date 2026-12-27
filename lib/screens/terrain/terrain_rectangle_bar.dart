@@ -1,4 +1,5 @@
 import 'package:speleoloc/material.dart';
+import 'package:speleoloc/services/terrain/areas/drawn_ground.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_sizes.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_rectangle.dart';
@@ -15,8 +16,14 @@ class TerrainRectangleNeeds {
   ) {
     final cells = {
       for (final area in onPhone)
-        if (area.isUsableCell) area.key.cell,
+        if (area.isUsableCell && area.key.isFromService) area.key.cell,
     };
+    isOnOtherGround = rectangle.parts.any(
+      (part) => switch (onPhone.drawnAt(part.cell)) {
+        final drawn? => !drawn.key.isFromService,
+        null => false,
+      },
+    );
     final known = [
       for (final area in onPhone)
         if (area.isUsable && area.key.part != null) area,
@@ -45,6 +52,10 @@ class TerrainRectangleNeeds {
 
   /// Whether the source was asked for all of it before and had nothing.
   late final bool isKnownEmpty;
+
+  /// Whether the view draws ground of an installation in a square it touches.
+  /// Finer ground is of the open service, and does not fit on that.
+  late final bool isOnOtherGround;
 
   TerrainSize get size => TerrainAreaSizes.sum([
     for (final _ in squares) TerrainAreaSizes.cell,
@@ -88,6 +99,8 @@ class TerrainRectangleBar extends StatelessWidget {
       }),
       if (needs == null)
         loc.t('terrain_fine_too_large')
+      else if (needs.isOnOtherGround)
+        loc.t('terrain_fine_other_ground')
       else if (needs.parts.isEmpty)
         loc.t(
           needs.isKnownEmpty ? 'terrain_fine_known_none' : 'terrain_fine_held',
@@ -97,7 +110,10 @@ class TerrainRectangleBar extends StatelessWidget {
           'download': TerrainAreaTexts.download(needs.size),
           'kept': TerrainAreaTexts.kept(needs.size),
         }),
-      if (needs != null && needs.squares.isNotEmpty && needs.parts.isNotEmpty)
+      if (needs != null &&
+          !needs.isOnOtherGround &&
+          needs.squares.isNotEmpty &&
+          needs.parts.isNotEmpty)
         loc.t('terrain_fine_squares_too'),
       loc.t('terrain_fine_corners'),
     ];
@@ -128,7 +144,9 @@ class TerrainRectangleBar extends StatelessWidget {
                       onPressed: onDrawAgain,
                       child: Text(loc.t('terrain_fine_draw_again')),
                     ),
-                    if (needs?.parts.isNotEmpty ?? false)
+                    if (needs != null &&
+                        !needs!.isOnOtherGround &&
+                        needs!.parts.isNotEmpty)
                       FilledButton.icon(
                         onPressed: onDownload,
                         icon: const Icon(Icons.download),

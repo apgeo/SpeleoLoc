@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/material.dart';
 import 'package:speleoloc/providers/terrain_area_providers.dart';
+import 'package:speleoloc/services/terrain/areas/ground_wish.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/terrain_areas/terrain_area_texts.dart';
@@ -15,6 +17,30 @@ class TerrainDownloadsCard extends ConsumerWidget {
 
   /// The list of areas scrolls within this height.
   final double maxListHeight;
+
+  /// Each from where it was asked for, one source after another.
+  static Future<void> _retry(
+    BuildContext context,
+    WidgetRef ref,
+    List<TerrainAreaDownload> failed,
+  ) async {
+    final bySource = groupBy(failed, (item) => item.sourceId);
+    for (final items in bySource.values) {
+      if (!context.mounted) return;
+      final ground = items.first.ground;
+      await offerTerrainDownload(
+        context,
+        ref,
+        {
+          for (final item in items)
+            if (item.part == null) item.cell,
+        },
+        parts: [for (final item in items) ?item.part],
+        wish: ground == null ? GroundWish.mapterhorn : GroundWish.silexgis,
+        server: ground?.origin.server,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -80,17 +106,7 @@ class TerrainDownloadsCard extends ConsumerWidget {
                   ),
                   if (failed.isNotEmpty)
                     TextButton(
-                      onPressed: () => unawaited(
-                        offerTerrainDownload(
-                          context,
-                          ref,
-                          {
-                            for (final item in failed)
-                              if (item.part == null) item.cell,
-                          },
-                          parts: [for (final item in failed) ?item.part],
-                        ),
-                      ),
+                      onPressed: () => unawaited(_retry(context, ref, failed)),
                       child: Text(loc.t('retry')),
                     ),
                 ],
@@ -120,6 +136,8 @@ class _DownloadTile extends StatelessWidget {
         [
           TerrainAreaTexts.place(item.cell, item.part),
           if (item.part != null) loc.t('terrain_fine_name'),
+          if (item.ground case final ground?)
+            loc.t('terrain_areas_from', {'source': ground.origin.serverName}),
         ].join('\n'),
       ),
       subtitle: switch (item.state) {
