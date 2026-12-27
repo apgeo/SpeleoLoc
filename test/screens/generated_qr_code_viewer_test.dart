@@ -20,6 +20,7 @@ import 'package:speleoloc/utils/localization.dart';
 
 import '../support/invented_beacons.dart';
 import '../support/layout_harness.dart';
+import '../support/protection_marks.dart';
 import '../support/pump_app.dart';
 import '../support/toast_host.dart';
 
@@ -144,6 +145,27 @@ void main() {
           .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.refresh))
           .onPressed !=
       null;
+
+  viewerTest('a sheet of a protected cave asks before it is saved', (
+    tester,
+  ) async {
+    await seed(tester);
+    await tester.runAsync(() => markProtection(db, cave));
+    await open(tester);
+
+    await tester.tap(export());
+    await settleWithRealTime(tester);
+    expect(find.text(t('protected_export_title')), findsOneWidget);
+    await tester.tap(find.text(t('cancel')));
+    await settleWithRealTime(tester);
+    expect(picker.saveCalls, 0);
+
+    await tester.tap(export());
+    await settleWithRealTime(tester);
+    await tester.tap(find.text(t('protected_export_anyway')));
+    await settleWithRealTime(tester);
+    expect(picker.saveCalls, 1);
+  });
 
   viewerTest('while the sheet is built the toolbar waits and a message '
       'says why', (tester) async {

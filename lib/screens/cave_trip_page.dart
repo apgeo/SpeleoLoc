@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/screens/cave_model/view_in_model_button.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/services/cave_trip_service.dart';
+import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/services/storage/save_dialog_service.dart';
 import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
@@ -34,6 +35,7 @@ import 'package:speleoloc/widgets/end_trip_dialog.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
 import 'package:speleoloc/widgets/log_points_scanner.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/widgets/protected_caves/confirm_protected_export.dart';
 import 'package:speleoloc/widgets/raster_map/drawn_places_reporter.dart';
 import 'package:speleoloc/widgets/raster_map/raster_map_pins_gate.dart';
 import 'package:speleoloc/widgets/raster_map_nav_bar.dart';
@@ -474,6 +476,14 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
         _mapRepaintKey.currentContext?.findRenderObject()
             as RenderRepaintBoundary?;
     if (boundary == null) return;
+    if (!await confirmProtectedExport(
+      context,
+      ref.read(protectedCavesServiceProvider),
+      LeavingTrip(widget.tripUuid),
+    )) {
+      return;
+    }
+    if (!mounted) return;
     setState(() => _exportingMap = true);
     try {
       final image = await boundary.toImage(pixelRatio: 2.0);
@@ -522,6 +532,14 @@ class _CaveTripPageState extends ConsumerState<CaveTripPage>
     // Show template selection dialog
     final template = await _showTemplateSelectionDialog();
     if (template == null || !mounted) return;
+    if (!await confirmProtectedExport(
+      context,
+      ref.read(protectedCavesServiceProvider),
+      LeavingTrip(widget.tripUuid),
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final reports = ref.read(tripReportExportServiceProvider);
 
     // Ask user where to save the exported file

@@ -8,11 +8,13 @@ import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/providers/cave_geometry_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/archive_sync_decisions_page.dart';
+import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/services/storage/saf_storage_service.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
+import 'package:speleoloc/widgets/protected_caves/confirm_protected_export.dart';
 import 'package:speleoloc/widgets/sync_conflict_dialog.dart';
 import 'package:speleoloc/widgets/sync_deletion_consent.dart';
 
@@ -200,6 +202,14 @@ class _SyncPageState extends ConsumerState<SyncPage>
   // ---------------------------------------------------------------------------
 
   Future<void> _export() async {
+    if (!await confirmProtectedExport(
+      context,
+      ref.read(protectedCavesServiceProvider),
+      const LeavingEverything(),
+    )) {
+      return;
+    }
+    if (!mounted) return;
     String outputDir;
     if (Platform.isAndroid) {
       // Scoped storage: write to the app cache first, then hand the archive

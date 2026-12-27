@@ -36,6 +36,7 @@ import 'package:speleoloc/services/network/network_kind_probe.dart';
 import 'package:speleoloc/services/pending_capture_memory.dart';
 import 'package:speleoloc/services/place_code/batch/place_code_batch_runner.dart';
 import 'package:speleoloc/services/place_code/place_code_service.dart';
+import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/services/qr_code_lookup_service.dart';
 import 'package:speleoloc/services/range_code_generator.dart';
 import 'package:speleoloc/services/raster_map_picture_files.dart';
@@ -236,6 +237,11 @@ final ftpProfileRepositoryProvider = Provider<FtpProfileRepository>(
     ref.watch(appDatabaseProvider),
     hostKeys: ref.watch(ftpHostKeyStoreProvider),
   ),
+);
+
+/// Says which protected caves something about to leave the phone holds.
+final protectedCavesServiceProvider = Provider<ProtectedCavesService>(
+  (ref) => ProtectedCavesService(ref.watch(appDatabaseProvider)),
 );
 
 /// Singleton orchestrator for one-tap FTP sync. Exposed as a ChangeNotifier

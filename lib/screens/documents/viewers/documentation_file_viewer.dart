@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:speleoloc/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:pdfx/pdfx.dart';
@@ -9,11 +12,12 @@ import 'package:speleoloc/screens/documents/viewers/file_copy_saver.dart';
 import 'package:speleoloc/screens/documents/viewers/text_file_view.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/widgets/protected_caves/confirm_protected_export.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// Lightweight viewer that handles common file types inline (images, text)
 /// and embeds PDF rendering for `.pdf` files using `pdfx`.
-class DocumentationFileViewer extends StatefulWidget {
+class DocumentationFileViewer extends ConsumerStatefulWidget {
   const DocumentationFileViewer({
     super.key,
     required this.file,
@@ -26,11 +30,12 @@ class DocumentationFileViewer extends StatefulWidget {
   final FileCopySaver copySaver;
 
   @override
-  State<DocumentationFileViewer> createState() =>
+  ConsumerState<DocumentationFileViewer> createState() =>
       _DocumentationFileViewerState();
 }
 
-class _DocumentationFileViewerState extends State<DocumentationFileViewer>
+class _DocumentationFileViewerState
+    extends ConsumerState<DocumentationFileViewer>
     with
         AppBarMenuMixin<DocumentationFileViewer>,
         ProductTourMixin<DocumentationFileViewer> {
@@ -133,6 +138,14 @@ class _DocumentationFileViewerState extends State<DocumentationFileViewer>
   /// Offers a copy of a file this viewer cannot show to wherever the caver
   /// chooses: the app's own temporary folder is not somewhere to look for it.
   Future<void> _saveCopy(String name) async {
+    if (!await confirmProtectedExport(
+      context,
+      ref.read(protectedCavesServiceProvider),
+      LeavingDocument(widget.doc.uuid),
+    )) {
+      return;
+    }
+    if (!mounted) return;
     try {
       final (outcome, output) = await widget.copySaver.save(
         widget.file,
