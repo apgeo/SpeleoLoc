@@ -4,8 +4,9 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 
-/// The height tiles fetched for an area that is not finished, one file each,
-/// so that a download cut short goes on where it stopped.
+/// The tiles fetched for an area that is not finished, one file each, so that
+/// a download cut short goes on where it stopped. A folder holds height tiles
+/// or ready-made ground, never both: it belongs to one area of one source.
 class SourceTileCache {
   SourceTileCache(this.folder);
 
@@ -13,13 +14,12 @@ class SourceTileCache {
 
   final Set<Future<void>> _writing = {};
 
-  File _file(SourceTileId id) =>
-      File(p.join(folder.path, '${id.z}_${id.x}_${id.y}'));
+  File _file(int z, int x, int y) => File(p.join(folder.path, '${z}_${x}_$y'));
 
   /// Whether [id] was fetched, and its bytes: null when the source has no
   /// such tile.
   Future<({bool held, Uint8List? bytes})> read(SourceTileId id) async {
-    final file = _file(id);
+    final file = _file(id.z, id.x, id.y);
     if (!await file.exists()) return (held: false, bytes: null);
     final bytes = await file.readAsBytes();
     return (held: true, bytes: bytes.isEmpty ? null : bytes);
@@ -27,15 +27,37 @@ class SourceTileCache {
 
   /// An empty file remembers that the source has no such tile. The rename
   /// keeps a write cut short from passing for a tile.
-  Future<void> write(SourceTileId id, Uint8List? bytes) {
+  Future<void> write(SourceTileId id, Uint8List? bytes) =>
+      _track(_file(id.z, id.x, id.y), bytes);
+
+  /// Whether a tile of ready-made ground was fetched, and whether the source
+  /// has it. Null while it was not.
+  Future<bool?> hasGround(GroundTileId id) async {
+    final stat = await _file(id.z, id.x, id.y).stat();
+    if (stat.type == FileSystemEntityType.notFound) return null;
+    return stat.size > 0;
+  }
+
+  /// Blocks on the disk. Null for a tile not fetched as for one the source
+  /// does not have.
+  Uint8List? readGroundSync(GroundTileId id) {
+    final file = _file(id.z, id.x, id.y);
+    if (!file.existsSync()) return null;
+    final bytes = file.readAsBytesSync();
+    return bytes.isEmpty ? null : bytes;
+  }
+
+  Future<void> writeGround(GroundTileId id, Uint8List? bytes) =>
+      _track(_file(id.z, id.x, id.y), bytes);
+
+  Future<void> _track(File file, Uint8List? bytes) {
     late final Future<void> writing;
-    writing = _write(id, bytes).whenComplete(() => _writing.remove(writing));
+    writing = _write(file, bytes).whenComplete(() => _writing.remove(writing));
     _writing.add(writing);
     return writing;
   }
 
-  Future<void> _write(SourceTileId id, Uint8List? bytes) async {
-    final file = _file(id);
+  Future<void> _write(File file, Uint8List? bytes) async {
     final part = File('${file.path}.part');
     await part.writeAsBytes(bytes ?? const []);
     await part.rename(file.path);

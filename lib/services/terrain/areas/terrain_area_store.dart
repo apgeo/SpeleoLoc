@@ -4,11 +4,13 @@ import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
+import 'package:speleoloc/services/terrain/areas/drawn_ground.dart';
 import 'package:speleoloc/services/terrain/areas/source_tile_cache.dart';
 import 'package:speleoloc/services/terrain/areas/stored_terrain_tiles.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_file.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_source.dart';
+import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
 
@@ -74,9 +76,24 @@ class TerrainAreaStore {
   /// An area found to be damaged while it is read is listed as damaged from
   /// then on, which is a change too, but one that leaves the set, and its id,
   /// as they are.
-  Future<StoredTerrainTiles?> open({String sourceId = TerrainSource.id}) async {
+  Future<StoredTerrainTiles?> open({
+    String sourceId = TerrainSource.id,
+  }) async => _open(await list(), sourceId);
+
+  /// The same for the source whose ground is drawn at [cell]; null where there
+  /// is none.
+  Future<StoredTerrainTiles?> openAt(GroundTileId cell) async {
+    final all = await list();
+    final drawn = all.drawnAt(cell);
+    return drawn == null ? null : _open(all, drawn.key.sourceId);
+  }
+
+  Future<StoredTerrainTiles?> _open(
+    List<TerrainArea> all,
+    String sourceId,
+  ) async {
     final areas = [
-      for (final area in await list())
+      for (final area in all)
         if (area.isUsable && area.key.sourceId == sourceId) area,
     ];
     final cells = {

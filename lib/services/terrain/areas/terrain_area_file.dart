@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:speleoloc/services/terrain/areas/server_ground.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_source.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_tile_source.dart';
 import 'package:speleoloc/services/terrain/convert/converted_tile.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
@@ -21,10 +23,6 @@ class TerrainAreaFile {
   /// Raise when the tables, or what the tiles in them mean, change. Files of
   /// another version are never opened, only listed as to be downloaded again.
   static const int formatVersion = 1;
-
-  /// Heights are above sea level and drawn as they are. Kept with the file
-  /// for sources that need a shift.
-  static const int _heightOffset = 0;
 
   /// Starts an empty file at [path], over whatever is there. It is of no use
   /// until [finish]: without a journal a write cut short may damage it.
@@ -109,11 +107,18 @@ class TerrainAreaFile {
         (meta['part'] ?? '') != key.partName) {
       return null;
     }
+    final origin = switch (meta['origin']) {
+      final text? => ServerGroundOrigin.fromJson(jsonDecode(text)),
+      null => null,
+    };
+    if ((origin?.sourceId ?? TerrainSource.id) != key.sourceId) return null;
     final info = TerrainAreaInfo(
       created: DateTime.parse(meta['created'] ?? ''),
       credits: _creditsFrom(meta['credits'] ?? ''),
       groundTiles: int.parse(meta['ground_tiles'] ?? ''),
       pictureTiles: int.parse(meta['picture_tiles'] ?? ''),
+      heightOffsetM: double.parse(meta['height_offset'] ?? ''),
+      origin: origin,
       damaged: db.select('PRAGMA application_id').single.values.single != 0,
     );
     if (_count(db, 'ground') != info.groundTiles ||
@@ -171,7 +176,8 @@ class TerrainAreaFile {
       if (key.part != null) 'part': key.partName,
       'created': info.created.toUtc().toIso8601String(),
       'credits': _creditsText(info.credits),
-      'height_offset': '$_heightOffset',
+      'height_offset': '${info.heightOffsetM}',
+      if (info.origin case final origin?) 'origin': jsonEncode(origin.toJson()),
       'ground_tiles': '${info.groundTiles}',
       'picture_tiles': '${info.pictureTiles}',
       'finished': 'true',

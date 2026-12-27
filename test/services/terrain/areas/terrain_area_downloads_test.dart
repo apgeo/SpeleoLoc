@@ -1,12 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/services/network/network_kind_probe.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_network_gate.dart';
 import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 
+import '../../../support/fake_server_ground_downloader.dart';
 import '../../../support/fake_terrain_downloader.dart';
+import '../../../support/invented_terrain_area.dart';
 
 class _Network implements NetworkKindProbe {
   NetworkKind kind = NetworkKind.wifi;
@@ -21,6 +24,7 @@ void main() {
   const c = GroundTileId(9, 3, 100);
 
   late FakeTerrainDownloader downloader;
+  late FakeServerGroundDownloader server;
   late _Network network;
   late bool onlyOverWifi;
   late List<bool> screen;
@@ -28,11 +32,13 @@ void main() {
 
   setUp(() {
     downloader = FakeTerrainDownloader();
+    server = FakeServerGroundDownloader();
     network = _Network();
     onlyOverWifi = true;
     screen = [];
     downloads = TerrainAreaDownloads(
       downloader: downloader,
+      serverDownloader: server,
       network: TerrainNetworkGate(
         probe: network,
         onlyOverWifi: () async => onlyOverWifi,
@@ -253,5 +259,73 @@ void main() {
     await pumpEventQueue();
     expect(downloader.begun, [a]);
     expect(screen, [true, false]);
+  });
+
+  group('ground of an installation', () {
+    final ground = inventedServerGround();
+    TerrainAreaKey keyOf(GroundTileId cell, String source) =>
+        TerrainAreaKey(sourceId: source, fullLevel: 13, cell: cell);
+
+    test('comes from there, and takes the place of its older copy', () async {
+      final old = keyOf(a, 'sxold'), elsewhere = keyOf(b, 'sxold');
+      downloads.start(
+        [a],
+        ground: ground,
+        replaced: {old, elsewhere},
+        mayCost: false,
+      );
+      await pumpEventQueue();
+      expect(downloader.begun, isEmpty);
+      final begun = server.begun.single;
+      expect(begun.ground, same(ground));
+      expect(begun.cell, a);
+      expect(begun.replaced, {old});
+      server.finish();
+      await pumpEventQueue();
+      expect(states(), [TerrainDownloadState.done]);
+      expect(downloads.items.single.foundNothing, isFalse);
+    });
+
+    test('stops when the phone leaves the Wi-Fi', () async {
+      downloads.start([a], ground: ground, mayCost: false);
+      await pumpEventQueue();
+      network.kind = NetworkKind.mobile;
+      await server.fetch();
+      await pumpEventQueue();
+      expect(downloads.items.single.problem, TerrainDownloadProblem.needsWifi);
+    });
+
+    test('is a download of its own beside that of the open service', () async {
+      downloads
+        ..start([a], mayCost: false)
+        ..start([a], ground: ground, mayCost: false);
+      await pumpEventQueue();
+      expect(downloads.items, hasLength(2));
+      expect(downloads.of(a), same(downloads.items.first));
+      // Deleting the server's copy ends only the download of that.
+      downloads.cancelCell(a, sourceId: ground.sourceId);
+      expect(downloads.items.single.ground, isNull);
+      expect(downloads.of(a)!.isPending, isTrue);
+      downloads.cancelCell(a);
+      expect(downloads.items, isEmpty);
+    });
+
+    test('that is refused does not end that of the open service', () async {
+      downloads
+        ..start([a, b], ground: ground, mayCost: false)
+        ..start([c], mayCost: false);
+      await pumpEventQueue();
+      server.fail(TerrainDownloadProblem.busy);
+      await pumpEventQueue();
+      expect(states(), [
+        TerrainDownloadState.failed,
+        TerrainDownloadState.failed,
+        TerrainDownloadState.running,
+      ]);
+      expect(server.begun, hasLength(1));
+      downloader.fail(TerrainDownloadProblem.offline);
+      await pumpEventQueue();
+      expect(downloads.isRunning, isFalse);
+    });
   });
 }

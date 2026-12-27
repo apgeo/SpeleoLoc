@@ -5,16 +5,39 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
+import 'package:speleoloc/utils/clock.dart';
 
-/// Fetches files from the ground service. Says who is asking by the app's
+/// A file as it arrived.
+typedef TerrainAnswer = ({
+  Uint8List body,
+
+  /// What the server says the body is packed with, in lower case. The
+  /// platform's client may have unpacked it by then without a word.
+  String? encoding,
+  String? contentType,
+});
+
+/// Fetches files from a source of ground. Says who is asking by the app's
 /// name and nothing more.
 class TerrainHttp {
+  /// With [patience] a server that asks for a rest is given one, for all
+  /// requests, and then asked again, until one file has waited that long. With
+  /// none the first such answer ends the download.
+  ///
+  /// With [stayOnHost] a redirect is a failure, so that no other site than the
+  /// one named to the caver is ever asked.
   TerrainHttp(
     this._client, {
     Future<void> Function(Duration) wait = Future<void>.delayed,
     Duration longestSilence = const Duration(seconds: 30),
+    Duration? patience,
+    bool stayOnHost = false,
+    Clock clock = const SystemClock(),
   }) : _wait = wait,
-       _longestSilence = longestSilence;
+       _longestSilence = longestSilence,
+       _patience = patience,
+       _stayOnHost = stayOnHost,
+       _clock = clock;
 
   static const String userAgent = 'SpeleoLoc';
 
@@ -31,24 +54,58 @@ class TerrainHttp {
   /// How long the server may send nothing. Not a limit on the whole file:
   /// on a slow network that would end the same file again and again.
   final Duration _longestSilence;
+  final Duration? _patience;
+  final bool _stayOnHost;
+  final Clock _clock;
+
+  /// The rest a server asked for, while it lasts.
+  Future<void>? _rest;
 
   /// The file at [uri], or null when the service has none there; empty when
   /// the service has it and there is nothing in it. Tries again when the network or the server fails, but not when the server asks for
   /// a rest. Throws a [TerrainDownloadException].
-  Future<Uint8List?> get(Uri uri, DownloadCancel cancel) async {
+  Future<Uint8List?> get(Uri uri, DownloadCancel cancel) async =>
+      (await fetch(uri, cancel))?.body;
+
+  /// [get], with what the server says about the file. One larger than
+  /// [mostBytes] is not taken for what it should be.
+  Future<TerrainAnswer?> fetch(
+    Uri uri,
+    DownloadCancel cancel, {
+    int? mostBytes,
+  }) async {
+    var rested = Duration.zero;
     for (var attempt = 0; ; attempt++) {
+      while (_rest != null && !cancel.isCancelled) {
+        await Future.any([_rest!, cancel.whenCancelled]);
+      }
       if (cancel.isCancelled) {
         throw const TerrainDownloadException(TerrainDownloadProblem.cancelled);
       }
       Object failure;
       var problem = TerrainDownloadProblem.offline;
       try {
-        final (:status, :body) = await _send(uri, cancel);
+        final (:status, :headers, :body) = await _send(uri, cancel, mostBytes);
         switch (status) {
           case HttpStatus.ok || HttpStatus.noContent:
-            return body;
+            return (
+              body: body,
+              encoding: headers['content-encoding']?.trim().toLowerCase(),
+              contentType: headers['content-type']?.toLowerCase(),
+            );
           case HttpStatus.notFound:
             return null;
+          case HttpStatus.tooManyRequests || HttpStatus.serviceUnavailable
+              when _patience != null:
+            final rest = _askedFor(headers) ?? _pauses.last;
+            rested += rest;
+            if (rested > _patience) {
+              throw const TerrainDownloadException(TerrainDownloadProblem.busy);
+            }
+            _restFor(rest);
+            // It answered, so this is none of the attempts at reaching it.
+            attempt--;
+            continue;
           case HttpStatus.tooManyRequests:
             throw const TerrainDownloadException(TerrainDownloadProblem.busy);
           case < 500:
@@ -74,9 +131,34 @@ class TerrainHttp {
     }
   }
 
-  Future<({int status, Uint8List body})> _send(
+  /// The requests under way when the server first asked for a rest are
+  /// refused as well. They share the one that has begun.
+  void _restFor(Duration rest) {
+    _rest ??= _wait(rest).whenComplete(() => _rest = null);
+  }
+
+  /// How long the server says to wait: a number of seconds or a date. Never
+  /// nothing, which would have it asked again without end.
+  Duration? _askedFor(Map<String, String> headers) {
+    final text = headers['retry-after']?.trim();
+    if (text == null) return null;
+    Duration? rest;
+    if (int.tryParse(text) case final seconds?) {
+      rest = Duration(seconds: seconds.clamp(0, 1 << 30));
+    } else {
+      try {
+        rest = HttpDate.parse(text).difference(_clock.now());
+      } on HttpException {
+        return null;
+      }
+    }
+    return rest < _pauses.first ? _pauses.first : rest;
+  }
+
+  Future<({int status, Map<String, String> headers, Uint8List body})> _send(
     Uri uri,
     DownloadCancel cancel,
+    int? mostBytes,
   ) async {
     final abort = Completer<void>();
     void end() {
@@ -89,12 +171,25 @@ class TerrainHttp {
       uri,
       abortTrigger: abort.future,
     )..headers[HttpHeaders.userAgentHeader] = userAgent;
+    if (_stayOnHost) request.followRedirects = false;
     try {
       final response = await _client.send(request).timeout(_longestSilence);
-      final body = await http.ByteStream(
-        response.stream.timeout(_longestSilence),
-      ).toBytes();
-      return (status: response.statusCode, body: body);
+      final body = BytesBuilder(copy: false);
+      await for (final part in response.stream.timeout(_longestSilence)) {
+        body.add(part);
+        if (mostBytes != null && body.length > mostBytes) {
+          end();
+          throw const TerrainDownloadException(
+            TerrainDownloadProblem.service,
+            'the file is too large',
+          );
+        }
+      }
+      return (
+        status: response.statusCode,
+        headers: response.headers,
+        body: body.takeBytes(),
+      );
     } on TimeoutException {
       end();
       rethrow;

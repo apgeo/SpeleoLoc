@@ -20,13 +20,17 @@ import 'package:speleoloc/services/network/network_kind_probe.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/services/silexgis/model/sync_survey_model_placement.dart';
 import 'package:speleoloc/services/silexgis/model/sync_survey_models.dart';
+import 'package:speleoloc/services/silexgis/silexgis_terrain_grounds.dart';
+import 'package:speleoloc/services/terrain/areas/server_ground.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_store.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 
+import 'fake_server_ground_downloader.dart';
 import 'fake_terrain_downloader.dart';
 import 'fake_terrain_view.dart';
+import 'invented_installation.dart';
 import 'invented_terrain_area.dart';
 import 'pump_app.dart';
 
@@ -40,8 +44,11 @@ class _Network implements NetworkKindProbe {
 /// A phone with one invented cave, its survey file, and whatever ground a
 /// test puts on it. The 3D view is a stand-in. Nothing here is a real place.
 class TerrainViewFixture {
-  TerrainViewFixture({int maxWallTriangles = 1000000, Duration? pageTimeout})
-    : root = Directory.systemTemp.createTempSync('terrain_view_') {
+  TerrainViewFixture({
+    int maxWallTriangles = 1000000,
+    Duration? pageTimeout,
+    InventedInstallation? installation,
+  }) : root = Directory.systemTemp.createTempSync('terrain_view_') {
     documents.createSync();
     areas.createSync();
     final messenger =
@@ -63,6 +70,14 @@ class TerrainViewFixture {
           MockClient((_) async => throw http.ClientException('no network')),
         ),
         terrainViewOfferedProvider.overrideWith((_) => true),
+        serverGroundDownloaderProvider.overrideWithValue(serverDownloader),
+        if (installation != null)
+          silexgisTerrainGroundsProvider.overrideWith(
+            (_) => SilexgisTerrainGrounds(
+              profiles: () async => [installation.profile],
+              sessionBuilder: (_) => installation.session(),
+            ),
+          ),
         terrainViewBuilderProvider.overrideWithValue(view.build),
         if (pageTimeout != null)
           modelViewerLoadTimeoutProvider.overrideWithValue(pageTimeout),
@@ -72,6 +87,7 @@ class TerrainViewFixture {
         terrainAreaDownloadsProvider.overrideWith(
           (ref) => TerrainAreaDownloads(
             downloader: downloader,
+            serverDownloader: serverDownloader,
             network: ref.watch(terrainNetworkGateProvider),
             keepScreenOn: (_) async {},
           ),
@@ -101,6 +117,7 @@ class TerrainViewFixture {
   final db = AppDatabase.forTesting(NativeDatabase.memory());
   final view = FakeTerrainView();
   final downloader = FakeTerrainDownloader();
+  final serverDownloader = FakeServerGroundDownloader();
   final _network = _Network();
   set network(NetworkKind kind) => _network.kind = kind;
   late final ProviderContainer container;
@@ -255,6 +272,14 @@ class TerrainViewFixture {
 
   void addGround([GroundTileId? cell]) =>
       writeInventedArea(areas, cell ?? home);
+
+  void addServerGround(ServerGround ground, {GroundTileId? cell}) =>
+      writeInventedServerArea(
+        areas,
+        cell ?? home,
+        ground,
+        created: DateTime.utc(2026, 7),
+      );
 
   /// Has the store say that something changed.
   Future<void> announceGround() async {

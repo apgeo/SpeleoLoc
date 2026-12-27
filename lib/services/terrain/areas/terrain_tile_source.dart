@@ -26,6 +26,10 @@ abstract interface class TerrainTileSource {
 
   List<GroundCredit> get credits;
 
+  /// How much higher this ground counts than from sea level, in metres. An
+  /// altitude above the sea is raised by it before it is drawn.
+  double get heightOffsetM;
+
   /// The finest zoom any picture has.
   int get picturesToZoom;
 

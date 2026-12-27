@@ -22,6 +22,15 @@ abstract final class TerrainAreaSizes {
     maxKeptMb: 17,
   );
 
+  /// The same from an installation of SilexGIS, whose tiles come unpacked.
+  /// Its ground is made by other means than the app's own; measured on one.
+  static const TerrainSize serverCell = (
+    minDownloadMb: 2,
+    maxDownloadMb: 15,
+    minKeptMb: 1,
+    maxKeptMb: 11,
+  );
+
   /// Kilobytes of one height tile fetched, and of what one unit of finer
   /// ground keeps.
   static const int _minTileKb = 60, _maxTileKb = 260;

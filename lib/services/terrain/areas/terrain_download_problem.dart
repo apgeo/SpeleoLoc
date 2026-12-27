@@ -12,8 +12,12 @@ enum TerrainDownloadProblem {
   /// The service answered with something that is not what it promises.
   service,
 
-  /// A height tile arrived damaged. What was fetched is thrown away.
+  /// A tile arrived damaged. What was fetched is thrown away.
   damaged,
+
+  /// The server no longer has the ground that was chosen, or has none for
+  /// this square.
+  groundGone,
 
   diskFull,
 

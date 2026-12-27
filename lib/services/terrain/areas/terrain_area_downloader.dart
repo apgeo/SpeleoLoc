@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
@@ -7,6 +6,7 @@ import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
 import 'package:speleoloc/services/terrain/areas/isolate_worker.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_file.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_making.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_sizes.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_store.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_credits.dart';
@@ -20,7 +20,6 @@ import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
-import 'package:sqlite3/sqlite3.dart';
 
 /// Makes one area, or the finer ground of a part of one: fetches its heights
 /// and credits, converts them and puts the finished file in the store.
@@ -31,17 +30,15 @@ class TerrainAreaDownloader {
     required Future<int?> Function() freeBytes,
     AreaConverter converter = const AreaConverter(),
     Clock clock = const SystemClock(),
-  }) : _store = store,
+  }) : _making = TerrainAreaMaking(store: store, freeBytes: freeBytes),
        _http = http,
        _credits = TerrainCredits(http),
-       _freeBytes = freeBytes,
        _converter = converter,
        _clock = clock;
 
-  final TerrainAreaStore _store;
+  final TerrainAreaMaking _making;
   final TerrainHttp _http;
   final TerrainCredits _credits;
-  final Future<int?> Function() _freeBytes;
   final AreaConverter _converter;
   final Clock _clock;
 
@@ -77,44 +74,16 @@ class TerrainAreaDownloader {
     final size = part == null
         ? TerrainAreaSizes.cell
         : TerrainAreaSizes.ofPart(part);
-    try {
-      final free = await _freeBytes();
-      if (free != null && free < size.neededBytes) {
-        throw const TerrainDownloadException(TerrainDownloadProblem.diskFull);
-      }
-      final draft = await _store.beginDraft(key);
-      try {
-        return await _make(draft, plan, cancel, mayFetch, onProgress);
-      } finally {
-        await draft.end();
-      }
-    } on TerrainDownloadException {
-      rethrow;
-    } on SqliteException catch (e) {
-      throw TerrainDownloadException(
-        e.resultCode == _sqliteFull
-            ? TerrainDownloadProblem.diskFull
-            : TerrainDownloadProblem.storage,
-        e,
-      );
-    } on FileSystemException catch (e) {
-      throw TerrainDownloadException(
-        e.osError?.errorCode == _noSpaceLeft
-            ? TerrainDownloadProblem.diskFull
-            : TerrainDownloadProblem.storage,
-        e,
-      );
-    }
+    return _making.run(
+      key,
+      neededBytes: size.neededBytes,
+      make: (draft) => _make(draft, plan, cancel, mayFetch, onProgress),
+    );
   }
 
   /// How many tiles may be fetched on one answer. Asking costs a call to the
   /// platform and a look into the database.
   static const int _tilesPerAnswer = 8;
-
-  static const int _sqliteFull = 13;
-
-  /// The same number on Android, iOS and Linux.
-  static const int _noSpaceLeft = 28;
 
   Future<bool> _make(
     TerrainAreaDraft draft,
@@ -141,13 +110,7 @@ class TerrainAreaDownloader {
     } finally {
       await file.close();
     }
-    if (!await draft.publish(cancel)) {
-      throw TerrainDownloadException(
-        cancel.isCancelled
-            ? TerrainDownloadProblem.cancelled
-            : TerrainDownloadProblem.storage,
-      );
-    }
+    await _making.publish(draft, cancel);
     return counts.ground > 0;
   }
 

@@ -29,6 +29,13 @@ abstract final class TerrainGrid {
     return GroundTileId(_level, x, y);
   }
 
+  /// Whether [other] is [cell] or touches it, across the date line too.
+  static bool isNear(GroundTileId cell, GroundTileId other) {
+    final apart = (cell.x - other.x) % columns;
+    return (apart <= 1 || apart == columns - 1) &&
+        (cell.y - other.y).abs() <= 1;
+  }
+
   static GeoBounds boundsOf(GroundTileId cell) => (
     west: cell.x * cellDegrees - 180,
     south: cell.y * cellDegrees - 90,

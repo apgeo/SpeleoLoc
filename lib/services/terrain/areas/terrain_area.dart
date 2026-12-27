@@ -1,3 +1,5 @@
+import 'package:speleoloc/services/terrain/areas/server_ground.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_source.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_tile_source.dart';
 import 'package:speleoloc/services/terrain/convert/area_plan.dart';
 import 'package:speleoloc/services/terrain/convert/fine_ground_part.dart';
@@ -27,6 +29,10 @@ class TerrainAreaKey {
       );
 
   final String sourceId;
+
+  /// Whether it is from the open service and not from an installation. Only
+  /// that one has finer ground, and it does not fit on any other.
+  bool get isFromService => sourceId == TerrainSource.id;
 
   /// The finest ground level of the area.
   final int fullLevel;
@@ -98,6 +104,8 @@ class TerrainAreaInfo {
     required this.credits,
     required this.groundTiles,
     required this.pictureTiles,
+    this.heightOffsetM = 0,
+    this.origin,
     this.damaged = false,
   });
 
@@ -105,6 +113,14 @@ class TerrainAreaInfo {
   final List<GroundCredit> credits;
   final int groundTiles;
   final int pictureTiles;
+
+  /// How much higher the ground counts than from sea level. An altitude is
+  /// raised by it before it is drawn against this ground.
+  final double heightOffsetM;
+
+  /// The installation it was copied from; null for ground of the open
+  /// service, which the app makes itself.
+  final ServerGroundOrigin? origin;
 
   /// Whether a tile in it could not be read. The rest is still drawn: far
   /// from any network a hole is better than no ground.
