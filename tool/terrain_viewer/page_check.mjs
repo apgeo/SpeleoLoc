@@ -4,8 +4,9 @@
 // so the pictures it leaves in shots/ may be looked at.
 //
 // Usage: node page_check.mjs [chromium|webkit] [check name]     (default: all)
+// Exit code: 0 passed, 1 something failed, 2 it could not run here.
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -14,6 +15,13 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const modules = process.env.PLAYWRIGHT_NODE_MODULES
   ?? '/home/devuser1/projects/thide-dankez-full/tests/lochviewer-page/node_modules';
+// A machine without the tools cannot run the check, which is not the page
+// failing it.
+for (const [what, path] of [['npm ci', join(here, 'node_modules/esbuild')], ['Playwright', join(modules, 'playwright')]]) {
+  if (existsSync(path)) continue;
+  console.log(`not run: ${what} is missing, ${path} is not there`);
+  process.exit(2);
+}
 const playwright = createRequire(join(modules, 'noop.js'))('playwright');
 mkdirSync(join(here, 'shots'), { recursive: true });
 execFileSync(process.execPath, [join(here, 'build.mjs'), '--check'], { stdio: 'inherit' });

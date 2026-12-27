@@ -173,6 +173,7 @@ final List<ScreenEntry> screenCatalogue = [
     'terrain_view',
     'cave',
     (fx) => fx.cave == null ? null : TerrainViewPage(caveUuid: fx.cave!.uuid),
+    core: true,
   ),
   ScreenEntry(
     'generated_qr_codes',
@@ -547,6 +548,7 @@ final List<ScreenEntry> screenCatalogue = [
     'terrain_area_picker',
     'settings',
     (fx) => const TerrainAreaPickerPage(),
+    core: true,
   ),
   ScreenEntry(
     'settings_pdf_output',

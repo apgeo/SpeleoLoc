@@ -4,7 +4,8 @@
 # Runs the cheap layers first and always: analysis held against its
 # recorded backlog, the layout and golden widget tests, and the 3D viewer's
 # host page in headless Chromium where Node and Playwright are installed
-# (tool/caveview/host_page_check.mjs). Then the `pulse`
+# (tool/caveview/host_page_check.mjs), and the 3D terrain's page the same way
+# (tool/terrain_viewer/page_check.mjs). Then the `pulse`
 # tier of the test matrix: every core screen in every phone shape on the
 # app's Linux build, and the same screens plus the media flow on one
 # Android emulator, which it boots itself.
@@ -68,6 +69,21 @@ else
   case "$viewer_status" in
     0) ;;
     2) echo "skipped: Playwright or its Chromium is not available here" ;;
+    *) status=1 ;;
+  esac
+fi
+
+step "3D terrain page in headless Chromium"
+# One check of the many: ground and a cave are drawn where they belong, and
+# nothing leaves the loopback address. The others take about ten minutes.
+if ! command -v node >/dev/null 2>&1; then
+  echo "skipped: node is not on PATH"
+else
+  terrain_status=0
+  node tool/terrain_viewer/page_check.mjs chromium early || terrain_status=$?
+  case "$terrain_status" in
+    0) ;;
+    2) echo "skipped: see tool/terrain_viewer/README.md for what it needs" ;;
     *) status=1 ;;
   esac
 fi
