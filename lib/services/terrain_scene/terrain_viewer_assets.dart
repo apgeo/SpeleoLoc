@@ -3,7 +3,7 @@
 abstract final class TerrainViewerAssets {
   /// The release of the SilexGIS 3D engine the page is built from.
   /// `build.mjs` names the directory after it; pubspec.yaml lists it.
-  static const engineVersion = '1.0.0';
+  static const engineVersion = '1.1.0';
 
   static const dir = 'assets/terrain_viewer/$engineVersion';
 }

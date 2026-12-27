@@ -163,6 +163,27 @@ async function opening(view, expected, ground) {
   }, { ...expected, ground });
 }
 
+/** Mean brightness of the walls as they are on the screen, 0 to 255. */
+async function wallBrightness(view) {
+  await view.page.evaluate(() => { window.pictures = []; });
+  for (const walls of [false, true]) {
+    await view.say('setCaveParts', { walls, line: false });
+    await view.settled();
+    await picture(view);
+  }
+  return view.page.evaluate(() => {
+    const [without, walls] = window.pictures.map((p) => p.data);
+    let sum = 0, count = 0;
+    for (let i = 0; i < walls.length; i += 4) {
+      const rgb = [0, 1, 2].map((k) => walls[i + k]);
+      if (rgb.reduce((d, c, k) => d + Math.abs(c - without[i + k]), 0) <= 8) continue;
+      sum += (rgb[0] + rgb[1] + rgb[2]) / 3;
+      count++;
+    }
+    return Math.round(sum / count);
+  });
+}
+
 /**
  * How well the walls on the screen cover the place the app's own arithmetic
  * has for them, 0 to 1, and how many of the line's legs are where it has them.
@@ -214,7 +235,45 @@ async function coverage(view, expected, ground) {
   }, { ...expected, ground });
 }
 
+/** The page's clock set off by some hours, for whatever the time of day decides. */
+const hoursLater = (hours) => `(() => {
+  const Real = Date, later = ${hours} * 3600e3;
+  window.Date = class extends Real {
+    constructor(...at) { super(...(at.length ? at : [Real.now() + later])); }
+    static now() { return Real.now() + later; }
+  };
+})()`;
+
 const checks = {
+  /** The walls look the same at every hour, also after the graphics were lost and the scene built again. */
+  async light({ browser, name, expect, facts }) {
+    const views = [], shown = [];
+    for (const hours of [0, 6, 12, 18]) {
+      const view = await app(browser, { init: hoursLater(hours) });
+      views.push(view);
+      await view.open('whole');
+      await view.event('groundDrawn');
+      await view.say('setCave', { ...BIG, altitude: 1500 });
+      await view.say('flyTo', { to: 'cave' });
+      await view.event('caveDrawn');
+      if (hours === 12) {
+        view.forget();
+        await view.page.evaluate(loseGraphics);
+        await view.event('graphicsRecovered');
+      }
+      shown.push(await wallBrightness(view));
+      await view.shot(`${name}-light-${hours}`);
+      if (hours === 18) {
+        await view.page.evaluate(() => window.speleolocTerrain.scene.engine.setLight('sun'));
+        facts.withSun = await wallBrightness(view);
+      }
+    }
+    facts.brightness = shown;
+    expect(Math.min(...shown) > 40, `walls are dark: ${shown.join(', ')}`);
+    expect(Math.max(...shown) - Math.min(...shown) < 6, `walls change with the hour: ${shown.join(', ')}`);
+    return views;
+  },
+
   /** Everything the screen asks for, on whole ground. */
   async view({ browser, name, expect, facts }) {
     const view = await app(browser);
