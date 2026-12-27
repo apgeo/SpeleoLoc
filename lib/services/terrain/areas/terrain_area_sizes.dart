@@ -32,9 +32,10 @@ abstract final class TerrainAreaSizes {
   );
 
   /// Kilobytes of one height tile fetched, and of what one unit of finer
-  /// ground keeps.
-  static const int _minTileKb = 60, _maxTileKb = 260;
-  static const int _minUnitKb = 100, _maxUnitKb = 700;
+  /// ground keeps. In high mountains 160 and 620 were measured, which leaves
+  /// some room above; the lower ends are judged from the cells of plain.
+  static const int _minTileKb = 60, _maxTileKb = 210;
+  static const int _minUnitKb = 100, _maxUnitKb = 800;
 
   /// Finer ground of [part].
   static TerrainSize ofPart(FineGroundPart part) {

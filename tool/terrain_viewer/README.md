@@ -35,6 +35,8 @@ looked at. On a device: `integration_test/terrain_view_test.dart`.
   square and keeps the page in the see-through view where it fails.
 - The engine keeps ground, pictures and models whose address is unchanged, so
   whatever changes the content is in the address.
+- It never asks again for a picture it was refused, so a map laid on the ground
+  gets a new address each time, also when it is the same map.
 - The page forgets everything when it is opened anew. It then says `ready`, and
   the app answers with the whole scene.
 - A scene whose graphics were lost for good also looks settled. Whoever waits
