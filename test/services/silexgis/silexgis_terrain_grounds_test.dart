@@ -151,6 +151,8 @@ void main() {
       'http://tiles.example/g/',
       'file:///etc/',
       'https://user:secret@tiles.example/g/',
+      'https://mapterhorn.com%2f.tiles.example/g/',
+      'https://tiles.example%00/g/',
       '/t/g/?token=x',
       '/t/g/#x',
       'https:///g/',
@@ -158,6 +160,24 @@ void main() {
     ]) {
       expect(of(bad), isNull, reason: bad);
     }
+  });
+
+  test('texts without end are cut, and names without end not taken', () async {
+    club.grounds = [
+      InventedInstallation.ground(
+        attribution: 'Made\n\n\nby  ${'ș' * 10000}',
+        licence: '${'x' * 499}\u{1F5FA}${'x' * 100}',
+      ),
+      InventedInstallation.ground(id: 'g' * 5000),
+      InventedInstallation.ground(id: 'g-2', version: 'v' * 5000),
+    ];
+    final answer = await ask();
+    final ground = answer.offered.single;
+    expect(ground.attribution, startsWith('Made by ș'));
+    expect(ground.attribution, hasLength(501));
+    expect(ground.licence, '${'x' * 499}…');
+    // Still ground the server has.
+    expect(answer.heightOffsetsM, hasLength(3));
   });
 
   test('says whether the site that is asked knows the caver', () async {
