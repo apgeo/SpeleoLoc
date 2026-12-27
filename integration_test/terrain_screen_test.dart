@@ -1,12 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:image/image.dart' as img;
 import 'package:integration_test/integration_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/material.dart';
@@ -14,14 +20,19 @@ import 'package:speleoloc/providers/device_storage_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/terrain_area_providers.dart';
+import 'package:speleoloc/providers/terrain_view_providers.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_page.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_place_info_card.dart';
+import 'package:speleoloc/screens/terrain/terrain_area_picker_page.dart';
+import 'package:speleoloc/screens/terrain/terrain_layers_sheet.dart';
 import 'package:speleoloc/screens/terrain/terrain_message.dart';
+import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_button.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_page.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_file.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_rectangle.dart';
 import 'package:speleoloc/services/terrain/convert/area_converter.dart';
 import 'package:speleoloc/services/terrain/convert/area_plan.dart';
 import 'package:speleoloc/services/terrain/convert/converted_tile.dart';
@@ -29,11 +40,13 @@ import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/utils/file_utils.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/widgets/terrain_areas/terrain_download_dialog.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart'
     show LoadRequestParams;
 
 import '../test/support/invented_ground.dart';
+import '../test/support/invented_mbtiles.dart';
 import 'support/cave_model_fixtures.dart';
 
 /// The 3D terrain screen on a device, from the surface map to a cave drawn
@@ -61,6 +74,41 @@ const _cell = GroundTileId(9, 426, 384);
 const _longitude = (426 + 0.5) * 180 / 512 - 180 + 0.003;
 const _latitude = (384 + 0.5) * 180 / 512 - 90 + 0.003;
 
+/// The picture every tile of an invented map shows: a frame and a cross, so
+/// that one sees how it lies on the hills.
+Uint8List _mapPicture(img.Color paper) {
+  final picture = img.Image(width: 256, height: 256);
+  img.fill(picture, color: paper);
+  final ink = img.ColorRgb8(150, 60, 40);
+  for (var i = 0; i < 256; i += 32) {
+    final color = i == 0 ? ink : img.ColorRgb8(120, 140, 120);
+    for (var d = 0; d < (i == 0 ? 4 : 2); d++) {
+      img.drawLine(picture, x1: i + d, y1: 0, x2: i + d, y2: 255, color: color);
+      img.drawLine(picture, x1: 0, y1: i + d, x2: 255, y2: i + d, color: color);
+    }
+  }
+  return img.encodePng(picture);
+}
+
+/// Those near the cave, from far to near.
+Iterable<SourceTileId> _tilesAround() sync* {
+  for (var z = 8; z <= 14; z++) {
+    final n = 1 << z;
+    const latitude = _latitude * math.pi / 180;
+    final x = ((_longitude + 180) / 360 * n).floor();
+    final y =
+        ((1 - math.log(math.tan(latitude) + 1 / math.cos(latitude)) / math.pi) /
+                2 *
+                n)
+            .floor();
+    for (var dx = -5; dx <= 5; dx++) {
+      for (var dy = -5; dy <= 5; dy++) {
+        yield SourceTileId(z, x + dx, y + dy);
+      }
+    }
+  }
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -68,20 +116,24 @@ void main() {
   late ProviderContainer container;
   late Uuid cave;
   late Uuid entrance;
+  var online = true;
+  var mapRequests = 0;
+  final onlinePicture = _mapPicture(img.ColorRgb8(190, 215, 240));
 
   String t(String key) => LocServ.inst.t(key);
 
-  /// Converted once for all the tests: it takes the device a while.
-  Future<void> storeGround() async {
+  /// Puts the invented ground of [plan] on the device, once.
+  Future<void> store(TerrainAreaPlan plan) async {
     final storage = await container
         .read(deviceStorageProvider)
         .noBackupDirectory();
     final folder = Directory(p.join(storage.path, 'terrain_areas'))
       ..createSync(recursive: true);
-    const key = TerrainAreaKey(
+    final key = TerrainAreaKey(
       sourceId: 'mapterhorn',
-      fullLevel: 13,
-      cell: _cell,
+      fullLevel: plan.fullLevel,
+      cell: plan.cell,
+      part: plan.part,
     );
     final file = File(p.join(folder.path, key.fileName));
     if (file.existsSync()) return;
@@ -89,7 +141,7 @@ void main() {
     var ground = 0;
     var pictures = 0;
     await for (final tile in const AreaConverter().convert(
-      TerrainAreaPlan(_cell),
+      plan,
       (id) async => inventedSourceTile(id),
     )) {
       area.add(tile);
@@ -113,6 +165,19 @@ void main() {
       )
       ..close();
     File('${file.path}.new').renameSync(file.path);
+  }
+
+  /// Converted once for all the tests: it takes the device a while.
+  Future<void> storeGround() => store(TerrainAreaPlan(_cell));
+
+  /// Finer ground for a square of 3 × 3 units around the cave.
+  Future<void> storeFinerGround() {
+    final middle = TerrainRectangle.unitAt(_latitude, _longitude);
+    GroundTileId unit(int by) =>
+        GroundTileId(middle.z, middle.x + by, middle.y + by);
+    return store(
+      TerrainAreaPlan.fine(TerrainRectangle(unit(-1), unit(1)).parts.single),
+    );
   }
 
   Future<void> storeCave() async {
@@ -163,14 +228,45 @@ void main() {
         );
   }
 
+  Future<void> storeOtherCave() async {
+    final other = Uuid.v7();
+    await db
+        .into(db.caves)
+        .insert(CavesCompanion.insert(uuid: other, title: 'Other invention'));
+    await db
+        .into(db.cavePlaces)
+        .insert(
+          CavePlacesCompanion.insert(
+            uuid: Uuid.v7(),
+            caveUuid: other,
+            title: 'Way in',
+            latitude: const Value(_latitude + 0.0012),
+            longitude: const Value(_longitude + 0.0009),
+            isEntrance: const Value(1),
+          ),
+        );
+  }
+
   setUp(() async {
+    online = true;
+    mapRequests = 0;
     // Map pictures that failed in one test would fail while the next builds.
     imageCache
       ..clear()
       ..clearLiveImages();
     db = AppDatabase.forTesting(NativeDatabase.memory());
     container = ProviderContainer(
-      overrides: [appDatabaseProvider.overrideWithValue(db)],
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        // Stands in for the servers of the online maps on the 3D ground.
+        terrainMapClientProvider.overrideWithValue(
+          MockClient((_) async {
+            mapRequests++;
+            if (!online) throw http.ClientException('no network');
+            return http.Response.bytes(onlinePicture, 200);
+          }),
+        ),
+      ],
     );
     initRootContainer(container);
     await LocServ.inst.setLocale('en');
@@ -325,7 +421,8 @@ void main() {
 
     // The ground goes while it is being drawn.
     final store = container.read(terrainAreaStoreProvider);
-    final area = (await store.list()).single;
+    // Finer ground of an earlier run goes with it.
+    final area = (await store.list()).firstWhere((area) => area.isUsableCell);
     final copy = File(area.path).copySync('${area.path}.kept');
     await store.delete(area.key);
     await until(
@@ -338,6 +435,124 @@ void main() {
     copy.renameSync(area.path);
     await leave(tester);
   }, skip: _expectTooOld);
+
+  testWidgets('maps on the ground, other caves, and no network', (
+    tester,
+  ) async {
+    await storeFinerGround();
+    await storeOtherCave();
+    final maps = Directory(
+      p.join(p.dirname(await getDocumentsFilePath('x')), 'mbtiles'),
+    )..createSync(recursive: true);
+    final own = File(p.join(maps.path, 'invented_terrain_test.mbtiles'));
+    if (own.existsSync()) own.deleteSync();
+    writeInventedMbTiles(
+      own.path,
+      name: 'Invented own map',
+      picture: _mapPicture(img.ColorRgb8(240, 224, 170)),
+      maxZoom: 14,
+      bounds:
+          '${_longitude - 0.06},${_latitude - 0.05},'
+          '${_longitude + 0.06},${_latitude + 0.05}',
+      at: _tilesAround(),
+    );
+    addTearDown(own.deleteSync);
+
+    await openFromMap(tester);
+    await drawn(tester);
+    await hold(tester, 'other-caves-finer-ground');
+
+    Future<void> choose(String name) async {
+      await tester.tap(find.byTooltip(t('terrain_layers')));
+      await until(tester, () => seen(find.text(name)), 'the layers');
+      await tester.pump(const Duration(seconds: 1));
+      await hold(tester, 'panel');
+      await tester.ensureVisible(find.text(name));
+      await tester.pump(const Duration(seconds: 1));
+      await hold(tester, 'panel-at-${name.replaceAll(' ', '-')}');
+      await tester.tap(find.text(name));
+      await tester.pump(const Duration(milliseconds: 500));
+      Navigator.of(tester.element(find.byType(TerrainLayersPanel))).pop();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await choose('Invented own map');
+    await hold(tester, 'own-map');
+
+    await choose('OpenStreetMap');
+    await until(tester, () => mapRequests > 3, 'the page asking for the map');
+    await hold(tester, 'online-map');
+    expect(online, isTrue);
+
+    // The next pictures do not come.
+    online = false;
+    await choose('OpenTopoMap');
+    final note = find.text(
+      LocServ.inst.t('terrain_layers_offline', {'map': 'OpenTopoMap'}),
+    );
+    await until(tester, () => seen(note), 'the note');
+    await hold(tester, 'offline');
+    online = true;
+    await tester.tap(find.text(t('retry')));
+    await tester.pump(const Duration(seconds: 1));
+    expect(note, findsNothing);
+    await tester.tap(find.byIcon(Icons.copyright));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('OpenTopoMap'), findsOneWidget);
+    await hold(tester, 'credits');
+    await leave(tester);
+  }, skip: _expectTooOld);
+
+  testWidgets('a rectangle for finer ground is drawn on the map', (
+    tester,
+  ) async {
+    await storeFinerGround();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: TerrainAreaPickerPage(),
+        ),
+      ),
+    );
+    final begin = find.text(t('terrain_fine_begin'));
+    await until(tester, () => seen(begin), 'the map');
+    MapController.of(
+      tester.element(find.byType(TerrainSquaresLayer)),
+    ).move(const LatLng(_latitude, _longitude), 11);
+    await tester.pump(const Duration(seconds: 1));
+    await hold(tester, 'squares');
+    await tester.tap(begin);
+    await tester.pump(const Duration(seconds: 1));
+    await hold(tester, 'draw');
+    final map = tester.getRect(find.byType(FlutterMap));
+    await tester.timedDragFrom(
+      map.center + const Offset(-120, -60),
+      const Offset(200, 160),
+      const Duration(seconds: 1),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    final download = find.text(t('terrain_download'));
+    expect(download, findsOneWidget);
+    await hold(tester, 'rectangle');
+    await tester.tap(download);
+    await until(
+      tester,
+      () => seen(find.text(t('terrain_fine_title'))),
+      'the question',
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await hold(tester, 'question');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(TerrainDownloadDialog),
+        matching: find.text(t('cancel')),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await leave(tester);
+  });
 
   // The first address ends the renderer as a fault of its own would, the
   // second as Android does when it wants the memory back.
