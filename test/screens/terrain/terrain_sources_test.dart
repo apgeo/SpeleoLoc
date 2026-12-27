@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,7 @@ import 'package:speleoloc/screens/settings/terrain_areas_page.dart';
 import 'package:speleoloc/screens/terrain/terrain_area_picker_page.dart';
 import 'package:speleoloc/screens/terrain/terrain_rectangle_bar.dart';
 import 'package:speleoloc/screens/terrain/terrain_squares_layer.dart';
+import 'package:speleoloc/services/network/network_kind_probe.dart';
 import 'package:speleoloc/services/terrain/areas/ground_wish.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
@@ -175,18 +178,126 @@ void main() {
       await leave(tester);
     });
 
-    testWidgets('names the other site when the tiles lie on one', (
-      tester,
-    ) async {
-      club.grounds = [
-        InventedInstallation.ground(url: 'https://tiles.example/g/'),
-      ];
+    group('of ground on another host', () {
+      const tiles = {'site': 'tiles.example'};
+      setUp(
+        () => club.grounds = [
+          InventedInstallation.ground(url: 'https://tiles.example/g/'),
+        ],
+      );
+
+      testWidgets('names it, and leaves it alone until the yes', (
+        tester,
+      ) async {
+        await wish(tester, GroundWish.silexgis);
+        await choose(tester, {home});
+        expect(text('terrain_source_unchecked', tiles), findsOneWidget);
+        expect(text('terrain_download_privacy', tiles), findsOneWidget);
+        expect(phone.serverDownloader.asked, isEmpty);
+        await tester.tap(text('cancel'));
+        await settleWithRealTime(tester);
+        expect(phone.serverDownloader.asked, isEmpty);
+
+        await tester.tap(text('terrain_download'));
+        await settleWithRealTime(tester);
+        await agree(tester);
+        expect(phone.serverDownloader.asked, ['tiles.example']);
+        expect(phone.serverDownloader.begun.single.cell, home);
+        await leave(tester);
+      });
+
+      testWidgets('says that it lacks the place, and offers the open service', (
+        tester,
+      ) async {
+        phone.serverDownloader.tiles['g-1'] = {};
+        await wish(tester, GroundWish.silexgis);
+        await choose(tester, {home});
+        await agree(tester);
+        expect(
+          text('terrain_source_not_there', {
+            ...tiles,
+            'other': 'mapterhorn.com',
+          }),
+          findsOneWidget,
+        );
+        expect(text('terrain_download_privacy', elsewhere), findsOneWidget);
+        expect(phone.serverDownloader.begun, isEmpty);
+        await agree(tester);
+        expect(phone.downloader.begun, [home]);
+        await leave(tester);
+      });
+
+      testWidgets('says that it did not answer', (tester) async {
+        phone.serverDownloader.unanswered.add('g-1');
+        await choose(tester, {home});
+        await agree(tester);
+        expect(
+          text('terrain_source_silent', {...tiles, 'other': 'mapterhorn.com'}),
+          findsOneWidget,
+        );
+        await leave(tester);
+      });
+
+      testWidgets('asks again when it has only some of the squares', (
+        tester,
+      ) async {
+        phone.serverDownloader.tiles['g-1'] = {home};
+        await choose(tester, {home, east});
+        await agree(tester);
+        expect(phone.serverDownloader.begun, isEmpty);
+        expect(find.textContaining('1/2'), findsOneWidget);
+        await agree(tester);
+        expect(phone.serverDownloader.asked, hasLength(1));
+        expect(phone.serverDownloader.begun.single.cell, home);
+        await leave(tester);
+      });
+
+      testWidgets('need not be waited for once it is asked', (tester) async {
+        phone.serverDownloader.answers = Completer<void>().future;
+        await choose(tester, {home});
+        await agree(tester);
+        expect(text('terrain_source_asking_site', tiles), findsOneWidget);
+        await tester.tap(text('terrain_source_skip', {'source': 'Mapterhorn'}));
+        await settleWithRealTime(tester);
+        await agree(tester);
+        expect(phone.serverDownloader.begun, isEmpty);
+        expect(phone.downloader.begun, [home]);
+        await leave(tester);
+      });
+    });
+
+    testWidgets('need not wait for the server', (tester) async {
+      phone.serverDownloader.answers = Completer<void>().future;
       await wish(tester, GroundWish.silexgis);
       await choose(tester, {home});
-      expect(
-        text('terrain_download_privacy', {'site': 'tiles.example'}),
-        findsOneWidget,
-      );
+      expect(text('terrain_source_asking'), findsOneWidget);
+      await tester.tap(text('cancel'));
+      await settleWithRealTime(tester);
+      expect(find.byType(TerrainSourceDialog), findsNothing);
+
+      await tester.tap(text('terrain_download'));
+      await settleWithRealTime(tester);
+      await tester.tap(text('terrain_source_skip', {'source': 'Mapterhorn'}));
+      await settleWithRealTime(tester);
+      // The server may well have ground there.
+      expect(text('terrain_source_fallback', elsewhere), findsNothing);
+      expect(text('terrain_download_privacy', elsewhere), findsOneWidget);
+      await agree(tester);
+      expect(phone.downloader.begun, [home]);
+      await leave(tester);
+    });
+
+    testWidgets('lets less come unasked where that costs money', (
+      tester,
+    ) async {
+      await choose(tester, {home});
+      await leave(tester);
+      phone.network = NetworkKind.mobile;
+      await choose(tester, {home});
+      expect(text('terrain_download_mobile'), findsOneWidget);
+      final [free, costly] = phone.serverDownloader.allowed;
+      expect(free, lessThanOrEqualTo(512 * 1024));
+      expect(costly, lessThanOrEqualTo(64 * 1024));
       await leave(tester);
     });
 

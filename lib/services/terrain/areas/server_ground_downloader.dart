@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
@@ -37,29 +38,48 @@ class ServerGroundDownloader {
     required TerrainHttp http,
     required Future<int?> Function() freeBytes,
     Clock clock = const SystemClock(),
+    Duration patience = const Duration(seconds: 10),
   }) : _making = TerrainAreaMaking(store: store, freeBytes: freeBytes),
        _store = store,
        _files = ServerGroundFiles(http),
-       _clock = clock;
+       _clock = clock,
+       _patience = patience;
 
   final TerrainAreaMaking _making;
   final TerrainAreaStore _store;
   final ServerGroundFiles _files;
   final Clock _clock;
 
+  /// How long [covered] may take. A caver waits for it.
+  final Duration _patience;
+
   static final _log = AppLogger.of('ServerGroundDownloader');
 
-  /// Whether [ground] has any of [cell], and so could be downloaded there.
-  /// Only the list of all its tiles is asked for, which tells the server
-  /// nothing.
+  /// Those of [cells] that [ground] has any of, and that could so be
+  /// downloaded. Only the list of all its tiles is asked for, which does not
+  /// tell its host which squares are wanted.
+  ///
+  /// It is asked for once and soon given up, for there is other ground to be
+  /// had. A list larger than [mostBytes] is faulty.
   Future<Set<GroundTileId>> covered(
     ServerGround ground,
     Set<GroundTileId> cells,
-    DownloadCancel cancel,
-  ) async {
-    final bytes = await _files.manifest(ground, cancel);
-    if (bytes == null) return const {};
-    return _read(_coverage(bytes, cells));
+    DownloadCancel cancel, {
+    int mostBytes = ServerGroundFiles.mostManifestBytes,
+  }) async {
+    final asking = DownloadCancel();
+    cancel.whenCancelled.then((_) => asking.cancel()).ignore();
+    try {
+      final bytes = await _files
+          .manifest(ground, asking, mostBytes: mostBytes, once: true)
+          .timeout(_patience);
+      return bytes == null ? const {} : await _read(_coverage(bytes, cells));
+    } on TimeoutException catch (e) {
+      throw TerrainDownloadException(TerrainDownloadProblem.offline, e);
+    } finally {
+      // Hangs up on a host that is still at it.
+      asking.cancel();
+    }
   }
 
   /// Completes once the area is on the phone, or throws a

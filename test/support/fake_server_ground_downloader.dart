@@ -13,6 +13,16 @@ class FakeServerGroundDownloader implements ServerGroundDownloader {
   /// What each ground has, by its id; everything for one not named here.
   final Map<String, Set<GroundTileId>> tiles = {};
 
+  /// The hosts asked for their list of tiles, and the bytes each might send.
+  final List<String> asked = [];
+  final List<int> allowed = [];
+
+  /// The grounds, by id, whose host does not answer.
+  final Set<String> unanswered = {};
+
+  /// No list of tiles comes before this.
+  Future<void>? answers;
+
   final List<
     ({ServerGround ground, GroundTileId cell, Set<TerrainAreaKey> replaced})
   >
@@ -38,11 +48,22 @@ class FakeServerGroundDownloader implements ServerGroundDownloader {
   Future<Set<GroundTileId>> covered(
     ServerGround ground,
     Set<GroundTileId> cells,
-    DownloadCancel cancel,
-  ) async => switch (tiles[ground.origin.groundId]) {
-    null => cells,
-    final has => cells.intersection(has),
-  };
+    DownloadCancel cancel, {
+    int mostBytes = 0,
+  }) async {
+    asked.add(ground.address.host);
+    allowed.add(mostBytes);
+    if (answers case final answers?) {
+      await Future.any([answers, cancel.whenCancelled]);
+    }
+    if (unanswered.contains(ground.origin.groundId)) {
+      throw const TerrainDownloadException(TerrainDownloadProblem.offline);
+    }
+    return switch (tiles[ground.origin.groundId]) {
+      null => cells,
+      final has => cells.intersection(has),
+    };
+  }
 
   @override
   Future<void> download(

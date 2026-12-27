@@ -8,6 +8,7 @@ import 'package:speleoloc/services/terrain/areas/ground_offer.dart';
 import 'package:speleoloc/services/terrain/areas/ground_wish.dart';
 import 'package:speleoloc/services/terrain/areas/offered_grounds.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_source.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/utils/app_logger.dart';
@@ -24,6 +25,10 @@ class TerrainSourceChoice {
 
 /// Finds out which installations have ground of [cells], lets the caver choose
 /// where [wish] leaves it open, and then says what the download takes.
+///
+/// Ground that lies on another host than its installation is looked at only
+/// once the caver has read that host's name and agreed. When it turns out not
+/// to have the squares, that is said, and the open service offered.
 class TerrainSourceDialog extends ConsumerStatefulWidget {
   const TerrainSourceDialog({
     super.key,
@@ -48,7 +53,8 @@ class TerrainSourceDialog extends ConsumerStatefulWidget {
 class _TerrainSourceDialogState extends ConsumerState<TerrainSourceDialog> {
   static final _log = AppLogger.of('TerrainSourceDialog');
 
-  final _cancel = DownloadCancel();
+  /// Of what is asked now.
+  var _cancel = DownloadCancel();
 
   /// Kept alive until the dialog is gone; a screen behind it may use the same.
   late final ProviderSubscription<AsyncValue<OfferedGrounds>> _grounds;
@@ -62,6 +68,15 @@ class _TerrainSourceDialogState extends ConsumerState<TerrainSourceDialog> {
 
   /// Null stands for the open service.
   GroundOffer? _chosen;
+
+  /// The offer the caver has agreed to and that is looked at now.
+  GroundOffer? _checking;
+
+  /// The caver did not wait for the installations.
+  bool _skipped = false;
+
+  /// Why ground the caver had agreed to is of no use after all.
+  String? _outcome;
 
   @override
   void initState() {
@@ -80,27 +95,87 @@ class _TerrainSourceDialogState extends ConsumerState<TerrainSourceDialog> {
   Future<void> _find() async {
     var offers = const <GroundOffer>[];
     try {
-      final held = ref.read(terrainAreasProvider.future);
       final downloader = ref.read(serverGroundDownloaderProvider);
-      final grounds = await ref.read(offeredGroundsProvider.future);
+      final answers = ref.read(offeredGroundsProvider.future);
+      _held = await ref.read(terrainAreasProvider.future);
+      final grounds = await answers;
       _anyOffered = grounds.offered.isNotEmpty;
-      _held = await held;
+      if (!mounted || _skipped) return;
       offers = await GroundOffer.find(
         grounds,
         widget.cells,
         downloader: downloader,
         held: _held,
         cancel: _cancel,
+        mayCost: widget.mayCost,
         server: widget.server,
       );
     } catch (e, st) {
       // The open service is still there.
       _log.warning('The ground of the installations was not found', e, st);
     }
-    if (!mounted) return;
+    if (!mounted || _skipped) return;
     setState(() {
       _offers = offers;
       _chosen = offers.firstOrNull;
+    });
+  }
+
+  /// Ends the asking: the caver would rather have the open service's ground.
+  void _askNoMore() {
+    _cancel.cancel();
+    _cancel = DownloadCancel();
+    setState(() {
+      _skipped = true;
+      _offers ??= const [];
+      _checking = null;
+      _chosen = null;
+    });
+  }
+
+  Future<void> _agree() async {
+    final chosen = _chosen;
+    if (chosen == null || chosen.isChecked) {
+      Navigator.pop(context, TerrainSourceChoice(chosen));
+      return;
+    }
+    setState(() {
+      _checking = chosen;
+      _outcome = null;
+    });
+    GroundOffer? found;
+    var answered = true;
+    try {
+      found = await GroundOffer.check(
+        chosen.ground,
+        widget.cells,
+        downloader: ref.read(serverGroundDownloaderProvider),
+        held: _held,
+        cancel: _cancel,
+      );
+    } on TerrainDownloadException catch (e) {
+      _log.info('ground on another host could not be looked at: $e');
+      answered = false;
+    }
+    if (!mounted || !identical(_checking, chosen)) return;
+    if (found != null && found.cells.length == widget.cells.length) {
+      Navigator.pop(context, TerrainSourceChoice(found));
+      return;
+    }
+    // Less than was agreed to, so it is asked again.
+    setState(() {
+      _checking = null;
+      _offers = [
+        for (final offer in _offers!)
+          if (!identical(offer, chosen)) offer else ?found,
+      ];
+      _chosen = found;
+      _outcome = found != null
+          ? null
+          : LocServ.inst.t(
+              answered ? 'terrain_source_not_there' : 'terrain_source_silent',
+              {'site': chosen.ground.siteName, 'other': TerrainSource.siteName},
+            );
     });
   }
 
@@ -122,19 +197,34 @@ class _TerrainSourceDialogState extends ConsumerState<TerrainSourceDialog> {
   Widget build(BuildContext context) {
     final loc = LocServ.inst;
     final offers = _offers;
-    if (offers == null) {
+    final checking = _checking;
+    if (offers == null || checking != null) {
       return AlertDialog(
         content: Row(
           spacing: 16,
           children: [
             const CircularProgressIndicator(),
-            Expanded(child: Text(loc.t('terrain_source_asking'))),
+            Expanded(
+              child: Text(
+                checking == null
+                    ? loc.t('terrain_source_asking')
+                    : loc.t('terrain_source_asking_site', {
+                        'site': checking.ground.siteName,
+                      }),
+              ),
+            ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text(loc.t('cancel')),
+          ),
+          TextButton(
+            onPressed: _askNoMore,
+            child: Text(
+              loc.t('terrain_source_skip', {'source': TerrainSource.name}),
+            ),
           ),
         ],
       );
@@ -146,11 +236,16 @@ class _TerrainSourceDialogState extends ConsumerState<TerrainSourceDialog> {
       mayCost: widget.mayCost,
       ground: chosen?.ground,
       source: [
-        if (offers.isEmpty && (_anyOffered || widget.wish != GroundWish.ask))
+        if (_outcome case final outcome?)
+          Text(outcome)
+        else if (offers.isEmpty &&
+            !_skipped &&
+            (_anyOffered || widget.wish != GroundWish.ask))
           Text(
             loc.t('terrain_source_fallback', {'site': TerrainSource.siteName}),
           ),
-        if (offers.isNotEmpty && widget.wish == GroundWish.ask)
+        if (offers.isNotEmpty &&
+            (widget.wish == GroundWish.ask || chosen == null))
           _Choice(
             offers: offers,
             chosen: chosen,
@@ -161,6 +256,10 @@ class _TerrainSourceDialogState extends ConsumerState<TerrainSourceDialog> {
             loc.t('terrain_areas_from', {
               'source': chosen.ground.origin.serverName,
             }),
+          ),
+        if (chosen != null && !chosen.isChecked)
+          Text(
+            loc.t('terrain_source_unchecked', {'site': chosen.ground.siteName}),
           ),
         if (cells.length < widget.cells.length)
           Text(
@@ -175,7 +274,7 @@ class _TerrainSourceDialogState extends ConsumerState<TerrainSourceDialog> {
           Text(loc.t('terrain_source_replaces')),
         if (_keepsOther()) Text(loc.t('terrain_source_both_kept')),
       ],
-      onAgreed: () => Navigator.pop(context, TerrainSourceChoice(chosen)),
+      onAgreed: () => unawaited(_agree()),
     );
   }
 }

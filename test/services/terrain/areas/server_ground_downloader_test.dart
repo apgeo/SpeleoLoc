@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -356,6 +357,52 @@ void main() {
       // None of the tiles of the old one were used.
       expect(server.tiles, hasLength(planOf().fetched.length));
       expect(names(), [nameOf(server)]);
+    });
+  });
+
+  group('asking what the ground covers', () {
+    Future<Set<GroundTileId>> covered({
+      int mostBytes = 1 << 20,
+      Duration patience = const Duration(seconds: 10),
+    }) => ServerGroundDownloader(
+      store: store,
+      http: TerrainHttp(
+        server.client,
+        wait: (d) async => waits.add(d),
+        patience: const Duration(minutes: 3),
+      ),
+      freeBytes: () async => null,
+      patience: patience,
+    ).covered(server.ground, {cell}, DownloadCancel(), mostBytes: mostBytes);
+
+    test('is done once, whatever comes of it', () async {
+      for (final (status, problem) in [
+        (500, TerrainDownloadProblem.service),
+        (429, TerrainDownloadProblem.busy),
+      ]) {
+        server.requests.clear();
+        server.answer = (_) =>
+            http.Response('', status, headers: {'retry-after': '60'});
+        await expectLater(covered(), fails(problem));
+        expect(server.requests, hasLength(1));
+        expect(waits, isEmpty);
+      }
+    });
+
+    test('ends when no answer comes in time', () async {
+      server.answer = (_) => Completer<http.Response>().future;
+      await expectLater(
+        covered(patience: const Duration(milliseconds: 100)),
+        fails(TerrainDownloadProblem.offline),
+      );
+    });
+
+    test('takes no more than is allowed', () async {
+      expect(await covered(), {cell});
+      await expectLater(
+        covered(mostBytes: 200),
+        fails(TerrainDownloadProblem.faulty),
+      );
     });
   });
 
