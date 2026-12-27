@@ -533,7 +533,12 @@ The models also bring their surveyed position, for the 3D terrain view. For
 models that were on the server before it could send this, an administrator
 runs **Administration → Maintenance → Survey dates** there once after the
 update. See
-[Where the cave stands in the 3D terrain](3d-models.md#where-the-cave-stands-in-the-3d-terrain).
+[Where the cave is drawn](3d-terrain.md#where-the-cave-is-drawn).
+
+In builds that have that view, the server can also offer the ground for it, if
+the club has prepared some. It is not part of a sync: you download it in the
+app, square by square. See
+[Where the ground comes from](3d-terrain.md#where-the-ground-comes-from).
 
 ## Running a sync
 
@@ -651,7 +656,8 @@ leaves it in an export or an FTP sync, and you decide:
 
 In builds that have the **3D terrain** view, an online map is not laid over
 a protected cave until you ask for it there, because the map's maker sees
-which place is looked at. That holds until you leave the view.
+which place is looked at. That holds until you leave the view. See
+[3D terrain](3d-terrain.md#protected-caves).
 
 The mark goes along in sync archives and data exports, so a phone that
 gets the cave from yours warns too, once its app knows the mark.

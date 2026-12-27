@@ -54,6 +54,7 @@ them: what you use in the field first, the data tools last.
 | **General** | Language, theme and general preferences |
 | **Map** | Surface map layers and offline MBTiles files |
 | **3D models** | Places on the model, colours, downloads |
+| **Terrain areas** *(only in builds with the 3D terrain view)* | Ground for the 3D terrain view, kept on this device |
 | **Users** | Manage users and select the current one |
 | **Debug Info** *(debug mode only)* | Database path, data directory, configuration table |
 
@@ -268,6 +269,20 @@ Code Generation page, not here.
 
 See [Surface map](surface-map.md) and [MBTiles
 layers](../workflows/mbtiles-layers.md).
+
+## Terrain areas
+
+Only in builds that have the [3D terrain](3d-terrain.md) view.
+
+- **Choose on the map** — pick the squares whose ground you want on the
+  phone, and add finer ground for a small area.
+- **Where to get ground from** — your SilexGIS server, Mapterhorn, or ask
+  each time (the default). Shown only while a server you are signed in to
+  offers ground.
+- **The list** — every square with its caves, size and date. Tap one to see
+  where its ground comes from, to download it again or to delete it.
+
+See [Getting the ground](3d-terrain.md#getting-the-ground).
 
 ## Database
 

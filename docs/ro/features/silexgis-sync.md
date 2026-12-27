@@ -584,7 +584,12 @@ Modelele aduc și poziția lor topografiată, pentru vederea terenului 3D.
 Pentru modelele aflate pe server dinainte ca acesta să o poată trimite, un
 administrator rulează acolo o singură dată, după actualizare,
 **Administrare → Întreținere → Datele topografiilor**. Vedeți
-[Unde stă peștera în terenul 3D](3d-models.md#unde-stă-peștera-în-terenul-3d).
+[Unde este desenată peștera](3d-terrain.md#unde-este-desenată-peștera).
+
+În versiunile care au această vedere, serverul poate oferi și relieful pentru
+ea, dacă clubul l-a pregătit. El nu face parte din sincronizare: îl descărcați
+în aplicație, pătrat cu pătrat. Vedeți
+[De unde vine relieful](3d-terrain.md#de-unde-vine-relieful).
 
 ## Rularea unei sincronizări
 
@@ -713,7 +718,8 @@ FTP, iar dumneavoastră hotărâți:
 
 În versiunile care au vederea **Teren 3D**, o hartă online nu se așază peste
 o peșteră protejată până nu o cereți acolo, pentru că autorul hărții vede ce
-loc este privit. Este valabil până părăsiți vederea.
+loc este privit. Este valabil până părăsiți vederea. Vedeți
+[Teren 3D](3d-terrain.md#peșteri-protejate).
 
 Marcajul merge împreună cu arhivele de sincronizare și cu exporturile de
 date, așa că și telefonul care primește peștera de la al dumneavoastră

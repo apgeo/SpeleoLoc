@@ -85,7 +85,9 @@ apar în formatul ales în **Setări → Hartă** (vedeți
 Cele trei butoane ale cardului sunt **Închide**, **Deschide locul din
 peșteră** (pagina completă a locului — coordonatele sau titlurile schimbate
 acolo sunt preluate când reveniți) și **Stabilește locația** (repoziționează
-acest loc pe hartă). Cât timp harta este folosită ca selector de coordonate
+acest loc pe hartă). Versiunile care au vederea [Teren 3D](3d-terrain.md)
+adaugă un al patrulea, **Teren 3D**, care arată peștera locului în interiorul
+dealului. Cât timp harta este folosită ca selector de coordonate
 nu apare niciun card — bara de plasare are partea de jos a ecranului numai
 pentru ea.
 
@@ -104,6 +106,7 @@ partea de sus a ecranului. Se derulează lateral când butoanele nu încap toate
 | **Toate locurile din peșteri** | Deschide lista tuturor locurilor cartate. |
 | **Intrări** | Deschide aceeași listă, filtrată la intrări. |
 | **Măsoară distanța** | Pornește instrumentul de măsurare. Ascuns cât timp se plasează un punct. |
+| **Teren 3D** | Doar în versiunile care îl au. Deschide peștera locului selectat în vederea [Teren 3D](3d-terrain.md) sau relieful din mijlocul hărții, dacă nu este selectat niciun loc. Ascuns cât timp se plasează un punct și în modul selector de coordonate. |
 | **Adaugă punct** | Deschide meniul Peșteră nouă / Intrare nouă. Ascuns cât timp se plasează un punct și în modul selector de coordonate. |
 
 Cele două comutatoare de vizibilitate se combină, așa că, ascunzându-le pe
@@ -350,6 +353,7 @@ folderul**, pentru cazul în care ați copiat un fișier din afara aplicației.
 ## Vezi și
 
 - [Locuri din peșteră](cave-places.md)
+- [Teren 3D](3d-terrain.md)
 - [GPS și coordonate](gps-and-coordinates.md)
 - [Folosirea straturilor MBTiles offline](../workflows/mbtiles-layers.md)
 - [Documentarea unei peșteri noi](../workflows/documenting-a-new-cave.md)
