@@ -22,8 +22,8 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-/// Makes one area, or the finer ground of a part of one: fetches its heights and credits, converts them and puts
-/// the finished file in the store.
+/// Makes one area, or the finer ground of a part of one: fetches its heights
+/// and credits, converts them and puts the finished file in the store.
 class TerrainAreaDownloader {
   TerrainAreaDownloader({
     required TerrainAreaStore store,
