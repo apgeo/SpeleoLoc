@@ -171,4 +171,64 @@ void main() {
     );
     expect(reached, 0);
   });
+
+  group('a server that asks for a rest', () {
+    test('holds up nobody but itself', () async {
+      final rest = Completer<void>();
+      final asked = <String>[];
+      final patient = TerrainHttp(
+        MockClient((request) async {
+          asked.add(request.url.host);
+          return request.url.host == 'busy.example' && !rest.isCompleted
+              ? http.Response('', 429, headers: {'retry-after': '60'})
+              : http.Response('ground', 200);
+        }),
+        wait: (_) => rest.future,
+        patience: const Duration(minutes: 3),
+      );
+      final busy = Uri.parse('https://busy.example/a');
+      final waiting = patient.get(busy, DownloadCancel());
+      await pumpEventQueue();
+      expect(
+        await patient
+            .get(Uri.parse('https://other.example/a'), DownloadCancel())
+            .timeout(silence),
+        isNotNull,
+      );
+      final second = patient.get(busy, DownloadCancel());
+      await pumpEventQueue();
+      expect(asked, ['busy.example', 'other.example']);
+      rest.complete();
+      expect(await waiting, isNotNull);
+      expect(await second, isNotNull);
+    });
+  });
+
+  test('told to ask once, it takes the first failure for the answer', () async {
+    var asked = 0;
+    late int status;
+    final once = TerrainHttp(
+      MockClient((_) async {
+        asked++;
+        if (status == 0) throw http.ClientException('no route to host');
+        return http.Response('', status, headers: {'retry-after': '5'});
+      }),
+      wait: (_) async {},
+      patience: const Duration(minutes: 3),
+    );
+    for (final (answer, problem) in [
+      (0, TerrainDownloadProblem.offline),
+      (500, TerrainDownloadProblem.service),
+      (503, TerrainDownloadProblem.service),
+      (429, TerrainDownloadProblem.busy),
+    ]) {
+      status = answer;
+      asked = 0;
+      await expectLater(
+        once.fetch(uri, DownloadCancel(), once: true),
+        fails(problem),
+      );
+      expect(asked, 1, reason: '$answer');
+    }
+  });
 }

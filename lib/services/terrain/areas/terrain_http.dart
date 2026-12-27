@@ -20,9 +20,9 @@ typedef TerrainAnswer = ({
 /// Fetches files from a source of ground. Says who is asking by the app's
 /// name and nothing more.
 class TerrainHttp {
-  /// With [patience] a server that asks for a rest is given one, for all
-  /// requests, and then asked again, until one file has waited that long. With
-  /// none the first such answer ends the download.
+  /// With [patience] a server that asks for a rest is given one, by all
+  /// requests to it, and then asked again, until one file has waited that
+  /// long. With none the first such answer ends the download.
   ///
   /// With [stayOnHost] a redirect is a failure, so that no other site than the
   /// one named to the caver is ever asked.
@@ -58,8 +58,9 @@ class TerrainHttp {
   final bool _stayOnHost;
   final Clock _clock;
 
-  /// The rest a server asked for, while it lasts.
-  Future<void>? _rest;
+  /// The rest each server asked for, while it lasts, by its address. One that
+  /// is busy says nothing of the others.
+  final Map<String, Future<void>> _rests = {};
 
   /// The file at [uri], or null when the service has none there; empty when
   /// the service has it and there is nothing in it. Tries again when the network or the server fails, but not when the server asks for
@@ -68,16 +69,20 @@ class TerrainHttp {
       (await fetch(uri, cancel))?.body;
 
   /// [get], with what the server says about the file. One larger than
-  /// [mostBytes] is not taken for what it should be.
+  /// [mostBytes] is not taken for what it should be. With [once] the server is asked a single time,
+  /// for a caver who waits for the answer.
   Future<TerrainAnswer?> fetch(
     Uri uri,
     DownloadCancel cancel, {
     int? mostBytes,
+    bool once = false,
   }) async {
     var rested = Duration.zero;
     for (var attempt = 0; ; attempt++) {
-      while (_rest != null && !cancel.isCancelled) {
-        await Future.any([_rest!, cancel.whenCancelled]);
+      while (!cancel.isCancelled) {
+        final rest = _rests[uri.authority];
+        if (rest == null) break;
+        await Future.any([rest, cancel.whenCancelled]);
       }
       if (cancel.isCancelled) {
         throw const TerrainDownloadException(TerrainDownloadProblem.cancelled);
@@ -96,13 +101,13 @@ class TerrainHttp {
           case HttpStatus.notFound:
             return null;
           case HttpStatus.tooManyRequests || HttpStatus.serviceUnavailable
-              when _patience != null:
+              when _patience != null && !once:
             final rest = _askedFor(headers) ?? _pauses.last;
             rested += rest;
             if (rested > _patience) {
               throw const TerrainDownloadException(TerrainDownloadProblem.busy);
             }
-            _restFor(rest);
+            _restFor(uri.authority, rest);
             // It answered, so this is none of the attempts at reaching it.
             attempt--;
             continue;
@@ -124,7 +129,7 @@ class TerrainHttp {
       } on TimeoutException catch (e) {
         failure = e;
       }
-      if (attempt == _pauses.length) {
+      if (once || attempt == _pauses.length) {
         throw TerrainDownloadException(problem, failure);
       }
       await Future.any([_wait(_pauses[attempt]), cancel.whenCancelled]);
@@ -133,8 +138,11 @@ class TerrainHttp {
 
   /// The requests under way when the server first asked for a rest are
   /// refused as well. They share the one that has begun.
-  void _restFor(Duration rest) {
-    _rest ??= _wait(rest).whenComplete(() => _rest = null);
+  void _restFor(String server, Duration rest) {
+    _rests[server] ??= _wait(rest).whenComplete(() {
+      // Without a value: a future given back would be waited for.
+      _rests.remove(server);
+    });
   }
 
   /// How long the server says to wait: a number of seconds or a date. Never
