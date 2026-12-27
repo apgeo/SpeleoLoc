@@ -11,6 +11,7 @@ import 'package:speleoloc/providers/active_trip_reconciler_provider.dart';
 import 'package:speleoloc/providers/cave_geometry_providers.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/ftp_sync_attendance_provider.dart';
+import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/providers/terrain_area_providers.dart';
 import 'package:speleoloc/services/archive/stale_part_file_sweeper.dart';
@@ -21,6 +22,7 @@ import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/services/startup/startup_recovery.dart';
 import 'package:speleoloc/services/startup/startup_sequence.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_seed.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_licences.dart';
 import 'package:speleoloc/state/theme_mode_notifier.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_start_counter.dart';
@@ -65,6 +67,7 @@ Future<void> _runApp() async {
   // (e.g. [CaveTripService]) via [rootContainer] from service_locator.dart.
   final container = ProviderContainer();
   initRootContainer(container);
+  registerTerrainLicences(() => container.read(bundledAssetLoaderProvider));
 
   final beaconScreens = BeaconDetectionScreenHost(
     navigator: navigatorKey,
