@@ -99,6 +99,7 @@ class LoopbackSite {
     'wasm': 'application/wasm',
     'woff2': 'font/woff2',
     'png': 'image/png',
+    'jpg': 'image/jpeg',
     'webp': 'image/webp',
     'glb': 'model/gltf-binary',
     'terrain': 'application/vnd.quantized-mesh',

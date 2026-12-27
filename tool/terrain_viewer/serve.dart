@@ -6,14 +6,17 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:image/image.dart' as img;
 import 'package:speleoloc/services/cave_geometry/cave_geometry_cache.dart';
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/cave_geometry/lox_reader.dart';
 import 'package:speleoloc/services/cave_geometry/placement_correction.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry.dart';
 import 'package:speleoloc/services/cave_model/survey_model_format.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_tile_source.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_map_source.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_message.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_server.dart';
@@ -111,6 +114,41 @@ class _Damaged extends InventedTerrain {
   Future<Uint8List?> ground(GroundTileId id) async => _held[id];
 }
 
+/// A map all in one red, of the western half of the cell or, [refused], one
+/// that never gives a picture.
+class _RedMap implements TerrainMapSource {
+  const _RedMap({required this.refused});
+
+  final bool refused;
+
+  static final Uint8List _picture = img.encodeJpg(
+    img.fill(
+      img.Image(width: 256, height: 256),
+      color: img.ColorRgb8(230, 0, 0),
+    ),
+  );
+
+  @override
+  int get maximumLevel => 14;
+
+  @override
+  GeoBounds get bounds {
+    const size = 180 / (1 << 9);
+    return (
+      west: _cell.x * size - 180,
+      south: _cell.y * size - 90,
+      east: (_cell.x + 0.5) * size - 180,
+      north: (_cell.y + 1) * size - 90,
+    );
+  }
+
+  @override
+  String get credit => 'Invented map <of nobody>';
+
+  @override
+  Future<Uint8List?> tile(SourceTileId id) async => refused ? null : _picture;
+}
+
 Future<CaveGeometry> _geometry(
   Map<String, dynamic> order,
   CaveGeometryCache caves,
@@ -165,7 +203,18 @@ Future<TerrainSceneCommand> _command(
           latitude: at.latitude,
           isMain: true,
         ),
+        TerrainEntrance(
+          id: 'other',
+          longitude: at.longitude + 0.004,
+          latitude: at.latitude,
+          isOther: true,
+        ),
       ]);
+    case 'setMap':
+      return SetTerrainMap(switch (order['map']) {
+        null => null,
+        final map => _RedMap(refused: map == 'refused'),
+      });
     case 'setPictures':
       return SetTerrainPictures(
         TerrainPictures.values.byName(order['pictures'] as String),

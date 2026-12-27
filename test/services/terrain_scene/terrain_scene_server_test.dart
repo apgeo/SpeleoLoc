@@ -143,6 +143,44 @@ void main() {
     expect(await status('../pictures/shading-g0/2/1/3'), 404);
   }, timeout: const Timeout(Duration(seconds: 10)));
 
+  test(
+    'serves a map as what it is, until it is replaced or withdrawn',
+    () async {
+      String address(String url, [String z = '3']) => url
+          .replaceFirst('{z}', z)
+          .replaceFirst('{x}', '1')
+          .replaceFirst('{y}', '2');
+      Uint8List picture(List<int> start) =>
+          Uint8List(20)..setRange(0, start.length, start);
+      var before = '';
+      for (final (start, type) in [
+        (const [0xff, 0xd8], 'image/jpeg'),
+        (const [0x89, 0x50, 0x4e, 0x47], 'image/png'),
+        (
+          [...ascii.encode('RIFF'), 0, 0, 0, 0, ...ascii.encode('WEBP')],
+          'image/webp',
+        ),
+      ]) {
+        final url = server.serveMap(InventedMap(picture: picture(start)));
+        final (code, body, headers) = await get(address(url));
+        expect(code, 200);
+        expect(body, picture(start));
+        expect(headers.contentType?.mimeType, type);
+        expect(headers.value('cache-control'), 'no-store');
+        expect(await status(address(url, '-3')), 404);
+        if (before.isNotEmpty) expect(await status(address(before)), 404);
+        before = url;
+      }
+      final empty = server.serveMap(const InventedMap());
+      expect(await status(address(empty)), 404);
+      server
+        ..serveMap(const InventedMap())
+        ..withdrawMap();
+      expect(await status(address(empty)), 404);
+      expect(await status('../pictures/map-0/3/1/2'), 404);
+    },
+  );
+
   test('places the line and turns the walls as it answers', () async {
     final placement = placed(cave.centreline, turnDegrees: 37, altitudeM: 800);
     final served = server.serveCave(TerrainCave(cave, placement));

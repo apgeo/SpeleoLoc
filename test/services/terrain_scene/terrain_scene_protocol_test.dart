@@ -49,6 +49,7 @@ void main() {
       const SetTerrainCave(null),
       const SetTerrainEntrances([]),
       const SetTerrainPictures(TerrainPictures.shading),
+      const SetTerrainMap(null),
       const SetTerrainSurface(TerrainSurfaceMode.cutaway),
       const SetTerrainCaveParts(walls: true, line: false),
       const SetTerrainCorrection(PlacementCorrection.none),
@@ -104,6 +105,41 @@ void main() {
     expect(
       message(const SetTerrainPictures(TerrainPictures.none))['layer'],
       isNull,
+    );
+  });
+
+  test('a map says where it is, how far it goes and whose it is', () {
+    const map = InventedMap(credit: '© Invented <maps>');
+    final first = message(const SetTerrainMap(map))['map'] as Map;
+    expect(first['maximumLevel'], 14);
+    expect(first['bounds'], [20.0, 40.0, 21.0, 41.0]);
+    expect(first['credit'], '© Invented <maps>');
+    final again = message(const SetTerrainMap(map))['map'] as Map;
+    expect(again['url'], isNot(first['url']), reason: 'or it is not refetched');
+    expect(message(const SetTerrainMap(null))['map'], isNull);
+  });
+
+  test('an entrance says whether it is another cave\'s', () {
+    const at = (longitude: 20.0, latitude: 40.0);
+    final sent = message(
+      SetTerrainEntrances([
+        TerrainEntrance(
+          id: 'a',
+          longitude: at.longitude,
+          latitude: at.latitude,
+          isMain: true,
+        ),
+        TerrainEntrance(
+          id: 'b',
+          longitude: at.longitude,
+          latitude: at.latitude,
+          isOther: true,
+        ),
+      ]),
+    );
+    expect(
+      [for (final e in sent['entrances'] as List) (e as Map)['isOther']],
+      [false, true],
     );
   });
 

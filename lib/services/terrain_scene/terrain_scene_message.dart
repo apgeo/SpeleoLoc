@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:speleoloc/services/terrain/areas/terrain_tile_source.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_map_source.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_server.dart';
@@ -32,6 +33,7 @@ class TerrainSceneMessages {
               'longitude': entrance.longitude,
               'latitude': entrance.latitude,
               'isMain': entrance.isMain,
+              'isOther': entrance.isOther,
             },
         ],
       },
@@ -42,6 +44,7 @@ class TerrainSceneMessages {
           TerrainPictures.shading => _shading,
         },
       },
+      SetTerrainMap(:final map) => {'type': 'setMap', 'map': _map(map)},
       SetTerrainSurface(:final mode) => {
         'type': 'setSurface',
         'mode': mode.name,
@@ -86,6 +89,19 @@ class TerrainSceneMessages {
         open.lookAt ?? source.areas.firstOrNull ?? source.pictureBounds,
       ),
       'quality': open.quality.name,
+    };
+  }
+
+  Map<String, Object?>? _map(TerrainMapSource? map) {
+    if (map == null) {
+      _server.withdrawMap();
+      return null;
+    }
+    return {
+      'url': _server.serveMap(map),
+      'maximumLevel': map.maximumLevel,
+      'bounds': _bounds(map.bounds),
+      'credit': map.credit,
     };
   }
 

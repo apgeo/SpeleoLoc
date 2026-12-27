@@ -7,6 +7,7 @@ import 'package:speleoloc/services/cave_geometry/survey_geometry.dart';
 import 'package:speleoloc/services/cave_model/survey_model_format.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_tile_source.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_map_source.dart';
 
 import '../../support/invented_terrain.dart';
 
@@ -87,3 +88,21 @@ CavePlacement withoutAltitude(CavePlacement placement) => CavePlacement(
   horizontalScale: placement.horizontalScale,
   basis: placement.basis,
 );
+
+/// A map of nowhere that answers every address with [picture].
+class InventedMap implements TerrainMapSource {
+  const InventedMap({this.credit = '© Invented maps', this.picture});
+
+  @override
+  final String credit;
+  final Uint8List? picture;
+
+  @override
+  int get maximumLevel => 14;
+
+  @override
+  GeoBounds get bounds => (west: 20, south: 40, east: 21, north: 41);
+
+  @override
+  Future<Uint8List?> tile(SourceTileId id) async => picture;
+}

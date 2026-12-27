@@ -388,6 +388,72 @@ const checks = {
     return [view];
   },
 
+  /** A map over half of the ground: there it hides the shading, beside it and where it has no picture the shading stays. */
+  async map({ browser, name, expect, facts }) {
+    const view = await app(browser);
+    await view.open('whole');
+    await view.event('groundDrawn');
+    const [longitude, latitude] = (await ask({ do: 'expected', cave: LOX })).pivot;
+    const above = { longitude: longitude - 0.003, latitude, height: 12_000, heading: 0, pitch: -90, roll: 0 };
+    /** How red the left and the right of the picture are, 0 to 1. */
+    const red = async () => {
+      await view.settled();
+      await view.page.evaluate(() => { window.pictures = []; });
+      await picture(view);
+      return view.page.evaluate(() => {
+        const { data, width, height } = window.pictures[0], share = [0, 0];
+        for (let y = 0; y < height; y += 4) {
+          for (let x = 0; x < width; x += 4) {
+            const i = (y * width + x) * 4, half = x < width / 2 ? 0 : 1;
+            if (Math.abs(x - width / 2) > width / 20 && data[i] > 3 * data[i + 1] && data[i] > 60) share[half]++;
+          }
+        }
+        return share.map((n) => +(n / ((height / 4) * (width / 8) * 0.9)).toFixed(2));
+      });
+    };
+    const west = ([left, right]) => left > 0.95 && right < 0.05;
+    const credits = () => view.page.evaluate(() => document.querySelector('.cesium-widget-credits')?.textContent);
+    await view.camera(above);
+    facts.without = await red();
+    expect(facts.without[0] < 0.05, 'the shading passes for the map');
+    await view.say('setMap', { map: 'half' });
+    facts.with = await red();
+    expect(west(facts.with), `with the map, red is ${facts.with}`);
+    facts.credits = await credits();
+    expect(facts.credits.includes('Invented map <of nobody>') && facts.credits.includes('Invented ground <of no place>'), `credits: ${facts.credits}`);
+    await view.say('setEntrances', { cave: LOX });
+    await view.settled();
+    await view.shot(`${name}-map`);
+
+    // On top still, once the shading or the ground was put there after it.
+    await view.say('setPictures', { pictures: 'none' });
+    await view.say('setPictures', { pictures: 'shading' });
+    facts.shadingAgain = await red();
+    expect(west(facts.shadingAgain), `the shading given again, red is ${facts.shadingAgain}`);
+    await view.say('open', { terrain: 'holes' });
+    await view.camera(above);
+    facts.otherGround = await red();
+    expect(west(facts.otherGround), `on other ground, red is ${facts.otherGround}`);
+    view.forget();
+    await view.page.evaluate(loseGraphics);
+    await view.event('graphicsRecovered');
+    facts.afterLoss = await red();
+    expect(west(facts.afterLoss), `after a loss, red is ${facts.afterLoss}`);
+
+    await view.say('setMap', { map: 'refused' });
+    facts.refused = await red();
+    expect(facts.refused[0] < 0.05, `a map without pictures leaves red ${facts.refused}`);
+    await view.shot(`${name}-map-refused`);
+    // Refused once, it is asked again when it is given again.
+    await view.say('setMap', { map: 'half' });
+    expect(west(await red()), 'the map did not come back');
+    await view.say('setMap', { map: null });
+    facts.gone = await red();
+    expect(facts.gone[0] < 0.05, 'the map taken away is still there');
+    expect(!(await credits()).includes('Invented map'), 'the map taken away is still credited');
+    return [view];
+  },
+
   /** Graphics that cannot cut the ground, as in the Android emulators: it says so, and the cave stays in sight. */
   async uncut({ browser, name, expect, facts }) {
     const view = await app(browser, {

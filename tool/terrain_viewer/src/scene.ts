@@ -14,11 +14,12 @@ import { lookingAt, northUp, wholeCave } from './framing.ts';
 import { drawnGround } from './ground.ts';
 import { pin } from './pin.ts';
 import {
-  fail, tell, type Bounds, type Cave, type CaveLines, type Correction, type Entrance, type Flight, type Open,
-  type PictureLayer, type Quality,
+  fail, tell, type Bounds, type Cave, type CaveLines, type Correction, type Entrance, type Flight, type MapLayer,
+  type Open, type PictureLayer, type Quality,
 } from './protocol.ts';
 
 const PICTURES = 'pictures';
+const MAP = 'map';
 const WALLS = 'walls';
 
 /**
@@ -44,9 +45,14 @@ const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 /** Credits come from the ground's source, and the engine takes them for markup. */
 const asText = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const imagery = ({ url, maximumLevel, bounds: [west, south, east, north] }: PictureLayer) => ({
+  urlTemplate: url, maximumLevel, bounds: [west + EDGE, south + EDGE, east - EDGE, north - EDGE] as Bounds,
+});
+
 interface Wanted {
   terrain: Open['terrain'];
   layer: PictureLayer | null;
+  map: MapLayer | null;
   area: Bounds;
   quality: Quality;
   cave: Cave | null;
@@ -105,7 +111,7 @@ export class TerrainScene {
     const { terrain, layer, area, quality } = open;
     const again = this.wanted;
     this.wanted = {
-      cave: null, correction: NO_CORRECTION, entrances: [], surface: 'overlay', walls: true, line: true,
+      cave: null, correction: NO_CORRECTION, entrances: [], map: null, surface: 'overlay', walls: true, line: true,
       ...again, terrain, layer, area, quality,
     };
     if (!this.session) {
@@ -130,14 +136,19 @@ export class TerrainScene {
 
   setEntrances(entrances: Entrance[]): void {
     this.want().entrances = entrances;
-    this.marks?.replace(entrances.map(({ id, longitude, latitude, isMain }) => ({
-      position: { longitude, latitude, height: 0 }, clampToGround: true, image: pin(isMain), id,
+    this.marks?.replace(entrances.map(({ id, longitude, latitude, isMain, isOther }) => ({
+      position: { longitude, latitude, height: 0 }, clampToGround: true, image: pin(isOther ? 'other' : isMain ? 'main' : 'own'), id,
     })));
   }
 
   setPictureLayer(layer: PictureLayer | null): void {
     this.want().layer = layer;
     if (this.session) this.showPictures();
+  }
+
+  setMap(map: MapLayer | null): void {
+    this.want().map = map;
+    if (this.session) this.showMap();
   }
 
   setSurface(mode: 'overlay' | 'cutaway'): void {
@@ -300,12 +311,16 @@ export class TerrainScene {
     const { engine } = this;
     const { layer } = this.want();
     engine.removeImageryLayer(PICTURES);
-    if (!layer) return;
-    const [west, south, east, north] = layer.bounds;
-    engine.addImageryLayer(PICTURES, {
-      urlTemplate: layer.url, maximumLevel: layer.maximumLevel,
-      bounds: [west + EDGE, south + EDGE, east - EDGE, north - EDGE],
-    });
+    if (layer) engine.addImageryLayer(PICTURES, imagery(layer));
+    // Layers lie in the order they were added, and the map belongs on top.
+    this.showMap();
+  }
+
+  private showMap(): void {
+    const { engine } = this;
+    const { map } = this.want();
+    engine.removeImageryLayer(MAP);
+    if (map) engine.addImageryLayer(MAP, { ...imagery(map), attribution: asText(map.credit) || undefined });
   }
 
   private async reportGround(): Promise<void> {
