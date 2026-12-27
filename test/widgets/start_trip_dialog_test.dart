@@ -59,7 +59,7 @@ final _allReady = TripReadiness(
   camera: CameraReadiness.granted,
   detection: DetectionReadiness.running,
   hasReportTemplate: true,
-  lastSync: DateTime(2026, 11, 5, 8, 14),
+  lastSync: (at: DateTime(2026, 11, 5, 8, 14), receivedOnly: false),
   ftpConfigured: true,
 );
 
@@ -67,13 +67,16 @@ TripReadiness _with(
   TripReadiness r, {
   CameraReadiness? camera,
   DetectionReadiness? detection,
-  DateTime? lastSync,
+  DateTime? syncedAt,
+  bool receivedOnly = false,
 }) => TripReadiness(
   username: r.username,
   camera: camera ?? r.camera,
   detection: detection ?? r.detection,
   hasReportTemplate: r.hasReportTemplate,
-  lastSync: lastSync ?? r.lastSync,
+  lastSync: syncedAt == null
+      ? r.lastSync
+      : (at: syncedAt, receivedOnly: receivedOnly),
   ftpConfigured: r.ftpConfigured,
 );
 
@@ -281,16 +284,37 @@ void main() {
   testWidgets('a sync of the day before reads as yesterday', (tester) async {
     await open(
       tester,
-      _FakeReadiness(_with(_allReady, lastSync: DateTime(2026, 11, 4, 18, 2))),
+      _FakeReadiness(_with(_allReady, syncedAt: DateTime(2026, 11, 4, 18, 2))),
     );
     expect(find.text('Last sync: yesterday 18:02'), findsOneWidget);
     expect(find.byIcon(Icons.error), findsNothing);
   });
 
+  testWidgets('a sync that only received is not shown as a sync', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      _FakeReadiness(
+        _with(
+          _allReady,
+          syncedAt: DateTime(2026, 11, 5, 8, 14),
+          receivedOnly: true,
+        ),
+      ),
+    );
+    expect(
+      find.text('Last received: today 08:14. Changes made here were not sent.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Last sync'), findsNothing);
+    expect(find.byIcon(Icons.error), findsOneWidget);
+  });
+
   testWidgets('a sync older than a week asks for attention', (tester) async {
     await open(
       tester,
-      _FakeReadiness(_with(_allReady, lastSync: DateTime(2026, 10, 20, 7))),
+      _FakeReadiness(_with(_allReady, syncedAt: DateTime(2026, 10, 20, 7))),
     );
     expect(find.text('Last sync: 2026/10/20 07:00'), findsOneWidget);
     expect(find.byIcon(Icons.error), findsOneWidget);

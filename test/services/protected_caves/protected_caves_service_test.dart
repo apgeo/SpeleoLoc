@@ -176,6 +176,27 @@ void main() {
       expect(await found(LeavingDocument(document)), ['Invented cave']);
     });
 
+    test('the cave of an area it is linked to', () async {
+      // An area without places of its own: nothing but the cave leads to it.
+      final empty = Uuid.v7();
+      await phone.db
+          .into(phone.db.caveAreas)
+          .insert(
+            CaveAreasCompanion.insert(
+              uuid: empty,
+              title: 'Upper series',
+              caveUuid: cave,
+            ),
+          );
+      await linkDocument(empty);
+      expect(await found(LeavingDocument(document)), isEmpty);
+      await markProtection(phone.db, empty);
+      expect(await found(LeavingDocument(document)), ['Invented cave']);
+      await markProtection(phone.db, empty, on: false);
+      await markProtection(phone.db, cave);
+      expect(await found(LeavingDocument(document)), ['Invented cave']);
+    });
+
     test('nothing it is no longer linked to', () async {
       await linkDocument(cave, deletedAt: 5);
       await markProtection(phone.db, cave);

@@ -342,6 +342,56 @@ void main() {
     });
   }
 
+  testWidgets('says that marks are missing, each time until the caver puts '
+      'it away', (tester) async {
+    await seed(tester);
+    await tester.runAsync(() => leaveMarksMissing(db, cave));
+    final (open, start) = ways['the sync archive']!;
+    await open(tester);
+
+    await start(tester);
+    expect(find.text(t('protection_unknown_title')), findsOneWidget);
+    expect(find.text(t('protection_unknown')), findsOneWidget);
+    expect(find.text(t('protected_show_names')), findsNothing);
+    await tapText(tester, t('cancel'));
+    expect(asksWhere(), 0);
+
+    // Ticked, but the export was called off: nothing was settled.
+    await start(tester);
+    await tapText(tester, t('protection_unknown_put_away'));
+    await tapText(tester, t('cancel'));
+    await start(tester);
+    expect(find.text(t('protection_unknown')), findsOneWidget);
+    await tapText(tester, t('protected_export_anyway'));
+    expect(asksWhere(), 1);
+
+    await start(tester);
+    await tapText(tester, t('protection_unknown_put_away'));
+    await tapText(tester, t('protected_export_anyway'));
+    expect(asksWhere(), 2);
+    await start(tester);
+    expect(find.text(t('protection_unknown')), findsNothing);
+    expect(asksWhere(), 3);
+    await leave(tester);
+  });
+
+  testWidgets('names the caves known to be protected while marks are '
+      'missing', (tester) async {
+    await seed(tester);
+    await tester.runAsync(() async {
+      await leaveMarksMissing(db, cave);
+      await markProtection(db, cave);
+    });
+    final (open, start) = ways['the sync archive']!;
+    await open(tester);
+    await start(tester);
+    expect(find.text(t('protected_export_title')), findsOneWidget);
+    expect(find.text(t('protected_show_names')), findsOneWidget);
+    expect(find.text(t('protection_unknown')), findsOneWidget);
+    await tapText(tester, t('cancel'));
+    await leave(tester);
+  });
+
   testWidgets('an export stops when the check itself fails', (tester) async {
     checkFails = true;
     await seed(tester);

@@ -1,8 +1,5 @@
-import 'dart:io';
-
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:path/path.dart' as p;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/protected_caves/location_protection_repository.dart';
 import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
@@ -13,7 +10,7 @@ import 'package:speleoloc/services/silexgis/silexgis_sync_progress.dart';
 import 'package:speleoloc/utils/clock.dart';
 
 import '../../support/fake_silexgis_server.dart';
-import '../../support/schema_snapshots.dart';
+import '../../support/protection_marks.dart';
 import '../../support/silexgis_test_device.dart';
 
 /// The protection mark as a phone keeps it: it follows the installation, and
@@ -262,24 +259,12 @@ void main() {
     guard([cave, place], on: true);
     await syncOk();
 
-    // The same phone as the version before left it: the caves, the cursor
-    // past them, and no mark.
-    final tmp = await Directory.systemTemp.createTemp('protection_v38_');
-    addTearDown(() => tmp.delete(recursive: true));
-    final file = File(p.join(tmp.path, 'speleo_loc.sqlite'));
-    await phone.db.customStatement('VACUUM INTO ?', [file.path]);
-    withRawDatabase(file, (d) {
-      d
-        ..execute('DROP TABLE location_protection')
-        ..userVersion = 38;
-    });
-
     // Without the fresh read an incremental one brings nothing: nothing on
     // the server has changed since.
     final upgraded = await SilexgisTestDevice.create(
       server,
       clock: clock,
-      database: file,
+      database: await copyFromBeforeTheMarks(phone.db),
     );
     addTearDown(upgraded.dispose);
     final service = ProtectedCavesService(upgraded.db);

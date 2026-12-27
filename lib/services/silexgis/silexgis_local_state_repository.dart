@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/protected_caves/protection_marks_coverage.dart';
 import 'package:speleoloc/services/silexgis/model/sync_download_page.dart';
 import 'package:speleoloc/services/silexgis/model/sync_feature_row.dart';
 import 'package:speleoloc/services/silexgis/model/sync_stream.dart';
@@ -396,7 +397,8 @@ class SilexgisLocalStateRepository {
   /// So do its protection marks: the caves they are about stay here, no less
   /// guarded for the phone having signed out.
   /// Signing a profile out, or deleting it, leaves no trace to be sent back to
-  /// a server that no longer knows this device.
+  /// a server that no longer knows this device. Whether those marks are all
+  /// there is lost with it, so call [noteMissingMarks] first.
   Future<void> forgetProfile(String profileUuid) async {
     await _db.transaction(() async {
       await (_db.delete(
@@ -446,6 +448,11 @@ class SilexgisLocalStateRepository {
       )..where((t) => t.profileUuid.equals(profileUuid))).go();
     });
   }
+
+  /// Keeps in mind, past [forgetProfile], that caves of [profileUuid] are here
+  /// without their protection marks. The profile must still be listed.
+  Future<void> noteMissingMarks(String profileUuid) =>
+      ProtectionMarksCoverage(_db).beforeForgetting(profileUuid);
 
   // ------------------------------------------------------ unanswered uploads
 

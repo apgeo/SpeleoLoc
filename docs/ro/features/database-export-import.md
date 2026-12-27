@@ -157,19 +157,33 @@ Câteva ecrane exportă un singur lucru, nu totul:
 ### Când conține peșteri protejate
 
 Un server de club (SilexGIS) poate marca o peșteră ca protejată: locația
-ei exactă nu este pentru oricine. Când un export conține o astfel de
-peșteră, aplicația spune câte sunt înainte să întrebe unde se salvează,
-iar **Arată numele** le listează. **Exportă oricum** continuă;
-**Anulează** nu salvează nimic. Nu se scoate și nu se estompează nimic:
-ce faceți cu fișierul rămâne la alegerea dumneavoastră.
+ei exactă nu este pentru oricine. Când unul dintre exporturile de mai jos
+conține o astfel de peșteră, aplicația spune câte sunt înainte să alegeți
+unde se salvează, iar **Arată numele** le listează. **Exportă oricum**
+continuă; **Anulează** nu salvează nimic. Nu se scoate și nu se estompează
+nimic: ce faceți cu fișierul rămâne la alegerea dumneavoastră.
 
-Întrebarea apare la fiecare export care poate arăta unde este o peșteră:
-arhiva, copia brută a bazei de date, arhiva de sincronizare, fișierele GPX
-și KML, rapoartele și hărțile de tură, foile și imaginile cu coduri QR și
-copia unui document legat de peșteră. Primele trei conțin mereu toată baza
-de date, așa că întreabă despre toate peșterile protejate de pe telefon.
+Aceste exporturi întreabă când conțin o peșteră protejată:
 
-Două exporturi nu întreabă. Fișierul CSV al senzorilor Ruuvi nu numește
+- arhiva, copia brută a bazei de date și arhiva de sincronizare. Ele conțin
+  mereu toată baza de date, așa că întreabă despre toate peșterile
+  protejate de pe telefon;
+- fișierele GPX și KML;
+- rapoartele și hărțile de tură;
+- foile și imaginile cu coduri QR;
+- copia unui document legat de peșteră, de o zonă sau de un loc din ea ori
+  de o tură acolo. Un document care arată peștera, dar nu este legat de ea,
+  nu întreabă.
+
+Aplicația se ia după marcajele primite de la serverul clubului. Nu poate
+întreba despre o peșteră despre care serverul
+[nu i-a spus nimic](silexgis-sync.md#despre-ce-nu-avertizează-aplicația).
+
+După o actualizare, un export poate spune și că încă nu se știe care peșteri
+sunt protejate. Vedeți
+[Când încă nu se știe](silexgis-sync.md#când-încă-nu-se-știe-care-peșteri-sunt-protejate).
+
+Celelalte exporturi nu întreabă. Fișierul CSV al senzorilor Ruuvi nu numește
 nicio peșteră. Copia oferită
 [când aplicația nu poate porni](#când-aplicația-nu-poate-porni) nu poate
 privi în baza de date. Vedeți

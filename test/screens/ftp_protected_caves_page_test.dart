@@ -7,6 +7,7 @@ import 'package:speleoloc/material.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/ftp_sync_progress_page.dart';
 import 'package:speleoloc/screens/settings/ftp_sync_settings_page.dart';
+import 'package:speleoloc/services/protected_caves/protection_marks_coverage.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_protected_caves_consent.dart';
@@ -39,7 +40,11 @@ void main() {
     await LocServ.inst.load();
   });
 
-  Future<void> prepare(WidgetTester tester, {required bool guarded}) async {
+  Future<void> prepare(
+    WidgetTester tester, {
+    required bool guarded,
+    bool marksMissing = false,
+  }) async {
     tester.view.physicalSize = const Size(600, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -49,6 +54,7 @@ void main() {
       peer = await FtpSyncPeer.join(phone, folder);
       cave = await phone.caves.addCave('Invented cave');
       if (guarded) await markProtection(phone.db, cave);
+      if (marksMissing) await leaveMarksMissing(phone.db, cave);
     });
     consent = FtpProtectedCavesConsent(phone.db);
     container = ProviderContainer(
@@ -64,6 +70,13 @@ void main() {
     );
     initRootContainer(container);
     addTearDown(() => tester.runAsync(phone.dispose));
+  }
+
+  Future<void> saveProfile(WidgetTester tester) async {
+    await tester.tap(find.text(fakeFtpProfile.displayName));
+    await settleWithRealTime(tester, rounds: 10);
+    await tester.tap(find.byIcon(Icons.save).first);
+    await settleWithRealTime(tester, rounds: 20);
   }
 
   Future<void> leave(WidgetTester tester) async {
@@ -94,6 +107,8 @@ void main() {
     expect(find.text(t('ftp_protected_title')), findsNothing);
     expect(peer.controller.progress.phase, FtpSyncPhase.completed);
     expect(find.text(t('ftp_protected_not_sent')), findsOneWidget);
+    expect(find.text(t('ftp_phase_completed_not_sent')), findsOneWidget);
+    expect(find.text(t('ftp_phase_completed')), findsNothing);
     expect(folder.archives, isEmpty);
     await leave(tester);
   });
@@ -129,10 +144,15 @@ void main() {
     await settleWithRealTime(tester, rounds: 20);
     expect(find.text(t('ftp_protected_waiting')), findsOneWidget);
 
-    peer.controller.answerProtectedCaves(send: false);
+    peer.controller.answerProtectedCaves((
+      send: false,
+      takeMarksAsComplete: false,
+    ));
     await settleWithRealTime(tester, rounds: 10);
     expect(find.text(t('ftp_protected_waiting')), findsNothing);
     expect(find.text(t('ftp_protected_not_sent')), findsOneWidget);
+    expect(find.text(t('ftp_phase_completed_not_sent')), findsOneWidget);
+    expect(find.text(t('ftp_phase_completed')), findsNothing);
     await leave(tester);
   });
 
@@ -158,12 +178,46 @@ void main() {
     await leave(tester);
   });
 
-  Future<void> saveProfile(WidgetTester tester) async {
-    await tester.tap(find.text(fakeFtpProfile.displayName));
-    await settleWithRealTime(tester, rounds: 10);
-    await tester.tap(find.byIcon(Icons.save).first);
+  testWidgets('while marks are missing a sync asks for this once, and the '
+      'answer can put the notice away', (tester) async {
+    await prepare(tester, guarded: false, marksMissing: true);
+    await pumpScreenWithToasts(tester, container, const FtpSyncProgressPage());
+    unawaited(peer.controller.startDefault());
     await settleWithRealTime(tester, rounds: 20);
-  }
+    expect(find.text(t('protection_unknown')), findsOneWidget);
+    expect(find.text(t('ftp_protection_unknown_hint')), findsOneWidget);
+    expect(find.text(t('ftp_protected_receive_only')), findsNothing);
+
+    await tap(tester, 'ftp_protected_not_now');
+    expect(find.text(t('ftp_phase_completed_not_sent')), findsOneWidget);
+    expect(find.text(t('ftp_protection_unknown_not_sent')), findsOneWidget);
+    expect(folder.archives, isEmpty);
+
+    unawaited(peer.controller.startDefault());
+    await settleWithRealTime(tester, rounds: 20);
+    await tap(tester, 'protection_unknown_put_away');
+    await tap(tester, 'ftp_protected_send');
+    await settleWithRealTime(tester, rounds: 20);
+    expect(find.text(t('ftp_phase_completed')), findsOneWidget);
+    expect(folder.archives, hasLength(1));
+    expect(
+      await tester.runAsync(ProtectionMarksCoverage(phone.db).isComplete),
+      isTrue,
+    );
+    await leave(tester);
+  });
+
+  testWidgets('while marks are missing the settings take no lasting yes', (
+    tester,
+  ) async {
+    await prepare(tester, guarded: true, marksMissing: true);
+    await pumpScreenWithToasts(tester, container, const FtpSyncSettingsPage());
+    await saveProfile(tester);
+    expect(find.text(t('ftp_protected_title')), findsNothing);
+    expect(find.text(t('ftp_protection_unknown_note')), findsOneWidget);
+    expect(find.text(t('ftp_protected_choose')), findsNothing);
+    await leave(tester);
+  });
 
   testWidgets('setting a server up asks at once, but not a second time', (
     tester,

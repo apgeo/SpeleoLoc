@@ -3,6 +3,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/data/source/database/sqlite_failure.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/protected_caves/location_protection_repository.dart';
+import 'package:speleoloc/services/protected_caves/protection_marks_coverage.dart';
 import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/services/silexgis/model/sync_download_page.dart';
@@ -126,6 +127,7 @@ class SilexgisDownloadApplier {
   final String _profileUuid;
   final SilexgisFeatureMapper _mapper;
   late final _protection = LocationProtectionRepository(_db);
+  late final _coverage = ProtectionMarksCoverage(_db);
   final _log = AppLogger.of('SilexgisDownloadApplier');
 
   /// Rows whose container is neither local nor yet downloaded, carried to the
@@ -212,6 +214,7 @@ class SilexgisDownloadApplier {
             ? List<SyncTombstone>.of(_waitingRemovals)
             : const <SyncTombstone>[],
       );
+      if (!page.hasMore) await _coverage.readToEnd(_profileUuid);
     });
     return report;
   }

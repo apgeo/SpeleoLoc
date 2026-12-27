@@ -1,5 +1,8 @@
+import 'dart:math' show min;
+
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/protected_caves/protection_marks_coverage.dart';
 import 'package:speleoloc/utils/name_order.dart';
 
 /// What is about to leave the phone.
@@ -44,7 +47,7 @@ typedef ProtectedCave = ({Uuid uuid, String title});
 ///
 /// The one place that decides it, so that every way out asks about the same
 /// caves and the mark on a cave's page appears exactly when an export of that
-/// cave would ask.
+/// cave would name it.
 ///
 /// Protection is inherited along containment, as on the server: a guarded
 /// surface area, cave or cave area guards what is inside it here, even a
@@ -54,8 +57,20 @@ class ProtectedCavesService {
 
   final AppDatabase _db;
 
-  static const _guarded =
-      '(SELECT entity_uuid FROM location_protection WHERE is_protected = 1)';
+  /// Whether the answers here can be relied on: a cave whose mark is missing
+  /// counts as not protected.
+  late final coverage = ProtectionMarksCoverage(_db);
+
+  /// How many identifiers one statement names, up to three times over. A
+  /// SQLite build may allow no more than 999 variables.
+  static const _namedAtOnce = 300;
+
+  /// Whether the record [uuid] names is guarded, looked up by the marks' key.
+  /// Never the other way round, from a list of all marks: a club's register
+  /// has tens of thousands, and the check runs again on each page of a sync.
+  static String _marked(String uuid) =>
+      'EXISTS (SELECT 1 FROM location_protection '
+      'WHERE entity_uuid = $uuid AND is_protected = 1)';
 
   /// The protected caves [selection] holds, by name; empty when none is.
   Future<List<ProtectedCave>> protectedCavesIn(
@@ -103,44 +118,65 @@ class ProtectedCavesService {
   }
 
   /// The protected caves, of [among] when given.
-  Future<List<ProtectedCave>> _caves({Set<Uuid>? among}) async {
-    if (among != null && among.isEmpty) return const [];
+  Future<List<ProtectedCave>> _caves({Set<Uuid>? among}) async => [
+    if (among == null)
+      ...await _cavesNamed(null)
+    else
+      for (final part in _parts(among)) ...await _cavesNamed(part),
+  ];
+
+  /// The protected caves, of [named] when given. What is guarded inside them
+  /// is gathered into one set, not looked for cave by cave.
+  Future<List<ProtectedCave>> _cavesNamed(List<Uuid>? named) async {
+    String only(String cave) =>
+        named == null ? '' : '$cave IN (${_placeholders(named.length)}) AND ';
     final rows = await _db
         .customSelect(
-          'SELECT c.uuid, c.title FROM caves c '
-          'WHERE c.uuid IN $_guarded '
-          'OR c.surface_area_uuid IN $_guarded '
-          'OR EXISTS (SELECT 1 FROM cave_areas a '
-          'WHERE a.cave_uuid = c.uuid AND a.uuid IN $_guarded) '
-          'OR EXISTS (SELECT 1 FROM cave_places p '
-          'WHERE p.cave_uuid = c.uuid AND p.uuid IN $_guarded)',
+          'SELECT uuid, title FROM caves WHERE uuid IN ('
+          "SELECT uuid FROM caves WHERE ${only('uuid')}"
+          "(${_marked('uuid')} OR ${_marked('surface_area_uuid')}) "
+          'UNION SELECT cave_uuid FROM cave_areas '
+          "WHERE ${only('cave_uuid')}${_marked('uuid')} "
+          'UNION SELECT cave_uuid FROM cave_places '
+          "WHERE ${only('cave_uuid')}${_marked('uuid')})",
+          variables: [
+            for (var i = 0; i < 3; i++)
+              for (final u in named ?? const <Uuid>[])
+                Variable<Uint8List>(u.bytes),
+          ],
         )
         .get();
     return [
       for (final row in rows)
-        if (_uuid(row, 'uuid') case final uuid
-            when among == null || among.contains(uuid))
-          (uuid: uuid, title: row.read<String>('title')),
+        (uuid: _uuid(row, 'uuid'), title: row.read<String>('title')),
     ];
   }
 
   /// The caves of those of [places] whose own position is guarded.
-  Future<List<ProtectedCave>> _cavesOfPlaces(Set<Uuid> places) async {
-    if (places.isEmpty) return const [];
-    final rows = await _db
-        .customSelect(
-          'SELECT p.uuid AS place, c.uuid, c.title FROM cave_places p '
-          'JOIN caves c ON c.uuid = p.cave_uuid '
-          'WHERE p.uuid IN $_guarded OR p.cave_area_uuid IN $_guarded '
-          'OR c.uuid IN $_guarded OR c.surface_area_uuid IN $_guarded',
-        )
-        .get();
-    return [
-      for (final row in rows)
-        if (places.contains(_uuid(row, 'place')))
-          (uuid: _uuid(row, 'uuid'), title: row.read<String>('title')),
-    ];
+  Future<List<ProtectedCave>> _cavesOfPlaces(Set<Uuid> places) async => [
+    for (final part in _parts(places))
+      for (final row
+          in await _db
+              .customSelect(
+                'SELECT DISTINCT c.uuid, c.title FROM cave_places p '
+                'JOIN caves c ON c.uuid = p.cave_uuid '
+                'WHERE p.uuid IN (${_placeholders(part.length)}) AND '
+                "(${_marked('p.uuid')} OR ${_marked('p.cave_area_uuid')} "
+                "OR ${_marked('c.uuid')} OR ${_marked('c.surface_area_uuid')})",
+                variables: [for (final u in part) Variable<Uint8List>(u.bytes)],
+              )
+              .get())
+        (uuid: _uuid(row, 'uuid'), title: row.read<String>('title')),
+  ];
+
+  static Iterable<List<Uuid>> _parts(Set<Uuid> uuids) sync* {
+    final all = uuids.toList(growable: false);
+    for (var from = 0; from < all.length; from += _namedAtOnce) {
+      yield all.sublist(from, min(from + _namedAtOnce, all.length));
+    }
   }
+
+  static String _placeholders(int count) => List.filled(count, '?').join(', ');
 
   Future<Set<Uuid>> _cavesOfTrips(List<Uuid> trips) async => {
     for (final trip in trips)
@@ -165,10 +201,11 @@ class ProtectedCavesService {
     final caves = await _uuids(
       'SELECT uuid AS u FROM caves WHERE uuid IN ($linked) '
       'OR surface_area_uuid IN ($linked) '
+      'UNION SELECT cave_uuid AS u FROM cave_areas WHERE uuid IN ($linked) '
       'UNION SELECT t.cave_uuid AS u FROM cave_trips t '
       'JOIN documentation_files_to_cave_trips d ON d.cave_trip_uuid = t.uuid '
       'WHERE d.documentation_file_uuid = ? AND d.deleted_at IS NULL',
-      [document, document, document],
+      [document, document, document, document],
     );
     final places = await _uuids(
       'SELECT uuid AS u FROM cave_places WHERE uuid IN ($linked) '
