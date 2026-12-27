@@ -167,6 +167,18 @@ void main() {
     await next<TerrainCaveDrawn>();
     took('drawn again after coming back');
 
+    // Emulators' drivers do not really cut. The page has to notice, or the
+    // ground hides the cave.
+    events.clear();
+    await controller.send(const SetTerrainSurface(TerrainSurfaceMode.cutaway));
+    final surface = await next<TerrainSurfaceChanged>();
+    print(
+      'TERRAIN cut away: available ${surface.cutawayAvailable}, '
+      'cut ${surface.isCutAway}, paused by ${surface.pausedBy?.name}',
+    );
+    print('TERRAIN hold cut');
+    await hold();
+
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
     print('TERRAIN done');

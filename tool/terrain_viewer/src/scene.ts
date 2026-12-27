@@ -5,11 +5,10 @@
 import { cameraFloorFor, caveFootprint } from '../engine/src/scene3d/caveFootprint3d.ts';
 import { acquireScene3D, type Scene3DSession } from '../engine/src/scene3d/scene3dContext.ts';
 import type {
-  Scene3DCameraState, Scene3DCore, Scene3DGraphics, Scene3DMarker, Scene3DPolyline, Scene3DSurfaceState,
+  Scene3DCameraState, Scene3DCore, Scene3DGraphics, Scene3DMarker, Scene3DPolyline,
   Scene3DVectorSource,
 } from '../engine/src/scene3d/scene3dEngine.ts';
 import { LoadedCave, NO_CORRECTION } from './cave.ts';
-import { canCutGround } from './cut_probe.ts';
 import { lookingAt, northUp, wholeCave } from './framing.ts';
 import { pin } from './pin.ts';
 import {
@@ -154,16 +153,7 @@ export class TerrainScene {
 
   setSurface(mode: 'overlay' | 'cutaway'): void {
     this.want().surface = mode;
-    if (this.session) this.showSurface();
-  }
-
-  /** Where the ground cannot be cut the engine is never asked to: it would hide the cave under ground still whole. */
-  private showSurface(): void {
-    this.engine.setSurfaceMode(canCutGround() ? this.want().surface : 'overlay');
-  }
-
-  private reportSurface(state: Scene3DSurfaceState): void {
-    tell('surfaceState', canCutGround() ? state : { ...state, requested: this.want().surface, cutawayAvailable: false });
+    this.session?.engine.setSurfaceMode(mode);
   }
 
   setCaveParts(walls: boolean, line: boolean): void {
@@ -259,7 +249,7 @@ export class TerrainScene {
     engine.onClick((pick) => {
       if (typeof pick?.id === 'string') tell('entranceTapped', { id: pick.id });
     });
-    engine.onSurfaceStateChanged((state) => this.reportSurface(state));
+    engine.onSurfaceStateChanged((state) => tell('surfaceState', state));
     engine.onViewChanged(() => void this.standOnGround());
     engine.setBackgroundColor(SKY);
     // The sun of the moment would leave the walls dark in the evening.
@@ -275,8 +265,8 @@ export class TerrainScene {
     if (!(await this.attachGround())) return;
     // Not as it was wanted when this began: the ground took a while.
     const { entrances, cave } = this.want();
-    this.showSurface();
-    this.reportSurface(engine.getSurfaceState());
+    engine.setSurfaceMode(this.want().surface);
+    tell('surfaceState', engine.getSurfaceState());
     this.setEntrances(entrances);
     void this.reportGround();
     if (cave) await this.showCave();
