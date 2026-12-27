@@ -2208,6 +2208,8 @@
   "terrain_view_fix_station": "Alege stația",
   "terrain_view_approximate": "Așezată aproximativ",
   "terrain_view_approximate_text": "Peștera atârnă de intrarea „{entrance}”, pusă pe relieful desenat acolo. Nordul este cel din fișierul topografic. De aceea peștera poate fi cu câțiva metri alături sau puțin rotită.\n\nO puteți muta și roti cu mâna. Ce schimbați rămâne pe acest dispozitiv.",
+  "terrain_view_height_estimated": "Înălțime estimată",
+  "terrain_view_height_estimated_text": "Peștera este acolo unde o pune topografia ei și este orientată la fel. Topografia nu dă altitudinea, așa că intrarea „{entrance}” este pusă pe relieful desenat acolo. De aceea peștera poate fi cu câțiva metri prea sus sau prea jos.",
   "terrain_view_needs_check": "Intrarea, stația ei sau fișierul modelului s-a schimbat de când ați așezat peștera cu mâna. Verificați așezarea și salvați-o din nou.",
   "terrain_view_which_model": "Model 3D: {title}",
   "terrain_view_no_walls": "Acest fișier topografic nu are pereți; se desenează doar traseul.",

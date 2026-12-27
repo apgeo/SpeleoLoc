@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,8 @@ import 'package:speleoloc/providers/terrain_view_providers.dart';
 import 'package:speleoloc/services/cave_geometry/cave_geometry_cache.dart';
 import 'package:speleoloc/services/network/network_kind_probe.dart';
 import 'package:speleoloc/services/service_locator.dart';
+import 'package:speleoloc/services/silexgis/model/sync_survey_model_placement.dart';
+import 'package:speleoloc/services/silexgis/model/sync_survey_models.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_store.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
@@ -172,6 +175,48 @@ class TerrainViewFixture {
         caveUuid: cave,
         documentationFileUuid: model!.uuid,
         station: station,
+      );
+
+  /// Has a server say where the file of [model] stands, at the fixture's own
+  /// place unless told otherwise; of another file when [sha256Hex] is given.
+  Future<void> placeBySurvey(
+    DocumentationFile model, {
+    double? altitudeM = 800,
+    double turnDeg = 0,
+    double latitude = TerrainViewFixture.latitude,
+    String? sha256Hex,
+  }) => container
+      .read(silexgisSurveyModelsProvider)
+      .record(
+        'invented-profile',
+        Uuid.v7(),
+        cave,
+        model.uuid,
+        SyncSurveyModel(
+          id: 'm',
+          caveId: '$cave',
+          documentId: '${model.uuid}',
+          format: 'lox',
+          sha256:
+              sha256Hex ??
+              sha256
+                  .convert(
+                    File(
+                      p.join(documents.path, model.fileName),
+                    ).readAsBytesSync(),
+                  )
+                  .toString(),
+          placement: SyncSurveyModelPlacement(
+            originX: 10,
+            originY: -10,
+            originZ: 0,
+            longitude: longitude,
+            latitude: latitude,
+            altitudeM: altitudeM,
+            turnDeg: turnDeg,
+            horizontalScale: 1.0003,
+          ),
+        ),
       );
 
   void addGround([GroundTileId? cell]) =>

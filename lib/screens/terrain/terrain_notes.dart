@@ -1,6 +1,9 @@
 import 'package:speleoloc/material.dart';
+import 'package:speleoloc/screens/terrain/terrain_placed_cave.dart';
 import 'package:speleoloc/screens/terrain/terrain_scene_controller.dart';
+import 'package:speleoloc/screens/terrain/terrain_surveyed_cave.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_texts.dart';
+import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
@@ -27,6 +30,7 @@ class TerrainNotes extends StatefulWidget {
     required this.scene,
     required this.onFixProblem,
     required this.onExplainPlacement,
+    required this.onExplainHeight,
     required this.onAdjust,
   });
 
@@ -35,6 +39,9 @@ class TerrainNotes extends StatefulWidget {
   /// Opens the screen that puts the cave's problem right.
   final ValueChanged<TerrainCaveProblem> onFixProblem;
   final VoidCallback onExplainPlacement;
+
+  /// Says why the height of a cave that is otherwise exactly placed is not.
+  final ValueChanged<PlacementEntrance> onExplainHeight;
   final VoidCallback onAdjust;
 
   @override
@@ -84,7 +91,7 @@ class _TerrainNotesState extends State<TerrainNotes> {
           onAction: () => widget.onFixProblem(problem),
         ),
       if (scene.caveFailed) plain(_Kind.caveFailed, 'terrain_view_cave_failed'),
-      if (cave != null && cave.entrance.needsCheck)
+      if (scene.movableCave?.entrance.needsCheck ?? false)
         (
           kind: _Kind.needsCheck,
           text: loc.t('terrain_view_needs_check'),
@@ -109,11 +116,18 @@ class _TerrainNotesState extends State<TerrainNotes> {
         spacing: 6,
         children: [
           if (cave != null && !widget.scene.caveFailed) ...[
-            ActionChip(
-              avatar: const Icon(Icons.info_outline, size: 18),
-              label: Text(LocServ.inst.t('terrain_view_approximate')),
-              onPressed: widget.onExplainPlacement,
-            ),
+            if (cave is TerrainPlacedCave)
+              ActionChip(
+                avatar: const Icon(Icons.info_outline, size: 18),
+                label: Text(LocServ.inst.t('terrain_view_approximate')),
+                onPressed: widget.onExplainPlacement,
+              ),
+            if (cave case TerrainSurveyedCave(:final groundedAt?))
+              ActionChip(
+                avatar: const Icon(Icons.info_outline, size: 18),
+                label: Text(LocServ.inst.t('terrain_view_height_estimated')),
+                onPressed: () => widget.onExplainHeight(groundedAt),
+              ),
             if (widget.scene.subject case TerrainCaveSubject(
               isOneOfSeveral: true,
               :final model?,

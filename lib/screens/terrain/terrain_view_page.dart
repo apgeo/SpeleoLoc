@@ -18,6 +18,7 @@ import 'package:speleoloc/screens/terrain/terrain_problem_navigation.dart';
 import 'package:speleoloc/screens/terrain/terrain_scene_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_texts.dart';
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
+import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
@@ -187,7 +188,7 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
   }
 
   Future<void> _explainPlacement() async {
-    final entrance = _scene.cave?.entrance;
+    final entrance = _scene.movableCave?.entrance;
     if (entrance == null) return;
     final loc = LocServ.inst;
     final adjust = await showDialog<bool>(
@@ -210,8 +211,31 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
         ],
       ),
     );
-    if (adjust == true && mounted && _scene.cave != null) _beginAdjusting();
+    if (adjust == true && mounted && _scene.movableCave != null) {
+      _beginAdjusting();
+    }
   }
+
+  void _explainHeight(PlacementEntrance entrance) => unawaited(
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(LocServ.inst.t('terrain_view_height_estimated')),
+        content: Text(
+          LocServ.inst.t('terrain_view_height_estimated_text', {
+            'entrance': entrance.title,
+          }),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(LocServ.inst.t('close')),
+          ),
+        ],
+      ),
+    ),
+  );
 
   void _showCredits() => unawaited(
     showDialog<void>(
@@ -362,7 +386,7 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
 
   Widget _open(BuildContext context, TerrainViewBuilder builder) {
     final downloads = ref.watch(terrainAreaDownloadsProvider);
-    final cave = _scene.cave;
+    final cave = _scene.movableCave;
     final size = MediaQuery.sizeOf(context);
     final wide = size.width > size.height;
     final view = ColoredBox(
@@ -386,6 +410,7 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
                   scene: _scene,
                   onFixProblem: _fix,
                   onExplainPlacement: () => unawaited(_explainPlacement()),
+                  onExplainHeight: _explainHeight,
                   onAdjust: _beginAdjusting,
                 ),
               ),

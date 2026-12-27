@@ -58,6 +58,7 @@ final terrainCaveLoaderProvider = Provider<TerrainCaveLoader>(
     places: ref.watch(cavePlaceRepositoryProvider),
     geometry: ref.watch(caveGeometryCacheProvider),
     placements: ref.watch(entrancePlacementRepositoryProvider),
+    surveyed: ref.watch(silexgisSurveyModelsProvider),
     findFile: getDocumentsFile,
   ),
 );

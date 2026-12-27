@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/screens/terrain/terrain_drawn_cave.dart';
 import 'package:speleoloc/screens/terrain/terrain_ground.dart';
 import 'package:speleoloc/screens/terrain/terrain_placed_cave.dart';
+import 'package:speleoloc/screens/terrain/terrain_surveyed_cave.dart';
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/cave_geometry/entrance_placement_repository.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_store.dart';
@@ -87,8 +89,15 @@ class TerrainSceneController extends ChangeNotifier {
   TerrainCaveSubject? _subject;
 
   /// Null when there is no cave to draw.
-  TerrainPlacedCave? get cave => _cave;
-  TerrainPlacedCave? _cave;
+  TerrainDrawnCave? get cave => _cave;
+  TerrainDrawnCave? _cave;
+
+  /// [cave] when it hangs on an entrance and can be moved by hand; null also
+  /// for one that stands where its survey puts it.
+  TerrainPlacedCave? get movableCave => switch (_cave) {
+    final TerrainPlacedCave cave => cave,
+    _ => null,
+  };
 
   /// The page could not read the cave's survey line.
   bool get caveFailed => _caveFailed;
@@ -134,15 +143,9 @@ class TerrainSceneController extends ChangeNotifier {
     null => null,
   };
 
-  /// The place the view is about. Not where an entrance that is only being
-  /// tried out lies: which ground is needed must not change with that.
+  /// The place the view is about.
   WorldPoint? get spot {
-    if (_cave?.savedEntrance case final entrance?) {
-      return WorldPoint(
-        longitude: entrance.longitude,
-        latitude: entrance.latitude,
-      );
-    }
+    if (_cave case final cave?) return cave.spot;
     if (_givenSpot != null) return _givenSpot;
     final entrance = _subject?.locatedEntrance;
     return entrance == null
@@ -167,7 +170,7 @@ class TerrainSceneController extends ChangeNotifier {
       _subject = subject;
       _caveFailed = false;
       _cave = subject != null && subject.problem == null
-          ? TerrainPlacedCave(subject.geometry!, subject.placements!, _send)
+          ? _caveOf(subject)
           : null;
       await _ground.open();
     } catch (e, st) {
@@ -178,6 +181,21 @@ class TerrainSceneController extends ChangeNotifier {
     if (superseded()) return;
     _decide();
   }
+
+  TerrainDrawnCave _caveOf(TerrainCaveSubject subject) =>
+      switch (subject.surveyed) {
+        final surveyed? => TerrainSurveyedCave(
+          subject.geometry!,
+          surveyed,
+          _send,
+          entrance: subject.placements?.chosen,
+        ),
+        null => TerrainPlacedCave(
+          subject.geometry!,
+          subject.placements!,
+          _send,
+        ),
+      };
 
   /// Takes the view off the screen, so that another 3D view does not have to
   /// share the phone's graphics memory with it. [load] brings it back.
@@ -320,10 +338,11 @@ class TerrainSceneController extends ChangeNotifier {
     north: spot.latitude + 0.03,
   );
 
-  /// The entrances the cave can stand by; without any, all that have
-  /// coordinates, so that the ground still shows where the cave is.
+  /// The entrances the cave can hang on. When it hangs on none, all that have
+  /// coordinates: beside a cave that stands by its survey they show how well
+  /// the two agree, and without a cave they show where it is.
   List<TerrainEntrance> _entrances() => [
-    if (_cave case final cave?)
+    if (movableCave case final cave?)
       for (final entrance in cave.entrances)
         TerrainEntrance(
           id: '${entrance.placeUuid}',
@@ -392,7 +411,7 @@ class TerrainSceneController extends ChangeNotifier {
 
   /// Runs [change] on the cave, which tells the page itself.
   void changeCave(void Function(TerrainPlacedCave cave) change) {
-    final cave = _cave;
+    final cave = movableCave;
     if (cave == null) return;
     change(cave);
     notifyListeners();
@@ -401,7 +420,7 @@ class TerrainSceneController extends ChangeNotifier {
   /// Keeps where the cave stands now. False when its entrance no longer says
   /// where the model is; the cave is then as it was last saved.
   Future<bool> savePlacement() async {
-    final cave = _cave!;
+    final cave = movableCave!;
     final kept = await _placements.save(cave.entrance, cave.correction);
     final found = await _placements.find(
       caveUuid: caveUuid!,

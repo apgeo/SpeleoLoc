@@ -82,7 +82,7 @@ class _TerrainControlsBarState extends State<TerrainControlsBar> {
         ),
         onPressed: scene.flyHome,
       ),
-      if (hasCave)
+      if (hasCave && scene.movableCave != null)
         _Button(
           icon: Icons.open_with,
           label: loc.t('terrain_view_adjust'),

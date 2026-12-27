@@ -42,6 +42,20 @@ void main() {
     expect(anchor[2], line.origin.z);
   });
 
+  test('the ground can be read at another point than the placement\'s '
+      'own', () {
+    final placement = placed(line, turnDegrees: 90);
+    final own = caveLinesJson(line, placement);
+    final json = caveLinesJson(line, placement, pivot: b);
+    final [longitude as num, latitude as num] = json['pivot']! as List;
+    final [_, north as num] = json['degreesPerMetre']! as List;
+    // East in the file is south, turned a quarter clockwise.
+    expect(longitude, closeTo(20.25, 1e-9));
+    expect((latitude - 40.25) / north, closeTo(-100, 1e-3));
+    expect(json['legs'], own['legs'], reason: 'the cave itself stays');
+    expect(json['wallsAnchor'], own['wallsAnchor']);
+  });
+
   test('writes no more digits than say something', () {
     final json = caveLinesJson(line, placed(line, turnDegrees: 33.3));
     for (final number in (json['legs']! as List<num>)) {

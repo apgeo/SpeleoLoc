@@ -58,6 +58,27 @@ void main() {
 
   Future<int> status(String relative) async => (await get(relative)).$1;
 
+  test('a cave set on the ground at another point has the page read the '
+      'ground there', () async {
+    final placement = placed(cave.centreline);
+    final foot = cave.centreline.stations.last.position;
+    Future<Object?> pivotOf(TerrainCave cave) async {
+      final (_, body, _) = await get(server.serveCave(cave).lines);
+      return (jsonDecode(utf8.decode(body)) as Map)['pivot'];
+    }
+
+    final there = placement.toWorld(foot);
+    final pivot =
+        await pivotOf(TerrainCave.onGround(cave, placement, footPoint: foot))
+            as List;
+    expect(pivot[0], closeTo(there.longitude, 1e-12));
+    expect(pivot[1], closeTo(there.latitude, 1e-12));
+    expect(await pivotOf(TerrainCave.onGround(cave, placement)), [
+      placement.longitude,
+      placement.latitude,
+    ]);
+  });
+
   test(
     'serves page and engine, and lets the page reach nothing else',
     () async {

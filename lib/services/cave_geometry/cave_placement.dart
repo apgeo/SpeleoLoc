@@ -103,6 +103,18 @@ class CavePlacement {
     );
   }
 
+  /// The same place and turn, with heights that put [point] at [altitudeM].
+  CavePlacement withPointAt(SurveyPoint point, {required double altitudeM}) =>
+      CavePlacement(
+        filePoint: filePoint,
+        longitude: longitude,
+        latitude: latitude,
+        altitudeM: altitudeM - (point.z - filePoint.z),
+        turnDegrees: turnDegrees,
+        horizontalScale: horizontalScale,
+        basis: basis,
+      );
+
   /// Where the wall model's zero point stands. The model itself carries
   /// [turnDegrees] and [horizontalScale], which `placeWallsGlb` puts there.
   WorldPoint wallsAnchor(SurveyCentreline line) => toWorld(line.origin);

@@ -2,9 +2,12 @@ import 'dart:io';
 
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/cave_geometry/cave_geometry_cache.dart';
+import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
 import 'package:speleoloc/services/cave_geometry/entrance_placement_repository.dart';
+import 'package:speleoloc/services/cave_geometry/same_survey.dart';
 import 'package:speleoloc/services/cave_geometry/survey_geometry_exception.dart';
+import 'package:speleoloc/services/cave_geometry/surveyed_placements.dart';
 import 'package:speleoloc/services/cave_model/cave_model_locator.dart';
 import 'package:speleoloc/services/cave_model/survey_model_format.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
@@ -46,6 +49,7 @@ class TerrainCaveSubject {
     required this.placements,
     required this.problem,
     required this.entrances,
+    this.surveyed,
     this.isOneOfSeveral = false,
   });
 
@@ -55,6 +59,13 @@ class TerrainCaveSubject {
   /// The cave has other survey models too, and nobody asked for this one.
   final bool isOneOfSeveral;
   final CaveGeometry? geometry;
+
+  /// Where the survey itself puts the cave, which goes before any entrance
+  /// and before what the caver corrected by hand. Without an altitude the
+  /// cave is set on the ground at the entrance chosen in [placements].
+  final CavePlacement? surveyed;
+
+  /// The entrances that can place the model; null when [surveyed] needs none.
   final EntrancePlacements? placements;
 
   /// Null exactly when the cave can be drawn.
@@ -80,11 +91,13 @@ class TerrainCaveLoader {
     required ICavePlaceRepository places,
     required CaveGeometryCache geometry,
     required EntrancePlacementRepository placements,
+    required SurveyedPlacements surveyed,
     required Future<File?> Function(String fileName) findFile,
   }) : _models = models,
        _places = places,
        _geometry = geometry,
        _placements = placements,
+       _surveyed = surveyed,
        _findFile = findFile;
 
   static final _log = AppLogger.of('TerrainCaveLoader');
@@ -93,11 +106,13 @@ class TerrainCaveLoader {
   final ICavePlaceRepository _places;
   final CaveGeometryCache _geometry;
   final EntrancePlacementRepository _placements;
+  final SurveyedPlacements _surveyed;
   final Future<File?> Function(String fileName) _findFile;
 
   /// The cave with [model], or with the first of its models that can be
-  /// drawn. When none can, the problem is that of the cave's first model,
-  /// which is the one the other screens open.
+  /// drawn, or a better file of the same survey as that one. When none can,
+  /// the problem is that of the cave's first model, which is the one the
+  /// other screens open.
   Future<TerrainCaveSubject> load(
     Uuid caveUuid, {
     DocumentationFile? model,
@@ -108,14 +123,16 @@ class TerrainCaveLoader {
     ]..sort((a, b) => _rank(a).compareTo(_rank(b)));
     final models = model == null ? await _models.modelsOf(caveUuid) : [model];
     TerrainCaveSubject? first;
-    for (final candidate in models) {
+    for (final (index, candidate) in models.indexed) {
       final subject = await _read(
         caveUuid,
         candidate,
         entrances,
         isOneOfSeveral: models.length > 1,
       );
-      if (subject.problem == null) return subject;
+      if (subject.problem == null) {
+        return _bestOfSurvey(subject, models.sublist(index + 1), caveUuid);
+      }
       first ??= subject;
     }
     return first ??
@@ -127,6 +144,50 @@ class TerrainCaveLoader {
           entrances: entrances,
         );
   }
+
+  /// [found], or the one of [others] that is of the same survey and drawn
+  /// better: with a place of its own from the survey, or else as a `.lox`,
+  /// which holds the walls. A place is never lent from one file to another.
+  Future<TerrainCaveSubject> _bestOfSurvey(
+    TerrainCaveSubject found,
+    List<DocumentationFile> others,
+    Uuid caveUuid,
+  ) async {
+    if (found.surveyed != null) return found;
+    TerrainCaveSubject? withWalls;
+    for (final other in others) {
+      final isLox = _isLox(other) && !_isLox(found.model!);
+      // Only files that may be better are opened: a big one takes a while.
+      if (!isLox && !await _isPlaced(other)) continue;
+      final subject = await _read(
+        caveUuid,
+        other,
+        found.entrances,
+        isOneOfSeveral: true,
+      );
+      if (subject.problem != null ||
+          !isSameSurvey(
+            found.geometry!.centreline,
+            subject.geometry!.centreline,
+          )) {
+        continue;
+      }
+      if (subject.surveyed != null) return subject;
+      if (isLox) withWalls ??= subject;
+    }
+    return withWalls ?? found;
+  }
+
+  static bool _isLox(DocumentationFile model) =>
+      SurveyModelFormat.fromFileName(model.fileName) == SurveyModelFormat.lox;
+
+  Future<bool> _isPlaced(DocumentationFile model) async =>
+      switch (model.fileHash) {
+        final hash? =>
+          await _surveyed.surveyedPlacement(model.uuid, fileSha256: hash) !=
+              null,
+        null => false,
+      };
 
   static int _rank(CavePlace place) =>
       (TerrainCaveSubject._isLocated(place) ? 0 : 2) +
@@ -140,11 +201,13 @@ class TerrainCaveLoader {
   }) async {
     TerrainCaveSubject subject({
       CaveGeometry? geometry,
+      CavePlacement? surveyed,
       EntrancePlacements? placements,
       TerrainCaveProblem? problem,
     }) => TerrainCaveSubject(
       model: model,
       geometry: geometry,
+      surveyed: surveyed,
       placements: placements,
       problem: problem,
       entrances: entrances,
@@ -173,6 +236,13 @@ class TerrainCaveLoader {
             TerrainCaveProblem.notShown,
       );
     }
+    final surveyed = await _surveyed.surveyedPlacement(
+      model.uuid,
+      fileSha256: geometry.sha256Hex,
+    );
+    if (surveyed?.altitudeM != null) {
+      return subject(geometry: geometry, surveyed: surveyed);
+    }
     final placements = await _placements.find(
       caveUuid: caveUuid,
       modelUuid: model.uuid,
@@ -181,6 +251,7 @@ class TerrainCaveLoader {
     );
     return subject(
       geometry: geometry,
+      surveyed: surveyed,
       placements: placements,
       problem: switch (placements.problem) {
         null => null,

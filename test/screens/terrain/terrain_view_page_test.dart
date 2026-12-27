@@ -667,6 +667,74 @@ void main() {
     });
   });
 
+  group('a cave placed by its survey', () {
+    Future<void> arrange(
+      WidgetTester tester, {
+      double? altitudeM = 800,
+      double turnDeg = 0,
+    }) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.complete();
+        await phone.placeBySurvey(
+          phone.model!,
+          altitudeM: altitudeM,
+          turnDeg: turnDeg,
+        );
+      });
+      await showDrawn(tester);
+    }
+
+    testWidgets('stands at its altitude, says nothing of being approximate '
+        'and is not moved by hand', (tester) async {
+      await arrange(tester, turnDeg: 30);
+      final cave = page().all<SetTerrainCave>().single.cave!;
+      expect(cave.standsOnGround, isFalse);
+      expect(cave.placement.altitudeM, 800);
+      expect(cave.placement.turnDegrees, -30);
+      expect(cave.placement.horizontalScale, 1.0003);
+      expect(find.text(t('terrain_view_approximate')), findsNothing);
+      expect(find.text(t('terrain_view_height_estimated')), findsNothing);
+      expect(find.text(t('terrain_view_adjust')), findsNothing);
+      expect(find.text(t('terrain_view_walls')), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(page().all<SetTerrainEntrances>().single.entrances, hasLength(1));
+      await leave(tester);
+    });
+
+    testWidgets('without a height stands with its entrance on the ground, and '
+        'says so', (tester) async {
+      await arrange(tester, altitudeM: null, turnDeg: 30);
+      final cave = page().all<SetTerrainCave>().single.cave!;
+      expect(cave.standsOnGround, isTrue);
+      // The survey still says where: only the heights are moved.
+      expect(cave.placement.longitude, TerrainViewFixture.longitude);
+      expect(cave.placement.turnDegrees, -30);
+      final entrance = cave.geometry.centreline
+          .stationNamed('test_cave.main.1')!
+          .position;
+      expect(cave.footPoint, entrance);
+      expect(cave.placement.toWorld(entrance).altitudeM, closeTo(0, 1e-9));
+      expect(cave.placement.filePoint, isNot(entrance));
+
+      expect(find.text(t('terrain_view_approximate')), findsNothing);
+      expect(find.text(t('terrain_view_adjust')), findsNothing);
+      await tester.tap(find.text(t('terrain_view_height_estimated')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          t('terrain_view_height_estimated_text', {
+            'entrance': 'Upper entrance',
+          }),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(t('close')));
+      await tester.pumpAndSettle();
+      await leave(tester);
+    });
+  });
+
   group('placing by hand', () {
     Future<void> openPanel(WidgetTester tester) async {
       await tester.tap(find.text(t('terrain_view_adjust')).last);

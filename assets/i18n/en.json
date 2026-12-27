@@ -2158,6 +2158,8 @@
   "terrain_view_fix_station": "Choose the station",
   "terrain_view_approximate": "Approximately placed",
   "terrain_view_approximate_text": "The cave hangs on its entrance “{entrance}”, which is set on the ground drawn there. North is taken from the survey file. The cave can therefore be some metres off, or turned a little.\n\nYou can move and turn it by hand. What you change stays on this device.",
+  "terrain_view_height_estimated": "Height is estimated",
+  "terrain_view_height_estimated_text": "The cave is where its survey puts it, and turned as the survey says. The survey gives no height above the sea, so the entrance “{entrance}” is set on the ground drawn there. The cave can therefore be some metres too high or too low.",
   "terrain_view_needs_check": "The entrance, its station or the file of the model has changed since you placed the cave by hand. Check the placement and save it again.",
   "terrain_view_which_model": "3D model: {title}",
   "terrain_view_no_walls": "This survey file has no walls; only the survey line is drawn.",

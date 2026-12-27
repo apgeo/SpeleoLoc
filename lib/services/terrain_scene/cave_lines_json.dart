@@ -9,10 +9,15 @@ import 'package:speleoloc/services/cave_geometry/survey_geometry.dart';
 ///
 /// Shots at the passage walls are left out. They tell nothing that the
 /// walls do not, and in a cave without walls they bury the line.
+///
+/// [pivot] is the point of the file at whose spot the page reads the ground's
+/// height, and which a turn by hand leaves in place; the placement's own when
+/// null.
 Map<String, Object?> caveLinesJson(
   SurveyCentreline line,
-  CavePlacement placement,
-) {
+  CavePlacement placement, {
+  SurveyPoint? pivot,
+}) {
   var undergroundCount = 0, surfaceCount = 0;
   for (final leg in line.legs) {
     if (leg.isSplay) continue;
@@ -39,11 +44,11 @@ Map<String, Object?> caveLinesJson(
   final perMetre = degreesPerMetreAt(placement.latitude);
   final anchor = Float64List(3);
   _put(anchor, 0, placement.wallsAnchor(line));
+  final turnsAbout = placement.toWorld(pivot ?? placement.filePoint);
   return {
     'legs': underground,
     'surfaceLegs': surface,
-    // Where a turn by hand turns about.
-    'pivot': [placement.longitude, placement.latitude],
+    'pivot': [turnsAbout.longitude, turnsAbout.latitude],
     'degreesPerMetre': [perMetre.east, perMetre.north],
     'wallsAnchor': anchor,
     'topAltitude': _round(

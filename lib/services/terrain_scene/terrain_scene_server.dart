@@ -171,8 +171,13 @@ class TerrainSceneServer {
         await _sendMade(
           request,
           'lines.json',
-          () async =>
-              _json(caveLinesJson(cave.geometry.centreline, cave.placement)),
+          () async => _json(
+            caveLinesJson(
+              cave.geometry.centreline,
+              cave.placement,
+              pivot: cave.footPoint,
+            ),
+          ),
         );
       case ['cave', final id, 'walls.glb'] when _hasWalls(id):
         final cave = _cave!;

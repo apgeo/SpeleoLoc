@@ -1,4 +1,5 @@
-import 'package:speleoloc/services/cave_geometry/cave_geometry_cache.dart';
+import 'package:speleoloc/screens/terrain/terrain_drawn_cave.dart';
+import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
 import 'package:speleoloc/services/cave_geometry/placement_correction.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave.dart';
@@ -10,12 +11,11 @@ import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
 /// The page draws a cave where it is told to, and then moves it by so much
 /// from there. This keeps the two apart, and gives no step of a drag while
 /// the page still loads the cave: it would move the one drawn before.
-class TerrainPlacedCave {
-  TerrainPlacedCave(this.geometry, this._placements, this._send)
+class TerrainPlacedCave extends TerrainDrawnCave {
+  TerrainPlacedCave(super.geometry, this._placements, this._send)
     : _entrance = _placements.chosen!,
       _correction = _placements.chosen!.correction;
 
-  final CaveGeometry geometry;
   final void Function(TerrainSceneCommand command) _send;
 
   EntrancePlacements _placements;
@@ -35,14 +35,24 @@ class TerrainPlacedCave {
   /// The one it stands by for good, whichever is being tried out.
   PlacementEntrance get savedEntrance => _placements.chosen!;
   PlacementCorrection get correction => _correction;
+
+  @override
   bool get isOnItsWay => _onItsWay;
+
+  /// Not where an entrance that is only being tried out lies: which ground is
+  /// needed must not change with that.
+  @override
+  WorldPoint get spot => WorldPoint(
+    longitude: savedEntrance.longitude,
+    latitude: savedEntrance.latitude,
+  );
 
   /// Whether the entrance or the correction differ from what is saved.
   bool get isChanged =>
       _entrance.placeUuid != savedEntrance.placeUuid ||
       _correction != savedEntrance.correction;
 
-  /// Gives the page the cave as it stands now.
+  @override
   void draw() {
     _drawnWith = _correction;
     _movedBy = PlacementCorrection.none;
@@ -57,7 +67,7 @@ class TerrainPlacedCave {
     );
   }
 
-  /// The page has drawn the cave, or failed to.
+  @override
   void arrived() {
     _onItsWay = false;
     _follow();
