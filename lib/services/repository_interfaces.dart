@@ -220,6 +220,15 @@ abstract class IPlaceStationMappingRepository {
   });
 
   Future<bool> deleteMapping(Uuid cavePlaceUuid, Uuid documentationFileUuid);
+
+  /// Checks the model's mappings against [stations], every station name the
+  /// model's file has now: one whose station is not there is marked as
+  /// needing review, one marked so whose station is back is cleared. A splay
+  /// end stays to be reviewed either way. Returns how many were newly marked.
+  Future<int> reviewMissingStations(
+    Uuid documentationFileUuid,
+    Set<String> stations,
+  );
 }
 
 /// The survey model a cave opens by default, when a caver chose one.
@@ -255,6 +264,15 @@ abstract class IDefinitionRepository {
 
   /// Deletes all point definitions linked to [rasterMapUuid]. Returns the number of rows deleted.
   Future<int> deleteAllDefinitionsForRasterMap(Uuid rasterMapUuid);
+
+  /// Moves every point on [rasterMapUuid] by [scaleX] across and [scaleY]
+  /// down, for a picture replaced by the same drawing at another size, as
+  /// one edit of the caver's. Returns the number of points moved.
+  Future<int> scaleDefinitionsForRasterMap(
+    Uuid rasterMapUuid, {
+    required double scaleX,
+    required double scaleY,
+  });
 
   /// Returns every definition whose `raster_map_uuid` is in
   /// [rasterMapUuids]. Empty input returns an empty list without hitting

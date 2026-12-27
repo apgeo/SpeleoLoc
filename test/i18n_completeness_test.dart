@@ -15,6 +15,7 @@ const _dynamicPrefixes = {
   'ftp_phase_',
   'ftp_protocol_',
   'place_code_strategy_',
+  'silexgis_compare_field_',
   'silexgis_docs_kind_',
   'sort_cave_place_field_',
   'sort_field_',

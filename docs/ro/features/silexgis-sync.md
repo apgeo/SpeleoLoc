@@ -84,6 +84,24 @@ modificărilor, lista participanților unei ture, utilizatorii de pe telefon
 (în afară de numele celor care au făcut ceva ce trimiteți — vedeți
 [Persoane](#persoane)) și setările dumneavoastră.
 
+### Setările codurilor locurilor
+
+Setările codurilor locurilor nu circulă prin serverul clubului: ele pleacă
+în continuare doar cu arhivele și cu sincronizarea FTP. Telefonul citește
+setările codurilor locurilor pe care clubul le păstrează pentru peșterile
+purtate, dacă păstrează vreunele, și le compară cu ale sale după fiecare
+sincronizare.
+
+Când diferă, pe acest ecran și în partea de sus a ambelor file din
+**Setări → Identificatori cod loc** apare cardul **Telefonul acesta
+codează locurile altfel decât serverul clubului**. El numește fiecare
+setare care diferă, cu valoarea de pe server și cu cea de pe telefon;
+despre salt-ul de hash spune doar că diferă, fără să-l arate. Nu se
+schimbă nimic în locul dumneavoastră: dacă setările clubului sunt cele
+corecte, puneți singur aceleași valori, iar cardul dispare de îndată ce
+setările coincid. Un server de club care nu păstrează setări pentru
+codurile locurilor nu afișează niciun card.
+
 ## Ce rută de sincronizare să folosiți
 
 SpeleoLoc are trei moduri de a muta date, iar acestea nu se suprapun prea
@@ -98,7 +116,9 @@ mult.
 Sunt independente și pot fi folosite împreună: o sincronizare cu serverul de
 club nu atinge profilurile dumneavoastră FTP și invers. Ce sosește de la
 serverul de club nu este înregistrat ca modificări proprii, așa că aducerea
-lui nu face de la sine ca dispozitivul să încarce o nouă arhivă FTP.
+lui nu face de la sine ca dispozitivul să încarce o nouă arhivă FTP. O
+ștergere este excepția; vedeți
+[Ștergerile circulă](#ștergerile-circulă-și-iau-lucruri-cu-ele).
 
 O excepție de la „instantaneu complet”: un fișier descărcat de pe serverul
 de club ca o copie fără locație sau ca o imagine redusă rămâne pe telefonul
@@ -462,11 +482,20 @@ care nu sunt date acestui cont, sau care nu au putut fi descărcate
 
 O fotografie sau un document scos de pe o peșteră, un loc sau o tură în
 interfața web este scos și de aici, la următoarea sincronizare, iar telefonul
-nu îl pune la loc. O excepție: un fișier al dumneavoastră își păstrează
+nu îl pune la loc. Un telefon care a primit legătura de la al dumneavoastră,
+printr-o arhivă FTP sau de sincronizare manuală, o scoate și el odată cu
+următoarea arhivă. O excepție: un fișier al dumneavoastră își păstrează
 ultimul loc pe care stă. Serverul raportează la fel o legătură scoasă și un
 fișier șters acolo, iar dacă fișierul a fost șters acolo, următoarea lui
 editare îl trimite din nou, împreună cu locul unde stă pe telefonul
 dumneavoastră.
+
+Invers, un fișier al dumneavoastră trimis de pe acest telefon este pus și
+aici oriunde îl pune interfața web pe o peșteră, o zonă sau un loc pe care
+telefonul le are — și atunci când este scos și pus la loc, ceea ce telefonul
+poate vedea întâi ca o scoatere. O legătură pe care ați scos-o aici și care
+nu a fost încă trimisă rămâne scoasă: scoaterea dumneavoastră pleacă la
+următoarea sincronizare.
 
 ### Copiile de pe server
 
@@ -526,6 +555,12 @@ Clubul Speo Example**), iar rândul de sub titlu scrie **înregistrată de
 Invented Caver** când lista speologilor clubului numește cine a înregistrat-o.
 O tură a altui telefon care încă rulează acolo apare cu **încă deschisă**.
 Comutatorul este din nou oprit de fiecare dată când deschideți lista.
+
+Când deschizi o astfel de tură, o scanare făcută de alt speolog decât cel
+care a înregistrat tura scrie **scanată de Second Invented** după ora ei,
+când lista speologilor clubului îl numește. Scanările speologului care a
+înregistrat tura nu scriu nimic în plus, ca același nume să nu se repete
+pe fiecare rând.
 
 O tură care sosește cu numele uneia aflate deja pe telefon, sau o scanare
 a aceluiași loc în același moment, nu este salvată; cea de aici se păstrează,
@@ -666,6 +701,17 @@ Aceasta este partea distructivă, în ambele sensuri.
   fiecare zonă și loc din ea, iar turele, hărțile, fotografiile și
   documentele ei sunt mutate pe ea pe telefon. Serverul vede elemente noi;
   deocamdată nimic de pe el nu spune că au fost șterse acolo înainte.
+- Ștergerea unei peșteri, a unei zone, a unui loc sau a unei arii de
+  suprafață este scrisă în [istoricul
+  modificărilor](sync-and-change-log.md#istoric-modificări) acestui telefon
+  ca și cum ați fi făcut-o dumneavoastră, așa că arhivele FTP și de
+  sincronizare manuală o duc mai departe: un telefon cu care schimbați
+  arhive șterge și el elementul, chiar dacă nu s-a sincronizat încă cu
+  serverul, în loc să vi-l dea înapoi — și, la următoarea sincronizare,
+  înapoi serverului, ca element nou. Nu este trimisă serverului ca o ștergere de-a
+  dumneavoastră; serverul a făcut-o. O tură sau o hartă raster pe care
+  serverul o șterge singură, nu odată cu o peșteră ștearsă, nu este dusă
+  mai departe astfel.
 - O peșteră sau un loc **pe care îl ștergeți aici**, dacă serverul îl
   cunoștea deja, este trimis ca ștergere la următoarea rulare, iar serverul îl
   elimină *cu tot ce se află în el*. Turele și hărțile raster pleacă la fel,
@@ -726,9 +772,17 @@ din nou până nu alegeți acolo: înapoi la versiunea serverului, sau o
 păstrați pe a dumneavoastră. La fel se întâmplă cu o tură, o hartă, o
 fotografie sau un punct care a întâlnit o versiune mai nouă pe server.
 
-În această versiune nu există o vedere de îmbinare: nimic nu arată cele două
-versiuni una lângă alta. Ca să ajungeți la un amestec al celor două, luați
-versiunea serverului și apoi modificați-o aici.
+În această versiune nu există o vedere de îmbinare, dar înainte să vă
+întoarceți la versiunea serverului pe pagina **Necesită o decizie**,
+întrebarea arată ce diferă, sub **Ce se schimbă pe acest telefon**: fiecare
+câmp în care cele două versiuni nu se potrivesc — nume, descriere, poziție,
+altitudine, adâncime, codurile locului și QR, și câmpurile unei ture, ale
+unei scanări, ale unei hărți, ale unui punct pe hartă sau ale unei
+fotografii — cu **Pe acest telefon** și **Pe server** sub el. Câmpurile care
+se potrivesc nu sunt arătate. Când telefonul nu a primit versiunea
+serverului, scrie *Versiunea serverului nu a fost trimisă; compară în
+interfața web.* Ca să ajungeți la un amestec al celor două, luați versiunea
+serverului și apoi modificați-o aici.
 
 ### Refuzat
 
@@ -859,11 +913,11 @@ după caz:
 
 | Buton | Ce se întâmplă |
 |---|---|
-| **Folosește versiunea serverului** | Întreabă întâi, în afară de cazul în care elementul este o ștergere de-a dumneavoastră: **Folosești versiunea serverului?** — *Versiunea ta de pe acest dispozitiv este înlocuită cu cea a serverului. Modificările tale se pierd.* Apoi versiunea dumneavoastră este înlocuită cu a serverului: **Versiunea serverului a fost pusă la loc.** Când telefonul nu a primit versiunea serverului, butonul scrie **Recitește de pe server**, iar răspunsul este **Versiunea serverului vine la următoarea sincronizare.** |
+| **Folosește versiunea serverului** | Întreabă întâi, în afară de cazul în care elementul este o ștergere de-a dumneavoastră: **Folosești versiunea serverului?** — *Versiunea ta de pe acest dispozitiv este înlocuită cu cea a serverului. Modificările tale se pierd.* Întrebarea arată câmpurile care diferă, telefon față de server (vedeți [S-a schimbat și pe server](#s-a-schimbat-și-pe-server)). Apoi versiunea dumneavoastră este înlocuită cu a serverului: **Versiunea serverului a fost pusă la loc.** Când telefonul nu a primit versiunea serverului, butonul scrie **Recitește de pe server**, iar răspunsul este **Versiunea serverului vine la următoarea sincronizare.** |
 | **Păstrează-o pe a mea, nu o trimite** | **Păstrată pe acest dispozitiv. Se trimite din nou când o modifici.** Pentru ceva șters pe server întreabă întâi: **O păstrezi pe acest dispozitiv?** — *Clubul Speo Example nu o mai are. Rămâne pe acest dispozitiv și nu se trimite. Dacă o modifici pe ea sau ceva din ea, următoarea sincronizare o trimite din nou la Clubul Speo Example ca element nou, cu tot ce conține.* Apoi: **Păstrată doar pe acest dispozitiv. Dacă o modifici, pleacă din nou la server ca element nou.** Rămâne pe această pagină marcată **Păstrată doar pe acest dispozitiv**, iar cardul **Necesită atenția ta** o numără ca **1 păstrate doar pe acest dispozitiv**, ca să o puteți încă trimite din nou sau șterge. |
 | **Trimite din nou ca nou** | Pentru ceva șters pe server, păstrat sau nu. Întreabă întâi: **O trimiți din nou ca element nou?** — *Clubul Speo Example a șters-o. Următoarea sincronizare o trimite acolo din nou ca element nou, cu tot ce conține. Pe acest dispozitiv primește identificatori noi, așa că nu mai contează ca elementul care a fost șters.* Apoi: **Pleacă la server ca element nou la următoarea sincronizare.** Pleacă chiar și când **Trimite peșterile explorate în altă parte** este oprit; o peșteră trimisă astfel nu este în selecția dumneavoastră de pe server până nu o adaugă cineva acolo. |
 | **Trimite-o oricum pe a mea** | Pentru o peșteră, o zonă sau un loc schimbat și pe server, când telefonul a primit versiunea serverului. Întreabă întâi: **Trimiți totuși versiunea ta?** — *Următoarea sincronizare scrie versiunea ta peste cea mai nouă de pe Clubul Speo Example: numele, descrierea, proprietățile și poziția devin toate ale tale. Ce s-a schimbat acolo de la ultima ta sincronizare se pierde.* Apoi: **Versiunea ta pleacă la următoarea sincronizare.** Dacă cineva o schimbă din nou pe server înainte de asta, revine aici ca un conflict nou. |
-| **Șterge** | Pentru ceva ce serverul nu a avut niciodată. **Ștergi această ciornă?** — *Serverul nu a avut-o niciodată. Dacă o ștergi, dispare de pe acest dispozitiv.* Pentru ceva șters pe server: **O ștergi și de aici?** — *Serverul nu o mai are. Dacă o ștergi, dispare de pe acest dispozitiv, cu tot ce conține și cu modificările tale netrimise.* |
+| **Șterge** | Pentru ceva ce serverul nu a avut niciodată. **Ștergi această ciornă?** — *Serverul nu a avut-o niciodată. Dacă o ștergi, dispare de pe acest dispozitiv.* Pentru ceva șters pe server: **O ștergi și de aici?** — *Serverul nu o mai are. Dacă o ștergi, dispare de pe acest dispozitiv, cu tot ce conține și cu modificările tale netrimise.* O fotografie sau un document pleacă împreună cu fișierul său, chiar dacă fișierul este al dumneavoastră, în afară de cazul în care alt document de pe telefon folosește același fișier. |
 | **Șterge punctul meu** | Pentru un al doilea punct pe același loc. Punctul dumneavoastră pleacă, iar cel al serverului sosește la următoarea sincronizare. Un loc la stația unui model 3D primește în schimb **Elimină stația mea**. |
 
 Nimic nu se hotărăște în locul dumneavoastră. Până alegeți, fiecare element

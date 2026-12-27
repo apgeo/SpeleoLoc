@@ -29,6 +29,7 @@ void main() {
     CavePlace p,
     String station, {
     bool review = false,
+    double? splayEast,
   }) => CavePlaceModelStation(
     uuid: Uuid.v7(),
     cavePlaceUuid: p.uuid,
@@ -36,6 +37,9 @@ void main() {
     documentationFileUuid: model,
     station: station,
     needsReview: review ? 1 : 0,
+    splayEast: splayEast,
+    splayNorth: splayEast,
+    splayUp: splayEast,
   );
 
   late CaveModelMappingController controller;
@@ -112,7 +116,7 @@ void main() {
       [chamber, sump],
       {
         chamber: mapping(chamber, 'inv.main.1'),
-        sump: mapping(sump, 'inv.main.2', review: true),
+        sump: mapping(sump, 'inv.main.2', review: true, splayEast: 1.5),
       },
     );
     await open(tester);

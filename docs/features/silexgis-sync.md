@@ -74,6 +74,22 @@ What never travels: beacon registrations, the change log, a trip's
 participants list, the users on your phone (apart from the names of those
 who made something you send — see [People](#people)), and your settings.
 
+### Place code settings
+
+Place code settings do not travel through the club server: they still go
+only with archives and FTP sync. What the phone does is read the place code
+settings the club keeps with the caves it carries, if the club keeps any,
+and compare them with its own after every sync.
+
+When they differ, the card **This phone codes places differently from the
+club server** appears on this screen and at the top of both tabs of
+**Settings → Place code identifiers**. It names each setting that differs,
+with the value on the server and the one on the phone; for the hash salt it
+says only that it differs, without showing it. Nothing is changed for you:
+if the club's settings are the right ones, set the same values yourself, and
+the card goes as soon as they agree. A club server that keeps no place code
+settings shows no card.
+
 ## Which sync route to use
 
 SpeleoLoc has three ways of moving data, and they do not overlap much.
@@ -87,7 +103,8 @@ SpeleoLoc has three ways of moving data, and they do not overlap much.
 They are independent and can be used together: a club server sync does not
 touch your FTP profiles, and vice versa. What arrives from the club server
 is not recorded as edits of your own, so bringing it down does not by itself
-make your device upload a new FTP archive.
+make your device upload a new FTP archive. A deletion is the exception; see
+[Deletions travel](#deletions-travel-and-they-take-things-with-them).
 
 One exception to "complete snapshot": a file fetched from the club server
 as a copy without location or as a reduced picture stays on the phone that
@@ -425,10 +442,17 @@ account, or could not be downloaded (**try again to continue**).
 
 A photo or document taken off a cave, place or trip in the web interface is
 taken off it here too, at the next sync, and the phone does not put it back.
-One exception: your own file keeps the last place it hangs on. The server
-reports a link taken down and a file deleted there the same way, and if the
+A phone that got that link from yours, through an FTP or manual sync
+archive, takes it off too with your next archive. One exception: your own
+file keeps the last place it hangs on. The server reports a link taken down and a file deleted there the same way, and if the
 file was deleted there, your next edit of it sends it up again with where it
 hangs on your phone.
+
+The other way round, a file of yours that went up from this phone is hung
+here too wherever the web interface hangs it on a cave, an area or a place
+this phone holds — also when it is taken off and hung back on, which the
+phone may first see as taken off. A link you took off here and that has not
+gone up yet stays off: your removal goes up at the next sync.
 
 ### Server copies
 
@@ -480,6 +504,11 @@ phone, read from Clubul Speo Example**), and the line under its title says
 **recorded by Invented Caver** when the club's list of cavers names who
 recorded it. Another phone's trip that is still running there is listed
 with **still open**. The switch is off again each time you open the list.
+
+Open one of them, and a scan made by another caver than the one who
+recorded the trip says **scanned by Second Invented** after its time, when
+the club's list of cavers names them. Scans by the caver who recorded the
+trip say nothing more, so the same name is not repeated on every line.
 
 A trip that arrives with the name of one already on this phone, or a scan
 of the same place at the same moment, is not stored; the one here is kept,
@@ -608,6 +637,14 @@ This is the destructive part, in both directions.
   area and place inside it, and its trips, maps, photos and documents are
   moved onto it on the phone. The server sees new items; nothing on it says
   yet that they were deleted there before.
+- The deletion of a cave, area, place or surface area is written to this
+  phone's [change log](sync-and-change-log.md#change-log) as if you had
+  made it, so your FTP and manual sync archives carry it on: a phone you
+  share archives with deletes the item too, even one that has not synced
+  with the server yet, instead of handing it back to you — and back to the
+  server, as new, with your next sync. It is not sent to the server as a
+  deletion of yours; the server made it. A trip or raster map the server
+  deletes on its own, outside a deleted cave, is not carried on this way.
 - A cave or place **you delete here**, if the server already knew it, is
   sent as a deletion on the next run, and the server removes it *with
   everything inside it*. Trips and raster maps go the same way, also one
@@ -662,9 +699,15 @@ until you choose there: go back to the server's version, or keep yours. The
 same happens to a trip, a map, a photo or a point that met a later version
 on the server.
 
-There is no merge view in this version: nothing shows the two versions side
-by side. To end up with a mix of the two, take the server's version and then
-edit it here.
+There is no merge view in this version, but before you go back to the
+server's version on the **Needs a decision** page, its question lists what
+differs, under **What changes on this phone**: each field the two versions
+disagree on — name, description, position, altitude, depth, place and QR
+codes, and the fields of a trip, a scan, a map, a pin or a photo — with
+**On this phone** and **On the server** beneath it. Fields that agree are not
+listed. When the phone was not handed the server's version, it says *The
+server's version was not sent; compare in the web interface.* To end up with
+a mix of the two, take the server's version and then edit it here.
 
 ### Refused
 
@@ -785,11 +828,11 @@ apply:
 
 | Button | What happens |
 |---|---|
-| **Use the server's version** | Asks first, unless the item is a removal of yours: **Use the server's version?** — *Your version on this device is replaced by the server's. Your changes to it are lost.* Your version is then replaced by the server's: **The server's version is back.** When the phone was not handed the server's version, the button reads **Re-read from the server** and the answer is **The server's version arrives with the next sync.** |
+| **Use the server's version** | Asks first, unless the item is a removal of yours: **Use the server's version?** — *Your version on this device is replaced by the server's. Your changes to it are lost.* The question lists the fields that differ, phone against server (see [Changed on the server as well](#changed-on-the-server-as-well)). Your version is then replaced by the server's: **The server's version is back.** When the phone was not handed the server's version, the button reads **Re-read from the server** and the answer is **The server's version arrives with the next sync.** |
 | **Keep mine, don't send** | **Kept on this device. It is sent again when you edit it.** For something deleted on the server it asks first: **Keep it on this device?** — *Clubul Speo Example no longer has it. It stays on this device and is not sent. If you edit it, or anything inside it, the next sync sends it to Clubul Speo Example again as a new item, with everything inside it.* Then: **Kept on this device only. If you edit it, it goes to the server again as new.** It stays on this page marked **Kept on this device only**, and the **Needs your attention** card counts it as **1 kept on this device only**, so you can still send it again or delete it. |
 | **Send again as new** | For something deleted on the server, kept or not. Asks first: **Send it again as new?** — *Clubul Speo Example deleted it. The next sync sends it there again as a new item, with everything inside it. On this device it gets new identifiers, so it no longer counts as the item that was deleted.* Then: **It goes to the server as new with the next sync.** It goes even when **Send caves I survey elsewhere** is off; a cave sent this way is not in your selection on the server until somebody adds it there. |
 | **Send mine anyway** | For a cave, area or place changed on the server as well, when the phone was handed the server's version. Asks first: **Send your version anyway?** — *The next sync writes your version over the newer one on Clubul Speo Example: its name, description, properties and position all become yours. Whatever was changed there since your last sync is lost.* Then: **Your version goes with the next sync.** If somebody changes it on the server yet again before that, it comes back here as a new conflict. |
-| **Delete** | For something the server never had. **Delete this draft?** — *The server never had it. Deleting it removes it from this device.* For something deleted on the server: **Delete it here too?** — *The server no longer has it. Deleting it removes it from this device, with everything inside it and your unsent changes.* |
+| **Delete** | For something the server never had. **Delete this draft?** — *The server never had it. Deleting it removes it from this device.* For something deleted on the server: **Delete it here too?** — *The server no longer has it. Deleting it removes it from this device, with everything inside it and your unsent changes.* A photo or document takes its file with it, your own file too, unless another document on the phone uses the same file. |
 | **Remove my point** | For a second point on the same place. Your point goes, and the server's arrives with the next sync. A place at a 3D model's station gets **Remove my station** instead. |
 
 Nothing is decided for you. Until you choose, each item stays on the phone
