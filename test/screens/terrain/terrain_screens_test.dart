@@ -36,6 +36,7 @@ import '../../support/device_profiles.dart';
 import '../../support/fake_terrain_downloader.dart';
 import '../../support/invented_terrain_area.dart';
 import '../../support/layout_harness.dart';
+import '../../support/protection_marks.dart';
 import '../../support/pump_app.dart';
 
 class _Network implements NetworkKindProbe {
@@ -102,7 +103,7 @@ void main() {
   String t(String key, [Map<String, String>? params]) =>
       LocServ.inst.t(key, params);
 
-  Future<void> addCave(String title, LatLng at) async {
+  Future<Uuid> addCave(String title, LatLng at) async {
     final cave = Uuid.v7();
     await db
         .into(db.caves)
@@ -119,6 +120,7 @@ void main() {
             isEntrance: const Value(1),
           ),
         );
+    return cave;
   }
 
   Map<Object, TerrainSquare> squares(WidgetTester tester) => tester
@@ -384,6 +386,39 @@ void main() {
       downloader.finish(found: false);
       await settleWithRealTime(tester);
       expect(text('terrain_fine_none'), findsOneWidget);
+      await leave(tester);
+    });
+
+    testWidgets('that holds the entrance of a protected cave says so', (
+      tester,
+    ) async {
+      late Uuid cave;
+      await tester.runAsync(() async {
+        cave = await addCave('Invented', middle(7, 7));
+        await markProtection(db, await addCave('Elsewhere', middle(1, 1)));
+      });
+      Future<void> ask() async {
+        await begin(tester);
+        await drag(tester, middle(5, 5), middle(8, 8));
+        await tester.tap(text('terrain_download'));
+        await settleWithRealTime(tester);
+        expect(text('terrain_fine_title'), findsOneWidget);
+      }
+
+      await ask();
+      expect(text('terrain_fine_protected'), findsNothing);
+      expect(text('terrain_fine_protection_unknown'), findsNothing);
+      await leave(tester);
+
+      await tester.runAsync(() => leaveMarksMissing(db, cave));
+      await ask();
+      expect(text('terrain_fine_protection_unknown'), findsOneWidget);
+      await leave(tester);
+
+      await tester.runAsync(() => markProtection(db, cave));
+      await ask();
+      expect(text('terrain_fine_protected'), findsOneWidget);
+      expect(text('terrain_fine_protection_unknown'), findsNothing);
       await leave(tester);
     });
 
