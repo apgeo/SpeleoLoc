@@ -138,30 +138,37 @@ class LocationProtectionRepository {
   /// than one that never came. A mark whose record is not here is kept too,
   /// as the record may be waiting for a decision.
   Future<void> mergeReceived(List<Map<String, dynamic>> rows) async {
-    if (rows.isEmpty) return;
-    await _db.transaction(() async {
-      for (final row in rows) {
-        final LocationProtectionData mark;
-        try {
-          mark = LocationProtectionData.fromJson(row, serializer: _serializer);
-        } on Object catch (e) {
-          // An entry this app cannot read must not cost the import.
-          _log.warning('skipping an unreadable protection mark: $e');
-          continue;
-        }
-        final known =
-            await (_db.select(_db.locationProtection)..where(
-                  (t) =>
-                      t.entityUuid.equalsValue(mark.entityUuid) &
-                      t.serverKey.equals(mark.serverKey),
-                ))
-                .getSingleOrNull();
-        if (known != null) {
-          final newer = mark.serverUpdatedAt - known.serverUpdatedAt;
-          if (newer < 0 || (newer == 0 && !mark.isProtected)) continue;
-        }
-        await _db.into(_db.locationProtection).insertOnConflictUpdate(mark);
+    final marks = <LocationProtectionData>[];
+    for (final row in rows) {
+      try {
+        marks.add(
+          LocationProtectionData.fromJson(row, serializer: _serializer),
+        );
+      } on Object catch (e) {
+        // An entry this app cannot read must not cost the import.
+        _log.warning('skipping an unreadable protection mark: $e');
       }
+    }
+    if (marks.isEmpty) return;
+    // The comparison is the database's: a whole register's marks come with
+    // every archive, and reading each one first takes seconds.
+    await _db.batch((batch) {
+      batch.insertAll(
+        _db.locationProtection,
+        marks,
+        onConflict:
+            DoUpdate<LocationProtection, LocationProtectionData>.withExcluded(
+              (_, received) => LocationProtectionCompanion.custom(
+                isProtected: received.isProtected,
+                serverUpdatedAt: received.serverUpdatedAt,
+              ),
+              where: (known, received) =>
+                  received.serverUpdatedAt.isBiggerThan(known.serverUpdatedAt) |
+                  (received.serverUpdatedAt.equalsExp(known.serverUpdatedAt) &
+                      received.isProtected &
+                      known.isProtected.not()),
+            ),
+      );
     });
   }
 }
