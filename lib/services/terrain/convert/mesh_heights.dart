@@ -214,7 +214,9 @@ class MeshHeights {
       }
     }
     if (open == 0) return;
-    if (near == null || open > (to - from) * _tilePixels ~/ 50) {
+    // Measured against the whole tile, as when it was read: a hole that did
+    // not matter there may still be most of a strip a few rows high.
+    if (near == null || open > _tilePixels * _tilePixels ~/ 50) {
       throw const FormatException('leaves part of its tile open');
     }
     for (var row = to - 1; row >= from; row--) {

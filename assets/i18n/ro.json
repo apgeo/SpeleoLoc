@@ -2303,6 +2303,7 @@
   "terrain_layers_others": "Intrările altor peșteri",
   "terrain_layers_offline": "„{map}” este doar online și nu poate fi accesată acum. Se afișează în schimb relieful umbrit.",
   "terrain_layers_unreadable": "Fișierul de hartă „{map}” nu a putut fi citit. Se afișează în schimb relieful umbrit.",
+  "terrain_problem_faulty": "Relieful serverului pentru acest pătrat este defect: prea mult din el nu poate fi citit sau este mult mai mare decât ar trebui. O nouă încercare nu ajută. Luați acest pătrat din altă sursă și anunțați-l pe cel care administrează serverul.",
   "terrain_problem_ground_gone": "Serverul nu mai are acest relief. Vedeți ce oferă acum sau luați relieful din altă parte.",
   "terrain_server_privacy": "Relieful vine de la {site}, unde sunteți autentificat. Acel server vede ce pătrate sunt cerute și adresa de internet a acestui dispozitiv, deci poate ști că sunteți dumneavoastră. Nu i se comunică unde anume într-un pătrat se află o peșteră.",
   "terrain_source_asking": "Se întreabă serverul ce relief are…",

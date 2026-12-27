@@ -9,8 +9,10 @@ import 'package:path/path.dart' as p;
 import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
 import 'package:speleoloc/services/terrain/areas/server_ground.dart';
 import 'package:speleoloc/services/terrain/areas/server_ground_downloader.dart';
+import 'package:speleoloc/services/terrain/areas/server_ground_gathering.dart';
 import 'package:speleoloc/services/terrain/areas/stored_terrain_tiles.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area_sizes.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_store.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_http.dart';
@@ -384,25 +386,54 @@ void main() {
       );
     });
 
-    test('that are packed without a word are damaged', () async {
-      server.answer = (uri) => FakeServerGround.tileOf(uri) == null
-          ? null
-          : packed(gzip.encode(FakeServerGround.flatMesh), as: null);
-      await expectLater(download(), fails(TerrainDownloadProblem.damaged));
+    /// Answers for every tile, and never as ground.
+    void everyTile(http.Response Function() wrong) =>
+        server.answer = (uri) =>
+            FakeServerGround.tileOf(uri) == null ? null : wrong();
+
+    test('that are packed without a word are no ground', () async {
+      everyTile(() => packed(gzip.encode(FakeServerGround.flatMesh), as: null));
+      await expectLater(download(), fails(TerrainDownloadProblem.faulty));
+      expect(names(), isEmpty);
     });
 
     test('that unpack without end are given up', () async {
       final bomb = gzip.encode(Uint8List(64 * 1024 * 1024));
-      server.answer = (uri) =>
-          FakeServerGround.tileOf(uri) == null ? null : packed(bomb);
-      await expectLater(download(), fails(TerrainDownloadProblem.damaged));
+      everyTile(() => packed(bomb));
+      await expectLater(download(), fails(TerrainDownloadProblem.faulty));
     });
 
-    test('that are far too large are not read to their end', () async {
-      server.answer = (uri) => FakeServerGround.tileOf(uri) == null
-          ? null
-          : http.Response.bytes(Uint8List(3 * 1024 * 1024), 200);
-      await expectLater(download(), fails(TerrainDownloadProblem.service));
+    test('that are empty are not taken for missing', () async {
+      everyTile(() => http.Response('', 200));
+      await expectLater(download(), fails(TerrainDownloadProblem.faulty));
+    });
+
+    test('that are far too large are not read to their end, nor all asked '
+        'for', () async {
+      everyTile(() => http.Response.bytes(Uint8List(3 * 1024 * 1024), 200));
+      await expectLater(download(), fails(TerrainDownloadProblem.faulty));
+      expect(server.tiles.length, lessThan(30));
+    });
+
+    test('that are too much together are given up', () async {
+      // Good ground with a long extension behind it, which readers skip.
+      const more = 200 * 1024;
+      final large = Uint8List.fromList([
+        ...FakeServerGround.flatMesh,
+        ...(ByteData(5)
+              ..setUint8(0, 200)
+              ..setUint32(1, more, Endian.little))
+            .buffer
+            .asUint8List(),
+        ...Uint8List(more),
+      ]);
+      server.tile = (_) => large;
+      await expectLater(download(), fails(TerrainDownloadProblem.faulty));
+      expect(
+        server.tiles.length * large.length,
+        lessThan(TerrainAreaSizes.mostServerCellBytes + 8 * large.length),
+      );
+      expect(names(), isEmpty);
     });
 
     test('that are the page of a login are not taken for ground', () async {
@@ -414,26 +445,68 @@ void main() {
       await expectLater(download(), fails(TerrainDownloadProblem.service));
     });
 
-    test(
-      'of which one is damaged fail it, and all are fetched again',
-      () async {
-        writeInventedArea(folder, cell);
-        const bad = GroundTileId(12, 426 * 8 + 3, 384 * 8 + 5);
-        server.answer = (uri) => FakeServerGround.tileOf(uri) == bad
-            ? http.Response.bytes(
-                FakeServerGround.flatMesh.sublist(0, 120),
-                200,
-              )
-            : null;
-        await expectLater(download(), fails(TerrainDownloadProblem.damaged));
-        expect(names(), ['mapterhorn_13_426_384.area']);
+    /// Ground tiles of the square at level 12.
+    GroundTileId inCell(int i) =>
+        GroundTileId(12, 426 * 8 + i % 8, 384 * 8 + i ~/ 8);
 
-        server.answer = null;
-        server.requests.clear();
+    /// Cuts [bad] off, each as often as said.
+    void cutOff(Map<GroundTileId, int> bad) => server.answer = (uri) {
+      final id = FakeServerGround.tileOf(uri), left = bad[id];
+      if (left == null || left == 0) return null;
+      bad[id!] = left - 1;
+      return http.Response.bytes(
+        FakeServerGround.flatMesh.sublist(0, 120),
+        200,
+      );
+    };
+
+    test('of which one came damaged are not all fetched again', () async {
+      cutOff({inCell(5): 1});
+      await download();
+      expect(server.tiles, hasLength(planOf().fetched.length + 1));
+      expect(server.tiles.where((t) => t == inCell(5)), hasLength(2));
+      expect(await (await openAt()).ground(inCell(5)), isNotNull);
+    });
+
+    test(
+      'of which a few stay unreadable leave them to the one above',
+      () async {
+        cutOff({
+          for (var i = 0; i < ServerGroundGathering.mostLeftOut; i++)
+            inCell(i): 9,
+        });
         await download();
-        expect(server.tiles, hasLength(planOf().fetched.length));
+        final tiles = await openAt();
+        expect(await tiles.ground(inCell(0)), isNull);
+        expect(await tiles.ground(inCell(0).parent), isNotNull);
+        expect(await tiles.ground(inCell(6)), isNotNull);
+        expect(server.tiles.where((t) => t == inCell(0)), hasLength(2));
       },
     );
+
+    test('of which more stay unreadable are no ground', () async {
+      writeInventedArea(folder, cell);
+      cutOff({
+        for (var i = 0; i <= ServerGroundGathering.mostLeftOut; i++)
+          inCell(i): 9,
+      });
+      await expectLater(download(), fails(TerrainDownloadProblem.faulty));
+      expect(names(), ['mapterhorn_13_426_384.area']);
+    });
+
+    test('kept from an attempt cut off are looked at too', () async {
+      cutOff({inCell(5): 1});
+      final passing = server.answer!;
+      server.answer = (uri) =>
+          server.tiles.length > planOf().fetched.length - 20
+          ? throw const SocketException('')
+          : passing(uri);
+      await expectLater(download(), fails(TerrainDownloadProblem.offline));
+      server.answer = null;
+      server.requests.clear();
+      await download();
+      expect(await (await openAt()).ground(inCell(5)), isNotNull);
+    });
   });
 
   group('a server that asks for a rest', () {

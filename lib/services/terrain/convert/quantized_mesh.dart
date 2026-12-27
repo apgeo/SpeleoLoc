@@ -62,6 +62,16 @@ class QuantizedMesh {
   /// How much of memory it takes grows with this.
   int get fileBytes => _bytes.length;
 
+  /// Whether [read] takes [bytes] for a tile.
+  static bool canRead(Uint8List bytes) {
+    try {
+      QuantizedMesh.read(bytes);
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
+
   factory QuantizedMesh.read(Uint8List bytes) {
     final data = ByteData.sublistView(bytes);
     var at = 0;

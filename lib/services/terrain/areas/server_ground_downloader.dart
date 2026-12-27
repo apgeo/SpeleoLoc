@@ -1,12 +1,13 @@
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
 import 'package:speleoloc/services/terrain/areas/ground_manifest.dart';
 import 'package:speleoloc/services/terrain/areas/isolate_worker.dart';
 import 'package:speleoloc/services/terrain/areas/server_ground.dart';
+import 'package:speleoloc/services/terrain/areas/server_ground_files.dart';
+import 'package:speleoloc/services/terrain/areas/server_ground_gathering.dart';
 import 'package:speleoloc/services/terrain/areas/source_tile_cache.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_file.dart';
@@ -25,10 +26,6 @@ import 'package:speleoloc/utils/clock.dart';
 /// Makes one area out of the ready-made ground of a SilexGIS installation:
 /// copies its tiles, draws the pictures from their heights and puts the
 /// finished file in the store.
-///
-/// The tiles are plain files anyone may read. No credential is ever sent with
-/// a request for one: their address may be on another host than the
-/// installation.
 class ServerGroundDownloader {
   /// [http] has to wait for a server that asks for a rest, and to stay on the
   /// host it is given.
@@ -39,23 +36,15 @@ class ServerGroundDownloader {
     Clock clock = const SystemClock(),
   }) : _making = TerrainAreaMaking(store: store, freeBytes: freeBytes),
        _store = store,
-       _http = http,
+       _files = ServerGroundFiles(http),
        _clock = clock;
 
   final TerrainAreaMaking _making;
   final TerrainAreaStore _store;
-  final TerrainHttp _http;
+  final ServerGroundFiles _files;
   final Clock _clock;
 
   static final _log = AppLogger.of('ServerGroundDownloader');
-
-  /// As many as the server's makers call fine.
-  static const int _parallel = 4;
-  static const int _tilesPerAnswer = 8;
-
-  /// Many times the largest tile there should be, and list of tiles.
-  static const int _mostTileBytes = 2 * 1024 * 1024;
-  static const int _mostManifestBytes = 8 * 1024 * 1024;
 
   /// Whether [ground] has any of [cell], and so could be downloaded there.
   /// Only the list of all its tiles is asked for, which tells the server
@@ -65,7 +54,7 @@ class ServerGroundDownloader {
     Set<GroundTileId> cells,
     DownloadCancel cancel,
   ) async {
-    final bytes = await _manifest(ground, cancel);
+    final bytes = await _files.manifest(ground, cancel);
     if (bytes == null) return const {};
     return _read(_coverage(bytes, cells));
   }
@@ -96,9 +85,9 @@ class ServerGroundDownloader {
         try {
           await _make(draft, ground, cancel, mayFetch, onProgress);
         } on TerrainDownloadException catch (e) {
-          // It is not known which tile is damaged, and those of ground that
-          // is gone fit no other.
-          if (e.problem == TerrainDownloadProblem.damaged ||
+          // Neither gets better by going on from there, and those of ground
+          // that is gone fit no other.
+          if (e.problem == TerrainDownloadProblem.faulty ||
               e.problem == TerrainDownloadProblem.groundGone) {
             await draft.discardTiles();
           }
@@ -125,7 +114,7 @@ class ServerGroundDownloader {
     void Function(int done, int total)? onProgress,
   ) async {
     final cell = draft.key.cell;
-    final manifest = await _manifest(ground, cancel);
+    final manifest = await _files.manifest(ground, cancel);
     if (manifest == null) throw _gone;
     final plan = await _read(_planning(manifest, cell));
     if (plan == null) throw _gone;
@@ -134,18 +123,17 @@ class ServerGroundDownloader {
     var done = 0;
     void step() => onProgress?.call(++done, total);
 
-    final missed = await _fetchAll(
-      draft.tiles,
-      ground,
-      plan,
-      cancel,
-      mayFetch,
-      step,
-    );
+    await ServerGroundGathering(
+      files: _files,
+      tiles: draft.tiles,
+      ground: ground,
+      cancel: cancel,
+      mayFetch: mayFetch,
+    ).run(plan.fetched, step);
     // A tile that is named and not there is nothing unusual. But when the
     // whole ground is taken away meanwhile every tile is missing, and the
     // area would be made of what came before that.
-    if (missed && await _manifest(ground, cancel) == null) throw _gone;
+    if (await _files.manifest(ground, cancel) == null) throw _gone;
 
     final making = await _start(
       draft.areaPath,
@@ -182,7 +170,8 @@ class ServerGroundDownloader {
         ),
       );
     } on FormatException catch (e) {
-      throw TerrainDownloadException(TerrainDownloadProblem.damaged, e);
+      // Every tile could be read, and together they still make no picture.
+      throw TerrainDownloadException(TerrainDownloadProblem.faulty, e);
     } finally {
       await making.close();
     }
@@ -202,19 +191,6 @@ class ServerGroundDownloader {
   static bool _isIn(GroundTileId cell, GroundTileId id) {
     final shift = id.z - cell.z;
     return id.x >> shift == cell.x && id.y >> shift == cell.y;
-  }
-
-  /// The `layer.json` of [ground], or null when it is gone.
-  Future<Uint8List?> _manifest(
-    ServerGround ground,
-    DownloadCancel cancel,
-  ) async {
-    final answer = await _http.fetch(
-      ground.address.resolve('layer.json'),
-      cancel,
-      mostBytes: _mostManifestBytes,
-    );
-    return answer == null ? null : _unpacked(answer, _mostManifestBytes);
   }
 
   /// Runs [read] on another isolate, on what may be megabytes from a server
@@ -243,123 +219,6 @@ class ServerGroundDownloader {
     final tiles = GroundManifest.parse(manifest);
     return tiles.has(cell) ? ServerGroundPlan(cell, has: tiles.has) : null;
   };
-
-  /// Fetches what is not kept from an earlier attempt. Whether the source
-  /// lacked a tile that was asked for now.
-  Future<bool> _fetchAll(
-    SourceTileCache tiles,
-    ServerGround ground,
-    ServerGroundPlan plan,
-    DownloadCancel cancel,
-    Future<void> Function()? mayFetch,
-    void Function() step,
-  ) async {
-    final queue = [...plan.fetched];
-    final queued = queue.toSet();
-    var next = 0, fetched = 0;
-    var missed = false;
-    // Ends the other requests under way too, once one has failed.
-    final requests = DownloadCancel();
-    cancel.whenCancelled.then((_) => requests.cancel()).ignore();
-
-    Future<bool> fetch(GroundTileId id) async {
-      if (await tiles.hasGround(id) case final known?) return known;
-      if (++fetched % _tilesPerAnswer == 0) await mayFetch?.call();
-      final bytes = await _tile(ground, id, requests);
-      missed |= bytes == null;
-      _checkNot(requests);
-      await tiles.writeGround(id, bytes);
-      return bytes != null;
-    }
-
-    Future<void> work() async {
-      while (next < queue.length) {
-        final at = next++;
-        final id = queue[at];
-        _checkNot(requests);
-        // The one above stands in for it, in the pictures as in the view.
-        if (!await fetch(id) && id.z > 0 && queued.add(id.parent)) {
-          queue.add(id.parent);
-        }
-        if (at < plan.fetched.length) step();
-      }
-    }
-
-    TerrainDownloadException? cancelled;
-    (Object, StackTrace)? failure;
-    await Future.wait([
-      for (var i = 0; i < _parallel; i++)
-        work().catchError((Object e, StackTrace stack) {
-          if (e is TerrainDownloadException &&
-              e.problem == TerrainDownloadProblem.cancelled) {
-            cancelled ??= e;
-          } else {
-            failure ??= (e, stack);
-          }
-          requests.cancel();
-        }),
-    ]);
-    _checkNot(cancel);
-    if (failure case (final error, final stack)?) {
-      Error.throwWithStackTrace(error, stack);
-    }
-    if (cancelled case final e?) throw e;
-    return missed;
-  }
-
-  Future<Uint8List?> _tile(
-    ServerGround ground,
-    GroundTileId id,
-    DownloadCancel cancel,
-  ) async {
-    final answer = await _http.fetch(
-      ground.address.resolve('${id.z}/${id.x}/${id.y}.terrain'),
-      cancel,
-      mostBytes: _mostTileBytes,
-    );
-    if (answer == null) return null;
-    if (answer.body.isEmpty ||
-        (answer.contentType?.startsWith('text/html') ?? false)) {
-      throw const TerrainDownloadException(
-        TerrainDownloadProblem.service,
-        'no ground tile',
-      );
-    }
-    return _unpacked(answer, _mostTileBytes);
-  }
-
-  /// The platform's client unpacks a body by itself and still passes on that
-  /// it was packed. So the body is looked at too, but only where the server
-  /// says so: a tile may begin with any bytes.
-  static Future<Uint8List> _unpacked(TerrainAnswer answer, int most) async {
-    final body = answer.body;
-    if (answer.encoding != 'gzip' ||
-        body.length < 3 ||
-        body[0] != 0x1f ||
-        body[1] != 0x8b ||
-        body[2] != 8) {
-      return body;
-    }
-    try {
-      return await Isolate.run(() => _gunzip(body, most));
-    } on FormatException catch (e) {
-      throw TerrainDownloadException(TerrainDownloadProblem.damaged, e);
-    }
-  }
-
-  /// Stops at [most] bytes, whatever the few that came would unpack to.
-  static Uint8List _gunzip(Uint8List body, int most) {
-    final out = _Bounded(most);
-    final unpack = gzip.decoder.startChunkedConversion(out);
-    const piece = 16 * 1024;
-    for (var at = 0; at < body.length; at += piece) {
-      unpack.add(
-        Uint8List.sublistView(body, at, math.min(at + piece, body.length)),
-      );
-    }
-    unpack.close();
-    return out.bytes.takeBytes();
-  }
 
   // Static, so that a job sent to the worker takes nothing else along.
 
@@ -413,21 +272,3 @@ class ServerGroundDownloader {
 }
 
 typedef _Making = ({TerrainAreaFile file, ServerGroundConversion conversion});
-
-class _Bounded implements Sink<List<int>> {
-  _Bounded(this._most);
-
-  final int _most;
-  final BytesBuilder bytes = BytesBuilder(copy: false);
-
-  @override
-  void add(List<int> data) {
-    if (bytes.length + data.length > _most) {
-      throw const FormatException('unpacks to far too much');
-    }
-    bytes.add(data);
-  }
-
-  @override
-  void close() {}
-}

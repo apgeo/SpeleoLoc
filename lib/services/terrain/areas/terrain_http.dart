@@ -69,7 +69,7 @@ class TerrainHttp {
       (await fetch(uri, cancel))?.body;
 
   /// [get], with what the server says about the file. One larger than
-  /// [mostBytes] is not taken for what it should be. With [once] the server is asked a single time,
+  /// [mostBytes] is faulty. With [once] the server is asked a single time,
   /// for a caver who waits for the answer.
   Future<TerrainAnswer?> fetch(
     Uri uri,
@@ -188,7 +188,7 @@ class TerrainHttp {
         if (mostBytes != null && body.length > mostBytes) {
           end();
           throw const TerrainDownloadException(
-            TerrainDownloadProblem.service,
+            TerrainDownloadProblem.faulty,
             'the file is too large',
           );
         }
