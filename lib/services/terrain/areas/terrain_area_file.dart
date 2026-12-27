@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:speleoloc/services/terrain/areas/ground_detail.dart';
 import 'package:speleoloc/services/terrain/areas/server_ground.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_source.dart';
@@ -130,6 +131,32 @@ class TerrainAreaFile {
       if (found != 'ok') return null;
     }
     return info;
+  }
+
+  /// How much ground of its own cell the area [key] at [path] has; null when
+  /// it cannot be used or is damaged.
+  static GroundDetail? detailAt(String path, TerrainAreaKey key) {
+    final info = inspect(path, key);
+    if (info == null || info.damaged) return null;
+    try {
+      final db = sqlite3.open(path, mode: OpenMode.readOnly);
+      try {
+        final cell = key.cell;
+        final row = db
+            .select(
+              'SELECT count(*), max(z) FROM ground '
+              'WHERE z >= ?1 AND x >> (z - ?1) = ?2 AND y >> (z - ?1) = ?3',
+              [cell.z, cell.x, cell.y],
+            )
+            .single
+            .values;
+        return GroundDetail(tiles: row[0]! as int, level: row[1] as int? ?? 0);
+      } finally {
+        db.close();
+      }
+    } on SqliteException {
+      return null;
+    }
   }
 
   /// Makes [inspect] call the file at [path] damaged from now on, by a number

@@ -15,6 +15,14 @@ enum TerrainDownloadProblem {
   /// A tile arrived damaged. What was fetched is thrown away.
   damaged,
 
+  /// What the service has cannot be read, or is far larger than it should be.
+  /// Asking again brings the same.
+  faulty,
+
+  /// The copy on the phone has clearly more of the square than the server
+  /// gives now, and stays.
+  lessThanKept,
+
   /// The server no longer has the ground that was chosen, or has none for
   /// this square.
   groundGone,

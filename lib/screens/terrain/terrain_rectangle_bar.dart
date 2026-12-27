@@ -75,6 +75,7 @@ class TerrainRectangleBar extends StatelessWidget {
     required this.rectangle,
     required this.drawing,
     required this.needs,
+    this.serverComesFirst = false,
     required this.onCancel,
     required this.onDrawAgain,
     required this.onDownload,
@@ -85,6 +86,10 @@ class TerrainRectangleBar extends StatelessWidget {
 
   /// Of [rectangle]; null without one, and for one that is too large.
   final TerrainRectangleNeeds? needs;
+
+  /// Whether a square downloaded now would be the installation's ground again,
+  /// as the caver's setting has it.
+  final bool serverComesFirst;
   final VoidCallback onCancel;
   final VoidCallback onDrawAgain;
   final VoidCallback onDownload;
@@ -104,7 +109,12 @@ class TerrainRectangleBar extends StatelessWidget {
       if (needs == null)
         loc.t('terrain_fine_too_large')
       else if (needs.isOnOtherGround)
-        loc.t('terrain_fine_other_ground')
+        serverComesFirst
+            ? loc.t('terrain_fine_other_ground_setting', {
+                'page': loc.t('settings_terrain_areas'),
+                'setting': loc.t('terrain_wish_title'),
+              })
+            : loc.t('terrain_fine_other_ground')
       else if (needs.isEmpty)
         loc.t(
           needs.isKnownEmpty ? 'terrain_fine_known_none' : 'terrain_fine_held',

@@ -33,11 +33,20 @@ class ServerGroundConversion {
   final LinkedHashMap<GroundTileId, QuantizedMesh?> _held = LinkedHashMap();
   static const int _mostHeld = 64;
 
+  /// Many times what so many usual tiles have. One may be a hundred times as
+  /// large, and in memory takes several times its file.
+  static const int _mostHeldBytes = 8 * 1024 * 1024;
+  int _heldBytes = 0;
+
   QuantizedMesh? _mesh(GroundTileId id) {
     final known = _held.containsKey(id);
     final mesh = known ? _held.remove(id) : _readMesh(id);
     _held[id] = mesh;
-    if (_held.length > _mostHeld) _held.remove(_held.keys.first);
+    if (!known) _heldBytes += mesh?.fileBytes ?? 0;
+    while (_held.length > _mostHeld ||
+        (_heldBytes > _mostHeldBytes && _held.length > 1)) {
+      _heldBytes -= _held.remove(_held.keys.first)?.fileBytes ?? 0;
+    }
     return mesh;
   }
 

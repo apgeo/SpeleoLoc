@@ -212,7 +212,8 @@ class TerrainDownloadDialog extends StatelessWidget {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context, false),
+          // Without a value: what the route gives back is the caller's matter.
+          onPressed: () => Navigator.pop(context),
           child: Text(loc.t('cancel')),
         ),
         FilledButton(

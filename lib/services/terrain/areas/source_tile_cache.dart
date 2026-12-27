@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 
@@ -30,12 +31,11 @@ class SourceTileCache {
   Future<void> write(SourceTileId id, Uint8List? bytes) =>
       _track(_file(id.z, id.x, id.y), bytes);
 
-  /// Whether a tile of ready-made ground was fetched, and whether the source
-  /// has it. Null while it was not.
-  Future<bool?> hasGround(GroundTileId id) async {
+  /// How many bytes a tile of ready-made ground has, 0 where the source has no
+  /// such tile. Null while it was not fetched.
+  Future<int?> groundSize(GroundTileId id) async {
     final stat = await _file(id.z, id.x, id.y).stat();
-    if (stat.type == FileSystemEntityType.notFound) return null;
-    return stat.size > 0;
+    return stat.type == FileSystemEntityType.notFound ? null : stat.size;
   }
 
   /// Blocks on the disk. Null for a tile not fetched as for one the source
@@ -49,6 +49,23 @@ class SourceTileCache {
 
   Future<void> writeGround(GroundTileId id, Uint8List? bytes) =>
       _track(_file(id.z, id.x, id.y), bytes);
+
+  /// As if it had never been fetched.
+  Future<void> forgetGround(GroundTileId id) =>
+      _file(id.z, id.x, id.y).delete();
+
+  /// Throws the tiles kept here away unless they were fetched while the
+  /// source's list of tiles was [list], and remembers it for those to come.
+  Future<void> belongTo(Uint8List list) async {
+    final digest = sha256.convert(list).toString();
+    final mark = File(p.join(folder.path, 'list'));
+    if (await mark.exists()) {
+      if (await mark.readAsString() == digest) return;
+      await delete();
+      await folder.create();
+    }
+    await mark.writeAsString(digest);
+  }
 
   Future<void> _track(File file, Uint8List? bytes) {
     late final Future<void> writing;

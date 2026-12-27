@@ -127,7 +127,9 @@ class StoredTerrainTiles implements TerrainTileSource {
   static String _setIdOf(List<TerrainArea> areas) {
     final names = [
       for (final a in areas)
-        '${a.key.fileName} ${a.info!.created.microsecondsSinceEpoch}',
+        '${a.key.fileName} ${a.info!.created.microsecondsSinceEpoch} '
+            // A corrected one puts the cave elsewhere on the same tiles.
+            '${a.info!.heightOffsetM}',
     ]..sort();
     return sha256
         .convert(utf8.encode(names.join('\n')))

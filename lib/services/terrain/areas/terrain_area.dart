@@ -109,6 +109,17 @@ class TerrainAreaInfo {
     this.damaged = false,
   });
 
+  /// The same, with the height its installation says by now.
+  TerrainAreaInfo countingFrom(double heightOffsetM) => TerrainAreaInfo(
+    created: created,
+    credits: credits,
+    groundTiles: groundTiles,
+    pictureTiles: pictureTiles,
+    heightOffsetM: heightOffsetM,
+    origin: origin,
+    damaged: damaged,
+  );
+
   final DateTime created;
   final List<GroundCredit> credits;
   final int groundTiles;

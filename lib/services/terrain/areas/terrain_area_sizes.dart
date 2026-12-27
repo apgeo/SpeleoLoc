@@ -31,6 +31,11 @@ abstract final class TerrainAreaSizes {
     maxKeptMb: 11,
   );
 
+  /// What a server's cell may come to before it is given up. Ground made more
+  /// closely than the one measured may take more than the caver was told, but
+  /// not as much as a server could send.
+  static const int mostServerCellBytes = 45 * 1024 * 1024;
+
   /// Kilobytes of one height tile fetched, and of what one unit of finer
   /// ground keeps. In high mountains 160 and 620 were measured, which leaves
   /// some room above; the lower ends are judged from the cells of plain.

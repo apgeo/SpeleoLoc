@@ -2,14 +2,17 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:collection/collection.dart';
 import 'package:path/path.dart' as p;
 import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
 import 'package:speleoloc/services/terrain/areas/drawn_ground.dart';
+import 'package:speleoloc/services/terrain/areas/ground_detail.dart';
 import 'package:speleoloc/services/terrain/areas/source_tile_cache.dart';
 import 'package:speleoloc/services/terrain/areas/stored_terrain_tiles.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_file.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_source.dart';
+import 'package:speleoloc/services/terrain/areas/told_height_offsets.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/clock.dart';
@@ -51,23 +54,65 @@ class TerrainAreaStore {
   Future<List<TerrainArea>> list() async =>
       _listIn((await _ensureDirectory()).path);
 
-  static Future<List<TerrainArea>> _listIn(String folder) => Isolate.run(() {
+  static Future<List<TerrainArea>> _listIn(String folder) =>
+      Isolate.run(() => _listSync(folder));
+
+  static List<TerrainArea> _listSync(String folder) {
+    final told = ToldHeightOffsets(folder).readSync();
     final areas = <TerrainArea>[];
     for (final entity in Directory(folder).listSync(followLinks: false)) {
       final key = TerrainAreaKey.ofFileName(p.basename(entity.path));
       if (key == null || entity is! File) continue;
+      final info = TerrainAreaFile.inspect(entity.path, key);
       areas.add(
         TerrainArea(
           key: key,
           path: entity.path,
           sizeBytes: entity.lengthSync(),
-          info: TerrainAreaFile.inspect(entity.path, key),
+          info: switch (told[key.sourceId]) {
+            final offset? => info?.countingFrom(offset),
+            null => info,
+          },
         ),
       );
     }
     areas.sort((a, b) => a.key.fileName.compareTo(b.key.fileName));
     return areas;
-  });
+  }
+
+  /// Takes over how much higher than from sea level the ground of each source
+  /// counts, by its id, as its installation says now. From then on the areas
+  /// on the phone count so too, with the installation out of reach as well.
+  Future<void> tellHeightOffsets(Map<String, double> told) async {
+    if (told.isEmpty) return;
+    final folder = (await _ensureDirectory()).path;
+    if (await Isolate.run(() => _keepOffsets(folder, told))) _emit();
+  }
+
+  /// Whether an area on the phone counts otherwise than before.
+  static bool _keepOffsets(String folder, Map<String, double> told) {
+    final file = ToldHeightOffsets(folder);
+    final before = file.readSync(), areas = _listSync(folder);
+    final onPhone = {for (final area in areas) area.key.sourceId};
+    final now = {
+      for (final MapEntry(:key, :value) in before.entries)
+        if (onPhone.contains(key)) key: value,
+      ...told,
+    };
+    if (const MapEquality<String, double>().equals(before, now)) return false;
+    file.writeSync(now);
+    return areas.any((area) {
+      final offset = told[area.key.sourceId], info = area.info;
+      return offset != null && info != null && info.heightOffsetM != offset;
+    });
+  }
+
+  /// How much ground the area [key] has in its square; null where there is no
+  /// such area, or it is damaged, so that any other is better.
+  Future<GroundDetail?> detailOf(TerrainAreaKey key) async {
+    final path = p.join((await _ensureDirectory()).path, key.fileName);
+    return Isolate.run(() => TerrainAreaFile.detailAt(path, key));
+  }
 
   /// The usable areas of one source as one set of tiles, or null when there
   /// are none. Finer ground counts only where its cell is there too: without

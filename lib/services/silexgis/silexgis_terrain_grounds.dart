@@ -24,6 +24,11 @@ class SilexgisTerrainGrounds {
   /// How long an installation may take to answer. A screen waits for it.
   final Duration _patience;
 
+  /// Far more than the names and credits of any ground need. They are shown,
+  /// kept with each copy and shown again.
+  static const int _longestName = 200;
+  static const int _longestText = 500;
+
   Future<bool> hasServer() async => (await _profiles()).isNotEmpty;
 
   /// Never throws for an installation that cannot be asked: signed out, out of
@@ -33,6 +38,7 @@ class SilexgisTerrainGrounds {
     final answers = await Future.wait(profiles.map(_answerOf));
     final offered = <String, ServerGround>{};
     final had = <String, Set<String>>{};
+    final offsets = <String, double>{};
     for (final (index, grounds) in answers.indexed) {
       if (grounds == null) continue;
       final profile = profiles[index];
@@ -46,9 +52,12 @@ class SilexgisTerrainGrounds {
           version: ground.version,
         );
         all.add(origin.sourceId);
+        offsets[origin.sourceId] = ground.surveyHeightOffsetM;
         final address = addressOf(ground.url, profile.baseUri);
-        if (address == null) {
-          _log.warning('a ground has an address that cannot be used');
+        if (address == null ||
+            ground.id.length > _longestName ||
+            ground.version.length > _longestName) {
+          _log.warning('a ground has an address or a name of no use');
           continue;
         }
         offered.putIfAbsent(
@@ -65,7 +74,11 @@ class SilexgisTerrainGrounds {
         );
       }
     }
-    return OfferedGrounds([...offered.values], had: had);
+    return OfferedGrounds(
+      [...offered.values],
+      had: had,
+      heightOffsetsM: offsets,
+    );
   }
 
   Future<List<SyncTerrainGround>?> _answerOf(SilexgisProfile profile) async {
@@ -104,6 +117,8 @@ class SilexgisTerrainGrounds {
       address = base.replace(path: '$prefix$path');
     }
     if (address.host.isEmpty ||
+        // Shown to the caver, who could not read which host it is.
+        address.host.contains('%') ||
         address.userInfo.isNotEmpty ||
         !SilexgisServerAddress.isSecure(address)) {
       return null;
@@ -115,6 +130,13 @@ class SilexgisTerrainGrounds {
 
   static bool _sameHost(Uri a, Uri b) => a.host == b.host && a.port == b.port;
 
-  static String? _textOf(String? text) =>
-      text == null || text.trim().isEmpty ? null : text.trim();
+  /// On one line and not endless, or null when there is nothing to read in it.
+  static String? _textOf(String? text) {
+    final line = text?.replaceAll(RegExp(r'\s+'), ' ').trim() ?? '';
+    if (line.isEmpty) return null;
+    if (line.length <= _longestText) return line;
+    final start = line.substring(0, _longestText);
+    // Not between the two halves of one character.
+    return '${start.replaceFirst(RegExp(r'[\uD800-\uDBFF]$'), '')}…';
+  }
 }
