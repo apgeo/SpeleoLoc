@@ -559,10 +559,11 @@ const checks = {
   async uncut({ browser, name, expect, facts }) {
     const view = await app(browser, {
       // What their driver answers; in the library's own shader and in every copy.
+      // Not as a plain 0, which a compiler would see through and drop the textures.
       init: () => {
         const { shaderSource } = WebGL2RenderingContext.prototype;
         WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
-          shaderSource.call(this, shader, source.replaceAll('textureSize(gridCellIndicesTexture, 0)', 'ivec2(0)'));
+          shaderSource.call(this, shader, source.replaceAll('textureSize(gridCellIndicesTexture, 0)', 'min(textureSize(gridCellIndicesTexture, 0), ivec2(0))'));
         };
       },
     });
