@@ -10,7 +10,7 @@ export const COMMANDS = [
 ] as const;
 
 export const EVENTS = [
-  'ready', 'groundDrawn', 'caveDrawn', 'entranceTapped', 'surfaceState',
+  'ready', 'groundDrawn', 'caveDrawn', 'caveWaits', 'entranceTapped', 'surfaceState',
   'graphicsLost', 'graphicsRecovered', 'failed',
 ] as const;
 

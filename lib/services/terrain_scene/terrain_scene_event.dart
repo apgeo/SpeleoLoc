@@ -55,6 +55,7 @@ sealed class TerrainSceneEvent {
         _ => null,
       },
     ),
+    {'type': 'caveWaits', 'cave': final String cave} => TerrainCaveWaits(cave),
     {'type': 'entranceTapped', 'id': final String id} => TerrainEntranceTapped(
       id,
     ),
@@ -137,6 +138,15 @@ final class TerrainCaveDrawn extends TerrainSceneEvent {
   /// The height of the drawn ground the cave stands on, in metres above sea
   /// level; null when its own altitudes place it.
   final double? groundHeightM;
+}
+
+/// The cave is not drawn: it stands on the ground, and no height of the ground
+/// has arrived there. [TerrainCaveDrawn] follows when one does.
+final class TerrainCaveWaits extends TerrainSceneEvent {
+  const TerrainCaveWaits(this.cave);
+
+  /// The name the cave is served under.
+  final String cave;
 }
 
 final class TerrainEntranceTapped extends TerrainSceneEvent {

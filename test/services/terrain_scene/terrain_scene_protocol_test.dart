@@ -71,7 +71,7 @@ void main() {
       );
       expect(event, isNotNull, reason: type);
     }
-    expect(names('EVENTS'), hasLength(8));
+    expect(names('EVENTS'), hasLength(9));
     expect(
       {for (final failure in TerrainSceneFailure.values) failure.name},
       {...names('FAILURES'), 'renderer'},
@@ -210,6 +210,11 @@ void main() {
     expect(drawn.walls, TerrainWallsState.failed);
     expect(drawn.groundHeightM, 812.0);
 
+    expect(
+      (event({'type': 'caveWaits', 'cave': 'c4'})! as TerrainCaveWaits).cave,
+      'c4',
+    );
+
     final surface =
         event({
               'type': 'surfaceState',
@@ -246,6 +251,7 @@ void main() {
       '{"v":2,"type":"ready"}',
       '{"v":1,"type":"other"}',
       '{"v":1,"type":"caveDrawn"}',
+      '{"v":1,"type":"caveWaits"}',
       '{"v":1,"type":"entranceTapped","id":3}',
     ]) {
       expect(TerrainSceneEvent.decode(text), isNull, reason: text);

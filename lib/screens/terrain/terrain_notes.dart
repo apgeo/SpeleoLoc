@@ -18,6 +18,7 @@ enum _Kind {
   map,
   caveProblem,
   caveFailed,
+  caveWaits,
   needsCheck,
   cutaway,
   walls,
@@ -83,7 +84,7 @@ class _TerrainNotesState extends State<TerrainNotes> {
         'terrain_view_cut_below',
       TerrainSurfaceChanged() => null,
     };
-    final wallsText = cave == null || scene.caveFailed
+    final wallsText = cave == null || !scene.showsCave
         ? null
         : cave.geometry.wallsTooLarge
         ? 'terrain_view_walls_too_many'
@@ -128,7 +129,8 @@ class _TerrainNotesState extends State<TerrainNotes> {
           ),
         ),
       if (scene.caveFailed) plain(_Kind.caveFailed, 'terrain_view_cave_failed'),
-      if (scene.movableCave?.entrance.needsCheck ?? false)
+      if (scene.caveWaits) plain(_Kind.caveWaits, 'terrain_view_cave_waits'),
+      if (scene.showsCave && (scene.movableCave?.entrance.needsCheck ?? false))
         (
           kind: _Kind.needsCheck,
           text: loc.t('terrain_view_needs_check'),
@@ -152,7 +154,7 @@ class _TerrainNotesState extends State<TerrainNotes> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 6,
         children: [
-          if (cave != null && !widget.scene.caveFailed) ...[
+          if (widget.scene.showsCave) ...[
             if (cave is TerrainPlacedCave)
               ActionChip(
                 avatar: const Icon(Icons.info_outline, size: 18),

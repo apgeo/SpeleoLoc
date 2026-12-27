@@ -2230,6 +2230,7 @@
   "terrain_view_walls_too_many": "Pereții acestei peșteri sunt prea detaliați pentru un telefon; se desenează doar traseul.",
   "terrain_view_walls_failed": "Pereții nu au putut fi încărcați; se desenează doar traseul.",
   "terrain_view_cave_failed": "Peștera nu a putut fi desenată. Relieful se vede în continuare.",
+  "terrain_view_cave_waits": "Înălțimea terenului de sub peșteră nu a fost găsită, așa că peștera nu este desenată. Apropiați-vă de loc; peștera apare de îndată ce înălțimea este cunoscută.",
   "terrain_view_graphics_lost": "Dispozitivul a oprit grafica. Vederea se desenează din nou…",
   "terrain_view_cut_angle": "Priviți mai de sus ca să vedeți relieful decupat.",
   "terrain_view_cut_below": "Relieful se decupează doar când îl priviți de deasupra.",

@@ -640,6 +640,42 @@ const checks = {
     return views;
   },
 
+  /** Where no ground arrives under a cave that stands on it, the page says so and draws no cave, until there is some. */
+  async noGround({ browser, name, expect, facts }) {
+    const view = await app(browser);
+    await view.open('whole');
+    await view.event('groundDrawn');
+    const real = await ask({ do: 'expected', cave: LOX });
+    const known = (yes) => view.page.evaluate((yes) => {
+      const { engine } = window.speleolocTerrain.scene;
+      if (yes) delete engine.groundHeightIfDrawn; else engine.groundHeightIfDrawn = () => undefined;
+    }, yes);
+    await known(false);
+    view.forget();
+    await view.say('setCave', { ...BIG, onGround: true });
+    await view.say('flyTo', { to: 'cave' });
+    await view.event('caveWaits');
+    // Moved by hand meanwhile it is still not drawn, and stands there later.
+    await view.say('setCorrection', { up: 30 });
+    const [longitude, latitude] = real.pivot;
+    const above = { longitude, latitude, height: real.ground + 2500, heading: 0, pitch: -90, roll: 0 };
+    await view.camera(above);
+    expect(!view.events.some((e) => e.type === 'caveDrawn'), 'a cave without ground is said to be drawn');
+    facts.without = await coverage(view, await ask({ do: 'expected', ...BIG, altitude: 30 }), 0);
+    const atGround = await coverage(view, await ask({ do: 'expected', ...BIG, altitude: 30 }), real.ground);
+    expect(facts.without.legs.startsWith('0/') && atGround.legs.startsWith('0/') && facts.without.walls === 0,
+      `without ground the cave is drawn: ${JSON.stringify([facts.without, atGround])}`);
+    await view.shot(`${name}-no-ground`);
+
+    await known(true);
+    await view.camera({ ...above, height: above.height - 100 });
+    const { groundHeightM } = await view.event('caveDrawn');
+    expect(Math.abs(groundHeightM - real.ground) < 4, `on ground at last the cave stands at ${groundHeightM} m, not ${real.ground} m`);
+    facts.later = await coverage(view, await ask({ do: 'expected', ...BIG, altitude: 30 }), groundHeightM);
+    expect(facts.later.walls > 0.9 && /^(\d+)\/\1$/.test(facts.later.legs), 'on ground at last, the cave is not where it belongs');
+    return [view];
+  },
+
   /** Tiles that are missing give way to coarser ground, whether the area says so or not. */
   async holes({ browser, name, expect, facts }) {
     const real = await ask({ do: 'expected', cave: LOX });

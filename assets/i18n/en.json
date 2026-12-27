@@ -2180,6 +2180,7 @@
   "terrain_view_walls_too_many": "The walls of this cave are too detailed for a phone; only the survey line is drawn.",
   "terrain_view_walls_failed": "The walls could not be loaded; only the survey line is drawn.",
   "terrain_view_cave_failed": "The cave could not be drawn. The ground is still shown.",
+  "terrain_view_cave_waits": "The height of the ground under the cave has not been found, so the cave is not drawn. Move closer to the place; the cave appears once the height is known.",
   "terrain_view_graphics_lost": "The device took the graphics away. The view is being drawn again…",
   "terrain_view_cut_angle": "Look more from above to see the ground cut away.",
   "terrain_view_cut_below": "The ground is cut away only when seen from above it.",

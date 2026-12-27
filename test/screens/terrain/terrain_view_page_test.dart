@@ -633,6 +633,36 @@ void main() {
       await leave(tester);
     });
 
+    testWidgets('no height of the ground there: said, until the cave is drawn '
+        'after all', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(phone.complete);
+      await show(tester);
+      await until(tester, () => phone.view.pages.isNotEmpty);
+      page()
+        ..say(const TerrainSceneReady())
+        ..say(const TerrainGroundDrawn())
+        ..say(const TerrainCaveWaits('c1'))
+        ..say(const TerrainCaveWaits('c1'));
+      await tester.pump();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.text(t('terrain_view_cave_waits')), findsOneWidget);
+      // Nothing is said of a cave that is not to be seen.
+      expect(find.text(t('terrain_view_approximate')), findsNothing);
+      expect(find.text(t('terrain_view_adjust')), findsNothing);
+      final flights = page().all<FlyToTerrain>().map((f) => f.target);
+      expect(flights.map((to) => to.runtimeType), [WholeCave, TerrainPlace]);
+      final place = flights.last as TerrainPlace;
+      expect(place.longitude, TerrainViewFixture.longitude);
+      expect(place.latitude, TerrainViewFixture.latitude);
+
+      page().say(_drawn);
+      await tester.pump();
+      expect(find.text(t('terrain_view_cave_waits')), findsNothing);
+      expect(find.text(t('terrain_view_approximate')), findsOneWidget);
+      await leave(tester);
+    });
+
     testWidgets('graphics lost once are drawn again', (tester) async {
       use(TerrainViewFixture());
       await tester.runAsync(phone.complete);

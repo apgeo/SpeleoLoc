@@ -114,6 +114,13 @@ class TerrainSceneController extends ChangeNotifier {
   bool get caveFailed => _caveFailed;
   bool _caveFailed = false;
 
+  /// The page draws the cave only once it knows the height of the ground there.
+  bool get caveWaits => _caveWaits;
+  bool _caveWaits = false;
+
+  /// There is a cave in the picture, or on its way there.
+  bool get showsCave => _cave != null && !_caveFailed && !_caveWaits;
+
   /// What became of the walls; null until the cave is drawn.
   TerrainWallsState? get walls => _walls;
   TerrainWallsState? _walls;
@@ -289,6 +296,7 @@ class TerrainSceneController extends ChangeNotifier {
     _rebuilding = false;
     _surface = null;
     _walls = null;
+    _caveWaits = false;
     notifyListeners();
   }
 
@@ -333,8 +341,14 @@ class TerrainSceneController extends ChangeNotifier {
         _groundDrawn = true;
       case TerrainCaveDrawn(:final walls):
         _walls = walls;
-        _caveFailed = false;
+        _caveFailed = _caveWaits = false;
         _cave?.arrived();
+      case TerrainCaveWaits():
+        final isNews = !_caveWaits;
+        _caveWaits = true;
+        _cave?.arrived();
+        // The camera went to a cave at sea level.
+        if (isNews) flyHome();
       case TerrainSurfaceChanged():
         _surface = event;
       case TerrainGraphicsLost():
@@ -494,12 +508,13 @@ class TerrainSceneController extends ChangeNotifier {
 
   void turnNorthUp() => _send(const FlyToTerrain(NorthUp()));
 
-  /// To the whole cave, or to the place when no cave is drawn.
+  /// To the whole cave, or to the place when no cave is drawn: the one its
+  /// height is read from, if that is what is missing.
   void flyHome() {
     _flown = true;
-    if (_cave != null && !_caveFailed) {
+    if (showsCave) {
       _send(const FlyToTerrain(WholeCave()));
-    } else if (spot case final spot?) {
+    } else if ((_cave?.heightFrom ?? spot) case final spot?) {
       _send(
         FlyToTerrain(
           TerrainPlace(longitude: spot.longitude, latitude: spot.latitude),

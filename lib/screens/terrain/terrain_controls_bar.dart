@@ -42,7 +42,7 @@ class _TerrainControlsBarState extends State<TerrainControlsBar> {
   Widget build(BuildContext context) {
     final loc = LocServ.inst;
     final scene = widget.scene;
-    final hasCave = scene.cave != null && !scene.caveFailed;
+    final hasCave = scene.showsCave;
     final cutAway = scene.surfaceMode == TerrainSurfaceMode.cutaway;
     final hasWalls = scene.cave?.geometry.wallsGlb != null;
     final buttons = [
