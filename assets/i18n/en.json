@@ -2186,5 +2186,17 @@
   "terrain_fine_none_since": "None here, as asked on {date}",
   "terrain_fine_title": "Download finer ground?",
   "terrain_fine_privacy": "The ground comes from {site}. That site sees exactly the rectangle you drew, about {area} km², and, like any website, the internet address of this device.",
-  "terrain_fine_privacy_cave": "A rectangle says much more than a whole square does: a small one drawn around a cave shows roughly where that cave is. If that matters, draw it larger, with the cave away from its middle."
+  "terrain_fine_privacy_cave": "A rectangle says much more than a whole square does: a small one drawn around a cave shows roughly where that cave is. If that matters, draw it larger, with the cave away from its middle.",
+  "terrain_layers": "Layers",
+  "terrain_layers_ground": "On the ground",
+  "terrain_layers_shading": "Shaded relief",
+  "terrain_layers_own": "Your own maps",
+  "terrain_layers_own_none": "No map files (MBTiles) on this device. They are added in the settings of the map.",
+  "terrain_layers_not_here": "Does not cover this place",
+  "terrain_layers_online": "Online maps",
+  "terrain_layers_online_text": "These are never kept on this device by the 3D view and need a connection each time. The maker of the map sees which places you look at.",
+  "terrain_layers_online_only": "Online only",
+  "terrain_layers_others": "Entrances of other caves",
+  "terrain_layers_offline": "“{map}” is online only and cannot be reached now. The shaded relief is shown instead.",
+  "terrain_layers_unreadable": "The map file “{map}” could not be read. The shaded relief is shown instead."
 }

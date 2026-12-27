@@ -2234,5 +2234,17 @@
   "terrain_fine_none_since": "Nu există aici, conform cererii din {date}",
   "terrain_fine_title": "Descărcați relief mai detaliat?",
   "terrain_fine_privacy": "Relieful vine de la {site}. Acel site vede exact dreptunghiul desenat, circa {area} km², și, ca orice site, adresa de internet a acestui dispozitiv.",
-  "terrain_fine_privacy_cave": "Un dreptunghi spune mult mai mult decât un pătrat întreg: unul mic, desenat în jurul unei peșteri, arată aproximativ unde se află peștera. Dacă acest lucru contează, desenați-l mai mare, cu peștera departe de mijlocul lui."
+  "terrain_fine_privacy_cave": "Un dreptunghi spune mult mai mult decât un pătrat întreg: unul mic, desenat în jurul unei peșteri, arată aproximativ unde se află peștera. Dacă acest lucru contează, desenați-l mai mare, cu peștera departe de mijlocul lui.",
+  "terrain_layers": "Straturi",
+  "terrain_layers_ground": "Pe teren",
+  "terrain_layers_shading": "Relief umbrit",
+  "terrain_layers_own": "Hărțile dumneavoastră",
+  "terrain_layers_own_none": "Nu există fișiere de hartă (MBTiles) pe acest dispozitiv. Se adaugă din setările hărții.",
+  "terrain_layers_not_here": "Nu acoperă acest loc",
+  "terrain_layers_online": "Hărți online",
+  "terrain_layers_online_text": "Vederea 3D nu le păstrează niciodată pe dispozitiv, deci cer conexiune de fiecare dată. Autorul hărții vede ce locuri priviți.",
+  "terrain_layers_online_only": "Doar online",
+  "terrain_layers_others": "Intrările altor peșteri",
+  "terrain_layers_offline": "„{map}” este doar online și nu poate fi accesată acum. Se afișează în schimb relieful umbrit.",
+  "terrain_layers_unreadable": "Fișierul de hartă „{map}” nu a putut fi citit. Se afișează în schimb relieful umbrit."
 }

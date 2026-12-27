@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:speleoloc/material.dart';
+import 'package:speleoloc/screens/terrain/terrain_layers_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_scene_controller.dart';
 import 'package:speleoloc/screens/terrain/terrain_view_texts.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
@@ -6,7 +9,15 @@ import 'package:speleoloc/services/terrain_scene/terrain_scene_command.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
 import 'package:speleoloc/utils/localization.dart';
 
-enum _Kind { graphicsLost, caveProblem, caveFailed, needsCheck, cutaway, walls }
+enum _Kind {
+  graphicsLost,
+  map,
+  caveProblem,
+  caveFailed,
+  needsCheck,
+  cutaway,
+  walls,
+}
 
 typedef _Note = ({
   _Kind kind,
@@ -82,6 +93,19 @@ class _TerrainNotesState extends State<TerrainNotes> {
           text: TerrainViewTexts.problem(problem),
           action: TerrainViewTexts.fix(problem),
           onAction: () => widget.onFixProblem(problem),
+        ),
+      if (scene.layers.problem case final problem?)
+        (
+          kind: _Kind.map,
+          text: loc.t(
+            switch (problem) {
+              TerrainMapProblem.offline => 'terrain_layers_offline',
+              TerrainMapProblem.unreadable => 'terrain_layers_unreadable',
+            },
+            {'map': scene.layers.chosenName ?? ''},
+          ),
+          action: loc.t('retry'),
+          onAction: () => unawaited(scene.layers.tryAgain()),
         ),
       if (scene.caveFailed) plain(_Kind.caveFailed, 'terrain_view_cave_failed'),
       if (cave != null && cave.entrance.needsCheck)
