@@ -108,7 +108,9 @@ Din peșteră:
      **Nicio sincronizare încă**, cu **Sincronizează**: pornește
      sincronizarea FTP/SFTP și îi arată progresul, sau deschide setările
      FTP/SFTP când niciun server nu e configurat încă. O sincronizare mai
-     veche de o săptămână e marcată pentru verificare.
+     veche de o săptămână e marcată pentru verificare. Când ultima
+     sincronizare FTP doar a primit, rândul scrie **Ultima primire:** …
+     **Modificările făcute aici nu au fost trimise.**
 
    Când reveniți după o remediere, rândurile sunt citite din nou. Niciunul
    nu vă oprește: **Începe tura** pornește întotdeauna tura.

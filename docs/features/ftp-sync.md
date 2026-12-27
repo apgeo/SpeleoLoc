@@ -176,8 +176,9 @@ What happens then:
    of its total, **Speed** and **ETA** — all for that one file, not for
    the run. The speed is smoothed over the last few moments, so it
    settles down after a second or two instead of jumping about.
-4. When it ends, the header reads **Sync complete**, **Sync failed**,
-   **Sync cancelled** or **Sync paused**. There is no per-step summary
+4. When it ends, the header reads **Sync complete**, **Only received,
+   changes not sent**, **Sync failed**, **Sync cancelled** or **Sync
+   paused**. There is no per-step summary
    here — what the run actually did is on the **Log** tab.
 
 > 📷 [An upload running](../screenshots/06-sync-and-sharing.md#ftp-sync-upload-running) — Archive upload underway, with live Transferred, Speed and ETA readings.
@@ -309,7 +310,10 @@ needed.
 
 ## How a run ends
 
-Whatever happened, a successful run's header reads **Sync complete**.
+A successful run's header reads **Sync complete**. When the run kept your
+changes back because of
+[protected caves](#protected-caves-are-asked-about), it reads **Only
+received, changes not sent** instead, in orange.
 The last line of the **Log** tab is more precise, and says one of:
 
 - *already in sync, no transfer needed* — nothing new on the server and

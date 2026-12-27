@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_protected_caves_consent.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_progress.dart';
@@ -62,6 +64,18 @@ void main() {
     peer.controller.removeListener(look);
     expect(asked, isFalse, reason: 'a question was asked');
     expect(now().phase, FtpSyncPhase.completed, reason: now().errorMessage);
+  }
+
+  /// The times kept of the last complete sync and the last that only
+  /// received.
+  Future<(int?, int?)> finishTimes() async {
+    final configs = ConfigurationRepository(phone.db);
+    Future<int?> at(String key) async =>
+        int.tryParse(await configs.readString(key) ?? '');
+    return (
+      await at(ConfigKey.ftpLastSyncedAt),
+      await at(ConfigKey.ftpLastReceivedAt),
+    );
   }
 
   Future<void> changeSomething() async {
@@ -144,6 +158,32 @@ void main() {
     await syncUnasked();
     expect(now().notSentForProtectedCaves, isFalse);
     expect(folder.archives, hasLength(2));
+  });
+
+  test('a run that sent nothing does not pass for a sync', () async {
+    await syncUnasked();
+    final (synced, received) = await finishTimes();
+    expect(synced, isNotNull);
+    expect(received, isNull);
+    expect(now().phaseKey, 'ftp_phase_completed');
+
+    await changeSomething();
+    await markProtection(phone.db, cave);
+    await startAndWaitForQuestion();
+    peer.controller.leaveQuestionUnanswered();
+    await run;
+    expect(now().finishedUnsent, isTrue);
+    expect(now().phaseKey, 'ftp_phase_completed_not_sent');
+    expect(now().statusMessage, 'ftp_phase_completed_not_sent');
+    final (stillSynced, nowReceived) = await finishTimes();
+    expect(stillSynced, synced);
+    expect(nowReceived, greaterThan(synced!));
+
+    await startAndWaitForQuestion();
+    peer.controller.answerProtectedCaves(send: true);
+    await run;
+    expect(now().finishedUnsent, isFalse);
+    expect((await finishTimes()).$1, greaterThan(nowReceived!));
   });
 
   test('a protected cave that arrives in the same run is asked about '

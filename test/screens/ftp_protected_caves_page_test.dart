@@ -94,6 +94,8 @@ void main() {
     expect(find.text(t('ftp_protected_title')), findsNothing);
     expect(peer.controller.progress.phase, FtpSyncPhase.completed);
     expect(find.text(t('ftp_protected_not_sent')), findsOneWidget);
+    expect(find.text(t('ftp_phase_completed_not_sent')), findsOneWidget);
+    expect(find.text(t('ftp_phase_completed')), findsNothing);
     expect(folder.archives, isEmpty);
     await leave(tester);
   });
@@ -133,6 +135,8 @@ void main() {
     await settleWithRealTime(tester, rounds: 10);
     expect(find.text(t('ftp_protected_waiting')), findsNothing);
     expect(find.text(t('ftp_protected_not_sent')), findsOneWidget);
+    expect(find.text(t('ftp_phase_completed_not_sent')), findsOneWidget);
+    expect(find.text(t('ftp_phase_completed')), findsNothing);
     await leave(tester);
   });
 

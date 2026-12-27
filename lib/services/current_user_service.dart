@@ -73,8 +73,14 @@ class ConfigKey {
   /// Milliseconds of the last FTP sync that finished without an error,
   /// whether or not it moved anything: what a caver checks before going
   /// down is whether the data on the phone is current, and a run that found
-  /// nothing to transfer answers that as well as one that did. Device-local.
+  /// nothing to transfer answers that as well as one that did. A run that
+  /// kept this device's changes back is no such sync, see
+  /// [ftpLastReceivedAt]. Device-local.
   static const String ftpLastSyncedAt = 'ftp_last_synced_at';
+
+  /// Milliseconds of the last FTP sync that took in what the others sent but
+  /// left this device's own changes unsent. Device-local.
+  static const String ftpLastReceivedAt = 'ftp_last_received_at';
 
   /// JSON map `{ server: bool }` — whether the caver lets protected caves be
   /// sent to that FTP server. See `FtpProtectedCavesConsent`. Device-local.

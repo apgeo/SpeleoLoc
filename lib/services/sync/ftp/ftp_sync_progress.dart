@@ -219,6 +219,16 @@ class FtpSyncProgress {
   /// True when the run is suspended but resumable.
   bool get isPaused => phase == FtpSyncPhase.paused;
 
+  /// True when the run ended well but kept this device's changes back, so
+  /// that nothing shows it as a complete sync.
+  bool get finishedUnsent =>
+      phase == FtpSyncPhase.completed && notSentForProtectedCaves;
+
+  /// The translation key naming where the run is, or how it ended.
+  String get phaseKey => finishedUnsent
+      ? 'ftp_phase_completed_not_sent'
+      : 'ftp_phase_${phase.name}';
+
   /// True while the run waits for an answer from the user.
   bool get hasPendingQuestion =>
       pendingDeletions != null || pendingProtectedCaves != null;

@@ -186,8 +186,8 @@ Ce se întâmplă apoi:
    din totalul lui, **Viteză** și **Rămas** — toate pentru acel singur
    fișier, nu pentru rulare. Viteza este netezită peste ultimele momente,
    așa că se așază după o secundă-două în loc să sară de colo-colo.
-4. Când se termină, antetul scrie **Sincronizare reușită**,
-   **Sincronizare eșuată**, **Sincronizare anulată** sau **Sincronizare
+4. Când se termină, antetul scrie **Sincronizare reușită**, **Doar
+   primire, modificări netrimise**, **Sincronizare eșuată**, **Sincronizare anulată** sau **Sincronizare
    în pauză**. Aici nu există un rezumat pe pași — ce a făcut de fapt
    rularea se află în fila **Jurnal**.
 
@@ -322,8 +322,10 @@ acele înregistrări dacă e nevoie.
 
 ## Cum se încheie o rulare
 
-Orice s-ar fi întâmplat, antetul unei rulări reușite scrie **Sincronizare
-reușită**. Ultima linie din fila **Jurnal** este mai precisă și spune una
+Antetul unei rulări reușite scrie **Sincronizare reușită**. Când rularea
+v-a reținut modificările din cauza
+[peșterilor protejate](#peșterile-protejate-sunt-întrebate), scrie în
+schimb **Doar primire, modificări netrimise**, cu portocaliu. Ultima linie din fila **Jurnal** este mai precisă și spune una
 dintre:
 
 - *already in sync, no transfer needed* — nimic nou pe server și nimic nou

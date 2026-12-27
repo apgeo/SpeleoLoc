@@ -116,12 +116,34 @@ void main() {
       ConfigKey.ftpLastSyncedAt,
       '${ftpAt.millisecondsSinceEpoch}',
     );
-    expect((await service().read()).lastSync, ftpAt);
+    expect((await service().read()).lastSync, (at: ftpAt, receivedOnly: false));
 
     await container
         .read(silexgisLocalStateProvider)
         .writeSetState('profile', 'set', cursor: 'c', setRevision: 1);
-    expect((await service().read()).lastSync, clock.now());
+    expect((await service().read()).lastSync, (
+      at: clock.now(),
+      receivedOnly: false,
+    ));
+  });
+
+  test('a sync that only received says so until one is complete', () async {
+    final configs = container.read(configurationRepositoryProvider);
+    Future<void> at(String key, DateTime when) =>
+        configs.writeString(key, '${when.millisecondsSinceEpoch}');
+    final complete = DateTime.utc(2026, 11, 1);
+    final received = DateTime.utc(2026, 11, 3);
+    await at(ConfigKey.ftpLastReceivedAt, received);
+    expect((await service().read()).lastSync, (
+      at: received,
+      receivedOnly: true,
+    ));
+    await at(ConfigKey.ftpLastSyncedAt, complete);
+    expect((await service().read()).lastSync?.receivedOnly, isTrue);
+
+    final later = DateTime.utc(2026, 11, 4);
+    await at(ConfigKey.ftpLastSyncedAt, later);
+    expect((await service().read()).lastSync, (at: later, receivedOnly: false));
   });
 
   test('before finish times were kept, the newest upload stands in', () async {
@@ -133,7 +155,7 @@ void main() {
       'b=${newer.millisecondsSinceEpoch}',
     );
 
-    expect((await service().read()).lastSync, newer);
+    expect((await service().read()).lastSync, (at: newer, receivedOnly: false));
   });
 
   test('allowing the camera asks first, and opens the system settings only '

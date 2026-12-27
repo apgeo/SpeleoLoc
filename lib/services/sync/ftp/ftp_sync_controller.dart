@@ -1214,12 +1214,18 @@ class FtpSyncController extends ChangeNotifier {
           );
           return;
         }
-        await _markSynced();
+        await _markFinished(
+          heldForProtectedCaves
+              ? ConfigKey.ftpLastReceivedAt
+              : ConfigKey.ftpLastSyncedAt,
+        );
         final warning = _runWarning(skipped, notices);
         _emit(
           (s) => s.copyWith(
             phase: FtpSyncPhase.completed,
-            statusMessage: unseen.isEmpty && !heldForProtectedCaves
+            statusMessage: heldForProtectedCaves
+                ? 'ftp_phase_completed_not_sent'
+                : unseen.isEmpty
                 ? 'ftp_phase_completed_nothing'
                 : 'ftp_phase_completed_download_only',
             stepProgress: 1.0,
@@ -1231,7 +1237,7 @@ class FtpSyncController extends ChangeNotifier {
           FtpSyncLogLevel.info,
           _withWarningCount(
             heldForProtectedCaves
-                ? 'Sync complete — downloaded ${unseen.length} archive(s); '
+                ? 'Sync finished — downloaded ${unseen.length} archive(s); '
                       'the changes made here were not sent'
                 : unseen.isEmpty
                 ? 'Sync complete — already in sync, no transfer needed'
@@ -1401,7 +1407,7 @@ class FtpSyncController extends ChangeNotifier {
         );
         return;
       }
-      await _markSynced();
+      await _markFinished(ConfigKey.ftpLastSyncedAt);
       final warning = _runWarning(skipped, notices);
       _emit(
         (s) => s.copyWith(
@@ -1738,10 +1744,9 @@ class FtpSyncController extends ChangeNotifier {
     );
   }
 
-  Future<void> _markSynced() => _writeConfig(
-    ConfigKey.ftpLastSyncedAt,
-    DateTime.now().millisecondsSinceEpoch.toString(),
-  );
+  /// Records now under [key], which tells how the run finished.
+  Future<void> _markFinished(String key) =>
+      _writeConfig(key, DateTime.now().millisecondsSinceEpoch.toString());
 
   /// Local-change detector. Uses [change_log.changed_at] as the canonical
   /// "something changed" signal (every repository write produces a row);

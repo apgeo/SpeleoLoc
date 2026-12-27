@@ -235,8 +235,7 @@ class _ProgressTab extends StatelessWidget {
             icon: Icons.warning_amber_outlined,
           ),
         ],
-        if (progress.phase == FtpSyncPhase.completed &&
-            progress.notSentForProtectedCaves) ...[
+        if (progress.finishedUnsent) ...[
           const SizedBox(height: 12),
           _MessageBanner(
             message: LocServ.inst.t('ftp_protected_not_sent'),
@@ -360,9 +359,13 @@ class _PhaseHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(
-          _iconFor(progress.phase),
+          progress.finishedUnsent
+              ? Icons.cloud_download
+              : _iconFor(progress.phase),
           size: 32,
-          color: _colorFor(context, progress.phase),
+          color: progress.finishedUnsent
+              ? Colors.orange
+              : _colorFor(context, progress.phase),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -370,7 +373,7 @@ class _PhaseHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                LocServ.inst.t('ftp_phase_${progress.phase.name}'),
+                LocServ.inst.t(progress.phaseKey),
                 style: textTheme.titleMedium,
               ),
               if (progress.profileName != null)

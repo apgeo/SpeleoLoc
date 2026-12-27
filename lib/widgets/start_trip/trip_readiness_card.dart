@@ -183,17 +183,23 @@ class _TripReadinessCardState extends ConsumerState<TripReadinessCard>
   }
 
   Widget _syncLine(TripReadiness r) {
-    final at = r.lastSync;
+    final last = r.lastSync;
     final now = ref.read(clockProvider).now();
-    final stale = at == null || now.difference(at) > lastSyncStaleAfter;
+    final attention =
+        last == null ||
+        last.receivedOnly ||
+        now.difference(last.at) > lastSyncStaleAfter;
     return ReadinessLine(
       key: const ValueKey('trip_ready_sync'),
-      level: stale ? ReadinessLevel.attention : ReadinessLevel.ok,
-      text: at == null
+      level: attention ? ReadinessLevel.attention : ReadinessLevel.ok,
+      text: last == null
           ? LocServ.inst.t('trip_ready_sync_never')
-          : LocServ.inst.t('trip_ready_sync_at', {
-              'when': lastSyncWhen(at, now),
-            }),
+          : LocServ.inst.t(
+              last.receivedOnly
+                  ? 'trip_ready_sync_received_only'
+                  : 'trip_ready_sync_at',
+              {'when': lastSyncWhen(last.at, now)},
+            ),
       actionLabel: LocServ.inst.t('trip_ready_sync'),
       onAction: () => _fixThen(() => _sync(r.ftpConfigured)),
     );
