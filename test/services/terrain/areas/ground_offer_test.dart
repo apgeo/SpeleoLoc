@@ -4,6 +4,7 @@ import 'package:speleoloc/services/terrain/areas/ground_offer.dart';
 import 'package:speleoloc/services/terrain/areas/offered_grounds.dart';
 import 'package:speleoloc/services/terrain/areas/server_ground.dart';
 import 'package:speleoloc/services/terrain/areas/server_ground_downloader.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_area.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_download_problem.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 
@@ -24,12 +25,13 @@ void main() {
   Future<List<GroundOffer>> find(
     ServerGroundDownloader downloader,
     List<ServerGround> grounds, {
+    List<TerrainArea> held = const [],
     bool mayCost = false,
   }) => GroundOffer.find(
     OfferedGrounds(grounds),
     {cell},
     downloader: downloader,
-    held: const [],
+    held: held,
     cancel: DownloadCancel(),
     mayCost: mayCost,
   );
@@ -54,6 +56,42 @@ void main() {
     final [alone, first, second] = downloader.allowed;
     expect(alone, lessThanOrEqualTo(64 * 1024));
     expect(first + second, lessThanOrEqualTo(alone));
+  });
+
+  test('only other versions of the same ground are replaced, told before the '
+      'yes too', () async {
+    TerrainArea copyOf(ServerGround ground) => TerrainArea(
+      key: TerrainAreaKey(sourceId: ground.sourceId, fullLevel: 13, cell: cell),
+      path: '',
+      sizeBytes: 1,
+      info: TerrainAreaInfo(
+        created: DateTime.utc(2026),
+        credits: const [],
+        groundTiles: 1,
+        pictureTiles: 1,
+        origin: ground.origin,
+      ),
+    );
+    final older = [
+      copyOf(inventedServerGround(version: 'v-0')),
+      copyOf(inventedServerGround(id: 'g-2', version: 'v-0')),
+    ];
+    final offers = await find(
+      FakeServerGroundDownloader(),
+      [own, elsewhere],
+      held: [
+        copyOf(own),
+        ...older,
+        // The server had it once, and says nothing of what became of it.
+        copyOf(inventedServerGround(id: 'g-0')),
+      ],
+    );
+    expect(
+      [for (final offer in offers) offer.replaced],
+      [
+        for (final area in older) {area.key},
+      ],
+    );
   });
 
   test('ground whose list is too long for that waits for the yes', () async {

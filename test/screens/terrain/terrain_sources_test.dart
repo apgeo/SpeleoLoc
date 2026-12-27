@@ -501,6 +501,20 @@ void main() {
       await leave(tester);
     });
 
+    testWidgets('the map says so too of two versions of one ground, and not '
+        'of one alone', (tester) async {
+      phone.addServerGround(inventedServerGround());
+      await openMap(tester);
+      expect(text('terrain_picker_two_sources'), findsNothing);
+      await leave(tester);
+
+      phone.addServerGround(inventedServerGround(version: 'v-0'), cell: east);
+      container.invalidate(terrainAreasProvider);
+      await openMap(tester);
+      expect(text('terrain_picker_two_sources'), findsOneWidget);
+      await leave(tester);
+    });
+
     testWidgets('finer ground is refused on a square of the server', (
       tester,
     ) async {
@@ -509,7 +523,7 @@ void main() {
         TerrainRectangle.unitAt(b.south + 0.1, b.west + 0.1),
         TerrainRectangle.unitAt(b.south + 0.12, b.west + 0.12),
       );
-      Future<TerrainRectangleNeeds> show() async {
+      Future<TerrainRectangleNeeds> show({bool serverFirst = false}) async {
         final areas = (await tester.runAsync(phone.store.list))!;
         final needs = TerrainRectangleNeeds(rectangle, areas);
         await pumpScreen(
@@ -520,6 +534,7 @@ void main() {
               rectangle: rectangle,
               drawing: false,
               needs: needs,
+              serverComesFirst: serverFirst,
               onCancel: () {},
               onDrawAgain: () {},
               onDownload: () {},
@@ -533,6 +548,13 @@ void main() {
       expect((await show()).isOnOtherGround, isTrue);
       expect(text('terrain_fine_other_ground'), findsOneWidget);
       expect(text('terrain_download'), findsNothing);
+      // Downloading the square alone would bring the server's again.
+      await show(serverFirst: true);
+      expect(text('terrain_fine_other_ground'), findsNothing);
+      expect(
+        find.textContaining('set “Where to get ground from” to Mapterhorn'),
+        findsOneWidget,
+      );
 
       // Downloaded from the open service since, that is what is drawn.
       await tester.runAsync(

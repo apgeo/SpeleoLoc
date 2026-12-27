@@ -212,15 +212,18 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
       })
         cell: _signOf(areas.drawnAt(cell)!, grounds),
     };
+    final drawnSources = {
+      for (final cell in onPhone.keys) areas.drawnAt(cell)!.key.sourceId,
+    };
     final replacedByService = {
       for (final area in areas)
         if (area.isUsableCell && area.key.isFromService) area.key.cell,
     };
     // Otherwise the sizes, and what is replaced, depend on an answer that is
     // asked for with the download.
+    final wish = ref.watch(groundWishProvider).valueOrNull;
     final onlyService =
-        grounds.offered.isEmpty ||
-        ref.watch(groundWishProvider).valueOrNull == GroundWish.mapterhorn;
+        grounds.offered.isEmpty || wish == GroundWish.mapterhorn;
     final coming = {
       for (final item in ref.watch(terrainAreaDownloadsProvider).items)
         if (item.isPending && item.part == null) item.cell: item.progress,
@@ -254,6 +257,8 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
               rectangle: rectangle,
               drawing: _drawing,
               needs: needs,
+              serverComesFirst:
+                  grounds.offered.isNotEmpty && wish == GroundWish.silexgis,
               onCancel: _endFiner,
               onDrawAgain: _drawFiner,
               onDownload: () => unawaited(_downloadFiner(needs!)),
@@ -265,7 +270,10 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
                   ? _selected.where(replacedByService.contains).length
                   : 0,
               tellsSize: onlyService,
-              notes: _notesOn(onPhone.values.toSet()),
+              notes: _notesOn(
+                onPhone.values.toSet(),
+                severalSources: drawnSources.length > 1,
+              ),
               onClear: () => setState(_selected.clear),
               onDownload: () => unawaited(_download()),
               onDrawFiner: _drawFiner,
@@ -301,13 +309,14 @@ class _TerrainAreaPickerPageState extends ConsumerState<TerrainAreaPickerPage> {
         _ => SquareGround.fromServer,
       };
 
-  static List<String> _notesOn(Set<SquareGround> signs) {
+  static List<String> _notesOn(
+    Set<SquareGround> signs, {
+    required bool severalSources,
+  }) {
     final loc = LocServ.inst;
     return [
-      if (signs.contains(SquareGround.fromService) &&
-          (signs.contains(SquareGround.fromServer) ||
-              signs.contains(SquareGround.outOfDate)))
-        loc.t('terrain_picker_two_sources'),
+      // Two servers, or two versions of one, join as little as any others.
+      if (severalSources) loc.t('terrain_picker_two_sources'),
       if (signs.contains(SquareGround.outOfDate))
         loc.t('terrain_picker_out_of_date'),
     ];

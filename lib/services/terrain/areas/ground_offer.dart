@@ -20,14 +20,10 @@ class GroundOffer {
     this.isChecked = true,
   });
 
-  /// Ground whose list of tiles was not read. Its [cells] are all those asked
-  /// for.
-  const GroundOffer.unchecked(ServerGround ground, Set<GroundTileId> cells)
-    : this(ground, cells, isChecked: false);
-
   final ServerGround ground;
 
-  /// Those of the squares it has anything of, once [isChecked].
+  /// Those of the squares it has anything of, once [isChecked]; until then
+  /// all that were asked for.
   final Set<GroundTileId> cells;
 
   /// Copies of [cells] from other versions of the same ground. This takes
@@ -69,8 +65,14 @@ class GroundOffer {
     final asked = grounds.offered.where((ground) => ground.isOnServer).length;
     final mostBytes =
         (mayCost ? _mostUnaskedMobile : _mostUnasked) ~/ math.max(asked, 1);
+    GroundOffer unchecked(ServerGround ground) => GroundOffer(
+      ground,
+      cells,
+      replaced: _replacedBy(ground, cells, held),
+      isChecked: false,
+    );
     Future<GroundOffer?> offerOf(ServerGround ground) async {
-      if (!ground.isOnServer) return GroundOffer.unchecked(ground, cells);
+      if (!ground.isOnServer) return unchecked(ground);
       try {
         return await check(
           ground,
@@ -82,7 +84,7 @@ class GroundOffer {
         );
       } on TerrainDownloadException catch (e) {
         if (e.problem == TerrainDownloadProblem.faulty) {
-          return GroundOffer.unchecked(ground, cells);
+          return unchecked(ground);
         }
         _log.info('the tiles of a ground could not be listed: $e');
         return null;
@@ -130,15 +132,21 @@ class GroundOffer {
     return GroundOffer(
       ground,
       covered,
-      replaced: {
-        for (final area in held)
-          if (covered.contains(area.key.cell))
-            if (area.info?.origin case final origin?
-                when origin.server == ground.origin.server &&
-                    origin.groundId == ground.origin.groundId &&
-                    origin.version != ground.origin.version)
-              area.key,
-      },
+      replaced: _replacedBy(ground, covered, held),
     );
   }
+
+  static Set<TerrainAreaKey> _replacedBy(
+    ServerGround ground,
+    Set<GroundTileId> cells,
+    Iterable<TerrainArea> held,
+  ) => {
+    for (final area in held)
+      if (cells.contains(area.key.cell))
+        if (area.info?.origin case final origin?
+            when origin.server == ground.origin.server &&
+                origin.groundId == ground.origin.groundId &&
+                origin.version != ground.origin.version)
+          area.key,
+  };
 }
