@@ -304,18 +304,7 @@ class SilexgisLocalStateRepository {
     String profileUuid,
     String setId,
     SyncStream stream,
-  ) async {
-    await _db
-        .into(_db.silexgisStreamCursor)
-        .insertOnConflictUpdate(
-          SilexgisStreamCursorCompanion.insert(
-            profileUuid: profileUuid,
-            setId: setId,
-            stream: _fromBeginningKey(stream),
-            lastSyncedAt: Value(_clock.nowMs()),
-          ),
-        );
-  }
+  ) => _setMark(profileUuid, setId, _fromBeginningKey(stream));
 
   /// Whether a read of [stream] from the beginning started and did not
   /// finish.
@@ -323,15 +312,7 @@ class SilexgisLocalStateRepository {
     String profileUuid,
     String setId,
     SyncStream stream,
-  ) async =>
-      await (_db.select(_db.silexgisStreamCursor)..where(
-            (t) =>
-                t.profileUuid.equals(profileUuid) &
-                t.setId.equals(setId) &
-                t.stream.equals(_fromBeginningKey(stream)),
-          ))
-          .getSingleOrNull() !=
-      null;
+  ) => _hasMark(profileUuid, setId, _fromBeginningKey(stream));
 
   /// The read from the beginning of [stream] finished.
   Future<void> clearReadFromBeginning(
@@ -348,9 +329,47 @@ class SilexgisLocalStateRepository {
         .go();
   }
 
+  /// Records that the survey models of [setId] were read whole from a server
+  /// that says how they are placed. Kept as [markReadFromBeginning] keeps its
+  /// mark, and only once that read has finished: one cut short is owed again.
+  Future<void> markModelPlacementsRead(String profileUuid, String setId) =>
+      _setMark(profileUuid, setId, _placementsReadKey);
+
+  /// Whether the survey models of [setId] were read whole since the server
+  /// has said how they are placed. Until then the stored position is past
+  /// models that may carry a placement by now.
+  Future<bool> modelPlacementsRead(String profileUuid, String setId) =>
+      _hasMark(profileUuid, setId, _placementsReadKey);
+
+  Future<void> _setMark(String profileUuid, String setId, String key) async {
+    await _db
+        .into(_db.silexgisStreamCursor)
+        .insertOnConflictUpdate(
+          SilexgisStreamCursorCompanion.insert(
+            profileUuid: profileUuid,
+            setId: setId,
+            stream: key,
+            lastSyncedAt: Value(_clock.nowMs()),
+          ),
+        );
+  }
+
+  Future<bool> _hasMark(String profileUuid, String setId, String key) async =>
+      await (_db.select(_db.silexgisStreamCursor)..where(
+            (t) =>
+                t.profileUuid.equals(profileUuid) &
+                t.setId.equals(setId) &
+                t.stream.equals(key),
+          ))
+          .getSingleOrNull() !=
+      null;
+
   /// A route name is lower-case letters and hyphens, so it never holds `+`.
   static String _fromBeginningKey(SyncStream stream) =>
       '${stream.routeName}+from-start';
+
+  static final String _placementsReadKey =
+      '${SyncStream.surveyModels.routeName}+placements-read';
 
   /// Left out of the write when the page named no position, so an existing
   /// row keeps its cursor and a new one starts with none.

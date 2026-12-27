@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:speleoloc/data/repositories/configuration_repository.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
+import 'package:speleoloc/services/cave_geometry/survey_geometry.dart';
 import 'package:speleoloc/services/change_logger.dart';
 import 'package:speleoloc/services/current_user_service.dart';
 import 'package:speleoloc/services/silexgis/model/silexgis_capabilities.dart';
@@ -462,6 +464,138 @@ void main() {
     });
   });
 
+  group('how a model is placed', () {
+    Map<String, Object?> loxRow({
+      String versionId = 'v-lox-1',
+      String? sha256Hex,
+      Map<String, Object?>? changes,
+      bool isPlaced = true,
+    }) {
+      final row =
+          (recorded31()['models']! as List).first as Map<String, Object?>;
+      final placement = row['placement']! as Map<String, Object?>;
+      return <String, Object?>{
+        ...row,
+        'versionId': versionId,
+        'sha256': ?sha256Hex,
+        'placement': isPlaced ? {...placement, ...?changes} : null,
+      };
+    }
+
+    final loxSha = sha256.convert(loxBytes).toString();
+    Future<CavePlacement?> placement([String? fileSha256]) =>
+        models.surveyedPlacement(loxDocument, fileSha256: fileSha256 ?? loxSha);
+
+    test('is kept with it, and is no edit of the caver\'s', () async {
+      await applier.applyPage(page31());
+
+      final placed = (await placement())!;
+      expect(placed.basis, CavePlacementBasis.surveyed);
+      expect(placed.filePoint, const SurveyPoint(350000, 400000, 0));
+      expect((placed.longitude, placed.latitude), (23, 45));
+      expect(placed.altitudeM, 800);
+      expect(placed.horizontalScale, 1.0003);
+      expect(
+        await models.surveyedPlacement(
+          survexDocument,
+          fileSha256: sha256.convert(survexBytes).toString(),
+        ),
+        isNull,
+        reason: 'the .3d of the same survey has none of its own',
+      );
+      expect(await db.select(db.changeLog).get(), isEmpty);
+      expect(await localState.readRevisions(profile), isEmpty);
+    });
+
+    test('changes when the server says so', () async {
+      await applier.applyPage(page31());
+      await applier.applyPage(
+        pageOf(
+          models: [
+            loxRow(changes: {'longitude': 23.5, 'turnDeg': -1}),
+          ],
+        ),
+      );
+      final placed = (await placement())!;
+      expect(placed.longitude, 23.5);
+      expect(placed.turnDegrees, 1);
+    });
+
+    test('may lack the height, also after having had one', () async {
+      await applier.applyPage(page31());
+      await applier.applyPage(
+        pageOf(
+          models: [
+            loxRow(changes: {'altitudeM': null}),
+          ],
+        ),
+      );
+      final placed = (await placement())!;
+      expect(placed.altitudeM, isNull);
+      expect(placed.longitude, 23);
+    });
+
+    test('is dropped when the model comes again without one', () async {
+      await applier.applyPage(page31());
+      expect(await placement(), isNotNull);
+      await applier.applyPage(pageOf(models: [loxRow(isPlaced: false)]));
+      expect(await placement(), isNull);
+      final row = (await models.readAll(profile))[loxModel]!;
+      expect(row.placementLongitude, isNull);
+      expect(row.placementAltitudeM, isNull);
+      expect(row.sha256, loxSha, reason: 'the model itself stays');
+    });
+
+    test('goes with a withdrawn model', () async {
+      await applier.applyPage(page31());
+      await applier.applyPage(
+        pageOf(tombstones: <String>[loxModel.toString()]),
+      );
+      expect(await placement(), isNull);
+      expect((await models.readAll(profile)).keys, <Uuid>[survexModel]);
+    });
+
+    test('goes when the profile is forgotten', () async {
+      await applier.applyPage(page31());
+      await localState.forgetProfile(profile);
+      expect(await placement(), isNull);
+    });
+
+    test('is never used with another file than the one listed', () async {
+      await applier.applyPage(page31());
+      await holdCopy(loxDocument, loxModel);
+      final newer = sha256.convert(survexBytes).toString();
+      await applier.applyPage(
+        pageOf(
+          models: [
+            loxRow(
+              versionId: 'v-lox-2',
+              sha256Hex: newer,
+              changes: {'originX': 1000},
+            ),
+          ],
+        ),
+      );
+
+      // The phone still has the first file; the numbers are the second's.
+      expect((await doc(loxDocument))!.fileHash, loxSha);
+      expect(await placement(), isNull);
+      expect((await placement(newer.toUpperCase()))!.filePoint.x, 1000);
+    });
+
+    test('is found under whichever sign-in lists it', () async {
+      await applier.applyPage(page31());
+      await models.record(
+        'p-0',
+        loxModel,
+        caveId,
+        loxDocument,
+        SyncSurveyModel.fromJson(loxRow(isPlaced: false)),
+      );
+      expect(await placement(), isNotNull);
+    });
+  });
+
   group('the files', () {
     late _Files files;
     late ScriptedClient scripted;
@@ -820,6 +954,105 @@ void main() {
 
         expect(scripted.sent.single.url.queryParameters['cursor'], 'models-p2');
         expect(report.applied.modelsRemoved, 0);
+      });
+    });
+
+    group('a server that begins to say how models are placed', () {
+      const placing = SilexgisCapabilities(
+        contractVersion: 1,
+        pageSizeMax: 500,
+        uploadRowsMax: 500,
+        features: <String>['download', 'surveyModels', 'surveyModelPlacement'],
+      );
+
+      /// Recording 31 without mappings; as an older server sends it when not
+      /// [placed].
+      ScriptedResponse page({
+        required String cursor,
+        bool placed = true,
+        bool hasMore = false,
+        bool empty = false,
+      }) {
+        final json = recorded31(cursor: cursor)
+          ..['placeStations'] = const <Object?>[]
+          ..['hasMore'] = hasMore;
+        if (empty) json['models'] = const <Object?>[];
+        if (!placed) {
+          ((json['models']! as List).first as Map).remove('placement');
+        }
+        return ScriptedResponse.json(
+          path: SilexgisContract.surveyModelsPath(setId),
+          json: json,
+        );
+      }
+
+      /// Runs once, and says from where each page was asked for.
+      Future<List<String?>> run(
+        List<ScriptedResponse> script, {
+        SilexgisCapabilities of = placing,
+        bool breaks = false,
+      }) async {
+        final going = SilexgisSurveyModelsRunner(
+          api: syncApi(script),
+          localState: localState,
+          applier: applier,
+          models: models,
+          profileUuid: profile,
+        ).run(setId, capabilities: of);
+        breaks ? await expectLater(going, throwsException) : await going;
+        return [
+          for (final sent in scripted.sent) sent.url.queryParameters['cursor'],
+        ];
+      }
+
+      Future<CavePlacement?> placement() => models.surveyedPlacement(
+        loxDocument,
+        fileSha256: sha256.convert(loxBytes).toString(),
+      );
+
+      final broken = ScriptedResponse.problem(
+        path: SilexgisContract.surveyModelsPath(setId),
+        status: 400,
+        code: 'sync.invalid_request',
+      );
+
+      test('is read from the beginning once, and only once', () async {
+        await run([page(cursor: 'c1', placed: false)], of: capabilities);
+        expect(await run([page(cursor: 'c2', empty: true)], of: capabilities), [
+          'c1',
+        ]);
+        expect(await placement(), isNull);
+
+        expect(await run([page(cursor: 'c3')]), [null]);
+        expect(await placement(), isNotNull);
+
+        expect(await run([page(cursor: 'c4', empty: true)]), ['c3']);
+        expect(await run([page(cursor: 'c5', empty: true)]), ['c4']);
+        expect(await placement(), isNotNull);
+        expect((await models.readAll(profile)), hasLength(2));
+      });
+
+      test('is read again from the beginning when that was cut short, on its '
+          'first page or later', () async {
+        await run([page(cursor: 'c1', placed: false)], of: capabilities);
+
+        expect(await run([broken], breaks: true), [null]);
+        expect(
+          await run([
+            page(cursor: 'c2', placed: false, hasMore: true),
+            broken,
+          ], breaks: true),
+          [null, 'c2'],
+        );
+        expect(await localState.modelPlacementsRead(profile, setId), isFalse);
+        expect(await run([page(cursor: 'c3')]), [null]);
+        expect(await placement(), isNotNull);
+        expect(await run([page(cursor: 'c4', empty: true)]), ['c3']);
+      });
+
+      test('needs no second read when the first ever was whole', () async {
+        expect(await run([page(cursor: 'c1')]), [null]);
+        expect(await run([page(cursor: 'c2', empty: true)]), ['c1']);
       });
     });
 

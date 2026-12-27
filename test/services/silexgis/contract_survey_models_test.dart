@@ -38,11 +38,59 @@ void main() {
       expect(lox.sizeBytes, 29);
       expect(lox.sha256, '<lox-sha256>');
       expect(lox.revision, '<timestamp>');
+      final placement = lox.placement!;
+      expect(
+        (placement.originX, placement.originY, placement.originZ),
+        (350000, 400000, 0),
+      );
+      expect((placement.longitude, placement.latitude), (23, 45));
+      expect(placement.altitudeM, 800);
+      expect(placement.turnDeg, 0.75);
+      expect(placement.horizontalScale, 1.0003);
 
       final survex = page.models.firstWhere((m) => m.id == '<survex-model>');
       expect(survex.format, '3d');
       expect(survex.extension, '3d');
       expect(survex.isCurrent, isFalse);
+      expect(survex.placement, isNull);
+    });
+
+    test('a placement that says nothing usable does not cost the model', () {
+      final recorded =
+          (exchange.responseBody['models']! as List).first
+              as Map<String, Object?>;
+      final good = recorded['placement']! as Map<String, Object?>;
+      SyncSurveyModel withPlacement(Object? placement) =>
+          SyncSurveyModel.fromJson({...recorded, 'placement': placement});
+
+      expect(withPlacement(good).placement, isNotNull);
+      for (final bad in <Object?>[
+        'here',
+        const <Object?>[1, 2],
+        const <String, Object?>{},
+        for (final name in good.keys)
+          if (name != 'altitudeM') ...[
+            {...good, name: null},
+            {...good, name: 'x'},
+          ],
+        {...good, 'latitude': 90},
+        {...good, 'longitude': 181},
+        {...good, 'horizontalScale': 0},
+        {...good, 'turnDeg': double.infinity},
+      ]) {
+        final model = withPlacement(bad);
+        expect(model.placement, isNull, reason: '$bad');
+        expect(model.id, '<lox-model>');
+        expect(model.sha256, '<lox-sha256>');
+      }
+      for (final height in <Object?>[null, 'high']) {
+        final placement = withPlacement({
+          ...good,
+          'altitudeM': height,
+        }).placement!;
+        expect(placement.altitudeM, isNull);
+        expect(placement.longitude, 23);
+      }
     });
 
     test('a format this build cannot name has no extension', () {

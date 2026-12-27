@@ -100,6 +100,11 @@ class SilexgisContract {
   /// `placeStations` section.
   static const String featureSurveyModels = 'surveyModels';
 
+  /// The models of that stream say how their file is placed in the world. A
+  /// device that read the stream before holds a cursor past them, so on first
+  /// seeing the name it reads the stream once from the beginning.
+  static const String featureSurveyModelPlacement = 'surveyModelPlacement';
+
   // ----- client features -----
 
   /// The device understands the row status `held`: an account whose uploads

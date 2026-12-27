@@ -1,4 +1,5 @@
 import 'package:speleoloc/services/silexgis/model/sync_stream.dart';
+import 'package:speleoloc/services/silexgis/model/sync_survey_model_placement.dart';
 
 /// A cave's line plot on the survey-models stream: a Therion `.lox` or a
 /// Survex `.3d` file, in the cave's own coordinates.
@@ -17,6 +18,7 @@ class SyncSurveyModel {
     this.sizeBytes,
     this.sha256,
     this.revision,
+    this.placement,
   });
 
   final String id;
@@ -39,6 +41,10 @@ class SyncSurveyModel {
   final int? sizeBytes;
   final String? sha256;
   final String? revision;
+
+  /// Where the listed file stands in the world; null while the server has
+  /// not read that very file, also when it had read the one before it.
+  final SyncSurveyModelPlacement? placement;
 
   /// The file extension the format is stored under, which is how the viewer
   /// tells the formats apart. Null for a format this build cannot name: stored
@@ -63,6 +69,7 @@ class SyncSurveyModel {
     sizeBytes: (json['sizeBytes'] as num?)?.toInt(),
     sha256: json['sha256'] as String?,
     revision: json['revision'] as String?,
+    placement: SyncSurveyModelPlacement.fromJson(json['placement']),
   );
 }
 
