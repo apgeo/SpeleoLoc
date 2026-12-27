@@ -298,6 +298,31 @@ void main() {
       expect(names(), isEmpty);
     });
 
+    test('that is made again on the way is not mixed with the old', () async {
+      final again = {
+        ...server.layerJson,
+        'tiles': ['{z}/{x}/{y}.terrain?v=b'],
+      };
+      http.Response list() => http.Response(jsonEncode(again), 200);
+      server.answer = (uri) =>
+          server.tiles.length > 300 && uri.path.endsWith('layer.json')
+          ? list()
+          : null;
+      await expectLater(download(), fails(TerrainDownloadProblem.groundGone));
+      expect(names(), isEmpty);
+
+      // Nor when that happens between two attempts.
+      server.requests.clear();
+      server.answer = (_) => server.tiles.length > 100
+          ? throw const SocketException('gone')
+          : null;
+      await expectLater(download(), fails(TerrainDownloadProblem.offline));
+      server.requests.clear();
+      server.answer = (uri) => uri.path.endsWith('layer.json') ? list() : null;
+      await download();
+      expect(server.tiles, hasLength(planOf().fetched.length));
+    });
+
     test('that has nothing of the square', () async {
       await expectLater(
         download(at: const GroundTileId(9, 100, 300)),

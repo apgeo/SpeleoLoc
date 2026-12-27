@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
 import 'package:speleoloc/services/terrain/areas/download_cancel.dart';
 import 'package:speleoloc/services/terrain/areas/ground_manifest.dart';
 import 'package:speleoloc/services/terrain/areas/isolate_worker.dart';
@@ -123,6 +124,7 @@ class ServerGroundDownloader {
     var done = 0;
     void step() => onProgress?.call(++done, total);
 
+    await draft.tiles.belongTo(manifest);
     await ServerGroundGathering(
       files: _files,
       tiles: draft.tiles,
@@ -130,10 +132,13 @@ class ServerGroundDownloader {
       cancel: cancel,
       mayFetch: mayFetch,
     ).run(plan.fetched, step);
-    // A tile that is named and not there is nothing unusual. But when the
-    // whole ground is taken away meanwhile every tile is missing, and the
-    // area would be made of what came before that.
-    if (await _files.manifest(ground, cancel) == null) throw _gone;
+    // Taken away or made again meanwhile, some of its tiles are missing or of
+    // the new ground, and nothing says which. A single tile that is named and
+    // not there is nothing unusual.
+    final now = await _files.manifest(ground, cancel);
+    if (now == null || !const ListEquality<int>().equals(now, manifest)) {
+      throw _gone;
+    }
 
     final making = await _start(
       draft.areaPath,
