@@ -7,6 +7,7 @@ import 'package:speleoloc/services/silexgis/model/sync_rasters.dart';
 import 'package:speleoloc/services/silexgis/model/sync_review.dart';
 import 'package:speleoloc/services/silexgis/model/sync_set.dart';
 import 'package:speleoloc/services/silexgis/model/sync_survey_models.dart';
+import 'package:speleoloc/services/silexgis/model/sync_terrain.dart';
 import 'package:speleoloc/services/silexgis/model/sync_trips.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_batch.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_result.dart';
@@ -176,6 +177,13 @@ class SilexgisSyncApi {
   Future<SyncPeopleDirectory> people() async {
     final json = await _http.getJson(SilexgisContract.peoplePath);
     return _read(() => SyncPeopleDirectory.fromJson(json));
+  }
+
+  /// Every ground the installation has for a 3D view, newest first. Not paged,
+  /// and empty rather than refused where there is none.
+  Future<List<SyncTerrainGround>> terrainGrounds() async {
+    final json = await _http.getJson(SilexgisContract.terrainPath);
+    return _read(() => SyncTerrainGround.listFrom(json));
   }
 
   /// Sends one attempt. The same `batchId` sent again returns the first answer
