@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:collection/collection.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/material.dart';
@@ -23,6 +25,8 @@ import 'package:speleoloc/screens/terrain/terrain_view_texts.dart';
 import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/cave_geometry/entrance_placement.dart';
 import 'package:speleoloc/services/terrain/areas/terrain_area_downloads.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_grid.dart';
+import 'package:speleoloc/services/terrain/areas/terrain_source.dart';
 import 'package:speleoloc/services/terrain/convert/tile_ids.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_cave_loader.dart';
 import 'package:speleoloc/services/terrain_scene/terrain_scene_event.dart';
@@ -146,6 +150,25 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
         ),
       ),
     );
+  }
+
+  /// Whose ground is drawn, when a square beside it, or this one, has some of
+  /// another source on this phone too.
+  String? _groundSource() {
+    final square = _scene.square, sourceId = _scene.groundSourceId;
+    final areas = ref.watch(terrainAreasProvider).valueOrNull;
+    if (square == null || sourceId == null || areas == null) return null;
+    final others = areas.any(
+      (area) =>
+          area.isUsableCell &&
+          area.key.sourceId != sourceId &&
+          TerrainGrid.isNear(square, area.key.cell),
+    );
+    if (!others) return null;
+    final drawn = areas.firstWhereOrNull(
+      (area) => area.key.sourceId == sourceId && area.info != null,
+    );
+    return drawn?.info!.origin?.serverName ?? TerrainSource.name;
   }
 
   Future<void> _download(GroundTileId square) async {
@@ -430,6 +453,7 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
                 alignment: Alignment.topLeft,
                 child: TerrainNotes(
                   scene: _scene,
+                  groundSource: _groundSource(),
                   onFixProblem: _fix,
                   onExplainPlacement: () => unawaited(_explainPlacement()),
                   onExplainHeight: _explainHeight,
