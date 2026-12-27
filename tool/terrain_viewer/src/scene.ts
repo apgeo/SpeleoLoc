@@ -438,7 +438,7 @@ export class TerrainScene {
       this.readGround();
       if (drawn) this.placeCave();
       // Known only now, it is all still to be drawn.
-      if (drawn === this.groundKnown && (!this.frameCave || round === 3)) break;
+      if (drawn === this.groundKnown && (!this.frameCave || round >= 3)) break;
     }
     this.caveOnItsWay = false;
     if (this.groundKnown) {
