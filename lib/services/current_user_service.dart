@@ -76,6 +76,10 @@ class ConfigKey {
   /// nothing to transfer answers that as well as one that did. Device-local.
   static const String ftpLastSyncedAt = 'ftp_last_synced_at';
 
+  /// JSON map `{ server: bool }` — whether the caver lets protected caves be
+  /// sent to that FTP server. See `FtpProtectedCavesConsent`. Device-local.
+  static const String ftpProtectedCavesConsent = 'ftp_protected_caves_consent';
+
   // SilexGIS server sync. Its own keys, deliberately not a new member of the
   // FTP protocol enum: an older build reading a profile whose protocol it does
   // not recognise falls back to plain FTP, and would try to speak FTP to an

@@ -9,11 +9,13 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/current_user_service.dart';
+import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_archive_deferrals.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_host_key_store.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_numbers.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_protected_caves_consent.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_progress.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transfer_progress_throttle.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_transport.dart';
@@ -104,6 +106,14 @@ class FtpSyncController extends ChangeNotifier {
   /// Completed with the user's answer while a run waits in
   /// [FtpSyncPhase.awaitingConfirmation].
   Completer<bool>? _deletionAnswer;
+
+  /// Completed with the user's answer to sending protected caves, or with
+  /// null when the question goes unanswered, while a run waits on it in
+  /// [FtpSyncPhase.awaitingConfirmation].
+  Completer<bool?>? _protectedCavesAnswer;
+
+  late final _protectedCaves = ProtectedCavesService(_db);
+  late final _protectedCavesConsent = FtpProtectedCavesConsent(_db);
 
   // Speed / ETA rolling window for the current file transfer step. Cleared
   // each time we enter a fresh download/upload step.
@@ -219,6 +229,7 @@ class FtpSyncController extends ChangeNotifier {
     _appendLog(FtpSyncLogLevel.warning, 'Cancellation requested');
     token.cancel();
     _answerDeletions(apply: false);
+    _answerProtectedCaves(null);
   }
 
   /// Pauses the in-flight run: the current step is cancelled and the run
@@ -232,6 +243,7 @@ class FtpSyncController extends ChangeNotifier {
     _appendLog(FtpSyncLogLevel.info, 'Pause requested');
     token.cancel();
     _answerDeletions(apply: false);
+    _answerProtectedCaves(null);
   }
 
   /// Answers [FtpSyncProgress.pendingDeletions]: imports the archive with
@@ -250,35 +262,117 @@ class FtpSyncController extends ChangeNotifier {
     _answerDeletions(apply: false);
   }
 
-  /// Takes [FtpSyncProgress.pendingDeletions] as "not now" when nobody
-  /// answered it — the page asking was left. Nothing is deleted: the
-  /// archive is left aside, as [skipPendingDeletions] does, and the run
-  /// finishes rather than holding off restores and later syncs while it
-  /// waits for someone who has moved on.
-  void leavePendingDeletionsUnanswered() {
-    final answer = _deletionAnswer;
-    if (answer == null || answer.isCompleted) return;
-    _appendLog(
-      FtpSyncLogLevel.warning,
-      'The question about deletions was not answered: taken as not now.',
-    );
-    _answerDeletions(apply: false);
+  /// Answers [FtpSyncProgress.pendingProtectedCaves]: with [send] the run
+  /// uploads this device's data, without it the run only receives. Later
+  /// runs with this server go by the same answer.
+  void answerProtectedCaves({required bool send}) =>
+      _answerProtectedCaves(send);
+
+  /// Takes the question a run waits on as "not now" when nobody answered
+  /// it — the page asking was left. Nothing is deleted: the archive is left
+  /// aside, as [skipPendingDeletions] does. Nothing is sent either, and as
+  /// nothing was answered the next sync asks again. The run finishes rather
+  /// than holding off restores and later syncs while it waits for someone
+  /// who has moved on.
+  void leaveQuestionUnanswered() {
+    if (_deletionAnswer case final answer? when !answer.isCompleted) {
+      _appendLog(
+        FtpSyncLogLevel.warning,
+        'The question about deletions was not answered: taken as not now.',
+      );
+      _answerDeletions(apply: false);
+    }
+    _answerProtectedCaves(null);
   }
 
   bool _attended = true;
 
   /// Whether the app is in front of someone. While it is not — sent to the
-  /// background, the screen off — a question about deletions is not asked,
-  /// and one already asked is taken as "not now"
-  /// ([leavePendingDeletionsUnanswered]).
+  /// background, the screen off — no question is asked, and one already
+  /// asked is taken as "not now"
+  /// ([leaveQuestionUnanswered]).
   void setAttended(bool attended) {
     _attended = attended;
-    if (!attended) leavePendingDeletionsUnanswered();
+    if (!attended) leaveQuestionUnanswered();
   }
 
   void _answerDeletions({required bool apply}) {
     final answer = _deletionAnswer;
     if (answer != null && !answer.isCompleted) answer.complete(apply);
+  }
+
+  void _answerProtectedCaves(bool? send) {
+    final answer = _protectedCavesAnswer;
+    if (answer != null && !answer.isCompleted) answer.complete(send);
+  }
+
+  /// Whether this device's data may go to [profile]'s server. It always may
+  /// while no protected cave is in it; otherwise the user's answer for that
+  /// server decides, asked for when there is none. [onAsked] is called when
+  /// the run waited for it. Throws [TransferCancelledException] when the run
+  /// is cancelled or paused meanwhile.
+  Future<bool> _maySendProtectedCaves(
+    FtpProfile profile,
+    CancelToken token, {
+    required void Function() onAsked,
+  }) async {
+    final caves = await _protectedCaves.protectedCavesIn(
+      const LeavingEverything(),
+    );
+    if (caves.isEmpty) return true;
+    final known = await _protectedCavesConsent.answerFor(profile);
+    if (known != null) {
+      _appendLog(
+        known ? FtpSyncLogLevel.info : FtpSyncLogLevel.warning,
+        '${caves.length} protected cave(s) on this device: '
+        '${known ? 'sent, as you chose' : 'nothing is sent, as you chose'} '
+        'for this server',
+      );
+      return known;
+    }
+    if (_attended) {
+      final answer = Completer<bool?>();
+      _protectedCavesAnswer = answer;
+      _appendLog(
+        FtpSyncLogLevel.warning,
+        'This device holds ${caves.length} protected cave(s). Waiting for '
+        'your answer before anything is sent.',
+      );
+      _emit(
+        (s) => s.copyWith(
+          phase: FtpSyncPhase.awaitingConfirmation,
+          statusMessage: 'ftp_phase_awaitingConfirmation',
+          clearCurrentFileName: true,
+          pendingProtectedCaves: FtpPendingProtectedCaves(
+            serverName: profile.displayName,
+            titles: [for (final cave in caves) cave.title],
+          ),
+        ),
+      );
+      final bool? send;
+      try {
+        send = await answer.future;
+        token.throwIfCancelled();
+      } finally {
+        _protectedCavesAnswer = null;
+        _emit((s) => s.copyWith(clearPendingProtectedCaves: true));
+      }
+      onAsked();
+      if (send != null) {
+        await _protectedCavesConsent.remember(profile, send: send);
+        _appendLog(
+          FtpSyncLogLevel.info,
+          send ? 'Sending protected caves accepted' : 'Only receiving chosen',
+        );
+        return send;
+      }
+    }
+    _appendLog(
+      FtpSyncLogLevel.warning,
+      'The question about protected caves was not answered: nothing is sent '
+      'this time, and the next sync asks again.',
+    );
+    return false;
   }
 
   /// Stops the run until the user answers whether [archiveName] may delete
@@ -1073,11 +1167,22 @@ class FtpSyncController extends ChangeNotifier {
       // Decide whether to upload: only if the local DB had unsynced changes
       // *before* the import phase. Pure import-only runs leave the server
       // untouched (matching the 4-quadrant decision matrix).
-      if (!localChanged) {
-        _appendLog(
-          FtpSyncLogLevel.info,
-          'No local changes — skipping archive generation and upload',
-        );
+      final heldForProtectedCaves =
+          localChanged &&
+          !await _maySendProtectedCaves(
+            profile,
+            token,
+            onAsked: () => reconnectNeeded = true,
+          );
+      if (!localChanged || heldForProtectedCaves) {
+        if (heldForProtectedCaves) {
+          _emit((s) => s.copyWith(notSentForProtectedCaves: true));
+        } else {
+          _appendLog(
+            FtpSyncLogLevel.info,
+            'No local changes — skipping archive generation and upload',
+          );
+        }
         _emit(
           (s) => s.copyWith(
             phase: FtpSyncPhase.finalizing,
@@ -1114,7 +1219,7 @@ class FtpSyncController extends ChangeNotifier {
         _emit(
           (s) => s.copyWith(
             phase: FtpSyncPhase.completed,
-            statusMessage: unseen.isEmpty
+            statusMessage: unseen.isEmpty && !heldForProtectedCaves
                 ? 'ftp_phase_completed_nothing'
                 : 'ftp_phase_completed_download_only',
             stepProgress: 1.0,
@@ -1125,7 +1230,10 @@ class FtpSyncController extends ChangeNotifier {
         _appendLog(
           FtpSyncLogLevel.info,
           _withWarningCount(
-            unseen.isEmpty
+            heldForProtectedCaves
+                ? 'Sync complete — downloaded ${unseen.length} archive(s); '
+                      'the changes made here were not sent'
+                : unseen.isEmpty
                 ? 'Sync complete — already in sync, no transfer needed'
                 : 'Sync complete — downloaded ${unseen.length} archive(s); no upload needed',
             importWarnings,

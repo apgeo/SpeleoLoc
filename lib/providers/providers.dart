@@ -90,6 +90,7 @@ import 'package:speleoloc/services/silexgis/silexgis_trip_state_repository.dart'
 import 'package:speleoloc/services/storage/database_snapshot_exporter.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_host_key_store.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_protected_caves_consent.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_controller.dart';
 import 'package:speleoloc/services/sync/archive_held_row_repository.dart';
 import 'package:speleoloc/services/sync/archive_sync_decisions_service.dart';
@@ -237,6 +238,12 @@ final ftpProfileRepositoryProvider = Provider<FtpProfileRepository>(
     ref.watch(appDatabaseProvider),
     hostKeys: ref.watch(ftpHostKeyStoreProvider),
   ),
+);
+
+/// Whether protected caves may be sent to each FTP server, as the caver
+/// answered.
+final ftpProtectedCavesConsentProvider = Provider<FtpProtectedCavesConsent>(
+  (ref) => FtpProtectedCavesConsent(ref.watch(appDatabaseProvider)),
 );
 
 /// Says which protected caves something about to leave the phone holds.

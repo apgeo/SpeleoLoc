@@ -30,7 +30,9 @@ typedef ForgetFtpProfileSecrets = Future<void> Function(String profileUuid);
 /// chose it. The appearance is this device's as well: the theme is re-read
 /// the moment the database changes, and a caver who chose dark underground
 /// would be switched to the exporter's light. Nor does a caver's deletion of
-/// the build's seeded sync profile come and go with the data put in.
+/// the build's seeded sync profile come and go with the data put in. And
+/// whether protected caves may be sent to a server is a question each caver
+/// answers: another's yes must not send them from here unasked.
 ///
 /// The one exception is a restore of the caver's own data onto a device with
 /// no FTP profiles yet, such as a new phone: the archive's profiles are taken
@@ -48,6 +50,7 @@ class DevicePreferencesCarryOver {
     ConfigKey.ftpProfiles,
     ConfigKey.ftpDefaultProfileUuid,
     ConfigKey.ftpSeededProfileDismissed,
+    ConfigKey.ftpProtectedCavesConsent,
   ];
 
   static const List<String> _ftpKeys = [

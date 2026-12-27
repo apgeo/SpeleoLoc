@@ -78,6 +78,7 @@ void main() {
     'archiveSyncDecisionsServiceProvider': archiveSyncDecisionsServiceProvider,
     'ftpHostKeyStoreProvider': ftpHostKeyStoreProvider,
     'ftpProfileRepositoryProvider': ftpProfileRepositoryProvider,
+    'ftpProtectedCavesConsentProvider': ftpProtectedCavesConsentProvider,
     'protectedCavesServiceProvider': protectedCavesServiceProvider,
     'ftpSyncControllerProvider': ftpSyncControllerProvider,
     'silexgisTokenStoreProvider': silexgisTokenStoreProvider,
