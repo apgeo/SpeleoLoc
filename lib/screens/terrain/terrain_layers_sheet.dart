@@ -60,10 +60,14 @@ class TerrainLayersPanel extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
         child: Text(loc.t(key), style: Theme.of(context).textTheme.titleSmall),
       );
-      Widget text(String key, {bool isWarning = false}) => Padding(
+      Widget text(
+        String key, {
+        Map<String, String>? params,
+        bool isWarning = false,
+      }) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Text(
-          loc.t(key),
+          loc.t(key, params),
           style: isWarning
               ? const TextStyle(fontWeight: FontWeight.bold)
               : quiet,
@@ -96,7 +100,15 @@ class TerrainLayersPanel extends StatelessWidget {
                   toggleable: layers.shownId != layers.chosenId,
                 ),
                 heading('terrain_layers_own'),
-                if (layers.ownMaps.isEmpty) text('terrain_layers_own_none'),
+                if (layers.ownMapsLack case final lack?)
+                  text(
+                    switch (lack) {
+                      OwnMapsLack.noFiles => 'terrain_layers_own_none',
+                      OwnMapsLack.notLoaded => 'terrain_layers_own_off',
+                      OwnMapsLack.onlyVector => 'terrain_layers_own_vector',
+                    },
+                    params: {'setting': loc.t('map_mbtiles_auto_load')},
+                  ),
                 for (final file in layers.ownMaps)
                   RadioListTile<String>(
                     dense: true,

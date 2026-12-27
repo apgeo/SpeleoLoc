@@ -1242,6 +1242,29 @@ void main() {
       await leave(tester);
     });
 
+    testWidgets('map files that are not looked for are not said to be '
+        'missing', (tester) async {
+      use(TerrainViewFixture());
+      await tester.runAsync(() async {
+        await phone.complete();
+        await phone.container.read(configurationRepositoryProvider).writeJson(
+          mapMbtilesConfigKey,
+          {'autoLoad': false},
+        );
+      });
+      await showDrawn(tester);
+      await openPanel(tester);
+      expect(find.text(t('terrain_layers_own_none')), findsNothing);
+      expect(
+        find.text(
+          t('terrain_layers_own_off', {'setting': t('map_mbtiles_auto_load')}),
+        ),
+        findsOneWidget,
+      );
+      await closePanel(tester);
+      await leave(tester);
+    });
+
     testWidgets('a map is laid once the cave stands, with its credit, and '
         'is there the next time', (tester) async {
       use(TerrainViewFixture());

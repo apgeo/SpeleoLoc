@@ -41,9 +41,11 @@ void main() {
   late StreamController<MbTilesFileChange> changes;
   late _Network network;
   late CaveGuard guard;
+  late String format;
 
   setUp(() {
     guard = CaveGuard.none;
+    format = 'png';
     folder = Directory.systemTemp.createTempSync('terrain_layers_');
     db = AppDatabase.forTesting(NativeDatabase.memory());
     config = ConfigurationRepository(db);
@@ -64,7 +66,7 @@ void main() {
         MbTilesDescriptor(
           fileName: p.basename(file.path),
           path: file.path,
-          metadata: const MbTilesMetadata(name: 'Invented map', format: 'png'),
+          metadata: MbTilesMetadata(name: 'Invented map', format: format),
         ),
   ];
 
@@ -244,6 +246,26 @@ void main() {
     expect(layers.chosenId, TerrainLayersController.shadingId);
     expect(layers.problem, isNull);
     expect(layers.ownMaps, isEmpty);
+  });
+
+  test('says why there is no map of the caver to choose', () async {
+    final layers = open();
+    await layers.load();
+    expect(layers.ownMapsLack, OwnMapsLack.noFiles);
+
+    File(path('a.mbtiles')).createSync();
+    format = 'pbf';
+    await layers.load();
+    expect(layers.ownMapsLack, OwnMapsLack.onlyVector);
+
+    format = 'png';
+    await layers.load();
+    expect(layers.ownMapsLack, isNull);
+
+    await config.writeJson(mapMbtilesConfigKey, {'autoLoad': false});
+    await layers.load();
+    expect(layers.ownMaps, isEmpty);
+    expect(layers.ownMapsLack, OwnMapsLack.notLoaded);
   });
 
   test('says so when the file cannot be read', () async {

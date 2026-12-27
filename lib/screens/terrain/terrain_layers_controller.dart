@@ -15,6 +15,17 @@ import 'package:speleoloc/services/terrain_scene/terrain_map_source.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/constants.dart';
 
+/// Why none of the caver's own maps can be laid over the ground.
+enum OwnMapsLack {
+  noFiles,
+
+  /// The caver turned loading them off, for the surface map and so for here.
+  notLoaded,
+
+  /// There are files, but only with vector tiles, which the page cannot draw.
+  onlyVector,
+}
+
 /// Why the map that was chosen is not drawn, and only the shading is.
 enum TerrainMapProblem {
   /// It is an online map, and there is no network, or its server is silent.
@@ -84,6 +95,10 @@ class TerrainLayersController extends ChangeNotifier {
   List<MbTilesDescriptor> get ownMaps => _ownMaps;
   List<MbTilesDescriptor> _ownMaps = const [];
 
+  /// Why there are no [ownMaps]; null when there are some.
+  OwnMapsLack? get ownMapsLack => _ownMaps.isEmpty ? _ownMapsLack : null;
+  OwnMapsLack _ownMapsLack = OwnMapsLack.noFiles;
+
   List<TileLayerSource> get onlineMaps => builtInTileSources;
 
   /// What is to be drawn over the shading; null for nothing.
@@ -134,11 +149,18 @@ class TerrainLayersController extends ChangeNotifier {
         defaults: () => <String, dynamic>{},
       ),
     );
+    final files = config.autoLoad
+        ? await _scanMaps()
+        : const <MbTilesDescriptor>[];
     _ownMaps = [
-      if (config.autoLoad)
-        for (final file in await _scanMaps())
-          if (file.metadata.isRaster) file,
+      for (final file in files)
+        if (file.metadata.isRaster) file,
     ];
+    _ownMapsLack = !config.autoLoad
+        ? OwnMapsLack.notLoaded
+        : files.isEmpty
+        ? OwnMapsLack.noFiles
+        : OwnMapsLack.onlyVector;
   }
 
   /// Choosing an online map is asking for it here, whatever cave this is: the

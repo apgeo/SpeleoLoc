@@ -2306,6 +2306,8 @@
   "terrain_layers_shading": "Relief umbrit",
   "terrain_layers_own": "Hărțile dumneavoastră",
   "terrain_layers_own_none": "Nu există fișiere de hartă (MBTiles) pe acest dispozitiv. Se adaugă din setările hărții.",
+  "terrain_layers_own_off": "Fișierele dumneavoastră de hartă (MBTiles) nu sunt folosite, pentru că „{setting}” este dezactivat în setările hărții.",
+  "terrain_layers_own_vector": "Fișierele de hartă (MBTiles) de pe acest dispozitiv conțin doar hărți vectoriale. Peste relief se pot așeza doar hărți formate din imagini.",
   "terrain_layers_not_here": "Nu acoperă acest loc",
   "terrain_layers_online": "Hărți online",
   "terrain_layers_online_text": "Vederea 3D nu le păstrează niciodată pe dispozitiv, deci cer conexiune de fiecare dată. Autorul hărții vede ce locuri priviți.",

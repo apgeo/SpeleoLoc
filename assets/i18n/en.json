@@ -2254,6 +2254,8 @@
   "terrain_layers_shading": "Shaded relief",
   "terrain_layers_own": "Your own maps",
   "terrain_layers_own_none": "No map files (MBTiles) on this device. They are added in the settings of the map.",
+  "terrain_layers_own_off": "Your map files (MBTiles) are not used, because “{setting}” is off in the settings of the map.",
+  "terrain_layers_own_vector": "The map files (MBTiles) on this device hold only vector maps. Over the ground only maps made of pictures can be laid.",
   "terrain_layers_not_here": "Does not cover this place",
   "terrain_layers_online": "Online maps",
   "terrain_layers_online_text": "These are never kept on this device by the 3D view and need a connection each time. The maker of the map sees which places you look at.",
