@@ -807,6 +807,46 @@ void main() {
       await leave(tester);
     });
 
+    testWidgets('needs the ground its height is read from, though that is '
+        'in the next square', (tester) async {
+      use(TerrainViewFixture());
+      // The middle of the cave is just west of the numbers' point, the mapped
+      // station some metres east of it.
+      final edge = (TerrainViewFixture.home.x + 1) * 180 / 512 - 180;
+      await tester.runAsync(() async {
+        await phone.addCave();
+        await phone.placeBySurvey(
+          await phone.addModel('test_cave.lox'),
+          altitudeM: null,
+          longitude: edge,
+        );
+        await phone.addEntrance(
+          latitude: null,
+          longitude: null,
+          station: 'test_cave.main.4',
+        );
+        phone.addGround();
+      });
+      await show(tester);
+      final text = find.text(
+        t('terrain_view_no_ground_height', {'point': 'Upper entrance'}),
+      );
+      await until(tester, () => text.evaluate().isNotEmpty);
+      expect(phone.view.pages, isEmpty);
+      await tester.tap(find.text(t('terrain_view_download')));
+      await settle(tester);
+      await tester.tap(find.text(t('terrain_download')));
+      await until(tester, () => phone.downloader.begun.isNotEmpty);
+      expect(phone.downloader.begun, [TerrainViewFixture.neighbour]);
+
+      phone.addGround(TerrainViewFixture.neighbour);
+      await tester.runAsync(phone.announceGround);
+      phone.downloader.finish();
+      await until(tester, () => phone.view.pages.isNotEmpty);
+      await settle(tester);
+      await leave(tester);
+    });
+
     testWidgets('is placed with no entrance at all', (tester) async {
       await arrange(tester, () async {});
       expect(find.text(t('terrain_view_no_entrance')), findsNothing);

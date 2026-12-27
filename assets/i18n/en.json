@@ -2143,6 +2143,7 @@
   "terrain_view_no_place_title": "Nothing says where this cave is",
   "terrain_view_no_ground_title": "No ground here yet",
   "terrain_view_no_ground": "The ground of this place is not on this device. Once it is downloaded, the view works without a connection.",
+  "terrain_view_no_ground_height": "The survey does not say how high this cave is, so its height is taken from the ground at “{point}”. That point lies in the next square of ground, which is not on this device yet.",
   "terrain_view_no_ground_exists": "There is no ground to download for this place.",
   "terrain_view_download": "Download the ground",
   "terrain_view_failed_title": "The 3D terrain could not be shown",

@@ -33,6 +33,12 @@ class TerrainSurveyedCave extends TerrainDrawnCave {
   late final WorldPoint spot = _placement.wallsAnchor(geometry.centreline);
 
   @override
+  late final WorldPoint? heightFrom = switch (groundedAt) {
+    final foot? => _placement.toWorld(foot.point),
+    null => null,
+  };
+
+  @override
   void draw() {
     _onItsWay = true;
     _send(

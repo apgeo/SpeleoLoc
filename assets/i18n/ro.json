@@ -2193,6 +2193,7 @@
   "terrain_view_no_place_title": "Nu se știe unde este peștera",
   "terrain_view_no_ground_title": "Aici nu există încă relief",
   "terrain_view_no_ground": "Relieful acestui loc nu este pe dispozitiv. După descărcare, vederea funcționează fără conexiune.",
+  "terrain_view_no_ground_height": "Topografia nu spune la ce altitudine este peștera, așa că înălțimea ei se ia de pe relieful din punctul „{point}”. Acel punct se află în pătratul de relief vecin, care nu este încă pe acest dispozitiv.",
   "terrain_view_no_ground_exists": "Pentru acest loc nu există relief de descărcat.",
   "terrain_view_download": "Descarcă relieful",
   "terrain_view_failed_title": "Terenul 3D nu a putut fi afișat",

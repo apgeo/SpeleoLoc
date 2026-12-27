@@ -194,6 +194,7 @@ class TerrainViewFixture {
     double? altitudeM = 800,
     double turnDeg = 0,
     double latitude = TerrainViewFixture.latitude,
+    double longitude = TerrainViewFixture.longitude,
     String? sha256Hex,
   }) => container
       .read(silexgisSurveyModelsProvider)

@@ -154,11 +154,11 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
     );
   }
 
-  Future<void> _download(GroundTileId square) async {
+  Future<void> _download(Set<GroundTileId> squares) async {
     if (_asking) return;
     _asking = true;
     try {
-      await offerTerrainDownload(context, ref, {square});
+      await offerTerrainDownload(context, ref, squares);
     } finally {
       _asking = false;
     }
@@ -359,26 +359,33 @@ class _TerrainViewPageState extends ConsumerState<TerrainViewPage> {
           ],
         );
       case TerrainScenePhase.noGround:
-        final square = _scene.square;
+        final squares = _scene.missingSquares;
         final downloads = ref.watch(terrainAreaDownloadsProvider);
+        final toAsk = {
+          for (final square in squares)
+            if (!(downloads.of(square)?.isPending ?? false)) square,
+        };
         return TerrainMessage(
           icon: Icons.landscape_outlined,
           title: loc.t('terrain_view_no_ground_title'),
           text: loc.t(
-            square == null
+            squares.isEmpty
                 ? 'terrain_view_no_ground_exists'
+                : _scene.lacksOnlyHeight
+                ? 'terrain_view_no_ground_height'
                 : 'terrain_view_no_ground',
+            {'point': _scene.subject?.foot?.name ?? '?'},
           ),
           actions: [
-            if (square != null)
+            if (squares.isNotEmpty)
               OutlinedButton.icon(
                 onPressed: _openSquares,
                 icon: const Icon(Icons.grid_on),
                 label: Text(loc.t('terrain_areas_choose')),
               ),
-            if (square != null && !(downloads.of(square)?.isPending ?? false))
+            if (toAsk.isNotEmpty)
               FilledButton.icon(
-                onPressed: () => unawaited(_download(square)),
+                onPressed: () => unawaited(_download(toAsk)),
                 icon: const Icon(Icons.download),
                 label: Text(loc.t('terrain_view_download')),
               ),

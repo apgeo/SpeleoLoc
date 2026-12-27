@@ -157,14 +157,26 @@ class TerrainSceneController extends ChangeNotifier {
       (text: map.credit, licence: null, link: null),
   ];
 
-  /// The square to download for this place; null where there is no ground.
+  /// The squares to download for this place; empty where there is no ground.
   ///
-  /// Only the one it stands in. Offering the next one too because the cave
-  /// is near its edge would tell the ground's source just that.
-  GroundTileId? get square => switch (spot) {
-    final spot? => TerrainGrid.cellAt(spot.latitude, spot.longitude),
-    null => null,
+  /// Only the one it stands in, and that of the point its height is read
+  /// from. Offering the next one too because the cave is near its edge would
+  /// tell the ground's source just that.
+  Set<GroundTileId> get missingSquares => {
+    for (final at in _groundNeeded)
+      if (!_ground.covers(at)) ?TerrainGrid.cellAt(at.latitude, at.longitude),
   };
+
+  /// The cave's own ground is here, and only that under the point its height
+  /// is read from is not.
+  bool get lacksOnlyHeight => switch (spot) {
+    final spot? => _ground.covers(spot) && !_isCovered,
+    null => false,
+  };
+
+  List<WorldPoint> get _groundNeeded => [?spot, ?_cave?.heightFrom];
+
+  bool get _isCovered => _groundNeeded.every(_ground.covers);
 
   /// The place the view is about.
   WorldPoint? get spot {
@@ -239,10 +251,9 @@ class TerrainSceneController extends ChangeNotifier {
   }
 
   void _decide() {
-    final spot = this.spot;
     if (spot == null) {
       _leaveView(TerrainScenePhase.noPlace);
-    } else if (!_ground.covers(spot)) {
+    } else if (!_isCovered) {
       _leaveView(TerrainScenePhase.noGround);
     } else {
       _openView();
@@ -284,7 +295,7 @@ class TerrainSceneController extends ChangeNotifier {
   /// Completes when the view asks for nothing of the ground before.
   Future<void> _onGroundChanged() async {
     switch (_phase) {
-      case TerrainScenePhase.open when _ground.covers(spot!):
+      case TerrainScenePhase.open when _isCovered:
         _groundDrawn = false;
         // From this call on the view is given the new tiles only.
         _send(OpenTerrain(_ground.tiles!));
