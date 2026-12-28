@@ -129,7 +129,7 @@ list. Older notes call the same screen the *surface map*.
 See [Cave map](features/surface-map.md).
 
 ### Base layer
-The single background map the cave map draws on — one of ten public
+The single background map the cave map draws on — one of the public
 online sources, or one of your own MBTiles files given the **Base map**
 role. Picked in **Map layers**.
 See [Cave map](features/surface-map.md).

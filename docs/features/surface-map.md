@@ -273,6 +273,9 @@ Topo, Carto Positron, CyclOSM and OSM Humanitarian — plus any offline
 **Overlay** role appear in the second list and draw on top of the base
 layer; when you have none, the panel says *No MBTiles files found*.
 
+The three Google layers are missing from the app installed from a store;
+if one was chosen before, the map goes back to OpenTopoMap.
+
 Your base layer and your enabled overlays are remembered between
 sessions.
 
