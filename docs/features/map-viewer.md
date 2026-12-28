@@ -155,9 +155,8 @@ trip map:
 [Raster maps](raster-maps.md) screen, where maps are added, edited,
 reordered and deleted.
 On *Place positions on map* a point you have just tapped is stored first,
-on the map you tapped it on, asking the same question as switching to
-another place; **Cancel** keeps you on the map with the point still
-pending.
+on the map you tapped it on, and can be
+[undone](#storing-points) like any other.
 
 ## The action bar under the map
 
@@ -247,12 +246,13 @@ again.
 
 ### Removing a placement
 
-Tap the red bin, **Remove point definition**, and confirm *Remove the point
-definition for this cave place on the current raster map?*
+Tap the red bin, **Remove point definition**. The point goes at once, and
+the message *Point removed for "…"* offers **Undo** for about eight seconds;
+it puts the point back exactly as it was.
 
 This deletes the point **only on the map you are looking at**. The cave
-place itself and its points on other maps are untouched. There is no undo —
-to get the point back you have to place it again.
+place itself and its points on other maps are untouched. Once the message is
+gone, you have to place the point again to get it back.
 
 ## Storing points
 
@@ -261,15 +261,17 @@ There is no save button. A point you have tapped is written:
 - when you leave the screen, and
 - as soon as you switch to another cave place or another map.
 
-The first time in each session that you switch while holding an unstored
-point, SpeleoLoc asks:
+SpeleoLoc does not ask first. Each time, a message above the action bar
+says what was stored and for which place — *Point saved for "…"* or *Point
+moved for "…"* — so a stray tap does not go unnoticed. Its **Undo** button
+puts the point back where it was, or takes it off again if the place had
+none. The message stays for about eight seconds, longer when a screen
+reader is on, and **Undo** also works after you have left the screen.
 
-> *Save the current point automatically when switching to another place or
-> map?*
-
-**Yes** stores it and stops asking until you restart the app. **Cancel**
-abandons the switch and leaves your pending point exactly where it is. A
-brief confirmation names the place each time a point is stored this way.
+**Undo** never overwrites newer work: if the point was changed again in the
+meantime, or the place or the map was deleted, nothing is undone and the
+app says so. If a point cannot be stored, you stay on it and it is still
+pending.
 
 ## Quick add cave place
 

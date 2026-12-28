@@ -87,9 +87,6 @@ void main() {
       )).firstWhere((p) => p.title == 'Invented hall');
       return (shown[0], shown[1], hall);
     });
-    // The confirmation asked once per session is out of the way, so the
-    // only thing deciding where the point lands is the editor.
-    container.read(sessionPrefsProvider).autoSaveConfirmed = true;
 
     final error = await LayoutHarness.renderAndCatch(
       tester,

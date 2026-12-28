@@ -132,7 +132,7 @@ void main() {
     'rawSqlRunnerProvider': rawSqlRunnerProvider,
     'caveGeoServiceProvider': caveGeoServiceProvider,
     'placeTransferServiceProvider': placeTransferServiceProvider,
-    'sessionPrefsProvider': sessionPrefsProvider,
+    'mapPointEditsProvider': mapPointEditsProvider,
     'networkKindProbeProvider': networkKindProbeProvider,
     'locationServiceProvider': locationServiceProvider,
     'activeTripSyncReconcilerProvider': activeTripSyncReconcilerProvider,
@@ -194,7 +194,6 @@ void main() {
   test('the app-lifetime objects are built once per container', () {
     // Each holds state that callers share; a second instance would split it.
     final appLifetime = <String, ProviderBase<Object?>>{
-      'sessionPrefsProvider': sessionPrefsProvider,
       'documentFormatRegistryProvider': documentFormatRegistryProvider,
       'beaconDetectionServiceProvider': beaconDetectionServiceProvider,
       'beaconAlertNotifierProvider': beaconAlertNotifierProvider,

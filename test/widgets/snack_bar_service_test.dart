@@ -70,6 +70,59 @@ void main() {
     expect(find.text('Invented warning'), findsNothing);
   });
 
+  testWidgets('a second press on the button while it closes does nothing', (
+    tester,
+  ) async {
+    await host(tester);
+    var pressed = 0;
+    SnackBarService.showSuccess(
+      'Invented change',
+      action: ToastAction(label: 'Act', onPressed: () => pressed++),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.text('Act'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Act'), warnIfMissed: false);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(pressed, 1);
+  });
+
+  testWidgets('a toast with a button is announced, reachable and waits longer '
+      'for a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await host(tester);
+    SnackBarService.showSuccess(
+      'Invented change',
+      duration: const Duration(seconds: 8),
+      action: ToastAction(label: 'Act', onPressed: () {}),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(
+      tester.getSemantics(find.text('Invented change')),
+      isSemantics(isLiveRegion: true),
+    );
+    expect(
+      tester.getSemantics(find.widgetWithText(TextButton, 'Act')),
+      isSemantics(label: 'Act', isButton: true, hasTapAction: true),
+    );
+    await tester.pump(const Duration(seconds: 50));
+    expect(find.text('Invented change'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Invented change'), findsNothing);
+    semantics.dispose();
+  });
+
   group('an error toast', () {
     Future<void> shown(WidgetTester tester, Object error) async {
       await host(tester);
