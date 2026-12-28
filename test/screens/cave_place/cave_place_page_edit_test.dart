@@ -196,6 +196,18 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('a title of spaces only is refused', (tester) async {
+    final uuid = await seed(tester);
+    await open(tester, uuid);
+    await type(tester, titleField(), '   ');
+    await save(tester);
+
+    expect(find.text(t('title_required')), findsOneWidget);
+    expect(popped, isFalse);
+    expect((await stored(tester, uuid)).title, 'Old mouth');
+    await close(tester);
+  });
+
   testWidgets('a title another place has is refused and the typed text '
       'stays', (tester) async {
     final uuid = await seed(tester);

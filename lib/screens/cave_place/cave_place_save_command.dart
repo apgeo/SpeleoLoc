@@ -108,7 +108,7 @@ class CavePlaceSaveCommand {
     final alt = parseCoordinateValue(form.alt.text);
 
     // --- 1. Validation.
-    if (title.isEmpty) {
+    if (title.trim().isEmpty) {
       return const SaveValidationFailed('title_required');
     }
     if (form.depth.text.trim().isNotEmpty && depth == null) {
