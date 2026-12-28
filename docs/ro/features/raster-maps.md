@@ -206,14 +206,17 @@ blocat.
 3. Apăsați pe imagine acolo unde se află locul în realitate.
 
 Punctul este scris atunci când **treceți mai departe** — la locul
-următor, la altă hartă, sau când folosiți butoanele de adăugare rapidă,
-de legendă, de mod de atingere, *Deschide locul* sau *Documente*. Prima
-dată când se întâmplă asta într-o rulare a aplicației, un dialog întreabă
-*Salvați automat punctul curent când comutați la alt loc sau hartă?*;
-răspundeți **Da** și nu mai sunteți întrebat până când reporniți
-aplicația. Răspunsul **Anulează** abandonează și salvarea, și comutarea.
-Nu există un buton de salvare separat, iar ieșirea din ecran imediat după
-apăsare **nu** stochează punctul.
+următor, la altă hartă, când folosiți butoanele de adăugare rapidă, de
+legendă, de mod de atingere, *Deschide locul* sau *Documente*, sau când
+părăsiți ecranul. Nu sunteți întrebat nimic. Un mesaj spune ce s-a stocat
+— *Punct salvat pentru „…”* sau *Punct mutat pentru „…”* — iar butonul lui
+**Anulează** readuce starea dinainte: poziția anterioară, sau niciun punct
+dacă locul nu avea. Nu există un buton de salvare separat.
+
+Mesajul rămâne circa opt secunde, mai mult când este pornit un cititor de
+ecran, iar **Anulează** funcționează pe orice pagină ați ajuns între timp.
+Dacă punctul a fost modificat din nou, sau locul ori harta a fost ștearsă,
+nu se anulează nimic, iar aplicația spune asta.
 
 Cât timp un loc este selectat, aveți la dispoziție două corecții:
 
@@ -221,10 +224,9 @@ Cât timp un loc este selectat, aveți la dispoziție două corecții:
   punctul tocmai apăsat și revine acolo unde se afla locul înainte;
   totodată recade în modul *selectare loc existent*, astfel încât o
   apăsare rătăcită de după să nu îl poată redefini.
-- **Elimină definiția punctului** (coșul) — întreabă *Eliminați definiția
-  punctului pentru acest loc pe harta curentă?* și, la **Da**, șterge
-  punctul locului de pe această hartă. Locul în sine și punctele lui de
-  pe alte hărți rămân neatinse.
+- **Elimină definiția punctului** (coșul) — șterge imediat punctul locului
+  de pe această hartă; **Anulează** din mesaj îl pune la loc. Locul în sine
+  și punctele lui de pe alte hărți rămân neatinse.
 
 > 📷 [Definirea unui punct pe o hartă](../screenshots/03-raster-maps.md#raster-map-define-point) — Fixarea locurilor din peșteră pe o ridicare scanată, cu editorul de puncte de pe hartă.
 
@@ -269,10 +271,8 @@ Apăsați din nou butonul verde pentru a-l opri.
 Odată ce un loc este selectat, la capătul barei de acțiuni apar încă două
 butoane: **Deschide locul**, care sare la pagina completă a acelui loc,
 și **Documente**, care deschide fotografiile și fișierele atașate lui.
-Amândouă stochează punctul tocmai apăsat înainte de a naviga, cu aceeași
-întrebare ca la trecerea la alt loc; **Anulează** vă lasă pe hartă cu
-punctul încă nestocat, așa că nu este nici salvat fără știrea
-dumneavoastră, nici pierdut. Sunt prezente și în vizualizatorul de hărți în
+Amândouă stochează punctul tocmai apăsat înainte de a naviga, cu același
+**Anulează** ca la trecerea la alt loc. Sunt prezente și în vizualizatorul de hărți în
 doar-citire, ceea ce îl face un mod practic de a răsfoi o peșteră:
 găsiți reperul, citiți locul, priviți-i fotografiile, reveniți.
 

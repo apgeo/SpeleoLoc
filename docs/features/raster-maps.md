@@ -195,13 +195,17 @@ back on its own, so you cannot get stuck.
 3. Tap the picture where the place actually is.
 
 The point is written when you **move on** — to the next place, to
-another map, or when you use the quick-add, legend, tap-mode, *Open
-cave place* or *Documents* buttons. The first time this happens in an
-app run, a dialog asks *Save the current point automatically when
-switching to another place or map?*; answer **Yes** and it is not asked
-again until you restart the app. Answering **Cancel** abandons both the
-save and the switch. There is no separate save button, and backing out
-of the screen straight after tapping does **not** store the point.
+another map, when you use the quick-add, legend, tap-mode, *Open cave
+place* or *Documents* buttons, or when you leave the screen. Nothing is
+asked. A message says what was stored — *Point saved for "…"* or *Point
+moved for "…"* — and its **Undo** button puts things back: the earlier
+position, or no point if the place had none. There is no separate save
+button.
+
+The message stays for about eight seconds, longer when a screen reader
+is on, and **Undo** works on whatever page you are by then. If the point
+was changed again in the meantime, or the place or map was deleted,
+nothing is undone and the app says so.
 
 Two corrections are available while a place is selected:
 
@@ -209,10 +213,9 @@ Two corrections are available while a place is selected:
   point you have just tapped and returns to where the place was
   before; it also drops back into *select existing place* mode so a
   stray follow-up tap cannot redefine it.
-- **Remove point definition** (bin) — asks *Remove the point definition
-  for this cave place on the current raster map?* and, on **Yes**,
-  deletes the place's point on this map. The place itself and its
-  points on other maps are untouched.
+- **Remove point definition** (bin) — deletes the place's point on this
+  map at once; **Undo** in the message puts it back. The place itself
+  and its points on other maps are untouched.
 
 > 📷 [Defining a point on a raster map](../screenshots/03-raster-maps.md#raster-map-define-point) — Placing cave places on a scanned survey with the raster map point editor.
 
@@ -256,11 +259,9 @@ again to switch it off.
 Once a place is selected, two more buttons appear at the end of the
 action bar: **Open cave place**, which jumps to that place's full page,
 and **Documents**, which opens the photos and files attached to it.
-Both store a point you have just tapped before they navigate, asking
-the same question as switching to another place; **Cancel** keeps you on
-the map with the point still pending, so it is neither stored behind
-your back nor lost. They are present on the read-only map viewer too,
-which makes it a practical way to browse a cave: find the pin, read the
+Both store a point you have just tapped before they navigate, with the
+same **Undo** as switching to another place. They are present on the
+read-only map viewer too, which makes it a practical way to browse a cave: find the pin, read the
 place, look at its photos, come back.
 
 Press and hold any pin to get a brief message naming the place it

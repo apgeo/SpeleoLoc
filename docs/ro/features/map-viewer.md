@@ -171,9 +171,8 @@ hartă* și pe harta turei:
 [Hărți](raster-maps.md) al peșterii, unde hărțile se adaugă, se editează,
 se reordonează și se șterg.
 Pe *Poziționare locuri pe hartă*, un punct pe care tocmai l-ați atins este
-salvat mai întâi, pe harta pe care l-ați atins, cu aceeași întrebare ca la
-comutarea la alt loc; **Anulează** vă lasă pe hartă, cu punctul încă în
-așteptare.
+salvat mai întâi, pe harta pe care l-ați atins, și poate fi
+[anulat](#storing-points) ca oricare altul.
 
 ## Bara de acțiuni de sub hartă
 
@@ -270,12 +269,13 @@ greșită nu mai poate muta punctul.
 
 ### Eliminarea unei poziționări
 
-Apăsați coșul roșu, **Elimină definiția punctului**, și confirmați
-*Eliminați definiția punctului pentru acest loc pe harta curentă?*
+Apăsați coșul roșu, **Elimină definiția punctului**. Punctul dispare
+imediat, iar mesajul *Punct eliminat pentru „…”* oferă **Anulează** timp de
+circa opt secunde; acesta pune punctul la loc exact cum era.
 
 Aceasta șterge punctul **numai de pe harta la care vă uitați**. Locul din
-peșteră în sine și punctele lui de pe alte hărți rămân neatinse. Nu există
-anulare — ca să recuperați punctul trebuie să îl amplasați din nou.
+peșteră în sine și punctele lui de pe alte hărți rămân neatinse. După ce
+mesajul dispare, ca să recuperați punctul trebuie să îl amplasați din nou.
 
 <a id="storing-points"></a>
 
@@ -286,15 +286,18 @@ Nu există buton de salvare. Un punct pe care l-ați atins este scris:
 - când părăsiți ecranul, și
 - imediat ce comutați la alt loc din peșteră sau la altă hartă.
 
-Prima dată în fiecare sesiune când comutați având un punct nesalvat,
-SpeleoLoc întreabă:
+SpeleoLoc nu întreabă înainte. De fiecare dată, un mesaj aflat deasupra
+barei de acțiuni spune ce s-a salvat și pentru care loc — *Punct salvat
+pentru „…”* sau *Punct mutat pentru „…”* — așa că o atingere greșită nu
+trece neobservată. Butonul lui **Anulează** duce punctul înapoi unde era,
+sau îl scoate de tot dacă locul nu avea. Mesajul rămâne circa opt secunde,
+mai mult când este pornit un cititor de ecran, iar **Anulează** funcționează
+și după ce ați părăsit ecranul.
 
-> *Salvați automat punctul curent când comutați la alt loc sau hartă?*
-
-**Da** îl salvează și nu mai întreabă până reporniți aplicația.
-**Anulează** renunță la comutare și lasă punctul în așteptare exact unde
-este. O confirmare scurtă numește locul de fiecare dată când un punct este
-salvat astfel.
+**Anulează** nu suprascrie niciodată ceva mai nou: dacă punctul a fost
+modificat din nou între timp, sau locul ori harta a fost ștearsă, nu se
+anulează nimic, iar aplicația spune asta. Dacă un punct nu poate fi salvat,
+rămâneți la el, iar punctul este în continuare în așteptare.
 
 ## Adăugare loc peșteră
 

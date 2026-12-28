@@ -205,22 +205,17 @@ A pinned place is what makes a later scan show a dot on the survey.
    **new**; if the place was already pinned here, the old position stays
    visible as a blue outline labelled **old**. Places already pinned on
    this map are red dots carrying their titles.
-3. Press **Define place on map** (the save icon) to store the point.
-   That also closes the editor, so use it for the last place of a
-   session rather than for each one.
-4. To pin many places in one go, simply move to the next place. The
-   first time you do it with an unsaved point the app asks *"Save the
-   current point automatically when switching to another place or
-   map?"* — answer **Yes** and it keeps saving for the rest of the
-   session.
-5. **Next place without location** jumps straight to the next place
+3. Move on to the next place, or leave the editor: the point is stored
+   by that, without a question. A message names the place and offers
+   **Undo**, in case the tap was a mistake.
+4. **Next place without location** jumps straight to the next place
    with no point on *this* drawing, and its tooltip counts how many
    remain.
 
 Other controls worth knowing: **Toggle legend** explains the colours
 (**Current**, **New**, **Original**, **Existing**); **Reset point to
 initial position** undoes an unsaved move; **Remove point definition**
-deletes the pin for this place on this map, after a confirmation; the
+deletes the pin for this place on this map, with **Undo** offered; the
 tap-mode button switches between **Tap mode: Define new point** and
 **Tap mode: Select existing place**.
 
