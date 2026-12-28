@@ -148,17 +148,23 @@ void main() {
     await seen.controller!.send(
       const FocusModelStation('test_cave.main.3', spanMetres: 20),
     );
-    await Future<void>.delayed(const Duration(seconds: 3));
-    await tester.pump();
-    await tester.tapAt(tester.getCenter(find.byType(CaveViewWebView)));
-    expect(
-      await waitUntil(
+    // The viewer moves the camera over a number of frames, not a time, and
+    // says nothing when it arrives: an emulator that draws a few frames a
+    // second is still on its way after several seconds, and a tap then meets
+    // empty space. It does not stop the move, so tap until one lands.
+    final giveUp = DateTime.now().add(const Duration(seconds: 60));
+    var tapped = false;
+    while (!tapped && DateTime.now().isBefore(giveUp)) {
+      await Future<void>.delayed(const Duration(seconds: 3));
+      await tester.pump();
+      await tester.tapAt(tester.getCenter(find.byType(CaveViewWebView)));
+      tapped = await waitUntil(
         tester,
         () => seen.first<ModelViewerStationTapped>() != null,
-        timeout: const Duration(seconds: 10),
-      ),
-      isTrue,
-    );
+        timeout: const Duration(seconds: 3),
+      );
+    }
+    expect(tapped, isTrue);
     expect(seen.first<ModelViewerStationTapped>()!.station, 'test_cave.main.3');
     await tester.pumpAndSettle();
     expect(find.text('test_cave.main.3'), findsOneWidget);
