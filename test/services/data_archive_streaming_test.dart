@@ -45,6 +45,9 @@ void main() {
     return f.writeAsBytes(bytes);
   }
 
+  // The video goes through the archive, its checks and back in Dart: 20 s and
+  // more on a busy machine, close to the default limit of 30. Speed is not
+  // what is checked here.
   test('exports and merge-imports a video larger than the memory it may use, '
       'byte for byte', () async {
     final dbFile = File(p.join(docs.path, 'speleo_loc.sqlite'));
@@ -127,7 +130,7 @@ void main() {
     final restored = await FileDigest.of(video.path);
     expect(restored.size, videoSize);
     expect(restored.sha256Hex, videoDigest.sha256Hex);
-  });
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }
 
 class _FixedPaths extends DataExportImportRepository {
