@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/services/archive/archive_models.dart';
+import 'package:speleoloc/utils/uuid.dart';
 
 void main() {
   group('ExportSettings', () {
@@ -13,17 +14,18 @@ void main() {
     });
 
     test('explicit overrides are preserved', () {
-      const s = ExportSettings(
+      final cave = Uuid.v7();
+      final s = ExportSettings(
         includeDocumentationFiles: false,
         includeRasterMaps: false,
         diffOnly: true,
-        caveIds: [1, 2, 3],
+        caveIds: {cave},
         includeFtpPasswords: true,
       );
       expect(s.includeDocumentationFiles, isFalse);
       expect(s.includeRasterMaps, isFalse);
       expect(s.diffOnly, isTrue);
-      expect(s.caveIds, [1, 2, 3]);
+      expect(s.caveIds, {cave});
       expect(s.includeFtpPasswords, isTrue);
     });
   });

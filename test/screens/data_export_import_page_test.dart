@@ -38,28 +38,16 @@ class _RecordingRepository extends DataExportImportRepository {
   bool failImportHasData = false;
 
   @override
-  Future<List<String>> getDocumentationFilePaths({
-    List<int>? caveIds,
-    int? afterTimestamp,
-  }) async {
+  Future<List<String>> getDocumentationFilePaths({int? afterTimestamp}) async {
     documentationQueries++;
     if (failExport) throw StateError('invented export failure');
-    return super.getDocumentationFilePaths(
-      caveIds: caveIds,
-      afterTimestamp: afterTimestamp,
-    );
+    return super.getDocumentationFilePaths(afterTimestamp: afterTimestamp);
   }
 
   @override
-  Future<List<String>> getRasterMapFilePaths({
-    List<int>? caveIds,
-    int? afterTimestamp,
-  }) async {
+  Future<List<String>> getRasterMapFilePaths({int? afterTimestamp}) async {
     rasterMapQueries++;
-    return super.getRasterMapFilePaths(
-      caveIds: caveIds,
-      afterTimestamp: afterTimestamp,
-    );
+    return super.getRasterMapFilePaths(afterTimestamp: afterTimestamp);
   }
 
   @override
