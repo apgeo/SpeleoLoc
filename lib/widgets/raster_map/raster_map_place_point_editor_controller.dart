@@ -57,8 +57,6 @@ class RasterMapPlacePointEditorController {
     this.showTapModeCheckbox = false,
     this.autoZoomToPoints = true,
     this.animatePointTransitions = false,
-    this.autoSaveSnackbarNotificationDuration =
-        RasterMapEditorConstants.shortSnackbarDuration,
     this.textOutlineEnabled = true,
     this.textOutlineWidth = RasterMapEditorConstants.defaultTextOutlineWidth,
     this.textBackgroundEnabled = false,
@@ -107,9 +105,6 @@ class RasterMapPlacePointEditorController {
 
   /// When true, point-to-point navigation uses a short animated pan/zoom.
   bool animatePointTransitions;
-
-  /// Duration of the auto-save snackbar shown after switching places.
-  Duration autoSaveSnackbarNotificationDuration;
 
   /// When true, marker label text is rendered with an outline stroke in the
   /// opposite color for readability on any background. Enabled by default.
@@ -260,10 +255,10 @@ class RasterMapPlacePointEditorController {
   /// Inverts or restores the raster-map image colours.
   void setColorInverted(bool v) => _host?.setColorInverted(v);
 
-  /// Saves a tapped point that is still pending, asking the caver as a
-  /// switch of place would. Call it before opening a page that can change
-  /// or delete the shown map. False when the caver declined: the page must
-  /// then not open, and the point stays on the map.
+  /// Saves a tapped point that is still pending, as a switch of place would.
+  /// Call it before opening a page that can change or delete the shown map.
+  /// False when it could not be saved: the page must then not open, and the
+  /// point stays on the map.
   Future<bool> settlePendingPoint() =>
       _host?.settlePendingPoint() ?? Future.value(true);
 }
