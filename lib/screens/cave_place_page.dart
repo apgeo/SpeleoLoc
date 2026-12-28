@@ -355,7 +355,16 @@ class _CavePlacePageState extends ConsumerState<CavePlacePage>
       placeCodeService: ref.read(placeCodeServiceProvider),
       confirmations: PageCavePlaceConfirmationPort(this),
     );
-    final result = await command.execute();
+    final SaveOutcome result;
+    try {
+      result = await command.execute();
+    } catch (e, st) {
+      // Without a message the page only sits there, which reads as saved to
+      // someone who leaves it next.
+      log.warning('saving the cave place failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('cave_place_save_failed'));
+      return null;
+    }
     switch (result) {
       case SaveValidationFailed(:final messageKey):
         SnackBarService.showWarning(LocServ.inst.t(messageKey));
