@@ -111,6 +111,16 @@ class CaveModelMappingController extends ChangeNotifier {
         candidates.firstOrNull;
   }
 
+  /// Whether [mapping] was found pointing at a station the model's file no
+  /// longer has; a splay end is to be reviewed for its own reason.
+  bool stationGone(CavePlaceModelStation mapping) =>
+      mapping.needsReview == 1 && splayOf(mapping) == null;
+
+  /// Marks the mappings whose station is not among [stations], the model's
+  /// own, as needing review; returns how many were newly marked.
+  Future<int> reviewStations(Iterable<String> stations) =>
+      _mappings.reviewMissingStations(modelUuid, stations.toSet());
+
   ModelSplayOffset? splayOf(CavePlaceModelStation mapping) {
     final (e, n, u) = (mapping.splayEast, mapping.splayNorth, mapping.splayUp);
     return e == null || n == null || u == null

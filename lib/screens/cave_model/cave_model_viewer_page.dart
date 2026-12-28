@@ -83,6 +83,10 @@ class CaveModelViewerPage extends ConsumerStatefulWidget {
 
 enum _Phase { starting, loading, shown, failed }
 
+/// What a list of the model's stations was asked for: the caver's search,
+/// or the check of the mappings against the file shown.
+enum _StationListUse { search, review }
+
 /// What a tap on the model means at the moment.
 sealed class _Mode {
   const _Mode();
@@ -146,6 +150,10 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   Map<String, String> _servedMedia = {};
   final _stationInfo = <String, Completer<ModelStationInfo?>>{};
   List<String>? _replayStations;
+
+  /// The station lists asked for and not answered yet, in the order asked;
+  /// the page answers each in turn.
+  final _stationListUses = <_StationListUse>[];
   List<String>? _replayLabels;
 
   bool get _hasContext => widget.caveUuid != null && widget.model != null;
@@ -281,6 +289,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   void _retry() {
     unawaited(_server?.stop());
     _server = null;
+    _stationListUses.clear();
     setState(() {
       _pageUri = null;
       _failure = null;
@@ -366,7 +375,13 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
       case ModelStationInfo():
         _stationInfo.remove(event.station)?.complete(event);
       case ModelStationList():
-        unawaited(_searchStations(event.names));
+        final use = _stationListUses.isEmpty
+            ? _StationListUse.search
+            : _stationListUses.removeAt(0);
+        unawaited(switch (use) {
+          _StationListUse.search => _searchStations(event.names),
+          _StationListUse.review => _reviewStations(event.names),
+        });
       case ModelSplayPicked():
         unawaited(_onSplayPicked(event.station, event.offset));
       case ModelSplayPickerEmpty():
@@ -380,6 +395,11 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
   }
 
   Future<void> _onModelShown() async {
+    // A newer version of the model may have renumbered its stations; the
+    // places mapped to ones it no longer has are marked for review.
+    if (_mappingOn && _can(ListModelStations.kind)) {
+      _listStations(_StationListUse.review);
+    }
     _pushMarks();
     await _pushMedia();
     if (!mounted) return;
@@ -399,7 +419,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
       // The recorded station, if any, may be one the file lacks: there is
       // nothing to look at.
       setState(() => _mode = _PickStation(place));
-    } else if (mapped != null) {
+    } else if (mapped != null && !mapping.stationGone(mapped)) {
       _send(FocusModelStation(mapped.station, spanMetres: _focusSpanMetres));
       _send(HighlightModelStation(mapped.station));
     } else if (_mappingOn) {
@@ -679,7 +699,9 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
         placesHere: here,
         splayPlaces: {
           for (final p in here)
-            if (mapping!.mappingOf(p.uuid)?.needsReview == 1) p.uuid,
+            if (mapping!.mappingOf(p.uuid) case final m?
+                when mapping.splayOf(m) != null)
+              p.uuid,
         },
         // What the viewer has no counterpart for is not offered.
         actions: ModelStationActions(
@@ -722,6 +744,29 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
       },
     ),
   );
+
+  void _listStations(_StationListUse use) {
+    _stationListUses.add(use);
+    _send(const ListModelStations());
+  }
+
+  Future<void> _reviewStations(List<String> names) async {
+    final mapping = _mapping;
+    if (mapping == null) return;
+    final int flagged;
+    try {
+      flagged = await mapping.reviewStations(names);
+    } on Exception catch (e, st) {
+      _log.warning('checking the mappings against the model failed', e, st);
+      return;
+    }
+    if (flagged == 0 || !mounted) return;
+    SnackBarService.showWarning(
+      LocServ.inst.plural('model_stations_gone', flagged, {
+        'count': '$flagged',
+      }),
+    );
+  }
 
   Future<void> _searchStations(List<String> names) async {
     final name = await showModalBottomSheet<String>(
@@ -1168,7 +1213,7 @@ class _CaveModelViewerPageState extends ConsumerState<CaveModelViewerPage> {
           const PopupMenuDivider(),
         if (_can(ListModelStations.kind))
           PopupMenuItem(
-            value: () => _send(const ListModelStations()),
+            value: () => _listStations(_StationListUse.search),
             child: Text(LocServ.inst.t('model_search_station')),
           ),
         if (_hasContext)

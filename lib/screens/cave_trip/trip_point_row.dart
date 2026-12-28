@@ -20,6 +20,7 @@ class TripPointRow extends StatelessWidget {
     required this.onShowPictures,
     required this.onEditTime,
     required this.onDelete,
+    this.scannedBy,
   });
 
   /// Position on the trip, from 1.
@@ -39,6 +40,10 @@ class TripPointRow extends StatelessWidget {
   final VoidCallback onEditTime;
   final VoidCallback onDelete;
 
+  /// The caver another phone's scan was made by, when it is not the
+  /// recording's own caver and the installation's directory names them.
+  final String? scannedBy;
+
   String get title => place?.title ?? '#${point.cavePlaceUuid}';
 
   @override
@@ -55,7 +60,14 @@ class TripPointRow extends StatelessWidget {
         child: Text('$ordinal', style: const TextStyle(fontSize: 12)),
       ),
       title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(timeLabel, style: const TextStyle(fontSize: 11)),
+      subtitle: Text(
+        <String>[
+          timeLabel,
+          if (scannedBy case final caver?)
+            LocServ.inst.t('trip_scanned_by', <String, String>{'caver': caver}),
+        ].join(' · '),
+        style: const TextStyle(fontSize: 11),
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -85,6 +85,18 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   sunt retrimise la fiecare rulare; altitudinile pe care serverul nu le
   acceptă rămân pe telefon în loc să oprească toată trimiterea; resturile
   descărcărilor întrerupte de hărți și documente sunt curățate.
+  Ce s-a șters pe server se șterge și pe telefoanele cu care schimbați
+  arhive. Refuzurile serverului sunt explicate în limba dumneavoastră.
+  Pagina de decizii poate arăta versiunea dumneavoastră lângă cea a
+  serverului. O tură primită de la alt speolog spune cine a făcut fiecare
+  scanare, iar o fotografie a dumneavoastră legată din nou pe server este
+  legată și pe telefon. Sunteți avertizat când telefonul codifică locurile
+  altfel decât serverul. Ștergerea unei fotografii sau a unui document din
+  pagina de decizii șterge acum și fișierul. Vedeți
+  [Sincronizarea cu serverul clubului](features/silexgis-sync.md).
+- **Modele 3D și hărți**: deschiderea unei versiuni mai noi a unui model
+  marchează locurile a căror stație nu mai există în el, iar înlocuirea
+  imaginii unei hărți care are puncte cere confirmare.
 - **Hărți offline (MBTiles)**: un fișier importat poate fi șters din
   **Setări → Hartă**, ceea ce îi șterge și rolul și locul în alegerea
   straturilor hărții. Un import întrerupt nu mai lasă în urmă un fișier

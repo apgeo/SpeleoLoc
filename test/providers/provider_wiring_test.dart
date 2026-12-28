@@ -98,6 +98,7 @@ void main() {
     'silexgisPeopleServiceProvider': silexgisPeopleServiceProvider,
     'silexgisTripOriginServiceProvider': silexgisTripOriginServiceProvider,
     'silexgisDecisionsServiceProvider': silexgisDecisionsServiceProvider,
+    'silexgisVersionComparisonProvider': silexgisVersionComparisonProvider,
     'silexgisProfileRepositoryProvider': silexgisProfileRepositoryProvider,
     'silexgisSyncControllerProvider': silexgisSyncControllerProvider,
     'silexgisSurveyModelsProvider': silexgisSurveyModelsProvider,

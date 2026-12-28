@@ -7,6 +7,7 @@ import 'package:speleoloc/services/silexgis/silexgis_document_linker.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_document_updater.dart';
 import 'package:speleoloc/services/silexgis/silexgis_link_removal_follower.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_own_document_linker.dart';
 import 'package:speleoloc/services/silexgis/silexgis_paged_stream_runner.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sync_api.dart';
 
@@ -34,7 +35,9 @@ class SilexgisDocumentsReport {
   /// Fetched documents whose title or description followed the server's.
   final int renamed;
 
-  /// Links made from fetched documents to features this device came to hold.
+  /// Links made from fetched documents to features this device came to hold,
+  /// and from the caver's own documents to where the installation hangs them
+  /// and this device did not.
   final int linked;
 
   /// Local links taken down because the installation took them down.
@@ -52,6 +55,7 @@ class SilexgisDocumentsRunner {
     required SilexgisDocumentCatalogueRepository catalogue,
     required SilexgisHeldDocumentUpdater heldDocuments,
     required SilexgisDocumentLinker linker,
+    required SilexgisOwnDocumentLinker ownLinker,
     required SilexgisLinkRemovalFollower removals,
     required String profileUuid,
   }) : _db = db,
@@ -60,6 +64,7 @@ class SilexgisDocumentsRunner {
        _catalogue = catalogue,
        _heldDocuments = heldDocuments,
        _linker = linker,
+       _ownLinker = ownLinker,
        _removals = removals,
        _profileUuid = profileUuid;
 
@@ -69,6 +74,7 @@ class SilexgisDocumentsRunner {
   final SilexgisDocumentCatalogueRepository _catalogue;
   final SilexgisHeldDocumentUpdater _heldDocuments;
   final SilexgisDocumentLinker _linker;
+  final SilexgisOwnDocumentLinker _ownLinker;
   final SilexgisLinkRemovalFollower _removals;
   final String _profileUuid;
 
@@ -116,8 +122,9 @@ class SilexgisDocumentsRunner {
     unlinked += await _db.transaction(_removals.settle);
 
     // After the read, and so after this run's feature download too: a file
-    // fetched before its feature arrived is hung on it now.
-    final linked = await _linker.linkFetched();
+    // fetched before its feature arrived is hung on it now, and the caver's
+    // own file where the catalogue hangs it again after a link went.
+    final linked = await _linker.linkFetched() + await _ownLinker.linkOwn();
 
     return SilexgisDocumentsReport(
       pages: read.pages,

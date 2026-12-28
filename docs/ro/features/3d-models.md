@@ -98,6 +98,20 @@ Punctele asociate apar ca marcaje portocalii cu nume; din **Setări →
 Modele 3D** pot fi colorate după zona peșterii. Asocierile cu capete de
 vizări laterale sunt marcate „de revizuit”.
 
+### Când sosește o versiune nouă a modelului
+
+O topografie reprocesată își poate renumerota stațiile. De fiecare dată
+când un model este afișat, SpeleoLoc verifică asocierile peșterii cu
+stațiile pe care fișierul le are acum. Un punct asociat cu o stație pe care
+modelul nu o mai are este marcat de revizuit: un mesaj spune câte sunt, iar
+lista punctelor asociate îl arată separat, sub **Nu sunt în acest model**,
+cu *stația nu e în acest model — asociază din nou*. Atinge stația lui pe
+model și asociază-l din nou; **Vezi în 3D** dintr-un astfel de punct îți
+cere direct stația. Dacă o versiune următoare aduce stația înapoi,
+marcajul dispare. Verificarea se face pe fiecare telefon la prima afișare a
+versiunii noi, pentru că doar vizualizatorul 3D citește numele stațiilor
+unui model.
+
 ## Navigarea
 
 - **Lista** punctelor asociate: atingerea zboară camera la punct; butoanele

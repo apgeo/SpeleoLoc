@@ -14,6 +14,7 @@ class SilexgisDownloadReport {
     required this.restarted,
     required this.unresolved,
     required this.setRevision,
+    this.settings,
   });
 
   final int pages;
@@ -29,6 +30,10 @@ class SilexgisDownloadReport {
   final List<SyncFeatureRow> unresolved;
 
   final int setRevision;
+
+  /// The settings document the last page carried, verbatim, or null when no
+  /// page was read.
+  final Map<String, Object?>? settings;
 }
 
 /// Reads a sync set's feature rows, a page at a time, and hands each page to
@@ -76,6 +81,7 @@ class SilexgisDownloadRunner {
         : preferredPageSize;
 
     var applied = const SilexgisApplyReport();
+    Map<String, Object?>? settings;
     final read = await SilexgisPagedStreamRunner<SyncDownloadPage>(
       name: 'download',
       cursors: _FeatureCursorStore(_localState, _applier, _profileUuid, setId),
@@ -86,6 +92,7 @@ class SilexgisDownloadRunner {
       ),
       apply: (page) async {
         applied = applied.plus(await _applier.applyPage(page, setId: setId));
+        settings = page.settings;
       },
     ).run(fromBeginning: fromBeginning);
 
@@ -97,6 +104,7 @@ class SilexgisDownloadRunner {
       // arrived, which for this account means it never will.
       unresolved: _applier.takeUnresolved(),
       setRevision: read.setRevision,
+      settings: settings,
     );
   }
 }

@@ -34,24 +34,29 @@ void main() {
     isMainEntrance: 0,
   );
 
-  Widget row({required String title, double? depth, int pictures = 0}) =>
-      Scaffold(
-        body: ListView(
-          children: [
-            TripPointRow(
-              ordinal: 12,
-              point: point(),
-              place: place(title, depth: depth),
-              timeLabel: '2026/10/13 11:42',
-              pictureCount: pictures,
-              onOpenPlace: () {},
-              onShowPictures: () {},
-              onEditTime: () {},
-              onDelete: () {},
-            ),
-          ],
+  Widget row({
+    required String title,
+    double? depth,
+    int pictures = 0,
+    String? scannedBy,
+  }) => Scaffold(
+    body: ListView(
+      children: [
+        TripPointRow(
+          ordinal: 12,
+          point: point(),
+          place: place(title, depth: depth),
+          timeLabel: '2026/10/13 11:42',
+          pictureCount: pictures,
+          onOpenPlace: () {},
+          onShowPictures: () {},
+          onEditTime: () {},
+          onDelete: () {},
+          scannedBy: scannedBy,
         ),
-      );
+      ],
+    ),
+  );
 
   testLaysOutEverywhere('a plain point row', () => row(title: 'Sala Mare'));
 
@@ -61,6 +66,16 @@ void main() {
       title: 'Galeria Mare cu Stalactite din Sectorul Nord-Vestic',
       depth: -124.5,
       pictures: 12,
+    ),
+  );
+
+  testLaysOutEverywhere(
+    'another caver\'s scan, with a long name beside the time',
+    () => row(
+      title: 'Galeria Mare cu Stalactite din Sectorul Nord-Vestic',
+      depth: -124.5,
+      pictures: 12,
+      scannedBy: 'Invented Caver With A Rather Long Family Name',
     ),
   );
 

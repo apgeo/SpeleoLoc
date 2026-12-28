@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:speleoloc/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_viewer_page.dart';
+import 'package:speleoloc/screens/cave_model/model_station_search_sheet.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_settings.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_asset_server.dart';
 import 'package:speleoloc/services/cave_model/model_splay_offset.dart';
@@ -191,6 +193,8 @@ void main() {
   void flowTest(String name, Future<void> Function(WidgetTester) body) =>
       testWidgets(name, (tester) async {
         await body(tester);
+        // A toast shown goes on its own timer.
+        await tester.pump(const Duration(seconds: 7));
         await tester.pumpWidget(const SizedBox());
         for (var i = 0; i < 3; i++) {
           await tester.pump(const Duration(milliseconds: 10));
@@ -381,5 +385,116 @@ void main() {
     expect(find.text('model_replay_not_in_viewer'), findsOneWidget);
     expect(viewer.sent.whereType<SetModelTrail>(), isEmpty);
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  group('a newer version of the model', () {
+    late CavePlace sump;
+
+    Future<void> mapBoth(WidgetTester tester) async {
+      await tester.runAsync(() async {
+        sump = (await db.select(db.cavePlaces).get()).firstWhere(
+          (p) => p.title == 'Sump',
+        );
+        for (final (place, station) in [
+          (chamber, 'test_cave.main.6'),
+          (sump, 'test_cave.old.2'),
+        ]) {
+          await db
+              .into(db.cavePlaceModelStations)
+              .insert(
+                CavePlaceModelStationsCompanion.insert(
+                  uuid: Uuid.v7(),
+                  cavePlaceUuid: place.uuid,
+                  caveUuid: cave,
+                  documentationFileUuid: model.uuid,
+                  station: station,
+                ),
+              );
+        }
+      });
+    }
+
+    Future<int> reviewOf(WidgetTester tester, CavePlace place) async =>
+        (await tester.runAsync(
+          mappings,
+        ))!.firstWhere((m) => m.cavePlaceUuid == place.uuid).needsReview;
+
+    flowTest('marks a place whose station it lacks for review and lists it '
+        'apart', (tester) async {
+      await mapBoth(tester);
+      await open(tester, toasts: true);
+      expect(viewer.sent.whereType<ListModelStations>(), hasLength(1));
+
+      viewer.report!(
+        const ModelStationList(names: ['test_cave.main.6', 'test_cave.main.7']),
+      );
+      await settle(tester);
+
+      expect(await reviewOf(tester, sump), 1);
+      expect(await reviewOf(tester, chamber), 0);
+      expect(find.textContaining('model_stations_gone'), findsOneWidget);
+      expect(
+        find.byType(ModelStationSearchSheet),
+        findsNothing,
+        reason: 'the check is not the caver\'s search',
+      );
+
+      await tester.tap(find.byTooltip('model_mapped_places'));
+      await settle(tester);
+      expect(find.text('model_mapped_missing'), findsOneWidget);
+      expect(
+        find.text('test_cave.old.2 · model_mapped_station_gone'),
+        findsOneWidget,
+      );
+      expect(find.text('test_cave.main.6'), findsOneWidget);
+    });
+
+    flowTest('leaves the places alone when it has their stations', (
+      tester,
+    ) async {
+      await mapBoth(tester);
+      await open(tester);
+      viewer.report!(
+        const ModelStationList(names: ['test_cave.main.6', 'test_cave.old.2']),
+      );
+      await settle(tester);
+
+      expect(await reviewOf(tester, sump), 0);
+      expect(await reviewOf(tester, chamber), 0);
+      expect(find.textContaining('model_stations_gone'), findsNothing);
+    });
+
+    flowTest('a place marked so opens asking for its station again', (
+      tester,
+    ) async {
+      await mapBoth(tester);
+      await tester.runAsync(
+        () =>
+            (db.update(
+              db.cavePlaceModelStations,
+            )..where((t) => t.cavePlaceUuid.equalsValue(sump.uuid))).write(
+              const CavePlaceModelStationsCompanion(needsReview: Value(1)),
+            ),
+      );
+      await open(tester, focusPlaceUuid: sump.uuid);
+
+      expect(find.text('model_pick_station_for'), findsOneWidget);
+      expect(viewer.sent.whereType<FocusModelStation>(), isEmpty);
+    });
+
+    flowTest('the caver\'s own search still gets its list', (tester) async {
+      await open(tester);
+      viewer.report!(const ModelStationList(names: ['test_cave.main.6']));
+      await settle(tester);
+      expect(find.byType(ModelStationSearchSheet), findsNothing);
+
+      await tester.tap(find.byTooltip('model_more'));
+      await settle(tester);
+      await tester.tap(find.text('model_search_station'));
+      await settle(tester);
+      viewer.report!(const ModelStationList(names: ['test_cave.main.6']));
+      await settle(tester);
+      expect(find.byType(ModelStationSearchSheet), findsOneWidget);
+    });
   });
 }
