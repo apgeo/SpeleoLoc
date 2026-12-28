@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -58,6 +59,7 @@ class CavePlaceMapTab extends ConsumerStatefulWidget {
 class _CavePlaceMapTabState extends ConsumerState<CavePlaceMapTab> {
   Future<String>? _imagePathFuture;
   Future<List<CavePlaceWithDefinition>>? _definitionsFuture;
+  StreamSubscription<void>? _definitionChangesSub;
 
   static final _log = AppLogger.of('CavePlaceMapTab');
 
@@ -66,6 +68,18 @@ class _CavePlaceMapTabState extends ConsumerState<CavePlaceMapTab> {
     super.initState();
     _imagePathFuture = _resolveImagePath(widget.rasterMap.fileName);
     _definitionsFuture = _loadDefinitions();
+    // The place selector stores a point tapped last only once it is gone,
+    // and that point can still be undone from here.
+    _definitionChangesSub = ref
+        .read(definitionRepositoryProvider)
+        .watchDefinitionChanges()
+        .listen((_) => _invalidateDefinitions());
+  }
+
+  @override
+  void dispose() {
+    unawaited(_definitionChangesSub?.cancel());
+    super.dispose();
   }
 
   @override
