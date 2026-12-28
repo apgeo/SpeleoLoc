@@ -1693,7 +1693,7 @@
   "map_place_confirm": "Confirmă",
   "map_use_my_location": "Folosește locația mea",
   "map_gps_average_stop": "Oprește medierea",
-  "map_place_moved": "Locație actualizată",
+  "map_place_moved": "Locație actualizată pentru „{place}”.",
   "map_entrance_added": "Intrare adăugată",
   "map_cave_added": "Peșteră adăugată",
   "gps_service_disabled_short": "Serviciile de localizare sunt oprite",
