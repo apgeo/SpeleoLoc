@@ -53,6 +53,12 @@ Already in the app's source, not yet in a published APK:
   longer moves the "changes only" baseline. **Export database** names
   each copy with its time, so on iOS it no longer replaces the last one.
   See [Database export, import and backup](features/database-export-import.md).
+- **Exporting selected caves**: **Data Export / Import** can export some
+  caves instead of the whole database, to hand them to another club. The
+  archive holds nothing of your other caves, and the phone that opens it
+  merges it without losing anything. An older app version refuses such an
+  archive and changes nothing. See
+  [Exporting selected caves](features/database-export-import.md#exporting-selected-caves).
 - **Trips**: a trip can no longer be started while another one is
   recording on this phone.
 - **Sync and archives**: an archive entry that cannot be extracted is

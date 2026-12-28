@@ -84,19 +84,13 @@ class _SlowRepository extends DataExportImportRepository {
   final FakeClock _clock;
 
   @override
-  Future<List<String>> getDocumentationFilePaths({
-    List<int>? caveIds,
-    int? afterTimestamp,
-  }) async {
+  Future<List<String>> getDocumentationFilePaths({int? afterTimestamp}) async {
     _clock.advance(const Duration(minutes: 5));
     return const [];
   }
 
   @override
-  Future<List<String>> getRasterMapFilePaths({
-    List<int>? caveIds,
-    int? afterTimestamp,
-  }) async {
+  Future<List<String>> getRasterMapFilePaths({int? afterTimestamp}) async {
     _clock.advance(const Duration(minutes: 5));
     return const [];
   }

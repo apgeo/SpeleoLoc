@@ -239,8 +239,8 @@ dispozitivului.
    | **Export diferențial (doar fișiere noi)** | baza de date pleacă tot **integral**; se împachetează doar fișierele de documentație și imaginile de hartă *adăugate de la ultimul export complet*. Un export diferențial nu mută acel reper, așa că următorul diferențial se măsoară tot de la același export complet. Un export complet contează abia după ce a fost salvat unde l-ați ales. |
    | **Include parolele conturilor FTP** | prezent doar în copii ale aplicației construite special; salvează datele de autentificare la servere în interiorul arhivei |
 
-   Nu există un selector de peșteri: fiecare export acoperă toată baza de
-   date și nu puteți exporta o singură peșteră.
+   Lăsați ales deasupra lor **Toate peșterile**. Ca să dați doar câteva
+   peșteri, vedeți [secțiunea următoare](#dați-câteva-peșteri-altui-club).
 3. Apăsați **Exportă Arhivă**. Pe Android arhiva zip este construită mai
    întâi, apoi se deschide dialogul de salvare al dispozitivului cu numele
    ei deja completat și alegeți unde ajunge; pe iOS și pe desktop alegeți
@@ -248,6 +248,22 @@ dispozitivului.
 4. Primiți un singur zip numit după momentul în care a fost făcut —
    `speleo_loc_2026-09-01_14-32-07.zip`, sau `..._diff.zip` pentru un
    export diferențial.
+
+### Dați câteva peșteri altui club
+
+1. Pe același ecran alegeți **Peșteri alese**, bifați peșterile și
+   verificați numele pe care pagina le arată apoi.
+2. Apăsați **Exportă Arhivă** și dați mai departe zip-ul, al cărui nume se
+   termină în `_selected`. Conține acele peșteri și ce ține de ele, și nimic
+   din celelalte peșteri ale dumneavoastră; o tură sau un document care ține
+   și de altă peșteră rămâne pe dinafară, iar aplicația spune câte au rămas.
+   Detaliile sunt în
+   [Exportarea unor peșteri alese](../features/database-export-import.md#exportarea-unor-peșteri-alese).
+3. Celălalt club îl deschide cu **Importă Arhivă**. Aplicația spune că
+   arhiva conține doar peșteri alese și o îmbină: peșterile lor rămân și
+   nimic de-al lor nu se șterge. Aplicația lor trebuie să fie destul de
+   recentă ca să cunoască astfel de arhive; una mai veche refuză fișierul și
+   nu schimbă nimic.
 
 ### Importarea unei arhive complete
 

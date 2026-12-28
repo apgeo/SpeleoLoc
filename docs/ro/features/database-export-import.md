@@ -79,8 +79,10 @@ când deschideți ecranul.
 | **Export diferențial (doar fișiere noi)** | Reduce fișierele media la cele apărute de la ultimul export complet — vedeți mai jos. |
 | **Include parolele conturilor FTP** | Doar în versiuni speciale — vedeți avertismentul de mai jos. |
 
-Nu există un selector de peșteri: fiecare export acoperă toată baza de
-date. Pe Android aplicația nu cere niciodată o permisiune de stocare —
+Deasupra comutatoarelor alegeți între **Toate peșterile**, adică toată baza
+de date, descrisă în această secțiune, și **Peșteri alese** — vedeți
+[Exportarea unor peșteri alese](#exportarea-unor-peșteri-alese). Pe Android
+aplicația nu cere niciodată o permisiune de stocare —
 construiește arhiva în privat, apoi deschide dialogul de salvare al
 sistemului, unde alegeți destinația, iar dialogul acordă el însuși dreptul
 de scriere.
@@ -127,6 +129,56 @@ importă restul.
 Aceeași regulă se aplică și invers: importați arhive doar de la oameni
 cărora le-ați încredința propriile date de autentificare la server.
 
+### Exportarea unor peșteri alese
+
+Ca să dați o peșteră, sau câteva, altui club, alegeți **Peșteri alese** în
+partea de sus a secțiunii **Setări export**, atingeți **Nicio peșteră aleasă
+încă**, bifați peșterile din listă (caseta de căutare caută în numele
+peșterilor și ale zonelor de suprafață) și apăsați **Gata**. Pagina numește
+apoi peșterile care urmează să plece de pe telefon. Până nu alegeți una,
+**Exportă Arhivă** rămâne inactiv. Cele două comutatoare pentru fișiere
+media funcționează ca de obicei; exportul diferențial și comutatorul pentru
+parolele FTP nu se aplică și dispar.
+
+Fișierul este numit ca orice altă arhivă, cu `_selected` la sfârșit, de
+exemplu `speleo_loc_2026-12-28_14-32-07_selected.zip`.
+
+Ce intră, pentru fiecare peșteră aleasă:
+
+- peștera, zona de suprafață în care se află, zonele ei, locurile cu
+  codurile lor și înregistrările tagurilor BLE,
+- hărțile ei raster, cu punctele de pe ele,
+- turele ei, cu punctele lor,
+- documentele atașate oricăreia dintre acestea, inclusiv modelele 3D, cu
+  stațiile legate de locuri și alegerea modelului implicit,
+- utilizatorii numiți ca autori ai acestor înregistrări și niciun altul.
+
+Ce rămâne pe telefonul dumneavoastră:
+
+- tot ce ține de oricare altă peșteră,
+- o **tură care a înregistrat și un loc dintr-o peșteră pe care nu ați
+  ales-o** — tura întreagă, pentru că jurnalul ei numește acel loc,
+- un **document atașat și la o peșteră pe care nu ați ales-o**, sau la un
+  loc, o zonă ori o tură a ei,
+- documentele neatașate de nimic, șabloanele de raport de tură, setările,
+  profilurile și parolele FTP și ale serverului de club, istoricul
+  senzorilor Ruuvi,
+- istoricul modificărilor, inclusiv ștergerile,
+- imaginile pe care serverul de club vi le-a dat fără locația lor sau la
+  dimensiuni reduse.
+
+Când au rămas pe dinafară ture sau documente care țin și de altă peșteră,
+aplicația spune câte, după ce arhiva a fost salvată. Adăugați și cealaltă
+peșteră la selecție dacă le vreți înăuntru.
+
+Aplicația nu poate citi textele în locul dumneavoastră: o descriere, un
+jurnal de tură, o notă, o fotografie sau un PDF al unei peșteri alese intră
+așa cum este, chiar dacă pomenește altă peșteră. Citiți-le întâi, dacă
+lucrul acesta contează.
+
+Un export de peșteri alese nu este o copie de siguranță și nu mută reperul
+exportului diferențial.
+
 ### O copie brută a bazei de date
 
 **Setări → Baza de date → Exportă baza de date**. Scrie o copie a bazei de
@@ -171,13 +223,26 @@ Această întrebare este pusă doar când dispozitivul dumneavoastră are deja
 cel puțin o peșteră. Pe un dispozitiv fără peșteri, arhiva este importată
 în modul **Înlocuire totală**, fără a vi se oferi alegerea.
 
+### O arhivă cu peșteri alese
+
+Când arhiva conține doar [peșteri alese](#exportarea-unor-peșteri-alese),
+aplicația spune asta, și câte sunt, în loc să întrebe de modul de import. Ea
+poate fi doar **îmbinată** — și pe un telefon fără nicio peșteră — pentru că
+înlocuirea datelor dumneavoastră cu ea ar șterge toate celelalte peșteri.
+Îmbinarea urmează regulile [de mai jos](#îmbinare-cu-datele-existente), iar
+cum arhiva nu poartă nicio ștergere, nimic de pe telefon nu se șterge.
+
+Celălalt telefon are nevoie de o versiune a aplicației care cunoaște astfel
+de arhive. Una mai veche răspunde **Import eșuat** și nu schimbă nimic.
+
 ### Înlocuire totală
 
 O singură confirmare, apoi baza de date din arhivă ia locul celei
 dumneavoastră, iar fișierele ei media suprascriu orice fișier cu același
 nume. Aplicația repornește. Confirmarea are un buton **Exportă mai întâi o
 copie**, care exportă o arhivă completă a ce se află acum pe dispozitiv
-(ignorând comutatorul „doar modificările”) și vă readuce la întrebare.
+(ignorând comutatorul „doar modificările” și alegerea peșterilor) și vă
+readuce la întrebare.
 
 **Este distructiv și nu există anulare.** Tot ce se află acum pe
 dispozitiv dispare. Exportați întâi o arhivă dacă nu sunteți sigur.
@@ -330,6 +395,9 @@ pași rulează după înregistrări.
 fișiere `.sqlite` și `.db` — o arhivă zip nu poate fi aleasă aici. Pentru
 a restaura totul dintr-o arhivă, folosiți în schimb **Export / Import Date
 → Importă Arhivă → Înlocuire totală**.
+
+Baza de date scoasă dintr-o arhivă cu peșteri alese este refuzată aici: ar
+face să dispară celelalte peșteri ale dumneavoastră.
 
 Fișierul ales înlocuiește apoi baza de date curentă, iar aplicația
 repornește. Dispozitivul dumneavoastră își păstrează propria identitate și

@@ -19,10 +19,7 @@ class DataExportImportRepository {
   // ---------------------------------------------------------------------------
 
   /// Returns relative file paths from [documentation_files].
-  Future<List<String>> getDocumentationFilePaths({
-    List<int>? caveIds,
-    int? afterTimestamp,
-  }) async {
+  Future<List<String>> getDocumentationFilePaths({int? afterTimestamp}) async {
     final conditions = <String>['deleted_at IS NULL'];
     final args = <Variable<Object>>[];
 
@@ -44,10 +41,7 @@ class DataExportImportRepository {
   }
 
   /// Returns relative file paths from [raster_maps].
-  Future<List<String>> getRasterMapFilePaths({
-    List<int>? caveIds,
-    int? afterTimestamp,
-  }) async {
+  Future<List<String>> getRasterMapFilePaths({int? afterTimestamp}) async {
     final conditions = <String>['deleted_at IS NULL'];
     final args = <Variable<Object>>[];
 

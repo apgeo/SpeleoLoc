@@ -5,12 +5,14 @@ import 'package:file_picker/file_picker.dart';
 import 'package:speleoloc/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:speleoloc/data/source/database/app_database.dart' show Cave;
 import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/dialogs/confirm_dialog.dart';
 import 'package:speleoloc/screens/dialogs/confirm_with_export_dialog.dart';
 import 'package:speleoloc/screens/settings/archive_progress_dialog.dart';
 import 'package:speleoloc/screens/settings/database_file_error_text.dart';
+import 'package:speleoloc/screens/settings/export_caves_choice.dart';
 import 'package:speleoloc/services/data_archive_service.dart';
 import 'package:speleoloc/services/storage/saf_storage_service.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
@@ -28,8 +30,9 @@ import 'package:speleoloc/widgets/sync_conflict_dialog.dart';
 /// Full data export / import page.
 ///
 /// Export: bundles the database + documentation files + raster-map images into
-/// a zip archive.  Import: replace everything, or merge with conflict
-/// resolution.
+/// a zip archive, whole or for selected caves only.  Import: replace
+/// everything, or merge with conflict resolution; an archive of selected caves
+/// can only be merged.
 class DataExportImportPage extends ConsumerStatefulWidget {
   /// URL or asset path of the sample-data archive; empty hides the download
   /// button. Defaults to the build's configured archive.
@@ -72,6 +75,9 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
   bool _diffExport = false;
   bool _includeFtpPasswords = false;
 
+  /// The caves to export; null for all of them.
+  List<Cave>? _exportCaves;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -93,6 +99,10 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
+          ExportCavesChoice(
+            chosen: _exportCaves,
+            onChanged: (caves) => setState(() => _exportCaves = caves),
+          ),
           SwitchListTile(
             title: Text(LocServ.inst.t('include_documentation_files')),
             value: _includeDocFiles,
@@ -103,24 +113,30 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
             value: _includeRasterMaps,
             onChanged: (v) => setState(() => _includeRasterMaps = v),
           ),
-          SwitchListTile(
-            title: Text(LocServ.inst.t('diff_export')),
-            subtitle: Text(LocServ.inst.t('diff_export_desc')),
-            value: _diffExport,
-            onChanged: (v) => setState(() => _diffExport = v),
-          ),
-          if (exportFtpPasswordsEnabled)
+          // Neither applies to an archive made to be handed on: it carries
+          // its files whole, and never a password.
+          if (_exportCaves == null) ...[
             SwitchListTile(
-              title: Text(LocServ.inst.t('export_ftp_passwords')),
-              subtitle: Text(LocServ.inst.t('export_ftp_passwords_desc')),
-              value: _includeFtpPasswords,
-              onChanged: (v) => setState(() => _includeFtpPasswords = v),
+              title: Text(LocServ.inst.t('diff_export')),
+              subtitle: Text(LocServ.inst.t('diff_export_desc')),
+              value: _diffExport,
+              onChanged: (v) => setState(() => _diffExport = v),
             ),
+            if (exportFtpPasswordsEnabled)
+              SwitchListTile(
+                title: Text(LocServ.inst.t('export_ftp_passwords')),
+                subtitle: Text(LocServ.inst.t('export_ftp_passwords_desc')),
+                value: _includeFtpPasswords,
+                onChanged: (v) => setState(() => _includeFtpPasswords = v),
+              ),
+          ],
           const SizedBox(height: 16),
           ElevatedButton.icon(
             icon: const Icon(Icons.archive_outlined),
             label: Text(LocServ.inst.t('export_full_archive')),
-            onPressed: () => _export(context),
+            onPressed: _exportCaves?.isEmpty ?? false
+                ? null
+                : () => _export(context),
           ),
           const Divider(height: 32),
 
@@ -185,9 +201,14 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
   //  EXPORT
   // ===========================================================================
 
-  /// Exports the archive. [fullCopy] ignores the "changes only" switch: a
-  /// copy taken before data is replaced must hold everything.
+  /// Exports the archive. [fullCopy] ignores the choice of caves and the
+  /// "changes only" switch: a copy taken before data is replaced must hold
+  /// everything.
   Future<void> _export(BuildContext context, {bool fullCopy = false}) async {
+    // What leaves the phone, settled before anything is asked or written.
+    final caves = fullCopy
+        ? null
+        : _exportCaves?.map((cave) => cave.uuid).toSet();
     String outputDir;
     if (Platform.isAndroid) {
       // Scoped storage: build the archive in the app cache first, then let
@@ -230,6 +251,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
           includeRasterMaps: _includeRasterMaps,
           diffOnly: _diffExport && !fullCopy,
           includeFtpPasswords: includePasswords,
+          caveIds: caves,
         ),
         outputDir: outputDir,
         onProgress: (msg) => progressKey.currentState?.updateMessage(msg),
@@ -255,6 +277,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       SnackBarService.showSuccess(
         '${LocServ.inst.t('export_success')}: ${exported.path}',
       );
+      if (context.mounted) await _showLeftOut(context, exported);
       return;
     }
 
@@ -273,6 +296,7 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
           SnackBarService.showSuccess(
             '${LocServ.inst.t('export_success')}: $saved',
           );
+          await _showLeftOut(context, exported);
         }
       }
     } catch (e, st) {
@@ -283,6 +307,42 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     } finally {
       if (await archive.exists()) await archive.delete();
     }
+  }
+
+  /// Says what an export of selected caves left out for concerning other
+  /// caves too, so the caver does not promise what is not in it.
+  Future<void> _showLeftOut(
+    BuildContext context,
+    ExportedArchive exported,
+  ) async {
+    final trips = exported.leftOutTrips;
+    final documents = exported.leftOutDocuments;
+    if (trips == 0 && documents == 0) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(LocServ.inst.t('export_left_out_title')),
+        content: Text(
+          [
+            LocServ.inst.t('export_left_out_body'),
+            if (trips > 0)
+              LocServ.inst.plural('export_left_out_trips', trips, {
+                'count': '$trips',
+              }),
+            if (documents > 0)
+              LocServ.inst.plural('export_left_out_documents', documents, {
+                'count': '$documents',
+              }),
+          ].join('\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(LocServ.inst.t('ok')),
+          ),
+        ],
+      ),
+    );
   }
 
   /// The archive is already where the caver chose, so failing to record
@@ -313,6 +373,22 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     final zipPath = result.files.single.path!;
 
     if (!context.mounted) return;
+
+    final int? selectedCaves;
+    try {
+      selectedCaves = await DataArchiveService(
+        ref.read(dataExportImportRepositoryProvider),
+      ).selectedCaveCount(zipPath);
+    } catch (e, st) {
+      log.warning('reading the archive failed', e, st);
+      SnackBarService.showError(LocServ.inst.t('import_failed'));
+      return;
+    }
+    if (!context.mounted) return;
+    if (selectedCaves != null) {
+      await _importSelectedCaves(context, zipPath, selectedCaves);
+      return;
+    }
 
     // Determine import mode.
     final hasData = await _hasDataForImport();
@@ -355,6 +431,39 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     if (mode == ImportMode.replace) {
       await _importReplace(context, zipPath);
     } else {
+      await _importMerge(context, zipPath);
+    }
+  }
+
+  /// Merges an archive of selected caves once the caver agreed. Replacing is
+  /// not offered, not even on an empty phone: the rest of the database is
+  /// not in there.
+  Future<void> _importSelectedCaves(
+    BuildContext context,
+    String zipPath,
+    int caves,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(LocServ.inst.t('import_selected_title')),
+        content: Text(
+          '${LocServ.inst.plural('import_selected_count', caves, {'count': '$caves'})} '
+          '${LocServ.inst.t('import_selected_body')}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(LocServ.inst.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(LocServ.inst.t('import_selected_merge')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
       await _importMerge(context, zipPath);
     }
   }
