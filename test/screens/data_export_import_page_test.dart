@@ -13,6 +13,7 @@ import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/archive_progress_dialog.dart';
 import 'package:speleoloc/screens/settings/data_export_import_page.dart';
+import 'package:speleoloc/services/archive/selected_caves_database.dart';
 import 'package:speleoloc/services/data_export_import_repository.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
 import 'package:speleoloc/services/service_locator.dart';
@@ -20,6 +21,7 @@ import 'package:speleoloc/utils/contained_path.dart' show databaseFileName;
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import '../support/cave_repository_fixture.dart';
 import '../support/fake_file_picker.dart';
@@ -115,6 +117,10 @@ void main() {
     WidgetTester tester, {
     String testArchiveSource = '',
   }) async {
+    // Tall enough to build the whole page at once.
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.runAsync(() => setAutoToursDisabled(true));
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -138,8 +144,9 @@ void main() {
     await tester.ensureVisible(target);
     await tester.tap(target);
     await settleWithRealTime(tester, rounds: 10);
-    // The archive work runs on real threads; wait for the progress to close.
-    for (var i = 0; i < 200; i++) {
+    // The archive work runs on real threads, and each answer of a database
+    // takes a round to arrive; wait for the progress to close.
+    for (var i = 0; i < 1000; i++) {
       if (find.byType(ArchiveProgressDialog).evaluate().isEmpty) break;
       await settleWithRealTime(tester, rounds: 1);
     }
@@ -467,6 +474,221 @@ void main() {
         expect(find.text(LocServ.inst.t('import_result_title')), findsNothing);
       },
     );
+  });
+
+  group('selected caves', () {
+    /// Ticks [caves] in the list the "Choose caves" row opens.
+    Future<void> choose(WidgetTester tester, List<String> caves) async {
+      await tapLabel(tester, 'export_scope_selected');
+      await tapLabel(tester, 'export_choose_caves');
+      for (final cave in caves) {
+        await tester.tap(find.widgetWithText(CheckboxListTile, cave));
+        await tester.pump();
+      }
+      await tapLabel(tester, 'done');
+    }
+
+    Future<List<String>> cavesIn(WidgetTester tester, File zip) async {
+      final bytes = ZipDecoder()
+          .decodeBytes(zip.readAsBytesSync())
+          .findFile(selectedCavesDatabaseFileName)!;
+      final file = File(p.join(root.path, 'exported.sqlite'))
+        ..writeAsBytesSync(bytes.content as List<int>);
+      final exported = sqlite3.open(file.path);
+      try {
+        return [
+          for (final r in exported.select('SELECT title FROM caves'))
+            r['title'] as String,
+        ];
+      } finally {
+        exported.close();
+      }
+    }
+
+    Future<Uuid> addCave(String title) async =>
+        (await buildCaveRepository(db)).addCave(title);
+
+    testWidgets('all caves are exported unless the caver says otherwise', (
+      tester,
+    ) async {
+      await addCave('Gamma Cave');
+      await open(tester);
+
+      expect(find.text(LocServ.inst.t('export_scope_all')), findsOneWidget);
+      expect(find.text(LocServ.inst.t('export_choose_caves')), findsNothing);
+
+      await tapLabel(tester, 'export_full_archive');
+      final zip = archives().single;
+      expect(manifestOf(zip)['caveIds'], isNull);
+      expect(
+        ZipDecoder()
+            .decodeBytes(zip.readAsBytesSync())
+            .findFile(databaseFileName),
+        isNotNull,
+      );
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('nothing can be exported before a cave is chosen, and only '
+        'the chosen one goes in', (tester) async {
+      await addCave('Gamma Cave');
+      await addCave('Delta Pit');
+      await open(tester);
+
+      await tapLabel(tester, 'export_scope_selected');
+      expect(
+        find.text(LocServ.inst.t('export_caves_none_chosen')),
+        findsOneWidget,
+      );
+      expect(find.text(LocServ.inst.t('diff_export')), findsNothing);
+      await tapLabel(tester, 'export_full_archive');
+      expect(picker.getDirectoryPathCalls, 0);
+      expect(archives(), isEmpty);
+
+      await choose(tester, ['Delta Pit']);
+      expect(find.text('1 cave chosen'), findsOneWidget);
+      expect(find.text('Delta Pit'), findsOneWidget);
+      expect(find.text('Gamma Cave'), findsNothing);
+
+      await tapLabel(tester, 'export_full_archive');
+
+      final zip = archives().single;
+      expect(p.basename(zip.path), endsWith('_selected.zip'));
+      expect(await cavesIn(tester, zip), ['Delta Pit']);
+      expect(manifestOf(zip)['caveIds'], hasLength(1));
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('the list is searched by cave and area, and counts the '
+        'chosen caves the search hides', (tester) async {
+      final caves = await buildCaveRepository(db);
+      final area = await caves.addSurfaceArea(title: 'Invented Karst');
+      await caves.addCave('Gamma Cave', surfaceAreaUuid: area);
+      await caves.addCave('Delta Pit');
+      await open(tester);
+      await tapLabel(tester, 'export_scope_selected');
+      await tapLabel(tester, 'export_choose_caves');
+
+      await tester.tap(find.text('Delta Pit'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'karst');
+      await tester.pump();
+      expect(find.text('Gamma Cave'), findsOneWidget);
+      expect(find.text('Delta Pit'), findsNothing);
+      expect(find.text('1 cave chosen'), findsOneWidget);
+      await tester.tap(find.text('Gamma Cave'));
+      await tester.pump();
+      expect(find.text('2 caves chosen'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'nowhere');
+      await tester.pump();
+      expect(
+        find.text(LocServ.inst.t('export_no_caves_found')),
+        findsOneWidget,
+      );
+      await tapLabel(tester, 'done');
+
+      expect(find.text('Delta Pit, Gamma Cave'), findsOneWidget);
+
+      // Leaving the list without confirming keeps the choice as it was.
+      await tester.tap(find.text('2 caves chosen'));
+      await settleWithRealTime(tester, rounds: 10);
+      await tester.tap(find.text('Delta Pit'));
+      await tester.pump();
+      await tester.pageBack();
+      await settleWithRealTime(tester, rounds: 10);
+      expect(find.text('2 caves chosen'), findsOneWidget);
+    });
+
+    testWidgets('says what stayed out for concerning another cave too', (
+      tester,
+    ) async {
+      final one = await addCave('Gamma Cave');
+      final two = await addCave('Delta Pit');
+      final document = await db.insertDocumentationFile(
+        companion: DocumentationFilesCompanion.insert(
+          uuid: Uuid.v7(),
+          title: 'shared',
+          fileName: 'shared.txt',
+          fileSize: 1,
+          fileType: 'text_document',
+        ),
+      );
+      for (final cave in [one, two]) {
+        await db.insertDocumentationLink(
+          documentationFileUuid: document,
+          link: DocumentationGeofeatureLink(
+            type: GeofeatureType.cave,
+            geofeatureUuid: cave,
+          ),
+        );
+      }
+      await open(tester);
+      await choose(tester, ['Gamma Cave']);
+
+      await tapLabel(tester, 'export_full_archive');
+
+      expect(
+        find.text(LocServ.inst.t('export_left_out_title')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('1 document'), findsOneWidget);
+      await tapLabel(tester, 'ok');
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('the copy taken before a replace is whole whatever is chosen', (
+      tester,
+    ) async {
+      await addCave('Gamma Cave');
+      await addCave('Delta Pit');
+      await open(tester);
+      await choose(tester, ['Gamma Cave']);
+      picker.filePath = hollowArchive();
+      await tapLabel(tester, 'import_archive');
+      await tapLabel(tester, 'import_mode_replace');
+
+      await tapLabel(tester, 'export_copy_first');
+
+      final zip = archives().single;
+      expect(manifestOf(zip)['caveIds'], isNull);
+      expect(p.basename(zip.path), isNot(contains('selected')));
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('importing one says so and merges, even on an empty phone', (
+      tester,
+    ) async {
+      final gamma = await addCave('Gamma Cave');
+      await addCave('Delta Pit');
+      await open(tester);
+      await choose(tester, ['Gamma Cave']);
+      await tapLabel(tester, 'export_full_archive');
+      await tester.pump(const Duration(seconds: 4));
+      await (await buildCaveRepository(db)).deleteCave(gamma);
+      await db.customStatement('DELETE FROM change_log_field');
+      await db.customStatement('DELETE FROM change_log');
+      await db.customStatement('DELETE FROM caves');
+      picker.filePath = archives().single.path;
+
+      await tapLabel(tester, 'import_archive');
+
+      expect(
+        find.text(LocServ.inst.t('import_selected_title')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('1 selected cave,'), findsOneWidget);
+      expect(find.text(LocServ.inst.t('import_mode_title')), findsNothing);
+      expect(find.text(LocServ.inst.t('confirm_replace_import')), findsNothing);
+      await tapLabel(tester, 'cancel');
+      expect(await db.select(db.caves).get(), isEmpty);
+
+      await tapLabel(tester, 'import_archive');
+      await tapLabel(tester, 'import_selected_merge');
+
+      expect(find.text(LocServ.inst.t('import_result_title')), findsOneWidget);
+      expect((await db.select(db.caves).get()).single.title, 'Gamma Cave');
+      await tapLabel(tester, 'ok');
+    });
   });
 
   group('the sample archive button', () {
