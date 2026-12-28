@@ -398,8 +398,11 @@ void main() {
     await hold(tester, 'offline');
     online = true;
     await tester.tap(find.text(t('retry')));
+    // The app first asks the device whether there is a network, and a busy
+    // emulator takes its time over the answer.
+    await until(tester, () => !seen(note), 'the note gone');
     await tester.pump(const Duration(seconds: 1));
-    expect(note, findsNothing);
+    expect(note, findsNothing, reason: 'it does not come back');
     await tester.tap(find.byIcon(Icons.copyright));
     await tester.pump(const Duration(seconds: 1));
     expect(find.textContaining('OpenTopoMap'), findsOneWidget);
