@@ -189,6 +189,71 @@ class DefinitionRepository implements IDefinitionRepository {
   }
 
   @override
+  Future<void> restoreDefinition(CavePlaceToRasterMapDefinition earlier) async {
+    try {
+      await _database.transaction(() async {
+        final now = _clock.nowMs();
+        final author = await _currentUser.currentOrSystem();
+        final existing = await findDefinition(
+          earlier.cavePlaceUuid,
+          earlier.rasterMapUuid,
+        );
+        if (existing == null) {
+          // Stamped now, not as it was: a peer keeps a record that returned
+          // only when it is newer than the deletion it heard of.
+          await _database
+              .into(_database.cavePlaceToRasterMapDefinitions)
+              .insert(
+                earlier.copyWith(
+                  updatedAt: Value(now),
+                  lastModifiedByUserUuid: Value(author),
+                ),
+              );
+          await _logger.logInsert(
+            'cave_place_to_raster_map_definitions',
+            earlier.uuid,
+          );
+          return;
+        }
+        await (_database.update(
+          _database.cavePlaceToRasterMapDefinitions,
+        )..where((d) => d.uuid.equalsValue(existing.uuid))).write(
+          CavePlaceToRasterMapDefinitionsCompanion(
+            xCoordinate: Value(earlier.xCoordinate),
+            yCoordinate: Value(earlier.yCoordinate),
+            updatedAt: Value(now),
+            lastModifiedByUserUuid: Value(author),
+          ),
+        );
+        await _logger.logUpdate(
+          'cave_place_to_raster_map_definitions',
+          existing.uuid,
+          oldValues: {
+            'x_coordinate': existing.xCoordinate,
+            'y_coordinate': existing.yCoordinate,
+          },
+          newValues: {
+            'x_coordinate': earlier.xCoordinate,
+            'y_coordinate': earlier.yCoordinate,
+          },
+        );
+      });
+    } catch (e, st) {
+      _log.severe('restoreDefinition error', e, st);
+      throw DbException(
+        'Failed to restore definition',
+        cause: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  @override
+  Stream<void> watchDefinitionChanges() => _database.tableUpdates(
+    TableUpdateQuery.onTable(_database.cavePlaceToRasterMapDefinitions),
+  );
+
+  @override
   Future<int> countDefinitionsForRasterMap(Uuid rasterMapUuid) async {
     try {
       final rows = await (_database.select(
