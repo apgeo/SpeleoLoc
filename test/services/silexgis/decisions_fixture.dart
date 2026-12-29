@@ -81,6 +81,7 @@ SilexgisDecisionsService buildDecisionsService({
     resolvers: <SilexgisDecisionResolver>[
       SilexgisFeatureDecisions(
         db: db,
+        localState: localState,
         reread: reread,
         placer: placer,
         override: SilexgisConflictOverride(

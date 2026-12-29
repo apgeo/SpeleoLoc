@@ -24,6 +24,7 @@ class SilexgisFeatureDecisions
         SilexgisResendResolver {
   SilexgisFeatureDecisions({
     required AppDatabase db,
+    required SilexgisLocalStateRepository localState,
     required SilexgisServerVersionReread reread,
     required SilexgisServerRowPlacer placer,
     required SilexgisConflictOverride override,
@@ -31,6 +32,7 @@ class SilexgisFeatureDecisions
     required ICaveRepository caves,
     required ICavePlaceRepository places,
   }) : _db = db,
+       _localState = localState,
        _reread = reread,
        _placer = placer,
        _override = override,
@@ -40,6 +42,7 @@ class SilexgisFeatureDecisions
        _rows = SilexgisLocalRowLookup(db, tables: tables);
 
   final AppDatabase _db;
+  final SilexgisLocalStateRepository _localState;
   final SilexgisServerVersionReread _reread;
   final SilexgisConflictOverride _override;
   final SilexgisResendAsNew _resend;
@@ -115,7 +118,9 @@ class SilexgisFeatureDecisions
     // The installation took what was inside with the row, and the caver is
     // told it goes here too. An area deleted by itself would leave its places
     // in the cave, and a surface area its caves.
-    if (held.isGoneThere) await _deleteInside(held.entityTable, uuid);
+    if (held.isGoneThere) {
+      await _deleteInside(profile.profileUuid, held.entityTable, uuid);
+    }
     switch (held.entityTable) {
       case 'cave_places':
         await _places.deleteCavePlace(uuid);
@@ -134,20 +139,30 @@ class SilexgisFeatureDecisions
     }
   }
 
-  Future<void> _deleteInside(String table, Uuid uuid) async {
+  /// Leaves a row the installation still holds, one the caver only moved in
+  /// here: with its revision stored, deleting it would be sent as a removal
+  /// and take it from everybody. It stays, outside the area.
+  Future<void> _deleteInside(
+    String profileUuid,
+    String table,
+    Uuid uuid,
+  ) async {
+    final stillThere = await _localState.readRevisions(profileUuid);
     switch (table) {
       case 'cave_areas':
         final places = await (_db.select(
           _db.cavePlaces,
         )..where((t) => t.caveAreaUuid.equalsValue(uuid))).get();
         await _places.deleteCavePlaces(<Uuid>[
-          for (final place in places) place.uuid,
+          for (final place in places)
+            if (!stillThere.containsKey(place.uuid)) place.uuid,
         ]);
       case 'surface_areas':
         final caves = await (_db.select(
           _db.caves,
         )..where((t) => t.surfaceAreaUuid.equalsValue(uuid))).get();
         for (final cave in caves) {
+          if (stillThere.containsKey(cave.uuid)) continue;
           await _caves.deleteCave(cave.uuid);
         }
     }
