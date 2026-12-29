@@ -259,6 +259,15 @@ abstract class IDefinitionRepository {
   );
   Future<bool> deleteDefinition(Uuid cavePlaceUuid, Uuid rasterMapUuid);
 
+  /// Puts the point [earlier] describes back on its map: over the one the
+  /// place has there now, or, when it has none, under its old identity, so
+  /// that peers see the same record return rather than a new one.
+  Future<void> restoreDefinition(CavePlaceToRasterMapDefinition earlier);
+
+  /// Emits after any write to the points on maps, from any source, so a
+  /// screen showing them can reload.
+  Stream<void> watchDefinitionChanges();
+
   /// Returns the number of point definitions linked to [rasterMapUuid].
   Future<int> countDefinitionsForRasterMap(Uuid rasterMapUuid);
 

@@ -2,6 +2,8 @@ import 'package:speleoloc/data/source/database/database_file_version.dart'
     show DatabaseTooNewException;
 import 'package:speleoloc/data/source/database/test_database_loader.dart'
     show TestDatabaseUnavailableException;
+import 'package:speleoloc/services/archive/archive_models.dart'
+    show SelectedCavesArchiveException;
 import 'package:speleoloc/services/database_swap/database_file_validator.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
 import 'package:speleoloc/utils/localization.dart';
@@ -29,6 +31,12 @@ String? _knownCauseText(Object error) => switch (error) {
     LocServ.inst.t('database_file_not_this_app'),
   InvalidDatabaseFileException(reason: InvalidDatabaseFileReason.damaged) =>
     LocServ.inst.t('database_file_damaged'),
+  InvalidDatabaseFileException(
+    reason: InvalidDatabaseFileReason.selectedCavesOnly,
+  ) ||
+  SelectedCavesArchiveException() => LocServ.inst.t(
+    'database_file_selected_caves_only',
+  ),
   SyncRunActiveException() => LocServ.inst.t('database_swap_sync_running'),
   DatabaseRestorePendingException() => LocServ.inst.t(
     'database_swap_restore_pending',

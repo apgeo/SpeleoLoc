@@ -7,9 +7,10 @@ import 'package:image/image.dart' as img;
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/widgets/raster_map_place_point_editor.dart';
 
-/// A point tapped on the map and not yet saved: declining the save prompt
-/// that an action raises keeps it unsaved and stops the action, and nothing
-/// the editor does on its own saves it through the save-and-close handler.
+/// A point tapped on the map and not yet saved: when the save that an action
+/// raises is refused, the point stays unsaved and the action stops, and
+/// nothing the editor does on its own saves it through the save-and-close
+/// handler.
 void main() {
   late Directory tmp;
   late File imageFile;
@@ -90,14 +91,14 @@ void main() {
     ('open place', Icons.open_in_new),
     ('documents', Icons.description),
   ]) {
-    testWidgets('declining the prompt before "$label" saves nothing and '
+    testWidgets('a refused save before "$label" '
         'stays on the map', (tester) async {
-      var prompts = 0;
+      var saves = 0;
       var saveAndClose = 0;
       await pumpEditor(
         tester,
         onAutoSave: (_, _, _, _) async {
-          prompts++;
+          saves++;
           return false;
         },
         onSaveAndClose: () => saveAndClose++,
@@ -107,22 +108,22 @@ void main() {
       await tester.tap(find.byIcon(icon));
       await settle(tester);
 
-      expect(prompts, 1);
+      expect(saves, 1);
       expect(saveAndClose, 0);
       expect(find.byType(RasterMapPlacePointEditor), findsOneWidget);
       expect(find.byType(BackButton), findsNothing);
     });
   }
 
-  testWidgets('accepting the prompt saves once and keeps the map open', (
+  testWidgets('an accepted save runs once and keeps the map open', (
     tester,
   ) async {
-    var prompts = 0;
+    var saves = 0;
     var saveAndClose = 0;
     await pumpEditor(
       tester,
       onAutoSave: (_, _, _, _) async {
-        prompts++;
+        saves++;
         return true;
       },
       onSaveAndClose: () => saveAndClose++,
@@ -132,7 +133,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.info_outline));
     await settle(tester);
 
-    expect(prompts, 1);
+    expect(saves, 1);
     expect(saveAndClose, 0);
     expect(find.byType(RasterMapPlacePointEditor), findsOneWidget);
   });

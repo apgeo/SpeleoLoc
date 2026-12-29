@@ -27,6 +27,7 @@ import 'package:speleoloc/services/documentation_repository.dart';
 import 'package:speleoloc/services/geo_transfer/place_transfer_service.dart';
 import 'package:speleoloc/services/location/last_located_place.dart';
 import 'package:speleoloc/services/location/location_service.dart';
+import 'package:speleoloc/services/map/map_point_undo.dart';
 import 'package:speleoloc/services/map/mbtiles_deletion_service.dart';
 import 'package:speleoloc/services/map/mbtiles_registry.dart';
 import 'package:speleoloc/services/map/tile_cache_location.dart';
@@ -983,6 +984,16 @@ final caveGeoServiceProvider = Provider<CaveGeoService>(
   ),
 );
 
+/// Edits of points on survey images and on the surface map that can be undone.
+final mapPointEditsProvider = Provider<MapPointEdits>(
+  (ref) => MapPointEdits(
+    ref.watch(appDatabaseProvider),
+    ref.watch(definitionRepositoryProvider),
+    ref.watch(cavePlaceRepositoryProvider),
+    ref.watch(caveGeoServiceProvider),
+  ),
+);
+
 /// GPX/KML exchange of cave places with external mapping tools.
 final placeTransferServiceProvider = Provider<PlaceTransferService>(
   (ref) => PlaceTransferService(
@@ -991,21 +1002,6 @@ final placeTransferServiceProvider = Provider<PlaceTransferService>(
     ref.watch(cavePlaceRepositoryProvider),
   ),
 );
-
-/// Session-level preferences that persist for the lifetime of the app process.
-class SessionPrefs {
-  /// User has confirmed auto-save when switching map/place.
-  /// Resets on app restart.
-  bool autoSaveConfirmed = false;
-
-  void reset() {
-    autoSaveConfirmed = false;
-  }
-}
-
-/// Watches nothing, so a database swap does not reset the answers given
-/// this session.
-final sessionPrefsProvider = Provider<SessionPrefs>((ref) => SessionPrefs());
 
 // -----------------------------------------------------------------------------
 // Stream providers — reactive list of rows backed by Drift `.watch()`.

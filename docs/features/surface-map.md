@@ -236,7 +236,10 @@ it.
 
 Tap the place's marker, then **Set location** on its info card. The pin
 starts at the place's current position; move it and press **Confirm**.
-The map reports *Location updated*.
+The map reports *Location updated for "…"* and offers **Undo** for about
+eight seconds, longer when a screen reader is on. It puts the place back at
+its earlier coordinates; if they were changed again in the meantime, or the
+place was deleted, nothing is undone and the app says so.
 
 Only latitude and longitude are written. A place moved this way **keeps
 whatever altitude it already had**, recorded at its old position — clear

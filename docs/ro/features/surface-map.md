@@ -245,7 +245,11 @@ punctul pe hartă, așa că puteți apăsa din nou **Confirmă** fără să îl 
 
 Apăsați marcajul locului, apoi **Stabilește locația** pe cardul lui
 informativ. Pinul pornește de la poziția curentă a locului; mutați-l și
-apăsați **Confirmă**. Harta raportează *Locație actualizată*.
+apăsați **Confirmă**. Harta raportează *Locație actualizată pentru „…”* și
+oferă **Anulează** timp de circa opt secunde, mai mult când este pornit un
+cititor de ecran. Acesta readuce locul la coordonatele dinainte; dacă ele au
+fost modificate din nou între timp, sau locul a fost șters, nu se anulează
+nimic, iar aplicația spune asta.
 
 Se scriu doar latitudinea și longitudinea. Un loc mutat astfel **păstrează
 altitudinea pe care o avea deja**, înregistrată la poziția lui veche —

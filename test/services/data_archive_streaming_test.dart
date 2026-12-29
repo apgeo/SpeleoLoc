@@ -137,14 +137,11 @@ class _FixedPaths extends DataExportImportRepository {
   _FixedPaths(super._db);
 
   @override
-  Future<List<String>> getDocumentationFilePaths({
-    List<int>? caveIds,
-    int? afterTimestamp,
-  }) async => ['documentation_files/note.txt', 'documentation_files/video.mp4'];
+  Future<List<String>> getDocumentationFilePaths({int? afterTimestamp}) async =>
+      ['documentation_files/note.txt', 'documentation_files/video.mp4'];
 
   @override
-  Future<List<String>> getRasterMapFilePaths({
-    List<int>? caveIds,
-    int? afterTimestamp,
-  }) async => ['cave_1/raster_1.png'];
+  Future<List<String>> getRasterMapFilePaths({int? afterTimestamp}) async => [
+    'cave_1/raster_1.png',
+  ];
 }
