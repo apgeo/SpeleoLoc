@@ -36,7 +36,9 @@ import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/coordinate_formats.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
+import 'package:speleoloc/widgets/map_point_undo_toast.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/toast_clearance.dart';
 import 'package:speleoloc/utils/name_order.dart';
 
 /// Full-screen geographic map of cave places (no AppBar; a compact
@@ -558,13 +560,23 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
           return;
         case PlacementKind.moveExistingPlace:
           setState(() => _placementBusy = true);
-          await geo.setPlaceLocation(
-            cavePlaceUuid: placement.existingPlace!.uuid,
-            latitude: point.latitude,
-            longitude: point.longitude,
-          );
-          selectAfter = placement.existingPlace!.uuid;
-          SnackBarService.showSuccess(loc.t('map_place_moved'));
+          final moved = placement.existingPlace!;
+          final undo = await ref
+              .read(mapPointEditsProvider)
+              .movePlace(
+                moved.uuid,
+                latitude: point.latitude,
+                longitude: point.longitude,
+              );
+          selectAfter = moved.uuid;
+          if (undo != null) {
+            showMapPointUndo(
+              messageKey: 'map_place_moved',
+              place: placement.subjectLabel ?? moved.title,
+              undo: undo,
+              onUndone: () => unawaited(_showMoveUndone(moved.uuid)),
+            );
+          }
         case PlacementKind.newEntrance:
           final caves = await ref.read(caveRepositoryProvider).getCaves()
             ..sort((a, b) => compareNames(a.title, b.title));
@@ -625,6 +637,21 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
         SnackBarService.showError(loc.t('map_point_save_failed'));
       }
     }
+  }
+
+  /// Draws the place where it was before the move, following it there only
+  /// when the caver has not turned to something else.
+  Future<void> _showMoveUndone(Uuid cavePlaceUuid) async {
+    if (!mounted) return;
+    try {
+      await _map.loadItems();
+    } catch (e, st) {
+      _log.warning('Reload after undoing a move failed', e, st);
+      return;
+    }
+    if (!mounted || _placement != null || _measuring) return;
+    final selected = _map.selectedItem;
+    if (selected?.uuid == cavePlaceUuid) _moveTo(selected!.point, minZoom: 15);
   }
 
   // ---------------------------------------------------------------------
@@ -749,7 +776,9 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
           if (_panel == CaveMapPanel.none)
             Align(
               alignment: Alignment.bottomCenter,
-              child: SafeArea(child: _buildBottomOverlay()),
+              child: SafeArea(
+                child: ToastClearance(child: _buildBottomOverlay()),
+              ),
             ),
         ],
       ),

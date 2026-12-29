@@ -31,6 +31,13 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   (plin sau contur) și este anunțat de cititoarele de ecran ca având sau nu
   un punct pe hartă, astfel încât starea nu mai depinde de deosebirea
   culorilor.
+- **Anulare pentru punctele de pe hărți**: salvarea, mutarea sau eliminarea
+  punctului unui loc de pe o hartă, ca și mutarea unui loc pe harta de
+  suprafață, arată acum un mesaj care numește locul și oferă **Anulează**
+  timp de circa opt secunde. Întrebările puse înainte de salvarea și de
+  eliminarea unui punct au dispărut. Vedeți
+  [Vizualizatorul de hărți](features/map-viewer.md#storing-points) și
+  [Harta peșterilor](features/surface-map.md#mutarea-unui-loc-existent).
 - **Documente**: fotografiile și celelalte documente pot fi redenumite, din
   meniul de apăsare lungă sau din antetul galeriei foto. Se schimbă doar
   titlul, iar redenumirea se sincronizează ca orice altă modificare. Vedeți
@@ -52,6 +59,12 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   diferențial. **Exportă baza de date** pune ora în numele fiecărei copii,
   așa că pe iOS nu o mai înlocuiește pe cea anterioară. Vedeți
   [Export, import și copie de siguranță a bazei de date](features/database-export-import.md).
+- **Exportul unor peșteri alese**: **Export / Import Date** poate exporta
+  câteva peșteri în locul întregii baze de date, ca să le dați altui club.
+  Arhiva nu conține nimic din celelalte peșteri ale dumneavoastră, iar
+  telefonul care o deschide o îmbină fără să piardă nimic. O versiune mai
+  veche a aplicației refuză o astfel de arhivă și nu schimbă nimic. Vedeți
+  [Exportarea unor peșteri alese](features/database-export-import.md#exportarea-unor-peșteri-alese).
 - **Ture**: o tură nu mai poate fi pornită cât timp alta înregistrează pe
   acest telefon.
 - **Sincronizare și arhive**: o intrare de arhivă care nu poate fi

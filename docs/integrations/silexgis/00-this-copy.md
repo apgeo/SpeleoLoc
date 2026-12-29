@@ -17,7 +17,7 @@ is worse than no copy.
 | `docs/integrations/silexgis/*.md` (except this file) | `docs/speleoloc-sync/` |
 | `test_data/silexgis_contract/v1/` | `contract/speleoloc-sync/v1/` |
 
-Copied at upstream commit `4871a13cab3130bd6efd05e898e996e81dbf210c`, contract version **1**.
+Copied at upstream commit `02485a3f8c42ab29345d841eaff0b61d5c5c728d`, contract version **1**.
 
 The recorded traffic is the half that matters most: the tests under `test/services/silexgis/`
 replay those bytes, so a stale or half-applied refresh silently changes what this application is

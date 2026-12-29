@@ -345,6 +345,15 @@ void main() {
     // The survey file goes first; its mapping waits for it to be there.
     await sync();
     await sync();
+    // A set names roots, and the new massif is not one yet: naming it is what
+    // makes the stream hand its mapping over.
+    final current = await api.getSet(set.id);
+    await api.replaceSet(
+      set.id,
+      current.toWrite().copyWith(
+        rootFeatureIds: <String>[...current.rootFeatureIds, areaId.toString()],
+      ),
+    );
     var there = (await readBack()).where((m) => m.id == '$mappingId').single;
     expect(there.documentId, '$surveyId');
     expect(there.surveyModelId, isNull);

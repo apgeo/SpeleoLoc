@@ -24,6 +24,7 @@ import 'package:speleoloc/screens/cave_place_page.dart';
 import 'package:speleoloc/screens/general_data/documentation_files_page.dart';
 import 'package:speleoloc/widgets/add_cave_place_popup.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
+import 'package:speleoloc/widgets/toast_clearance.dart';
 
 // Re-export so existing callers (e.g. MapViewerPage) that import the image
 // cache functions from this file continue to work without changes.
@@ -143,9 +144,10 @@ class RasterMapPlacePointEditor extends StatefulWidget {
   final void Function(CavePlaceWithDefinition cpwd)? onCavePlaceSelected;
 
   /// Called before switching cave place / raster map in editor mode so the
-  /// parent can auto-save the current new-point selection. The callback
-  /// receives (cavePlaceUuid, rasterMapUuid, imageX, imageY) of the pending
-  /// point and returns whether the switch should proceed.
+  /// parent can auto-save the current new-point selection and tell the
+  /// caver. The callback receives (cavePlaceUuid, rasterMapUuid, imageX,
+  /// imageY) of the pending point and returns whether the switch should
+  /// proceed.
   final Future<bool> Function(
     Uuid cavePlaceUuid,
     Uuid rasterMapUuid,
@@ -156,7 +158,8 @@ class RasterMapPlacePointEditor extends StatefulWidget {
 
   /// Called when the user requests to remove the current cave place definition
   /// for the selected raster map. The callback receives (cavePlaceUuid, rasterMapUuid).
-  /// Should return true if the definition was successfully removed.
+  /// Should return true if the definition was successfully removed, and
+  /// tells the caver itself; nothing is asked beforehand.
   final Future<bool> Function(Uuid cavePlaceUuid, Uuid rasterMapUuid)?
   onRemoveDefinitionRequested;
 
@@ -1197,24 +1200,6 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
         _imageSelectedY!,
       );
       if (!allowed) return false;
-
-      // Save occurred — show a brief snackbar with the place title.
-      if (mounted) {
-        String title = '';
-        final match = widget.cavePlacesWithDefinitions
-            .where((c) => c.cavePlace.uuid == cavePlaceUuid)
-            .firstOrNull;
-        if (match != null) title = match.cavePlace.title;
-        if (title.isNotEmpty) {
-          final dur =
-              widget.controller?.autoSaveSnackbarNotificationDuration ??
-              RasterMapEditorConstants.shortSnackbarDuration;
-          SnackBarService.showSuccess(
-            '${LocServ.inst.t('new_point_saved_for')} $title',
-            duration: dur,
-          );
-        }
-      }
     }
 
     // reset user-selected flag after saving
@@ -1312,31 +1297,13 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
     }
   }
 
-  /// Show a confirmation dialog and remove the definition if confirmed.
+  /// Removes the selected place's point at once; the parent says so and
+  /// offers to take it back.
   Future<void> _handleRemoveDefinition() async {
     final cavePlaceUuid = widget.controller?.cavePlaceUuid;
     final rasterMapUuid = widget.selectedRasterMapUuid;
     if (cavePlaceUuid == null || rasterMapUuid == null) return;
     if (widget.onRemoveDefinitionRequested == null) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(LocServ.inst.t('remove_definition')),
-        content: Text(LocServ.inst.t('confirm_remove_definition')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(LocServ.inst.t('cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(LocServ.inst.t('yes')),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
 
     final removed = await widget.onRemoveDefinitionRequested!(
       cavePlaceUuid,
@@ -1351,17 +1318,13 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
         _initialControllerCavePlaceY = null;
         _initialControllerCavePlaceTitle = null;
       });
-      SnackBarService.showSuccess(
-        LocServ.inst.t('definition_removed'),
-        duration: RasterMapEditorConstants.shortSnackbarDuration,
-      );
     }
   }
 
   /// If the user has tapped a new point while in define-point tap mode,
   /// auto-save that point before executing the given action. Returns false
-  /// when the caver declined the save: the action must then not run, and
-  /// the point stays pending.
+  /// when it could not be saved: the action must then not run, and the point
+  /// stays pending.
   Future<bool> _commitPendingPointIfNeeded() async {
     if (_tapDefinesNewPoint && _userHasSelectedNewPoint) {
       return _autoSaveIfNeeded();
@@ -1416,8 +1379,8 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
   }
 
   /// Settles a pending point, in either tap mode, before a page opens over
-  /// the map. False when the caver declined the save: the page must then
-  /// not open, so the point is neither saved behind their back nor lost.
+  /// the map. False when it could not be saved: the page must then not
+  /// open, so the point is not lost.
   Future<bool> _settlePendingPointBeforeLeaving() => _autoSaveIfNeeded();
 
   @override
@@ -1664,6 +1627,12 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
       ...widget.trailingActions,
     ];
   }
+
+  /// Keeps toasts off the bar while editing, when one with an undo button
+  /// stays up as the next point is placed. A read-only editor can sit
+  /// anywhere on its page, where lifting toasts above it makes no sense.
+  Widget _keptInReach(Widget bar) =>
+      widget.isReadonly ? bar : ToastClearance(child: bar);
 
   /// Builds the right-side vertical action bar used in landscape-phone mode.
   /// It is added to the map Stack so the map fills the full height.
@@ -2314,10 +2283,12 @@ class _RasterMapPlacePointEditorState extends State<RasterMapPlacePointEditor>
           // (rendered inside the Stack above; see _buildLandscapePhoneActionBar).
           if (!_computeIsLandscapePhone(context)) ...[
             // Wraps onto a second line when the 48 dp buttons do not fit one.
-            Wrap(
-              alignment: WrapAlignment.spaceEvenly,
-              runAlignment: WrapAlignment.center,
-              children: _buildActionBarButtons(context),
+            _keptInReach(
+              Wrap(
+                alignment: WrapAlignment.spaceEvenly,
+                runAlignment: WrapAlignment.center,
+                children: _buildActionBarButtons(context),
+              ),
             ),
             const SizedBox(height: 4),
           ],

@@ -15,6 +15,7 @@ import 'package:speleoloc/services/storage/database_file_export_service.dart';
 import 'package:speleoloc/services/archive/archive_extraction.dart';
 import 'package:speleoloc/services/archive/archive_models.dart';
 import 'package:speleoloc/services/archive/cut_short_file.dart';
+import 'package:speleoloc/services/archive/selected_caves_database.dart';
 import 'package:speleoloc/services/archive/zip_file_writer.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/services/user_identity/user_handover.dart';
@@ -45,6 +46,7 @@ class DataArchiveService {
   final Clock _clock;
   final LiveDatabaseSwap _databaseSwap;
   final DatabaseFileExportService _snapshots;
+  static const _selectedCaves = SelectedCavesDatabaseWriter();
   final _log = AppLogger.of('DataArchiveService');
 
   /// Pass the app's [databaseSwap] (from its provider) wherever a replace
@@ -71,6 +73,9 @@ class DataArchiveService {
   /// Pass [profileRepository] when [ExportSettings.includeFtpPasswords] is
   /// true — the method reads each profile's password from the OS keystore and
   /// stores them in `ftp_credentials.json` inside the archive.
+  ///
+  /// With [ExportSettings.caveIds] the archive holds those caves only, in a
+  /// database under a name of its own: see [selectedCavesDatabaseFileName].
   Future<ExportedArchive> exportArchive({
     required ExportSettings settings,
     required String outputDir,
@@ -92,6 +97,30 @@ class DataArchiveService {
       // half-way.
       final snapshot = File('${workDir.path}/$databaseFileName');
       await _snapshots.writeSnapshot(appDatabase, snapshot);
+
+      if (settings.caveIds case final caves?) {
+        final selected = File('${workDir.path}/$selectedCavesDatabaseFileName');
+        final content = await _selectedCaves.write(
+          snapshot: snapshot,
+          caves: caves,
+          target: selected,
+        );
+        entries.add(
+          ZipEntrySource.file(selectedCavesDatabaseFileName, selected.path),
+        );
+        return ExportedArchive(
+          path: await _writeSelectedCaves(
+            settings: settings,
+            outputDir: outputDir,
+            docsDir: docsDir,
+            entries: entries,
+            content: content,
+            onProgress: onProgress,
+          ),
+          leftOutTrips: content.leftOutTrips,
+          leftOutDocuments: content.leftOutDocuments,
+        );
+      }
       entries.add(ZipEntrySource.file(databaseFileName, snapshot.path));
 
       final path = await _writeExport(
@@ -115,6 +144,39 @@ class DataArchiveService {
     }
   }
 
+  /// Writes the archive of selected caves. Its files are those the records
+  /// that went in name, so no other cave's file can come along.
+  Future<String> _writeSelectedCaves({
+    required ExportSettings settings,
+    required String outputDir,
+    required Directory docsDir,
+    required List<ZipEntrySource> entries,
+    required SelectedCavesContent content,
+    ProgressCallback? onProgress,
+  }) async {
+    if (settings.includeDocumentationFiles) {
+      _addFileEntries(entries, docsDir.path, content.documentFiles);
+    }
+    if (settings.includeRasterMaps) {
+      _addFileEntries(entries, docsDir.path, content.mapFiles);
+    }
+    return _writeArchive(
+      outputDir: outputDir,
+      nameSuffix: '_selected',
+      entries: entries,
+      manifest: {
+        'version': 1,
+        'exportedAt': _clock.nowMs(),
+        'isDiff': false,
+        'includesDocumentationFiles': settings.includeDocumentationFiles,
+        'includesRasterMaps': settings.includeRasterMaps,
+        _manifestCaveIds: [for (final cave in content.caves) '$cave'],
+        'includesFtpPasswords': false,
+      },
+      onProgress: onProgress,
+    );
+  }
+
   Future<String> _writeExport({
     required ExportSettings settings,
     required String outputDir,
@@ -133,7 +195,6 @@ class DataArchiveService {
     if (settings.includeDocumentationFiles) {
       onProgress?.call('Adding documentation files...');
       final paths = await _repo.getDocumentationFilePaths(
-        caveIds: settings.caveIds,
         afterTimestamp: afterTimestamp,
       );
       _addFileEntries(entries, docsDir.path, paths);
@@ -143,7 +204,6 @@ class DataArchiveService {
     if (settings.includeRasterMaps) {
       onProgress?.call('Adding raster map images...');
       final paths = await _repo.getRasterMapFilePaths(
-        caveIds: settings.caveIds,
         afterTimestamp: afterTimestamp,
       );
       _addFileEntries(entries, docsDir.path, paths);
@@ -168,26 +228,40 @@ class DataArchiveService {
       );
     }
 
-    // 5. Manifest.
-    final manifest = {
-      'version': 1,
-      'exportedAt': _clock.nowMs(),
-      'isDiff': settings.diffOnly,
-      'includesDocumentationFiles': settings.includeDocumentationFiles,
-      'includesRasterMaps': settings.includeRasterMaps,
-      'caveIds': settings.caveIds,
-      'includesFtpPasswords': settings.includeFtpPasswords,
-    };
+    return _writeArchive(
+      outputDir: outputDir,
+      nameSuffix: settings.diffOnly ? '_diff' : '',
+      entries: entries,
+      manifest: {
+        'version': 1,
+        'exportedAt': _clock.nowMs(),
+        'isDiff': settings.diffOnly,
+        'includesDocumentationFiles': settings.includeDocumentationFiles,
+        'includesRasterMaps': settings.includeRasterMaps,
+        _manifestCaveIds: null,
+        'includesFtpPasswords': settings.includeFtpPasswords,
+      },
+      onProgress: onProgress,
+    );
+  }
+
+  /// Zips [entries] and [manifest] into [outputDir] under a name that says
+  /// when the archive was made.
+  Future<String> _writeArchive({
+    required String outputDir,
+    required String nameSuffix,
+    required List<ZipEntrySource> entries,
+    required Map<String, Object?> manifest,
+    ProgressCallback? onProgress,
+  }) async {
     entries.add(
-      ZipEntrySource.bytes('manifest.json', utf8.encode(jsonEncode(manifest))),
+      ZipEntrySource.bytes(_manifestName, utf8.encode(jsonEncode(manifest))),
     );
 
-    // 5. Encode & write.
     onProgress?.call('Creating archive...');
 
     final ts = fileNameTimestamp(_clock.now());
-    final suffix = settings.diffOnly ? '_diff' : '';
-    final fileName = 'speleo_loc_$ts$suffix.zip';
+    final fileName = 'speleo_loc_$ts$nameSuffix.zip';
     final outputPath = '$outputDir/$fileName';
 
     try {
@@ -213,6 +287,48 @@ class DataArchiveService {
   }
 
   // ---------------------------------------------------------------------------
+  //  IMPORT – WHAT THE ARCHIVE HOLDS
+  // ---------------------------------------------------------------------------
+
+  static const _manifestName = 'manifest.json';
+
+  /// The caves an archive is limited to; null, or absent, for all of them.
+  static const _manifestCaveIds = 'caveIds';
+
+  /// The archive's own entries, which are never copied as media files.
+  static const _ownEntries = <String>{
+    databaseFileName,
+    selectedCavesDatabaseFileName,
+    _manifestName,
+    'ftp_credentials.json',
+  };
+
+  /// How many caves the archive at [zipPath] is limited to, or null when it
+  /// is a whole export. An archive of selected caves can only be merged.
+  Future<int?> selectedCaveCount(String zipPath) async {
+    final zip = await readZipEntries(zipPath, {_manifestName});
+    final caves = _manifestCaves(zip.contents[_manifestName]);
+    if (caves != null) return caves.length;
+    return zip.fileNames.contains(selectedCavesDatabaseFileName) ? 0 : null;
+  }
+
+  /// The cave list of a manifest; null when it has none or cannot be read.
+  List<Object?>? _manifestCaves(List<int>? manifest) {
+    if (manifest == null) return null;
+    try {
+      final json = jsonDecode(utf8.decode(manifest));
+      if (json is Map<String, Object?>) {
+        if (json[_manifestCaveIds] case final List<Object?> caves) {
+          return caves;
+        }
+      }
+    } on FormatException catch (e, st) {
+      _log.warning('archive manifest cannot be read', e, st);
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------------------
   //  IMPORT – REPLACE
   // ---------------------------------------------------------------------------
 
@@ -227,6 +343,9 @@ class DataArchiveService {
   /// The caller must restart the app after a successful import. Pass
   /// [adoptFtpProfiles] when the archive is the caver's own data rather than
   /// a sample: see [DevicePreferencesCarryOver.applyTo].
+  ///
+  /// Throws [SelectedCavesArchiveException], changing nothing, for an
+  /// archive of selected caves: every other cave here would be lost.
   Future<void> importArchiveReplace({
     required String zipPath,
     required SilexgisRefreshTokenStore silexgisTokens,
@@ -235,6 +354,9 @@ class DataArchiveService {
     ProgressCallback? onProgress,
   }) async {
     _databaseSwap.ensureNoSyncRunning();
+    if (await selectedCaveCount(zipPath) != null) {
+      throw const SelectedCavesArchiveException();
+    }
     onProgress?.call('Extracting archive...');
     final (tempDir, _, failed) = await _extractZip(zipPath);
 
@@ -338,7 +460,12 @@ class DataArchiveService {
     final (tempDir, unwritten, failed) = await _extractZip(zipPath);
 
     try {
-      final importedDb = File('${tempDir.path}/speleo_loc.sqlite');
+      final selectedCaves = File(
+        '${tempDir.path}/$selectedCavesDatabaseFileName',
+      );
+      final importedDb = await selectedCaves.exists()
+          ? selectedCaves
+          : File('${tempDir.path}/$databaseFileName');
       if (!await importedDb.exists()) {
         throw Exception('No database found in archive');
       }
@@ -439,10 +566,7 @@ class DataArchiveService {
         final relPath = entity.path
             .substring(extractDir.path.length + 1)
             .replaceAll('\\', '/');
-        if (relPath == 'speleo_loc.sqlite' ||
-            relPath == 'manifest.json' ||
-            relPath == 'ftp_credentials.json' ||
-            failed.contains(relPath)) {
+        if (_ownEntries.contains(relPath) || failed.contains(relPath)) {
           continue;
         }
         final destPath = containedDocumentsPath(docsDir.path, relPath);
@@ -474,10 +598,7 @@ class DataArchiveService {
         final relPath = entity.path
             .substring(extractDir.length + 1)
             .replaceAll('\\', '/');
-        if (relPath == 'speleo_loc.sqlite' ||
-            relPath == 'manifest.json' ||
-            relPath == 'ftp_credentials.json' ||
-            failed.contains(relPath)) {
+        if (_ownEntries.contains(relPath) || failed.contains(relPath)) {
           continue;
         }
         final destPath = containedDocumentsPath(docsDir.path, relPath);

@@ -225,22 +225,17 @@ pe planșă.
    rămâne vizibilă ca un contur albastru etichetat **inițial**. Locurile
    deja fixate pe această hartă sunt puncte roșii care își poartă
    titlurile.
-3. Apăsați **Definește locul pe hartă** (pictograma de salvare) ca să
-   stocați punctul. Asta închide și editorul, așa că folosiți-o pentru
-   ultimul loc dintr-o sesiune, nu pentru fiecare în parte.
-4. Ca să fixați multe locuri dintr-o dată, treceți pur și simplu la
-   locul următor. Prima dată când faceți asta cu un punct nesalvat,
-   aplicația întreabă *„Salvați automat punctul curent când comutați la
-   alt loc sau hartă?”* — răspundeți **Da** și continuă să salveze tot
-   restul sesiunii.
-5. **Următorul loc fără coordonate** sare direct la următorul loc fără
+3. Treceți la locul următor sau părăsiți editorul: punctul este stocat
+   astfel, fără nicio întrebare. Un mesaj numește locul și oferă
+   **Anulează**, în caz că atingerea a fost o greșeală.
+4. **Următorul loc fără coordonate** sare direct la următorul loc fără
    punct pe *această* planșă, iar indiciul lui numără câte au mai rămas.
 
 Alte controale de știut: **Comutare legendă** explică culorile
 (**Curent**, **Nou**, **Original**, **Existent**); **Resetează punctul
 la poziția inițială** anulează o mutare nesalvată; **Elimină definiția
-punctului** șterge fixarea acestui loc pe această hartă, după o
-confirmare; butonul de mod atingere comută între **Mod atingere:
+punctului** șterge fixarea acestui loc pe această hartă, cu **Anulează**
+la îndemână; butonul de mod atingere comută între **Mod atingere:
 Definește punct nou** și **Mod atingere: Selectează loc existent**.
 
 Repetați pentru fiecare planșă pe care apare un loc — o stație are de

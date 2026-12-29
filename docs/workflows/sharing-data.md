@@ -209,14 +209,28 @@ route: a new phone, a handover, an off-device backup.
    | **Diff export (only new files)** | the database still goes out **in full**; only documentation files and map images *added since your last full export* are bundled. A diff export does not move that baseline, so the next diff still measures from the same full export. A full export counts only once it is saved where you chose. |
    | **Include FTP account passwords** | present only in specially built copies of the app; stores your server logins inside the archive |
 
-   There is no cave picker: every export covers the whole database, and
-   you cannot export a single cave.
+   Leave **All caves** chosen above them. To hand over only some caves,
+   see [the next section](#hand-some-caves-to-another-club).
 3. Press **Export Archive**. On Android the zip is built first, then your
    device's save dialog opens with its name filled in and you choose
    where it goes; on iOS and desktop you pick the folder first.
 4. You get one zip named for the moment it was made —
    `speleo_loc_2026-09-01_14-32-07.zip`, or `..._diff.zip` for a diff
    export.
+
+### Hand some caves to another club
+
+1. On the same screen choose **Selected caves**, tick the caves and check
+   the names the page then shows.
+2. Press **Export Archive** and pass on the zip, whose name ends in
+   `_selected`. It holds those caves and what belongs to them, and nothing
+   of your other caves; a trip or document that also concerns another cave
+   stays out, and the app says how many did. The details are in
+   [Exporting selected caves](../features/database-export-import.md#exporting-selected-caves).
+3. The other club opens it with **Import Archive**. The app says that it
+   holds selected caves only and merges it: their own caves stay, and
+   nothing of theirs is deleted. Their app has to be recent enough to know
+   such archives; an older one refuses the file and changes nothing.
 
 ### Import a full archive
 

@@ -28,6 +28,12 @@ Already in the app's source, not yet in a published APK:
   and each place in the place strip shows a pin (filled or outlined) and
   is announced by screen readers as having or lacking a point on the map,
   so the state no longer depends on telling colours apart.
+- **Undo for map points**: storing, moving or removing a place's point on
+  a raster map, and moving a place on the surface map, now shows a message
+  that names the place and offers **Undo** for about eight seconds. The
+  questions asked before storing and before removing a point are gone. See
+  [Map viewer](features/map-viewer.md#storing-points) and
+  [Surface map](features/surface-map.md#moving-an-existing-place).
 - **Documents**: photos and other documents can be renamed, from the
   long-press menu or the photo gallery's header. Only the title changes,
   and the rename syncs like any other edit. See
@@ -47,6 +53,12 @@ Already in the app's source, not yet in a published APK:
   longer moves the "changes only" baseline. **Export database** names
   each copy with its time, so on iOS it no longer replaces the last one.
   See [Database export, import and backup](features/database-export-import.md).
+- **Exporting selected caves**: **Data Export / Import** can export some
+  caves instead of the whole database, to hand them to another club. The
+  archive holds nothing of your other caves, and the phone that opens it
+  merges it without losing anything. An older app version refuses such an
+  archive and changes nothing. See
+  [Exporting selected caves](features/database-export-import.md#exporting-selected-caves).
 - **Trips**: a trip can no longer be started while another one is
   recording on this phone.
 - **Sync and archives**: an archive entry that cannot be extracted is

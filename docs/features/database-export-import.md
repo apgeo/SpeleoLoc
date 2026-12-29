@@ -75,8 +75,9 @@ screen.
 | **Diff export (only new files)** | Trims the media to what is new since your last full export — see below. |
 | **Include FTP account passwords** | Special builds only — see the warning below. |
 
-There is no cave picker: every export covers the whole database. On
-Android the app never asks for a storage permission — it builds the
+Above the switches you choose between **All caves**, which is the whole
+database and what this section describes, and **Selected caves** — see
+[Exporting selected caves](#exporting-selected-caves). On Android the app never asks for a storage permission — it builds the
 archive privately and then opens the system save dialog, where you choose
 the destination and the dialog grants the write itself.
 
@@ -115,6 +116,53 @@ the logins in such an archive and imports the rest.
 
 The same rule applies in reverse: only import archives from people you
 would trust with your own server login.
+
+### Exporting selected caves
+
+To hand one cave, or a few, to another club, choose **Selected caves** at
+the top of **Export Settings**, tap **No cave chosen yet**, tick the caves
+in the list (the search box looks in cave and surface area names) and press
+**Done**. The page then names the caves about to leave your phone. Until
+you choose one, **Export Archive** stays switched off. The two media
+switches work as usual; the diff export and the FTP password switch do not
+apply and disappear.
+
+The file is named like any other archive with `_selected` at the end, for
+example `speleo_loc_2026-12-28_14-32-07_selected.zip`.
+
+What goes in, for each cave you chose:
+
+- the cave, the surface area it lies in, its areas, places with their codes,
+  and BLE tag registrations,
+- its raster maps with the points on them,
+- its trips with their points,
+- the documents attached to any of these, 3D models included, with the
+  stations linked to places and the choice of default model,
+- the users named as authors of those records, and no other user.
+
+What stays on your phone:
+
+- everything of every other cave,
+- a **trip that also recorded a place of a cave you did not choose** — the
+  whole trip, because its log names that place,
+- a **document that is also attached to a cave you did not choose**, or to
+  a place, area or trip of one,
+- documents attached to nothing, trip report templates, settings, FTP and
+  club-server profiles and passwords, Ruuvi sensor history,
+- the change history, deletions included,
+- pictures the club server gave you without their location or in a reduced
+  size.
+
+When trips or documents stayed out because they concern another cave too,
+the app says how many once the archive is saved. Add the other cave to the
+selection if you want them in.
+
+The app cannot read text for you: a description, a trip log, a note, a photo
+or a PDF of a chosen cave goes in as it is, even when it mentions another
+cave. Read them first if that matters.
+
+An export of selected caves is not a backup, and does not move the baseline
+of the diff export.
 
 ### A raw database copy
 
@@ -158,12 +206,25 @@ That question is only asked when your device already holds at least one
 cave. On a device with no caves, the archive is imported in **Replace all
 data** mode without offering the choice.
 
+### An archive of selected caves
+
+When the archive holds [selected caves](#exporting-selected-caves) only, the
+app says so, and how many, instead of asking for a mode. It can only be
+**merged** — on a phone with no caves too — because replacing your data with
+it would delete all your other caves. The merge follows the rules
+[below](#merge-with-existing-data), and since the archive carries no
+deletions, nothing on your phone is deleted.
+
+The other phone needs an app version that knows such archives. An older one
+answers **Import failed** and changes nothing.
+
 ### Replace all data
 
 One confirmation, then the archive's database takes the place of yours and
 its media files overwrite anything of the same name. The app restarts. The
 confirmation has an **Export a copy first** button, which exports a full
-archive of what is on the device now (ignoring the "changes only" switch)
+archive of what is on the device now (ignoring the "changes only" switch
+and the choice of caves)
 and then returns to the question.
 
 **This is destructive and there is no undo.** Everything currently on the
@@ -301,6 +362,9 @@ confirmation first (with an **Export a copy first** button), then opens a file p
 `.db` files only — an archive zip cannot be selected here. To restore
 everything from an archive, use **Data Export / Import → Import Archive →
 Replace all data** instead.
+
+The database taken out of an archive of selected caves is refused here: it
+would drop your other caves.
 
 The chosen file then replaces the current database and the app restarts.
 Your device keeps its own identity and its FTP server profiles — or, if it

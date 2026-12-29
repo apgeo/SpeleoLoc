@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:speleoloc/data/source/database/database_file_version.dart';
+import 'package:speleoloc/services/archive/selected_caves_database.dart'
+    show selectedCavesApplicationId;
 import 'package:sqlite3/sqlite3.dart' show OpenMode, SqliteException, sqlite3;
 
 /// Why a file was refused as a replacement for the live database.
@@ -14,6 +16,10 @@ enum InvalidDatabaseFileReason {
 
   /// An SQLite database of this app whose pages are damaged.
   damaged,
+
+  /// The database of an export of selected caves: in place of the live one
+  /// it would drop every other cave.
+  selectedCavesOnly,
 }
 
 /// Thrown for a file that cannot replace the live database.
@@ -32,9 +38,10 @@ class InvalidDatabaseFileException implements Exception {
 }
 
 /// Checks [file] before it may replace the live database: it opens as SQLite,
-/// holds this app's tables, is not stamped newer than [supportedVersion], and
-/// passes SQLite's integrity check. Throws [InvalidDatabaseFileException] or
-/// [DatabaseTooNewException]; returns normally when the file is fit.
+/// holds this app's tables, is not an export of selected caves, is not stamped
+/// newer than [supportedVersion], and passes SQLite's integrity check. Throws
+/// [InvalidDatabaseFileException] or [DatabaseTooNewException]; returns
+/// normally when the file is fit.
 ///
 /// Read-only and outside drift, which would start upgrading the file on open.
 /// Runs on a separate isolate: the integrity check reads every page, which
@@ -76,6 +83,12 @@ void _validate(String path, int supportedVersion) {
     if (!hasCoreTable) {
       throw const InvalidDatabaseFileException(
         InvalidDatabaseFileReason.notThisApp,
+      );
+    }
+    final applicationId = db.select('PRAGMA application_id').single;
+    if (applicationId.values.single == selectedCavesApplicationId) {
+      throw const InvalidDatabaseFileException(
+        InvalidDatabaseFileReason.selectedCavesOnly,
       );
     }
     final List<String> problems;

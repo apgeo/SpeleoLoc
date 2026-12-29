@@ -876,8 +876,10 @@ abstract final class _MemberView {
   /// own and is absent.
   static const int places = 2;
 
-  /// One for the demonstration cave, and one for each seeded survey model.
-  static const int centrelines = 3;
+  /// A drawn one in each of two demonstration caves, and one read from each
+  /// line-plot survey model the member sees: the seeded trip's and the two
+  /// made for a phone.
+  static const int centrelines = 2 + 3;
 
   static const int rows = caves + entrances + places + centrelines;
 

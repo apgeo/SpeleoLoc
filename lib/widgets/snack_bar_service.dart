@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:speleoloc/material.dart';
 import 'package:speleoloc/services/silexgis/silexgis_exception.dart';
 import 'package:speleoloc/utils/app_exceptions.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/toast_clearance.dart';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -67,10 +69,18 @@ class SnackBarService {
     return LocServ.inst.t('error_unexpected');
   }
 
-  /// Show a green success / confirmation toast.
-  static void showSuccess(String message, {Duration? duration}) => _ToastManager
-      .instance
-      .show(message, ToastType.success, duration: duration ?? _successDuration);
+  /// Show a green success / confirmation toast. [action], when given, adds a
+  /// button that runs it and closes the toast.
+  static void showSuccess(
+    String message, {
+    Duration? duration,
+    ToastAction? action,
+  }) => _ToastManager.instance.show(
+    message,
+    ToastType.success,
+    duration: duration ?? _successDuration,
+    action: action,
+  );
 
   /// Show an amber warning toast (validation failures, non-critical issues).
   /// [action], when given, adds a button that runs it and closes the toast.
@@ -174,8 +184,17 @@ class _ToastHost extends StatefulWidget {
 class _ToastHostState extends State<_ToastHost> with TickerProviderStateMixin {
   final _toasts = <_LiveToast>[];
 
+  /// How long a toast with a button stays at least when a screen reader or
+  /// a switch is in use: the button has to be found before it can be pressed.
+  static const _accessibleActionDuration = Duration(minutes: 1);
+
   void addToast(_ToastData data) {
     if (!mounted) return;
+    final accessible =
+        data.action != null && MediaQuery.accessibleNavigationOf(context);
+    final duration = accessible && data.duration < _accessibleActionDuration
+        ? _accessibleActionDuration
+        : data.duration;
     final ctrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 280),
@@ -183,7 +202,7 @@ class _ToastHostState extends State<_ToastHost> with TickerProviderStateMixin {
     final toast = _LiveToast(data: data, controller: ctrl);
     setState(() => _toasts.insert(0, toast)); // newest at top
     ctrl.forward();
-    Future.delayed(data.duration, () => _dismiss(toast));
+    Future.delayed(duration, () => _dismiss(toast));
   }
 
   // A tap, the close icon, the action button and the timer can all ask for
@@ -195,6 +214,14 @@ class _ToastHostState extends State<_ToastHost> with TickerProviderStateMixin {
     if (!mounted || !_toasts.contains(toast)) return;
     setState(() => _toasts.remove(toast));
     toast.controller.dispose();
+  }
+
+  // Once per toast: a second press while it slides out would run the action
+  // again.
+  void _act(_LiveToast toast, ToastAction action) {
+    if (toast.dismissing) return;
+    unawaited(_dismiss(toast));
+    action.onPressed();
   }
 
   // A toast still on screen when the host goes away — the app starting
@@ -211,11 +238,15 @@ class _ToastHostState extends State<_ToastHost> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final bottomPad = MediaQuery.of(context).viewPadding.bottom + 8.0;
-    return Positioned(
-      bottom: bottomPad,
-      left: 16,
-      right: 16,
+    final systemBar = MediaQuery.of(context).viewPadding.bottom;
+    return ValueListenableBuilder<double>(
+      valueListenable: toastClearance,
+      builder: (context, clearance, toasts) => Positioned(
+        bottom: math.max(systemBar, clearance) + 8.0,
+        left: 16,
+        right: 16,
+        child: toasts!,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: _toasts.reversed.map(_buildToast).toList(),
@@ -234,7 +265,11 @@ class _ToastHostState extends State<_ToastHost> with TickerProviderStateMixin {
         opacity: CurvedAnimation(parent: t.controller, curve: Curves.easeIn),
         child: Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: _ToastCard(data: t.data, onDismiss: () => _dismiss(t)),
+          child: _ToastCard(
+            data: t.data,
+            onDismiss: () => _dismiss(t),
+            onAction: (action) => _act(t, action),
+          ),
         ),
       ),
     );
@@ -255,8 +290,13 @@ class _LiveToast {
 class _ToastCard extends StatelessWidget {
   final _ToastData data;
   final VoidCallback onDismiss;
+  final ValueChanged<ToastAction> onAction;
 
-  const _ToastCard({required this.data, required this.onDismiss});
+  const _ToastCard({
+    required this.data,
+    required this.onDismiss,
+    required this.onAction,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -290,12 +330,15 @@ class _ToastCard extends StatelessWidget {
               Icon(icon, color: Colors.white, size: 20),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  data.message,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13.5,
-                    height: 1.35,
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    data.message,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      height: 1.35,
+                    ),
                   ),
                 ),
               ),
@@ -305,10 +348,7 @@ class _ToastCard extends StatelessWidget {
                     foregroundColor: Colors.white,
                     minimumSize: const Size(48, 36),
                   ),
-                  onPressed: () {
-                    onDismiss();
-                    action.onPressed();
-                  },
+                  onPressed: () => onAction(action),
                   child: Text(
                     action.label,
                     style: const TextStyle(fontWeight: FontWeight.bold),
@@ -317,7 +357,12 @@ class _ToastCard extends StatelessWidget {
               const SizedBox(width: 4),
               GestureDetector(
                 onTap: onDismiss,
-                child: const Icon(Icons.close, color: Colors.white70, size: 16),
+                child: Icon(
+                  Icons.close,
+                  color: Colors.white70,
+                  size: 16,
+                  semanticLabel: LocServ.inst.t('close'),
+                ),
               ),
             ],
           ),
