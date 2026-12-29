@@ -279,7 +279,7 @@ the report template if you want them there.
 
 Most cavers come out with a camera roll, not a tidy list of scans. The
 **Points from pictures** screen — the **Pictures** button, or
-**⋮ → Points from pictures** — turns the photos and videos on the device
+**⋮ → Points from pictures** — turns the photos and videos of the trip
 into trip points at the moments they were taken, and can attach the
 pictures themselves to the places and points they belong to.
 
@@ -297,8 +297,17 @@ over from a waterproof camera or a teammate's phone is the camera's own
 capture time, not the day the file arrived — so set the camera's clock
 before the trip.
 
-Where the pictures come from depends on what the phone lets the app see.
-A line under the date range says which case you are in:
+**On Android** you choose the pictures yourself; the app does not read
+your photo library and asks for no permission. The screen says when the
+trip started and ended, and **Choose pictures** opens the phone's own
+photo picker, where you tick the photos and videos of the trip. The
+picker may limit how many you can tick at once (100 on many phones);
+**Add files** opens it again and adds to the list. Pictures you chose
+that were taken outside the date range are not listed, but a line says
+how many there are.
+
+**On an iPhone** the app asks for the photo library and finds the trip's
+pictures itself. A line under the date range says what it may see:
 
 | Line | Meaning | Buttons |
 |---|---|---|
@@ -307,10 +316,13 @@ A line under the date range says which case you are in:
 | *No access to the photo library, so only files you pick are listed. …* | No library access: you choose files one batch at a time. | **Add files**, **Allow access to all photos** |
 | *Listing the files you picked.* | You chose files although the library was available. | **Add files**, **Use the photo library** |
 
-For picked files the time comes from the file itself and can be less
-exact. A clock icon beside a picture's time means the camera recorded
-no capture time and the file's own date was used instead — which may be
-when it was copied rather than when it was taken.
+For files you choose, the time comes from what the camera wrote inside
+the file: JPEG and HEIC photos, MP4 and MOV videos. When the camera noted
+its time zone, that is taken into account; otherwise its clock is taken to
+be in the phone's zone. Some files hold no date, such as pictures received
+through a chat app, and screenshots. They are listed last, whatever the
+date range, with *No date in the file — set the time*, and can be ticked
+only once you have given them a time.
 
 ### Reading the QR labels in the pictures
 
@@ -335,8 +347,9 @@ places yourself."*
 Tap a picture's row (or **⋮ → Choose the place**) to pick its place. The
 row's **⋮** also offers **Change time**, which moves the point that
 picture will create without touching the picture, and **Clear**, which
-removes the place. A row can be ticked only once it has a place, and it
-is ticked as soon as it gets one; untick the ones you do not want.
+removes the place. For a picture with no date, the time is asked for right
+after the place. A row can be ticked only once it has a place and a time,
+and it is ticked as soon as it has both; untick the ones you do not want.
 
 ### Adding the points
 

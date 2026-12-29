@@ -102,6 +102,13 @@ Already in the app's source, not yet in a published APK:
 - **Trips**: importing pictures as trip points shows progress while the
   files are stored, not only while the points are added. See
   [Trips](features/trips.md).
+- **Points from pictures on Android** no longer asks for access to your
+  photos and videos. You choose the trip's pictures in the phone's own
+  photo picker; their times are still read from the files, now also from
+  HEIC photos and videos, and with the camera's time zone when it noted
+  one. A file that holds no date is listed without one and waits for you
+  to set the time, instead of taking the date it was copied. See
+  [Points from pictures](features/trips.md#points-from-pictures).
 - **Links**: `sp://` links also work written as `SP://`, and a link that
   is too long or holds an invisible control character is refused instead
   of searched for. See [Deep links](features/deep-links.md).

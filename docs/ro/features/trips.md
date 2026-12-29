@@ -302,7 +302,7 @@ copiați-le în jurnal sau în șablonul de raport dacă le vreți acolo.
 Cei mai mulți speologi ies din peșteră cu o galerie plină de fotografii,
 nu cu o listă ordonată de scanări. Ecranul **Puncte din poze** —
 butonul **Poze** sau **⋮ → Puncte din poze** — transformă fotografiile
-și filmările de pe dispozitiv în puncte de tură, la momentele în care au
+și filmările din tură în puncte de tură, la momentele în care au
 fost făcute, și poate atașa pozele însele locurilor și punctelor cărora
 le aparțin.
 
@@ -321,8 +321,18 @@ copiate de pe un aparat foto rezistent la apă sau de pe telefonul unui
 coechipier, este ora de captură a aparatului, nu ziua în care a ajuns
 fișierul — așa că potriviți ceasul aparatului înainte de tură.
 
-De unde provin pozele depinde de ce îi permite telefonul aplicației să
-vadă. O linie de sub intervalul de date arată în ce caz vă aflați:
+**Pe Android** alegeți pozele dumneavoastră; aplicația nu citește galeria
+foto și nu cere nicio permisiune. Ecranul spune când a început și când
+s-a terminat tura, iar **Alege poze** deschide selectorul de fotografii
+al telefonului, unde bifați pozele și filmările din tură. Selectorul
+poate limita câte bifați o dată (100 pe multe telefoane); **Adaugă
+fișiere** îl deschide din nou și adaugă la listă. Pozele alese care au
+fost făcute în afara intervalului de date nu sunt listate, dar o linie
+spune câte sunt.
+
+**Pe iPhone** aplicația cere acces la galeria foto și găsește singură
+pozele turei. O linie de sub intervalul de date arată ce are voie să
+vadă:
 
 | Linie | Înțeles | Butoane |
 |---|---|---|
@@ -331,10 +341,14 @@ vadă. O linie de sub intervalul de date arată în ce caz vă aflați:
 | *Fără acces la galerie, sunt afișate doar fișierele alese de tine. …* | Fără acces la galerie: alegeți fișierele câte un lot pe rând. | **Adaugă fișiere**, **Permite accesul la toate pozele** |
 | *Sunt afișate fișierele alese de tine.* | Ați ales fișiere deși galeria era disponibilă. | **Adaugă fișiere**, **Folosește galeria** |
 
-Pentru fișierele alese, ora vine din fișierul însuși și poate fi mai
-puțin exactă. O pictogramă de ceas lângă ora unei poze înseamnă că
-aparatul nu a înregistrat nicio oră de captură și s-a folosit în schimb
-data fișierului — care poate fi momentul copierii, nu al fotografierii.
+Pentru fișierele alese, ora vine din ce a scris aparatul în interiorul
+fișierului: fotografii JPEG și HEIC, filmări MP4 și MOV. Când aparatul
+și-a notat fusul orar, se ține cont de el; altfel, ceasul lui este
+considerat în fusul telefonului. Unele fișiere nu conțin nicio dată, cum
+sunt pozele primite printr-o aplicație de mesagerie și capturile de
+ecran. Ele sunt listate la sfârșit, oricare ar fi intervalul de date, cu
+*Fișierul nu conține data — alege ora*, și pot fi bifate doar după ce le
+dați o oră.
 
 ### Citirea etichetelor QR din poze
 
@@ -359,8 +373,9 @@ citi coduri QR din poze salvate — alege punctele manual.”*
 Apăsați rândul unei poze (sau **⋮ → Alege punctul**) ca să îi alegeți
 locul. Meniul **⋮** al rândului oferă și **Schimbă ora**, care mută
 punctul pe care îl va crea acea poză fără să atingă poza, și **Șterge**,
-care elimină locul. Un rând poate fi bifat doar după ce are un loc și
-este bifat imediat ce primește unul; debifați-le pe cele pe care nu le
+care elimină locul. Pentru o poză fără dată, ora este cerută imediat după
+loc. Un rând poate fi bifat doar după ce are un loc și o oră și este
+bifat imediat ce le are pe amândouă; debifați-le pe cele pe care nu le
 vreți.
 
 ### Adăugarea punctelor

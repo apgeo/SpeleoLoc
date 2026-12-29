@@ -275,9 +275,11 @@ whether or not the trip has ended:
 1. **Who was there.** Tap **Add participants and details** on the
    summary card and type the names, separated by commas, plus anything
    else worth keeping in **Details**. **Save**.
-2. **Points from your pictures.** Press **Pictures**. The screen lists
-   the photos and videos taken on the trip's days and reads any QR
-   labels it finds in them, filling in the place for each. Choose the
+2. **Points from your pictures.** Press **Pictures**. On Android, press
+   **Choose pictures** and tick the trip's photos and videos in the
+   phone's picker; on an iPhone the app finds those taken on the trip's
+   days. The screen lists them and reads any QR labels it finds in them,
+   filling in the place for each. Choose the
    place by hand for the others (tap the row), untick what should not
    become a point, leave **Also store the pictures** on if you want the
    pictures attached to their places, and press **Add N**. A picture
