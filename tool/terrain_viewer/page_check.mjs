@@ -301,6 +301,8 @@ const checks = {
     await view.shot(`${name}-cave`);
     const credits = await view.page.evaluate(() => document.querySelector('.cesium-widget-credits')?.textContent);
     expect(credits?.includes('Invented ground <of no place>'), `credit shown as "${credits}"`);
+    const logos = await view.page.evaluate(() => document.querySelectorAll('.cesium-widget-credits img').length);
+    expect(logos === 0, 'a logo is shown beside the credits');
 
     // Tapped where it is drawn.
     const entrance = await view.page.evaluate(([longitude, latitude, height]) =>
@@ -410,6 +412,9 @@ const checks = {
       const stop = engine.onBeforeRender(() => drawn++);
       if (move) engine.setCamera({ ...engine.getCamera(), heading: 90 });
       engine.requestRender();
+      // On a busy machine the picture asked for here can take a while, and it
+      // is not one drawn at rest.
+      for (let i = 0; !move && drawn === 0 && i < 100; i++) await new Promise((next) => setTimeout(next, 100));
       await new Promise((next) => setTimeout(next, move ? 1000 : 300));
       if (!move) drawn = 0;
       await new Promise((next) => setTimeout(next, 3000));

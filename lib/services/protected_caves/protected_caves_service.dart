@@ -68,14 +68,21 @@ class ProtectedCavesService {
   /// Whether the record [uuid] names is guarded, looked up by the marks' key.
   /// Never the other way round, from a list of all marks: a club's register
   /// has tens of thousands, and the check runs again on each page of a sync.
-  static String _marked(String uuid) =>
+  ///
+  /// Marks of the installation [besides] names do not count.
+  static String _marked(String uuid, String? besides) =>
       'EXISTS (SELECT 1 FROM location_protection '
-      'WHERE entity_uuid = $uuid AND is_protected = 1)';
+      'WHERE entity_uuid = $uuid AND is_protected = 1'
+      "${besides == null ? '' : " AND server_key <> '${besides.replaceAll("'", "''")}'"})";
 
   /// The protected caves [selection] holds, by name; empty when none is.
+  ///
+  /// With [besides], only those an installation other than the one of that
+  /// key protects.
   Future<List<ProtectedCave>> protectedCavesIn(
-    LeavingSelection selection,
-  ) async {
+    LeavingSelection selection, {
+    String? besides,
+  }) async {
     final found = <Uuid, String>{};
     void add(Iterable<ProtectedCave> caves) {
       for (final cave in caves) {
@@ -85,18 +92,18 @@ class ProtectedCavesService {
 
     switch (selection) {
       case LeavingEverything():
-        add(await _caves());
+        add(await _caves(besides: besides));
       case LeavingCaves(:final caves):
-        add(await _caves(among: caves));
+        add(await _caves(among: caves, besides: besides));
       case LeavingPlaces(:final places):
-        add(await _cavesOfPlaces(places));
+        add(await _cavesOfPlaces(places, besides));
       case LeavingTrip(:final trip):
-        add(await _caves(among: await _cavesOfTrips([trip])));
-        add(await _cavesOfPlaces(await _placesOfTrip(trip)));
+        add(await _caves(among: await _cavesOfTrips([trip]), besides: besides));
+        add(await _cavesOfPlaces(await _placesOfTrip(trip), besides));
       case LeavingDocument(:final document):
         final (caves, places) = await _shownBy(document);
-        add(await _caves(among: caves));
-        add(await _cavesOfPlaces(places));
+        add(await _caves(among: caves, besides: besides));
+        add(await _cavesOfPlaces(places, besides));
     }
     return [
       for (final MapEntry(:key, :value) in found.entries)
@@ -118,27 +125,34 @@ class ProtectedCavesService {
   }
 
   /// The protected caves, of [among] when given.
-  Future<List<ProtectedCave>> _caves({Set<Uuid>? among}) async => [
+  Future<List<ProtectedCave>> _caves({
+    Set<Uuid>? among,
+    String? besides,
+  }) async => [
     if (among == null)
-      ...await _cavesNamed(null)
+      ...await _cavesNamed(null, besides)
     else
-      for (final part in _parts(among)) ...await _cavesNamed(part),
+      for (final part in _parts(among)) ...await _cavesNamed(part, besides),
   ];
 
   /// The protected caves, of [named] when given. What is guarded inside them
   /// is gathered into one set, not looked for cave by cave.
-  Future<List<ProtectedCave>> _cavesNamed(List<Uuid>? named) async {
+  Future<List<ProtectedCave>> _cavesNamed(
+    List<Uuid>? named,
+    String? besides,
+  ) async {
+    String marked(String uuid) => _marked(uuid, besides);
     String only(String cave) =>
         named == null ? '' : '$cave IN (${_placeholders(named.length)}) AND ';
     final rows = await _db
         .customSelect(
           'SELECT uuid, title FROM caves WHERE uuid IN ('
           "SELECT uuid FROM caves WHERE ${only('uuid')}"
-          "(${_marked('uuid')} OR ${_marked('surface_area_uuid')}) "
+          "(${marked('uuid')} OR ${marked('surface_area_uuid')}) "
           'UNION SELECT cave_uuid FROM cave_areas '
-          "WHERE ${only('cave_uuid')}${_marked('uuid')} "
+          "WHERE ${only('cave_uuid')}${marked('uuid')} "
           'UNION SELECT cave_uuid FROM cave_places '
-          "WHERE ${only('cave_uuid')}${_marked('uuid')})",
+          "WHERE ${only('cave_uuid')}${marked('uuid')})",
           variables: [
             for (var i = 0; i < 3; i++)
               for (final u in named ?? const <Uuid>[])
@@ -153,7 +167,10 @@ class ProtectedCavesService {
   }
 
   /// The caves of those of [places] whose own position is guarded.
-  Future<List<ProtectedCave>> _cavesOfPlaces(Set<Uuid> places) async => [
+  Future<List<ProtectedCave>> _cavesOfPlaces(
+    Set<Uuid> places,
+    String? besides,
+  ) async => [
     for (final part in _parts(places))
       for (final row
           in await _db
@@ -161,8 +178,8 @@ class ProtectedCavesService {
                 'SELECT DISTINCT c.uuid, c.title FROM cave_places p '
                 'JOIN caves c ON c.uuid = p.cave_uuid '
                 'WHERE p.uuid IN (${_placeholders(part.length)}) AND '
-                "(${_marked('p.uuid')} OR ${_marked('p.cave_area_uuid')} "
-                "OR ${_marked('c.uuid')} OR ${_marked('c.surface_area_uuid')})",
+                "(${_marked('p.uuid', besides)} OR ${_marked('p.cave_area_uuid', besides)} "
+                "OR ${_marked('c.uuid', besides)} OR ${_marked('c.surface_area_uuid', besides)})",
                 variables: [for (final u in part) Variable<Uint8List>(u.bytes)],
               )
               .get())

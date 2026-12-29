@@ -51,6 +51,7 @@ class DevicePreferencesCarryOver {
     ConfigKey.ftpDefaultProfileUuid,
     ConfigKey.ftpSeededProfileDismissed,
     ConfigKey.ftpProtectedCavesConsent,
+    ConfigKey.silexgisProtectedCavesConsent,
   ];
 
   static const List<String> _ftpKeys = [

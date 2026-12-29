@@ -90,6 +90,10 @@ class SilexgisUploadReport {
   bool get isEmpty => batches == 0;
 }
 
+/// Says which of the rows about to be sent the caver keeps back, with what
+/// hangs on them.
+typedef SilexgisKeepBack = Future<Set<Uuid>> Function(List<PendingUploadRow>);
+
 /// Sends what the builder chose, and applies what comes back.
 class SilexgisUploadRunner {
   SilexgisUploadRunner({
@@ -99,12 +103,14 @@ class SilexgisUploadRunner {
     required SilexgisHeldRowRepository heldRows,
     required String profileUuid,
     List<SilexgisUploadPart> parts = const <SilexgisUploadPart>[],
+    SilexgisKeepBack? keepBack,
   }) : _api = api,
        _builder = builder,
        _localState = localState,
        _heldRows = heldRows,
        _profileUuid = profileUuid,
-       _parts = parts;
+       _parts = parts,
+       _keepBack = keepBack;
 
   final SilexgisSyncApi _api;
   final SilexgisUploadBuilder _builder;
@@ -115,6 +121,7 @@ class SilexgisUploadRunner {
   /// The sections beside the feature rows, each built and answered by its
   /// own part. Only the parts the installation serves this run are passed.
   final List<SilexgisUploadPart> _parts;
+  final SilexgisKeepBack? _keepBack;
   final _log = AppLogger.of('SilexgisUploadRunner');
 
   Future<SilexgisUploadReport> run(
@@ -204,8 +211,14 @@ class SilexgisUploadRunner {
       }
     }
 
-    final pending = await _builder.build();
+    final due = await _builder.build();
+    final keptBack = await _keepBack?.call(due) ?? const <Uuid>{};
+    final pending = [
+      for (final row in due)
+        if (!keptBack.contains(row.entityUuid)) row,
+    ];
     final context = SilexgisUploadContext(
+      keptBack: keptBack,
       rowsSent: <Uuid>{
         for (final row in pending)
           if (!row.isDelete) row.entityUuid,

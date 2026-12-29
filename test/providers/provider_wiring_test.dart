@@ -79,6 +79,8 @@ void main() {
     'ftpHostKeyStoreProvider': ftpHostKeyStoreProvider,
     'ftpProfileRepositoryProvider': ftpProfileRepositoryProvider,
     'ftpProtectedCavesConsentProvider': ftpProtectedCavesConsentProvider,
+    'silexgisProtectedCavesConsentProvider':
+        silexgisProtectedCavesConsentProvider,
     'protectedCavesServiceProvider': protectedCavesServiceProvider,
     'caveGuardCheckProvider': caveGuardCheckProvider,
     'ftpSyncControllerProvider': ftpSyncControllerProvider,

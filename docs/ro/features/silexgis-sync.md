@@ -754,13 +754,15 @@ iar telefonul nu îl trimite niciodată înapoi. Dacă un al doilea server
 protejează aceeași peșteră, este de ajuns unul dintre ele.
 
 Peșterile protejate rămân complete pe telefon. Aplicația vă avertizează
-înainte ca una să plece de pe el într-un export sau într-o sincronizare
-FTP, iar dumneavoastră hotărâți:
+înainte ca una să plece de pe el într-un export, într-o sincronizare FTP
+sau într-o sincronizare cu alt server de club, iar dumneavoastră hotărâți:
 
 - un export întreabă de fiecare dată, vedeți
   [Când conține peșteri protejate](database-export-import.md#când-conține-peșteri-protejate);
 - sincronizarea FTP întreabă o dată pentru fiecare server, vedeți
-  [Peșterile protejate sunt întrebate](ftp-sync.md#peșterile-protejate-sunt-întrebate).
+  [Peșterile protejate sunt întrebate](ftp-sync.md#peșterile-protejate-sunt-întrebate);
+- sincronizarea cu alt server de club întreabă o dată pentru fiecare server,
+  vedeți [mai jos](#trimiterea-unei-peșteri-protejate-pe-alt-server-de-club).
 
 În versiunile care au vederea **Teren 3D**, o hartă online nu se așază peste
 o peșteră protejată până nu o cereți acolo, pentru că autorul hărții vede ce
@@ -771,15 +773,39 @@ Marcajul merge împreună cu arhivele de sincronizare și cu exporturile de
 date, așa că și telefonul care primește peștera de la al dumneavoastră
 avertizează, dacă aplicația de pe el cunoaște marcajul.
 
+### Trimiterea unei peșteri protejate pe alt server de club
+
+Dacă sincronizați cu două servere de club, o peșteră protejată de unul ar
+ajunge și pe celălalt. Prima dată când urmează să se întâmple acest lucru,
+sincronizarea se oprește și numește peșterile:
+
+- **Trimite oricum** — peșterile se trimit ca oricare altele.
+- **Nu trimite** — ele rămân pe telefon cu tot ce conțin: zone, locuri,
+  ture, hărți raster și orice document nou legat de ele. Restul se
+  sincronizează.
+
+Răspunsul se păstrează pentru acel server. Îl vedeți în cardul serverului,
+pe pagina **Server de club**, unde **Schimbă** vă întreabă din nou. Dacă
+închideți întrebarea fără să răspundeți sau nu este nimeni care să răspundă,
+peșterile rămân pe telefon la acea sincronizare, cardul **Necesită atenția
+ta** o spune, iar următoarea sincronizare întreabă din nou.
+
+Întrebarea este despre locațiile pe care serverul nu le are încă. Dacă are
+deja peștera, întreabă doar despre locurile noi care au poziție. Ce a primit
+mai demult rămâne acolo: dacă alegeți mai târziu **Nu trimite**, nimic nu
+se retrage.
+
 ### Despre ce nu avertizează aplicația
 
 - **O peșteră a cărei poziție exactă nu o mai puteți vedea.** Serverul pur
   și simplu nu mai trimite acea peșteră contului dumneavoastră. Telefonul
   nu află de ce. Peștera rămâne cum era, iar dacă nu avea marcaj, aplicația
   nu avertizează.
-- **Un server de club.** Trimiterea unei peșteri pe un server de club nu
-  întreabă. Deocamdată este valabil și pentru un al doilea server de club,
-  și pentru o peșteră pe care primul o protejează.
+- **Serverul care protejează peștera.** El are deja peștera, așa că
+  sincronizarea cu el nu întreabă.
+- **Modificările la ce are deja un alt server de club.** Dacă are peștera
+  sau locul, modificările ulterioare ajung acolo fără întrebare, chiar și
+  când adăugați o poziție unui loc pe care îl are fără poziție.
 - **Arhivele trimise mai demult.** Ele rămân pe serverul FTP și după ce
   alegeți **Doar primește**. Ștergeți-le de acolo dacă nu trebuie citite.
 
@@ -791,7 +817,9 @@ completează marcajele. Dacă este întreruptă, următoarea continuă de acolo.
 
 Până se încheie, fiecare export spune că încă nu se știe care peșteri sunt
 protejate, iar sincronizarea FTP întreabă de fiecare dată înainte să
-trimită. Puteți continua oricum.
+trimită. La fel face o sincronizare care ar trimite peșteri noi pe alt
+server de club; cu **Nu acum** toate rămân pe telefon până la următoarea
+sincronizare. Puteți continua oricum.
 
 Dacă acel server nu mai există sau nu mai sincronizați cu el, bifați **Nu
 mai sincronizez cu acel server. Nu mai aminti acest lucru.** înainte să
@@ -821,6 +849,8 @@ Intrările pe care le poate avea:
   [Verificări și decizii](#verificări-și-decizii).
 - **3 fotografii și documente nu au fost trimise** — vedeți
   [Trimiterea lor și datele mobile](#trimiterea-lor-și-datele-mobile).
+- **2 peșteri protejate nu au fost trimise** — vedeți
+  [Trimiterea unei peșteri protejate pe alt server de club](#trimiterea-unei-peșteri-protejate-pe-alt-server-de-club).
 - **S-a schimbat și pe server**, **Refuzat**, **Exista deja ceva în
   apropiere** și **rânduri care nu au putut fi salvate**, mai jos.
 - Ture, hărți și imagini de hartă nesalvate sau nedescărcate — vedeți

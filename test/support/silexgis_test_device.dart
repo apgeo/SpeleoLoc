@@ -16,6 +16,7 @@ import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart
 import 'package:speleoloc/services/silexgis/silexgis_people_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_protected_caves_gate.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sync_api.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sync_controller.dart';
 import 'package:speleoloc/services/silexgis/silexgis_transfer_api.dart';
@@ -158,9 +159,15 @@ class SilexgisTestDevice {
   final Directory documentsDir;
   final SilexgisSyncController controller;
 
-  /// One whole run, as the sync button starts it.
-  Future<void> sync({bool fromBeginning = false}) =>
-      controller.syncDefault(fromBeginning: fromBeginning);
+  /// One whole run, as the sync button starts it. Without [protectedCaves]
+  /// nobody is there to answer about caves another installation protects.
+  Future<void> sync({
+    bool fromBeginning = false,
+    SilexgisProtectedCavesDecider? protectedCaves,
+  }) => controller.syncDefault(
+    fromBeginning: fromBeginning,
+    protectedCaves: protectedCaves,
+  );
 
   bool _controllerDisposed = false;
 

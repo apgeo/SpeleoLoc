@@ -54,7 +54,8 @@ Already in the app's source, not yet in a published APK:
   See [Database export, import and backup](features/database-export-import.md).
 - **Protected caves**: the app keeps the club server's mark on caves whose
   exact location is protected, shows it on the cave's page, and warns
-  before such a cave leaves the phone in an export or an FTP sync. Sync
+  before such a cave leaves the phone in an export, an FTP sync or a sync
+  with another club server. Sync
   once with the club server after updating, so that the marks are filled
   in; until then the app says that it does not know them yet. See [Club server](features/silexgis-sync.md#protected-caves).
 - **Trips**: a trip can no longer be started while another one is

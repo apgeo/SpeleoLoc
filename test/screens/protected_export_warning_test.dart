@@ -42,8 +42,10 @@ class _FailingCheck extends ProtectedCavesService {
   _FailingCheck(super.db);
 
   @override
-  Future<List<ProtectedCave>> protectedCavesIn(LeavingSelection selection) =>
-      throw StateError('invented check failure');
+  Future<List<ProtectedCave>> protectedCavesIn(
+    LeavingSelection selection, {
+    String? besides,
+  }) => throw StateError('invented check failure');
 }
 
 /// Every export a caver starts by hand asks first when protected caves are

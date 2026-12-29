@@ -77,6 +77,7 @@ import 'package:speleoloc/services/silexgis/silexgis_place_station_decisions.dar
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_raster_decisions.dart';
+import 'package:speleoloc/services/silexgis/silexgis_protected_caves_consent.dart';
 import 'package:speleoloc/services/silexgis/silexgis_raster_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_presence.dart';
@@ -251,6 +252,13 @@ final ftpProfileRepositoryProvider = Provider<FtpProfileRepository>(
 final ftpProtectedCavesConsentProvider = Provider<FtpProtectedCavesConsent>(
   (ref) => FtpProtectedCavesConsent(ref.watch(appDatabaseProvider)),
 );
+
+/// Whether caves another SilexGIS installation protects may be sent to each
+/// one, as the caver answered on this device.
+final silexgisProtectedCavesConsentProvider =
+    Provider<SilexgisProtectedCavesConsent>(
+      (ref) => SilexgisProtectedCavesConsent(ref.watch(appDatabaseProvider)),
+    );
 
 /// Says which protected caves something about to leave the phone holds.
 final protectedCavesServiceProvider = Provider<ProtectedCavesService>(

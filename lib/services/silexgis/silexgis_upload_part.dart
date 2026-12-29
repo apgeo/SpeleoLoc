@@ -29,10 +29,18 @@ class SilexgisPartAnswers {
 /// Parts are built in the order the runner was given them, and a part adds
 /// what it sends here as it is built, so a part built later can depend on it.
 class SilexgisUploadContext {
-  SilexgisUploadContext({this.rowsSent = const <Uuid>{}});
+  SilexgisUploadContext({
+    this.rowsSent = const <Uuid>{},
+    this.keptBack = const <Uuid>{},
+  });
 
   /// The rows this run creates or edits — not the removals.
   final Set<Uuid> rowsSent;
+
+  /// What the caver keeps from this installation: rows, trips and scans that
+  /// nothing new may be sent about, also when it hangs on something else that
+  /// goes.
+  final Set<Uuid> keptBack;
 
   /// The recordings and scans this run creates or edits.
   final Set<Uuid> tripsSent = <Uuid>{};

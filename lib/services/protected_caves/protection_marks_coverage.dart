@@ -23,7 +23,10 @@ class ProtectionMarksCoverage {
   final IConfigurationRepository _configs;
   final LocationProtectionRepository _marks;
 
-  Future<bool> isComplete() async => (await _missing(await _read())).isEmpty;
+  /// With [besides], whatever is missing from the installation of that key
+  /// does not count.
+  Future<bool> isComplete({String? besides}) async =>
+      (await _missing(await _read())).every((server) => server == besides);
 
   /// Records that the features of [profileUuid] were read to the end. Every
   /// stored position came with its rows' marks, the update having dropped the
@@ -48,12 +51,14 @@ class ProtectionMarksCoverage {
   }
 
   /// The caver's word that the missing marks will not come any more, such as
-  /// from a server that is gone: what is known counts as all there is.
-  Future<void> takeAsComplete() async {
+  /// from a server that is gone: what is known counts as all there is. It
+  /// says nothing of the installation of the key [besides].
+  Future<void> takeAsComplete({String? besides}) async {
     final known = await _read();
     await _write({
       ...known,
-      for (final server in await _missing(known)) server: true,
+      for (final server in await _missing(known))
+        if (server != besides) server: true,
     });
   }
 

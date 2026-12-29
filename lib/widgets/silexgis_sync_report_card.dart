@@ -98,6 +98,20 @@ class SilexgisSyncReportCard extends StatelessWidget {
               ),
               subtitle: Text(LocServ.inst.t('silexgis_review_waiting_desc')),
             ),
+          if (progress.protectedUndecided > 0)
+            ListTile(
+              leading: const Icon(Icons.shield_outlined),
+              title: Text(
+                LocServ.inst.plural(
+                  'silexgis_protected_undecided',
+                  progress.protectedUndecided,
+                  <String, String>{'count': '${progress.protectedUndecided}'},
+                ),
+              ),
+              subtitle: Text(
+                LocServ.inst.t('silexgis_protected_undecided_desc'),
+              ),
+            ),
           if (progress.files.held > 0)
             SilexgisFilesWaitingTile(files: progress.files),
           for (final refusal in refusals) _RefusalTile(refusal: refusal),
