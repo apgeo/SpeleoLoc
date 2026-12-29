@@ -10,21 +10,25 @@ import 'package:speleoloc/utils/contained_path.dart';
 
 /// What one document left on the device, read before its rows go.
 class SilexgisDocumentRemains {
-  const SilexgisDocumentRemains({required this.documentUuid, this.fileName});
+  const SilexgisDocumentRemains({
+    required this.documentUuid,
+    this.fetchedFileName,
+  });
 
   final Uuid documentUuid;
 
-  /// The stored file, fetched from a server or the caver's own.
-  final String? fileName;
+  /// The stored file, when a server handed it down. Null for the caver's own
+  /// file, which stays on the device.
+  final String? fetchedFileName;
 }
 
 /// Clears what a document thrown away on this device leaves behind: the
-/// stored file, its entry among the server copies, and bytes staged for it on
-/// the installation.
+/// file fetched for it, its entry among the server copies, and bytes staged
+/// for it on the installation.
 ///
-/// The caver's own file goes too: the question they answered says that
-/// deleting removes it from the device, and without its record nothing in the
-/// app would lead to the file again. A file another document names stays.
+/// Only a file fetched from a server is deleted, and only when no other
+/// document names it: the caver's own file is theirs to keep, even once the
+/// record of it is gone.
 class SilexgisDiscardedDocument {
   SilexgisDiscardedDocument({
     required AppDatabase db,
@@ -47,9 +51,11 @@ class SilexgisDiscardedDocument {
     final row = await (_db.select(
       _db.documentationFiles,
     )..where((t) => t.uuid.equalsValue(documentUuid))).getSingleOrNull();
+    final copy = await _copies.read(documentUuid);
+    final fetched = copy?.origin == SilexgisCopyOrigin.server;
     return SilexgisDocumentRemains(
       documentUuid: documentUuid,
-      fileName: row?.fileName,
+      fetchedFileName: fetched ? row?.fileName : null,
     );
   }
 
@@ -60,7 +66,7 @@ class SilexgisDiscardedDocument {
   ) async {
     await _staged.abandon(profileUuid, remains.documentUuid);
     await _copies.forget(remains.documentUuid);
-    if (remains.fileName case final name?) {
+    if (remains.fetchedFileName case final name?) {
       await _deleteUnlessNamed(name);
     }
   }
@@ -83,7 +89,7 @@ class SilexgisDiscardedDocument {
       if (await file.exists()) await file.delete();
     } on FileSystemException catch (e) {
       // The record is gone already; a file left behind only takes space.
-      _log.warning('a discarded file was not deleted: ${e.message}');
+      _log.warning('a fetched file was not deleted: ${e.message}');
     }
   }
 }

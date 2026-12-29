@@ -144,18 +144,8 @@ void main() {
     expect(await copies.read(id), isNull);
   });
 
-  test('the caver\'s own file goes too, as the question says', () async {
+  test('the caver\'s own file stays on the device', () async {
     final (id, file) = await refused('documentation_files/doc_1_own.jpg');
-
-    await throwAway(id);
-
-    expect(await file.exists(), isFalse);
-  });
-
-  test('the caver\'s own file another document still names is kept', () async {
-    const shared = 'documentation_files/doc_1_shared.jpg';
-    final (id, file) = await refused(shared);
-    await refused(shared);
 
     await throwAway(id);
 

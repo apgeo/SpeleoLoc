@@ -1839,6 +1839,7 @@
   "silexgis_review_delete": "Șterge",
   "silexgis_review_delete_title": "Ștergi această ciornă?",
   "silexgis_review_delete_body": "Serverul nu a avut-o niciodată. Dacă o ștergi, dispare de pe acest dispozitiv.",
+  "silexgis_review_delete_document_body": "Serverul nu l-a avut niciodată. Dacă îl ștergi, dispare din aplicație pe acest dispozitiv. Fișierul tău rămâne pe telefon, dar aplicația nu îl mai arată.",
   "silexgis_review_server_now": "Versiunea serverului a fost pusă la loc.",
   "silexgis_review_server_next_run": "Versiunea serverului vine la următoarea sincronizare.",
   "silexgis_review_kept": "Păstrată pe acest dispozitiv. Se trimite din nou când o modifici.",

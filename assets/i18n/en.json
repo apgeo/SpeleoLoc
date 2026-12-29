@@ -1800,6 +1800,7 @@
   "silexgis_review_delete": "Delete",
   "silexgis_review_delete_title": "Delete this draft?",
   "silexgis_review_delete_body": "The server never had it. Deleting it removes it from this device.",
+  "silexgis_review_delete_document_body": "The server never had it. Deleting it takes it out of the app on this device. Your own file stays on the phone, but the app no longer shows it.",
   "silexgis_review_server_now": "The server's version is back.",
   "silexgis_review_server_next_run": "The server's version arrives with the next sync.",
   "silexgis_review_kept": "Kept on this device. It is sent again when you edit it.",

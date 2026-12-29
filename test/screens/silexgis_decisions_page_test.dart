@@ -298,6 +298,53 @@ void main() {
       expect(find.text('silexgis_review_none'), findsOneWidget);
     });
   });
+
+  testWidgets('deleting a document says the caver\'s own file stays', (
+    tester,
+  ) async {
+    await pump(tester);
+    final id = Uuid.v7();
+    await tester.runAsync(() async {
+      await db
+          .into(db.documentationFiles)
+          .insert(
+            DocumentationFilesCompanion.insert(
+              uuid: id,
+              title: 'Invented sketch',
+              fileName: 'documentation_files/doc_1_invented.jpg',
+              fileSize: 1,
+              fileType: 'photo',
+            ),
+          );
+      await container
+          .read(silexgisHeldRowsProvider)
+          .recordRefused('p-1', <SilexgisRefusedEntry>[
+            SilexgisRefusedEntry(
+              section: SyncUploadSection.documents,
+              entityUuid: id,
+              entityTable: 'documentation_files',
+              wireKind: 'document',
+              code: 'validation.invalid',
+            ),
+          ]);
+    });
+    // The page reads its list when it opens.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: SilexgisDecisionsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('silexgis_review_delete'));
+    await tester.tap(find.text('silexgis_review_delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('silexgis_review_delete_document_body'), findsOneWidget);
+    expect(find.text('silexgis_review_delete_body'), findsNothing);
+  });
 }
 
 /// A keystore that holds every read until [hold] completes, so a run stays in

@@ -67,6 +67,18 @@ abstract final class BuildConfig {
     defaultValue: true,
   );
 
+  /// Whether the background-scanning service also counts as using location,
+  /// which Android asks for before it hands scan results to an app off the
+  /// screen. Google Play wants that use declared and shown on video, so store
+  /// builds pass false and accept weaker detection in the background. The
+  /// Android build reads the same define and leaves the type and its
+  /// permission out of a release manifest: the two must agree, since Android
+  /// refuses a service type the manifest does not name.
+  static const bool beaconServiceUsesLocation = bool.fromEnvironment(
+    'BEACON_SERVICE_LOCATION',
+    defaultValue: true,
+  );
+
   /// Language used until the user picks one in settings. Store builds set
   /// `DEFAULT_LOCALE=en` for testers and reviewers outside Romania; a
   /// language already saved on the device still wins.
