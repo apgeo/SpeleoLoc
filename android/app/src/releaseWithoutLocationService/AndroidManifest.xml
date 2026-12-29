@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Laid over the main manifest in release builds that pass
+         BEACON_SERVICE_LOCATION=false: background beacon scanning without the
+         location type, which a store wants declared. -->
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE_LOCATION"
+        tools:node="remove" />
+    <application>
+        <service
+            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
+            android:foregroundServiceType="connectedDevice"
+            tools:replace="android:foregroundServiceType" />
+    </application>
+</manifest>

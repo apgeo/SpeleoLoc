@@ -1,5 +1,6 @@
 import java.util.Properties
 import java.io.FileInputStream
+import java.util.Base64
 
 plugins {
     id("com.android.application")
@@ -15,6 +16,14 @@ val keystoreProperties = Properties().apply {
         FileInputStream(keystorePropertiesFile).use { load(it) }
     }
 }
+
+// The app's --dart-define values, which Flutter hands over base64-encoded.
+fun dartDefine(name: String): String? =
+    (project.findProperty("dart-defines") as String?)
+        ?.split(",")
+        ?.map { String(Base64.getDecoder().decode(it)) }
+        ?.firstOrNull { it.startsWith("$name=") }
+        ?.substringAfter("=")
 
 android {
     namespace = "ro.speosilex.speleoloc"
@@ -51,6 +60,13 @@ android {
                 storeFile = file(keystoreProperties["storeFile"] as String)
                 storePassword = keystoreProperties["storePassword"] as String
             }
+        }
+    }
+
+    // The Dart side reads the same define and does not ask for the type then.
+    if (dartDefine("BEACON_SERVICE_LOCATION") == "false") {
+        sourceSets.getByName("release") {
+            manifest.srcFile("src/releaseWithoutLocationService/AndroidManifest.xml")
         }
     }
 
