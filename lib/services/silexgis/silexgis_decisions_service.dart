@@ -4,6 +4,7 @@ import 'package:speleoloc/services/silexgis/silexgis_decision.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
+import 'package:speleoloc/services/silexgis/silexgis_returned_rows.dart';
 
 /// What the caver can do about what an installation did not write.
 ///
@@ -18,9 +19,11 @@ class SilexgisDecisionsService {
   SilexgisDecisionsService({
     required SilexgisLocalStateRepository localState,
     required SilexgisHeldRowRepository heldRows,
+    required SilexgisReturnedRows returned,
     required List<SilexgisDecisionResolver> resolvers,
   }) : _localState = localState,
        _heldRows = heldRows,
+       _returned = returned,
        _resolvers = <SyncUploadSection, SilexgisDecisionResolver>{
          for (final resolver in resolvers)
            for (final section in resolver.sections) section: resolver,
@@ -28,16 +31,22 @@ class SilexgisDecisionsService {
 
   final SilexgisLocalStateRepository _localState;
   final SilexgisHeldRowRepository _heldRows;
+  final SilexgisReturnedRows _returned;
   final Map<SyncUploadSection, SilexgisDecisionResolver> _resolvers;
 
   /// The items waiting for the caver's choice on [profileUuid], and the rows
-  /// removed there that the caver kept, which can still be sent again.
+  /// removed there that the caver kept or a sync archive brought back, which
+  /// can still be sent again.
   Future<List<SilexgisDecision>> decisions(String profileUuid) async {
     final revisions = await _localState.readRevisions(profileUuid);
     final decisions = <SilexgisDecision>[];
     final orphans = <SyncUploadSection, List<Uuid>>{};
-    for (final held in await _heldRows.readAll(profileUuid)) {
-      if (!held.awaitsCaver && !held.isKeptAfterRemoval) continue;
+    final items = <SilexgisHeldItem>[
+      for (final held in await _heldRows.readAll(profileUuid))
+        if (held.awaitsCaver || held.isKeptAfterRemoval) held,
+      ...await _returned.read(profileUuid),
+    ];
+    for (final held in items) {
       final resolver = _resolvers[held.section];
       if (resolver == null) continue;
       final title = await resolver.title(held);
@@ -63,7 +72,7 @@ class SilexgisDecisionsService {
       );
     }
     for (final entry in orphans.entries) {
-      await _heldRows.clear(profileUuid, entry.key, entry.value);
+      await _heldRows.clearGoneHere(profileUuid, entry.key, entry.value);
     }
     return decisions;
   }
@@ -130,7 +139,7 @@ class SilexgisDecisionsService {
       return;
     }
     await resolver.delete(profile, decision.held);
-    await _heldRows.clear(profile.profileUuid, decision.section, <Uuid>[
+    await _heldRows.clearGoneHere(profile.profileUuid, decision.section, <Uuid>[
       decision.held.entityUuid,
     ]);
   }

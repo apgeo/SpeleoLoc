@@ -52,6 +52,7 @@ import 'package:speleoloc/services/silexgis/auth/silexgis_secure_token_store.dar
 import 'package:speleoloc/services/silexgis/silexgis_conflict_override.dart';
 import 'package:speleoloc/services/silexgis/silexgis_feature_rekeyer.dart';
 import 'package:speleoloc/services/silexgis/silexgis_resend_as_new.dart';
+import 'package:speleoloc/services/silexgis/silexgis_returned_rows.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decision.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decisions_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_discarded_document.dart';
@@ -370,6 +371,7 @@ final silexgisDocumentsServiceProvider = Provider<SilexgisDocumentsService>((
   final clock = ref.watch(clockProvider);
   final copies = ref.watch(silexgisFileCopyRepositoryProvider);
   final serverLinks = ref.watch(silexgisServerLinksProvider);
+  final heldRows = ref.watch(silexgisHeldRowsProvider);
   return SilexgisDocumentsService(
     profiles: ref.watch(silexgisProfileRepositoryProvider),
     catalogue: catalogue,
@@ -395,6 +397,7 @@ final silexgisDocumentsServiceProvider = Provider<SilexgisDocumentsService>((
           catalogue: catalogue,
           copies: copies,
           serverLinks: serverLinks,
+          heldRows: heldRows,
           profileUuid: profile.profileUuid,
           clock: clock,
         ),
@@ -469,6 +472,7 @@ final silexgisDecisionsServiceProvider = Provider<SilexgisDecisionsService>((
   return SilexgisDecisionsService(
     localState: localState,
     heldRows: heldRows,
+    returned: SilexgisReturnedRows(db: db, heldRows: heldRows),
     resolvers: <SilexgisDecisionResolver>[
       SilexgisFeatureDecisions(
         db: db,
@@ -511,6 +515,7 @@ final silexgisDecisionsServiceProvider = Provider<SilexgisDecisionsService>((
         logger: logger,
         reread: reread,
         placer: placer,
+        heldRows: heldRows,
       ),
       SilexgisTripDecisions(
         db: db,

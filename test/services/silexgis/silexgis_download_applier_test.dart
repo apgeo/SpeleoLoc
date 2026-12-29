@@ -1417,7 +1417,7 @@ void main() {
 
         expect(report.deleted, 1);
         expect(await holds(db.cavePlaces, placeId), isFalse);
-        expect(await heldRows.readAll(profile), isEmpty);
+        expect((await heldRows.counts(profile)).isEmpty, isTrue);
       },
     );
 
@@ -1560,7 +1560,8 @@ void main() {
         );
 
         // What the caver asked for has happened there too.
-        expect(await decisionFor(placeId), isNull);
+        expect((await decisionFor(placeId))!.isRemovedThere, isTrue);
+        expect((await heldRows.counts(profile)).isEmpty, isTrue);
         expect(await localState.readRevision(profile, placeId), isNull);
         expect(await builder().build(), isEmpty);
       },

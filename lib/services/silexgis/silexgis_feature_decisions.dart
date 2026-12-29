@@ -103,7 +103,7 @@ class SilexgisFeatureDecisions
 
   @override
   bool canSendAgainAsNew(SilexgisHeldItem held) =>
-      held.isDeletedOnServer && !held.isDelete;
+      held.isGoneThere && !held.isDelete;
 
   @override
   Future<void> sendAgainAsNew(String profileUuid, SilexgisHeldItem held) =>
@@ -115,7 +115,7 @@ class SilexgisFeatureDecisions
     // The installation took what was inside with the row, and the caver is
     // told it goes here too. An area deleted by itself would leave its places
     // in the cave, and a surface area its caves.
-    if (held.isDeletedOnServer) await _deleteInside(held.entityTable, uuid);
+    if (held.isGoneThere) await _deleteInside(held.entityTable, uuid);
     switch (held.entityTable) {
       case 'cave_places':
         await _places.deleteCavePlace(uuid);

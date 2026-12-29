@@ -149,6 +149,7 @@ void main() {
       catalogue: catalogue,
       copies: copies,
       serverLinks: serverLinks,
+      heldRows: SilexgisHeldRowRepository(db),
       profileUuid: profileUuid,
       clock: clock,
     );

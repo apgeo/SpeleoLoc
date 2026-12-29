@@ -6,6 +6,7 @@ import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
 import 'package:speleoloc/services/silexgis/silexgis_document_catalogue_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_removed_links.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart';
 
 /// Takes a document link down here when the installation took it down —
@@ -29,6 +30,11 @@ import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart
 /// hangs the caver's own file again only where it lists the pair again, so a
 /// link of theirs taken down too early, with a document the installation then
 /// deleted, would stay down. A read cut short keeps those links.
+///
+/// Each removal is remembered, also of a link this device did not have: a
+/// phone it shares archives with may still have it, and the upload must not
+/// hang it there again when an archive brings it in. That lasts until the
+/// installation lists the pair again.
 ///
 /// One instance per run. Server-driven, so it runs with change logging
 /// suspended, as the links the catalogue hangs here are made.
@@ -82,12 +88,14 @@ class SilexgisLinkRemovalFollower {
         if (catalogued?.role == SyncDocumentLink.roleMap2d) continue;
         final link = catalogued != null
             ? _Removed(
+                id,
                 catalogued.documentId,
                 catalogued.targetKind,
                 catalogued.targetId,
               )
             : switch (heldById[id]) {
                 final entry? => _Removed(
+                  id,
                   entry.documentUuid,
                   entry.targetKind,
                   entry.targetId,
@@ -107,9 +115,10 @@ class SilexgisLinkRemovalFollower {
   }
 
   /// Follows the caver's own links taken down during the read, once it has
-  /// ended and the catalogue says what the installation holds. Returns how
-  /// many local links went.
+  /// ended and the catalogue says what the installation holds, and forgets
+  /// the removals it has undone since. Returns how many local links went.
   Future<int> settle() async {
+    await _forgetListed();
     if (_ownWaiting.isEmpty) return 0;
     final waiting = List<_Removed>.of(_ownWaiting);
     _ownWaiting.clear();
@@ -118,7 +127,9 @@ class SilexgisLinkRemovalFollower {
       var gone = 0;
       for (final link in waiting) {
         if (await _stillListed(link, held)) continue;
-        if (await _catalogue.document(_profileUuid, link.document) == null) {
+        // The exception for the last link is about a file that is here.
+        if (await _catalogue.document(_profileUuid, link.document) == null &&
+            await _isHere(link.document)) {
           continue;
         }
         gone += await _takeDown(link);
@@ -128,7 +139,8 @@ class SilexgisLinkRemovalFollower {
   }
 
   /// Removes the local link of the pair with the record that the
-  /// installation held it. Returns how many local rows went.
+  /// installation held it, and remembers that it took it down. Returns how
+  /// many local rows went.
   Future<int> _takeDown(_Removed link) async {
     final locals = await _removeLocal(link);
     await _heldRows.clear(
@@ -139,6 +151,15 @@ class SilexgisLinkRemovalFollower {
     await _serverLinks.forget(_profileUuid, <SilexgisLinkKey>[
       (link.document, link.target),
     ]);
+    await SilexgisRemovedLinks.remember(
+      _heldRows,
+      _profileUuid,
+      linkId: link.linkId,
+      documentUuid: link.document,
+      targetKind: link.kind,
+      targetId: link.target,
+      localUuid: locals.firstOrNull,
+    );
     return locals.length;
   }
 
@@ -169,6 +190,48 @@ class SilexgisLinkRemovalFollower {
     }
     return false;
   }
+
+  /// A link the installation lists again is not one it took down. One that
+  /// does not hang here yet is left to `SilexgisDocumentLinker`, which hangs
+  /// it back under the identifier it had.
+  Future<void> _forgetListed() async {
+    final held = await _heldRows.readSection(
+      _profileUuid,
+      SyncUploadSection.documentLinks,
+    );
+    final listed = <Uuid>[
+      for (final link in SilexgisRemovedLinks.of(held.values).all)
+        if (await _lists(link) &&
+            (link.localUuid == null || await _hangs(link)))
+          link.entryUuid,
+    ];
+    await _heldRows.clear(
+      _profileUuid,
+      SyncUploadSection.documentLinks,
+      listed,
+    );
+  }
+
+  Future<bool> _lists(SilexgisRemovedLink link) async =>
+      (await _catalogue.linksOf(_profileUuid, link.documentUuid)).any(
+        (l) => l.targetId == link.targetId && l.targetKind == link.targetKind,
+      );
+
+  Future<bool> _hangs(SilexgisRemovedLink link) async =>
+      link.targetKind != SyncDocumentLink.targetFeature ||
+      (await (_db.select(_db.documentationFilesToGeofeatures)..where(
+                (t) =>
+                    t.documentationFileUuid.equalsValue(link.documentUuid) &
+                    t.geofeatureUuid.equalsValue(link.targetId),
+              ))
+              .get())
+          .isNotEmpty;
+
+  Future<bool> _isHere(Uuid document) async =>
+      await (_db.select(
+        _db.documentationFiles,
+      )..where((t) => t.uuid.equalsValue(document))).getSingleOrNull() !=
+      null;
 
   Future<bool> _fetched(Uuid document) async =>
       (await _copies.read(document))?.origin == SilexgisCopyOrigin.server;
@@ -231,8 +294,9 @@ class SilexgisLinkRemovalFollower {
 }
 
 class _Removed {
-  const _Removed(this.document, this.kind, this.target);
+  const _Removed(this.linkId, this.document, this.kind, this.target);
 
+  final String linkId;
   final Uuid document;
   final String kind;
   final Uuid target;

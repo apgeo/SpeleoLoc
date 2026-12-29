@@ -15,6 +15,7 @@ import 'package:speleoloc/services/raster_map_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_conflict_override.dart';
 import 'package:speleoloc/services/silexgis/silexgis_feature_rekeyer.dart';
 import 'package:speleoloc/services/silexgis/silexgis_resend_as_new.dart';
+import 'package:speleoloc/services/silexgis/silexgis_returned_rows.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decision.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decisions_service.dart';
@@ -76,6 +77,7 @@ SilexgisDecisionsService buildDecisionsService({
   return SilexgisDecisionsService(
     localState: localState,
     heldRows: heldRows,
+    returned: SilexgisReturnedRows(db: db, heldRows: heldRows),
     resolvers: <SilexgisDecisionResolver>[
       SilexgisFeatureDecisions(
         db: db,
@@ -120,6 +122,7 @@ SilexgisDecisionsService buildDecisionsService({
         logger: logger,
         reread: reread,
         placer: placer,
+        heldRows: heldRows,
       ),
       SilexgisTripDecisions(
         db: db,

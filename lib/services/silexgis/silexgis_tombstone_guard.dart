@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 
 /// What removing one row here, for a server tombstone, would take with it.
@@ -31,13 +32,19 @@ class SilexgisTombstoneScan {
 /// The row named counts only by what this device sent or holds back: one with
 /// no revision here is one this device never exchanged, and the server's word
 /// on it stands.
+///
+/// A row the installation removed before and a sync archive brought back is
+/// not such work either, unless it was changed since: the server had it.
 class SilexgisTombstoneGuard {
   SilexgisTombstoneGuard(
     this._db, {
     required Map<Uuid, StoredRevision> agreed,
     required Set<Uuid> held,
+    Map<Uuid, SilexgisHeldItem> removedBefore =
+        const <Uuid, SilexgisHeldItem>{},
   }) : _agreed = agreed,
-       _held = held;
+       _held = held,
+       _removedBefore = removedBefore;
 
   final AppDatabase _db;
 
@@ -47,6 +54,9 @@ class SilexgisTombstoneGuard {
 
   /// Rows held for a reviewer or for the caver, in any upload section.
   final Set<Uuid> _held;
+
+  /// Rows the installation removed before, which may be here again.
+  final Map<Uuid, SilexgisHeldItem> _removedBefore;
 
   Future<SilexgisTombstoneScan> scan(String table, Uuid uuid) async {
     final named = await _stamped(table, 'uuid', uuid);
@@ -131,7 +141,10 @@ class SilexgisTombstoneGuard {
   /// Held back, or not as the server last had it — including never sent.
   bool _neverAgreed(_Stamped row) =>
       _held.contains(row.uuid) ||
-      !(_agreed[row.uuid]?.agreesWith(row.updatedAt) ?? false);
+      !(_agreed[row.uuid]?.agreesWith(row.updatedAt) ?? _asRemoved(row));
+
+  bool _asRemoved(_Stamped row) =>
+      !(_removedBefore[row.uuid]?.changedSinceRemoval(row.updatedAt) ?? true);
 
   Future<List<_Stamped>> _caveContents(Uuid cave) async => <_Stamped>[
     ...await _stamped('cave_places', 'cave_uuid', cave),

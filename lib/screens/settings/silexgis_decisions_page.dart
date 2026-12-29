@@ -6,6 +6,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/silexgis_after_sync_hint.dart';
 import 'package:speleoloc/screens/settings/silexgis_decision_card.dart';
 import 'package:speleoloc/screens/settings/silexgis_use_server_dialog.dart';
+import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decision.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decisions_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_exception.dart';
@@ -184,7 +185,9 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
   Future<void> _sendAgain(SilexgisDecision decision) async {
     if (!await _confirm(
       'silexgis_review_send_again_title',
-      'silexgis_review_send_again_body',
+      decision.section == SyncUploadSection.documentLinks
+          ? 'silexgis_review_send_again_link_body'
+          : 'silexgis_review_send_again_body',
       'silexgis_review_send_again',
     )) {
       return;
@@ -230,11 +233,17 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
     final draft = decision.isDeletedOnServer
         ? 'silexgis_decision_deleted'
         : 'silexgis_review_delete';
+    // Where a photo hangs goes alone; the photo stays.
+    final draftBody =
+        decision.isReturned &&
+            decision.section == SyncUploadSection.documentLinks
+        ? 'silexgis_decision_returned_link_body'
+        : '${draft}_body';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(LocServ.inst.t(pin ? '${remove}_title' : '${draft}_title')),
-        content: Text(LocServ.inst.t(pin ? '${remove}_body' : '${draft}_body')),
+        content: Text(LocServ.inst.t(pin ? '${remove}_body' : draftBody)),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),

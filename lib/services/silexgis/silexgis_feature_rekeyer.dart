@@ -33,8 +33,8 @@ class SilexgisSubtreeRow {
 /// instead of keeping both, and moves what only it holds inside them (a trip
 /// it recorded in the cave, a visit at the place) over to the new rows
 /// rather than losing it with the old. What this device knew of the old
-/// identifiers on the installation goes: their revisions, held entries and
-/// recorded document links.
+/// identifiers on the installation goes — their revisions, held entries and
+/// recorded document links — except that it removed them.
 class SilexgisFeatureRekeyer {
   SilexgisFeatureRekeyer({
     required AppDatabase db,
@@ -171,7 +171,7 @@ class SilexgisFeatureRekeyer {
 
       final old = renamed.keys.toList(growable: false);
       await _localState.forgetRevisions(profileUuid, old);
-      await _heldRows.clear(profileUuid, SyncUploadSection.rows, old);
+      await _heldRows.clearGoneHere(profileUuid, SyncUploadSection.rows, old);
       await _serverLinks.forgetTargets(profileUuid, old);
       await alongside?.call(renamed);
     });

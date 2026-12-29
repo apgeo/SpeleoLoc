@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:speleoloc/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,9 +9,11 @@ import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/silexgis_decisions_page.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_secure_token_store.dart';
+import 'package:speleoloc/services/silexgis/model/sync_documents.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
+import 'package:speleoloc/services/silexgis/silexgis_removed_links.dart';
 
 /// Going back to the server's version gives up the caver's own, so it is
 /// asked first.
@@ -297,6 +300,80 @@ void main() {
       expect(caves!.single.uuid, isNot(caveId));
       expect(find.text('silexgis_review_none'), findsOneWidget);
     });
+  });
+
+  testWidgets('a photo an archive hung again where the server took it off '
+      'says what each choice does to it', (tester) async {
+    await pump(tester);
+    final photo = Uuid.v7();
+    await container.read(silexgisHeldRowsProvider).clear(
+      'p-1',
+      SyncUploadSection.rows,
+      <Uuid>[caveId],
+    );
+    await db
+        .into(db.documentationFiles)
+        .insert(
+          DocumentationFilesCompanion.insert(
+            uuid: photo,
+            title: 'intrare.jpg',
+            fileName: 'documentation_files/intrare.jpg',
+            fileSize: 10,
+            fileType: 'photo',
+          ),
+        );
+    await db
+        .into(db.documentationFilesToGeofeatures)
+        .insert(
+          DocumentationFilesToGeofeaturesCompanion.insert(
+            uuid: Uuid.v7(),
+            geofeatureType: GeofeatureType.cave.dbValue,
+            documentationFileUuid: photo,
+            geofeatureUuid: Value(caveId),
+          ),
+        );
+    await SilexgisRemovedLinks.remember(
+      container.read(silexgisHeldRowsProvider),
+      'p-1',
+      linkId: Uuid.v7().toString(),
+      documentUuid: photo,
+      targetKind: SyncDocumentLink.targetFeature,
+      targetId: caveId,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: SilexgisDecisionsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('silexgis_decision_returned'), findsOneWidget);
+
+    await tester.tap(find.text('silexgis_review_send_again'));
+    await tester.pumpAndSettle();
+    expect(find.text('silexgis_review_send_again_link_body'), findsOneWidget);
+    await tester.tap(find.text('cancel'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('silexgis_review_delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('silexgis_decision_returned_link_body'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('silexgis_review_delete'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final left = await tester.runAsync(
+      () async => (
+        await db.select(db.documentationFilesToGeofeatures).get(),
+        await db.select(db.documentationFiles).get(),
+      ),
+    );
+    expect(left!.$1, isEmpty);
+    expect(left.$2, hasLength(1));
   });
 }
 
