@@ -86,6 +86,12 @@ class ConfigKey {
   /// sent to that FTP server. See `FtpProtectedCavesConsent`. Device-local.
   static const String ftpProtectedCavesConsent = 'ftp_protected_caves_consent';
 
+  /// JSON map `{ installation: bool }` — whether the caver lets caves that
+  /// another SilexGIS installation protects be sent to that one. See
+  /// `SilexgisProtectedCavesConsent`. Device-local.
+  static const String silexgisProtectedCavesConsent =
+      'silexgis_protected_caves_consent';
+
   /// JSON map `{ installation: bool }` — whether the protection marks of the
   /// caves from that SilexGIS installation are all here. See
   /// `ProtectionMarksCoverage`. Device-local.
