@@ -684,12 +684,15 @@ never sends it back. If a second server guards the same cave, one of them
 is enough.
 
 Protected caves stay complete on your phone. The app warns you before one
-leaves it in an export or an FTP sync, and you decide:
+leaves it in an export, an FTP sync or a sync with another club server, and
+you decide:
 
 - an export asks each time, see
   [When protected caves are in it](database-export-import.md#when-protected-caves-are-in-it);
 - FTP sync asks once per server, see
-  [Protected caves are asked about](ftp-sync.md#protected-caves-are-asked-about).
+  [Protected caves are asked about](ftp-sync.md#protected-caves-are-asked-about);
+- a sync with another club server asks once per server, see
+  [below](#sending-a-protected-cave-to-another-club-server).
 
 In builds that have the **3D terrain** view, an online map is not laid over
 a protected cave until you ask for it there, because the map's maker sees
@@ -699,15 +702,39 @@ which place is looked at. That holds until you leave the view. See
 The mark goes along in sync archives and data exports, so a phone that
 gets the cave from yours warns too, once its app knows the mark.
 
+### Sending a protected cave to another club server
+
+If you sync with two club servers, a cave that one of them protects would
+also go to the other. The first time that is about to happen, the sync
+stops and names the caves:
+
+- **Send anyway** — the caves are sent like any other.
+- **Do not send** — they stay on the phone with everything in them: areas,
+  places, trips, raster maps, and any new document linked to them. The rest
+  is synced.
+
+Your answer is kept for that server. It is shown in the server's card on
+the **Club server** page, where **Change** asks you again. If you close the
+question without answering, or nobody is there to answer it, the caves stay
+for that sync, the **Needs your attention** card says so, and the next sync
+asks again.
+
+The question is about locations the server does not have yet. If it already
+has the cave, only new places with a position are asked about. What it
+received earlier stays there: answering **Do not send** later does not take
+it back.
+
 ### What the app does not warn about
 
 - **A cave whose exact position you may no longer see.** The server then
   simply stops sending that cave to your account. The phone is not told
   why. The cave stays as it was, and if it had no mark, the app does not
   warn.
-- **A club server.** Sending a cave to a club server does not ask. At
-  present this includes a second club server, also for a cave the first one
-  protects.
+- **The server that protects the cave.** It has the cave already, so
+  syncing with it does not ask.
+- **Changes to what another club server already has.** If it has the cave or
+  the place, your later edits go there without a question, also when you add
+  a position to a place it has without one.
 - **Archives you sent earlier.** They stay on the FTP server, also after you
   choose **Only receive**. Delete them there if they should not be read.
 
@@ -718,8 +745,9 @@ server. That sync reads all caves again and fills in the marks. If it is
 cut short, the next one goes on from there.
 
 Until it has finished, every export says that it is not yet known which
-caves are protected, and FTP sync asks each time before it sends. You can
-go on all the same.
+caves are protected, and FTP sync asks each time before it sends. So does a
+sync that would send new caves to another club server; with **Not now** all
+of them stay on the phone until the next sync. You can go on all the same.
 
 If that server is gone, or you no longer sync with it, tick **I no longer
 sync with that server. Do not mention this again.** before you go on. After
@@ -746,6 +774,8 @@ The entries it can hold:
 - **2 waiting for review** — see [Reviews and decisions](#reviews-and-decisions).
 - **3 photos and documents were not sent** — see
   [Sending them, and mobile data](#sending-them-and-mobile-data).
+- **2 protected caves were not sent** — see
+  [Sending a protected cave to another club server](#sending-a-protected-cave-to-another-club-server).
 - **Changed on the server as well**, **Refused**, **Something was already
   nearby** and **rows that could not be stored**, below.
 - Trips, maps and map pictures not stored or not fetched — see

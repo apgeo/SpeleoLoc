@@ -60,7 +60,8 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
 - **Peșteri protejate**: aplicația păstrează marcajul pus de serverul
   clubului pe peșterile a căror locație exactă este protejată, îl arată pe
   pagina peșterii și avertizează înainte ca o astfel de peșteră să plece de
-  pe telefon într-un export sau într-o sincronizare FTP. După actualizare,
+  pe telefon într-un export, într-o sincronizare FTP sau într-o sincronizare
+  cu alt server de club. După actualizare,
   sincronizați o dată cu serverul clubului, ca să se completeze marcajele;
   până atunci aplicația spune că încă nu le știe.
   Vedeți [Server de club](features/silexgis-sync.md#peșteri-protejate).
