@@ -50,8 +50,8 @@ class TripMediaAccessResolver {
       TripMediaResolution(granted, DeviceLibraryMediaSource());
 
   /// Lets the user change which photos a "selected photos" grant covers
-  /// (iOS 14+). On iOS 14 this returns before the user has
-  /// finished choosing; later versions wait for them.
+  /// (iOS 14+). On iOS 14 this returns before the user has finished
+  /// choosing; later versions wait for them.
   Future<void> chooseMorePhotos() async {
     try {
       await PhotoManager.presentLimited(type: RequestType.common);

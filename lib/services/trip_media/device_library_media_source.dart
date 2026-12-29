@@ -198,7 +198,8 @@ class DeviceLibraryMediaSource implements TripMediaSource {
   Future<void> release() async {
     _assets.clear();
     try {
-      // Removes the originals the plugin copied for `file`. Safe once the import that needed them has finished.
+      // Removes the originals the plugin copied for `file`. Safe once the
+      // import that needed them has finished.
       await PhotoManager.clearFileCache();
     } catch (e, st) {
       _log.fine('clearing the photo cache failed', e, st);

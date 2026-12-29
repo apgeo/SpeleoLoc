@@ -56,8 +56,8 @@ abstract class TripMediaSource {
   ///
   /// The library hands over a reduced copy, not the original, deleted as
   /// soon as [use] returns. A sweep over a camera roll would otherwise
-  /// duplicate the roll in the cache, and decode full-size frames to find a label that a
-  /// fraction of the pixels show just as well.
+  /// duplicate the roll in the cache, and decode full-size frames to find a
+  /// label that a fraction of the pixels show just as well.
   Future<R?> withScanImage<R>(
     TripMediaItem item,
     Future<R?> Function(File file) use,
@@ -68,7 +68,8 @@ abstract class TripMediaSource {
   /// the source cannot tell one picture from another.
   ///
   /// Not a hash of the file: hashing means reading every picture in full,
-  /// and on iOS the plugin first copies each original to do so — the cost the reduced scan images exist to avoid.
+  /// and on iOS the plugin first copies each original to do so — the cost
+  /// the reduced scan images exist to avoid.
   Future<String?> scanKey(TripMediaItem item);
 
   /// Frees whatever this source materialised. Call when the screen that
