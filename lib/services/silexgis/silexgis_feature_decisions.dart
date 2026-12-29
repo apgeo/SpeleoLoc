@@ -112,6 +112,10 @@ class SilexgisFeatureDecisions
   @override
   Future<void> delete(SilexgisProfile profile, SilexgisHeldItem held) async {
     final uuid = held.entityUuid;
+    // The installation took what was inside with the row, and the caver is
+    // told it goes here too. An area deleted by itself would leave its places
+    // in the cave, and a surface area its caves.
+    if (held.isDeletedOnServer) await _deleteInside(held.entityTable, uuid);
     switch (held.entityTable) {
       case 'cave_places':
         await _places.deleteCavePlace(uuid);
@@ -127,6 +131,25 @@ class SilexgisFeatureDecisions
           _db.surfaceAreas,
         )..where((t) => t.uuid.equalsValue(uuid))).getSingleOrNull();
         if (area != null) await _caves.deleteSurfaceArea(area);
+    }
+  }
+
+  Future<void> _deleteInside(String table, Uuid uuid) async {
+    switch (table) {
+      case 'cave_areas':
+        final places = await (_db.select(
+          _db.cavePlaces,
+        )..where((t) => t.caveAreaUuid.equalsValue(uuid))).get();
+        await _places.deleteCavePlaces(<Uuid>[
+          for (final place in places) place.uuid,
+        ]);
+      case 'surface_areas':
+        final caves = await (_db.select(
+          _db.caves,
+        )..where((t) => t.surfaceAreaUuid.equalsValue(uuid))).get();
+        for (final cave in caves) {
+          await _caves.deleteCave(cave.uuid);
+        }
     }
   }
 }
