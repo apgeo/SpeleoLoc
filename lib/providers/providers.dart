@@ -101,7 +101,9 @@ import 'package:speleoloc/services/sync/archive_held_row_repository.dart';
 import 'package:speleoloc/services/sync/archive_sync_decisions_service.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/services/sync/sync_merge_engine.dart';
+import 'package:speleoloc/services/trip_media/android_photo_picker.dart';
 import 'package:speleoloc/services/trip_media/media_scan_cache.dart';
+import 'package:speleoloc/services/trip_media/picker_only_media_access.dart';
 import 'package:speleoloc/services/trip_media/trip_media_access.dart';
 import 'package:speleoloc/services/trip_media/trip_media_import_service.dart';
 import 'package:speleoloc/services/trip_report_export_service.dart';
@@ -768,10 +770,13 @@ final mediaScanCacheProvider = Provider<MediaScanCache>(
   ),
 );
 
-/// Asks for photo-library access for the trip-media screen. A provider so a
-/// test can stand in for the platform plugin.
+/// How the trip-media screen gets at the caver's pictures: on Android they
+/// are picked in the system picker, elsewhere the photo library is asked
+/// for. A provider so a test can stand in for the platform plugin.
 final tripMediaAccessResolverProvider = Provider<TripMediaAccessResolver>(
-  (ref) => const TripMediaAccessResolver(),
+  (ref) => defaultTargetPlatform == TargetPlatform.android
+      ? PickerOnlyMediaAccess(AndroidPhotoPicker())
+      : const TripMediaAccessResolver(),
 );
 
 /// Applies the decisions made on the trip-media screen: track points at the

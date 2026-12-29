@@ -1,8 +1,8 @@
-// Builds invented "cave photos" for seeding an emulator's media library.
+// Builds invented "cave photos" for the points-from-pictures screen: the
+// trip_media flow picks them, and seed_test_media.sh puts them into an
+// emulator's library for trying the system's photo picker by hand.
 //
-// The points-from-pictures screen reads the device's own media store, so an
-// emulator with an empty camera roll exercises nothing. These files carry
-// the two things the screen actually works from: an EXIF capture time, and
+// These files carry the two things the screen actually works from: an EXIF capture time, and
 // — for some of them — a readable QR label for a cave place, so the
 // automatic detection path can be exercised as well as the manual one.
 //
@@ -96,14 +96,12 @@ void main(List<String> args) {
 /// Writes [bytes] to [path] and stamps the file's modification time with
 /// [at].
 ///
-/// The mtime is not decoration: Android's media scanner fills
-/// `MediaStore.date_taken` from it, and ignores the EXIF `DateTimeOriginal`
-/// these files also carry — measured on an API 34 emulator, where an
-/// otherwise identical file differing only in mtime was the one that got
-/// the right date. `adb push` preserves mtime, so this is what survives to
-/// the device, and `date_taken` is what `photo_manager` reports as the
-/// capture time. The EXIF is still written because the picked-files
-/// fallback path reads that instead.
+/// The app reads the EXIF `DateTimeOriginal`; the mtime is for the system's
+/// photo picker, which sorts the library by date. Android's media scanner
+/// fills `MediaStore.date_taken` from it and ignores the EXIF — measured on
+/// an API 34 emulator, where an otherwise identical file differing only in
+/// mtime was the one that got the right date. `adb push` preserves mtime,
+/// so this is what survives to the device.
 void _write(String path, List<int> bytes, DateTime at) {
   final file = File(path)..writeAsBytesSync(bytes);
   file.setLastModifiedSync(at);

@@ -33,12 +33,11 @@ void main() {
 
   TripMediaItem item({
     TripMediaKind kind = TripMediaKind.photo,
-    MediaTimeSource source = MediaTimeSource.library,
+    bool dated = true,
   }) => TripMediaItem(
     id: 'asset-1',
     kind: kind,
-    capturedAt: DateTime(2026, 10, 13, 11, 42, 7),
-    capturedAtSource: source,
+    capturedAt: dated ? DateTime(2026, 10, 13, 11, 42, 7) : null,
     displayName: 'IMG_20261013_114207.jpg',
   );
 
@@ -71,16 +70,12 @@ void main() {
           onToggleSelected: (_) {},
           onClear: () {},
         ),
-        // A video whose time came from the file stamp, with a long title.
+        // A video that does not say when it was taken, with a long title.
         TripMediaTile(
-          item: item(
-            kind: TripMediaKind.video,
-            source: MediaTimeSource.fileModified,
-          ),
+          item: item(kind: TripMediaKind.video, dated: false),
           assignment: TripMediaAssignment(
             place: place('Galeria Mare cu Stalactite din Sectorul Nord-Vestic'),
-            at: DateTime(2026, 10, 13, 12, 5),
-            selected: false,
+            at: null,
           ),
           thumbnail: null,
           localFile: null,

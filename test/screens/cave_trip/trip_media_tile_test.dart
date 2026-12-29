@@ -18,7 +18,6 @@ void main() {
               id: 'asset-1',
               kind: TripMediaKind.photo,
               capturedAt: DateTime(2026, 10, 13, 11, 42, 7),
-              capturedAtSource: MediaTimeSource.library,
               displayName: 'invented.jpg',
             ),
             assignment: null,

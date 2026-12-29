@@ -297,9 +297,11 @@ turei, fie că tura s-a încheiat, fie că nu:
 1. **Cine a fost acolo.** Apăsați **Adaugă participanți și detalii** pe
    cardul rezumat și scrieți numele, separate prin virgulă, plus orice
    altceva merită păstrat, în **Detalii**. **Salvează**.
-2. **Puncte din pozele dumneavoastră.** Apăsați **Poze**. Ecranul
-   listează fotografiile și filmările făcute în zilele turei și citește
-   orice etichete QR găsește în ele, completând locul pentru fiecare.
+2. **Puncte din pozele dumneavoastră.** Apăsați **Poze**. Pe Android,
+   apăsați **Alege poze** și bifați fotografiile și filmările turei în
+   selectorul telefonului; pe iPhone aplicația le găsește singură pe cele
+   făcute în zilele turei. Ecranul le listează și citește orice etichete
+   QR găsește în ele, completând locul pentru fiecare.
    Pentru celelalte alegeți locul manual (apăsați rândul), debifați ce
    nu trebuie să devină punct, lăsați **Salvează și pozele** activată
    dacă vreți ca pozele să fie atașate locurilor lor și apăsați

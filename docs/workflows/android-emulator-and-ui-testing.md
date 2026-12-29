@@ -25,7 +25,7 @@ at the newest.
 | Layout and golden widget tests | One widget overflowing on a narrow phone, a tablet, landscape, a 1.5× font; a widget that no longer looks as designed | Seconds |
 | 3D viewer host page | The viewer's page in headless Chromium on the invented model: it loads, taps and marks come back, nothing leaves the loopback origin. Skipped when Node or Playwright's Chromium is not installed; the script never installs them | Seconds |
 | Desktop sweep | Every screen opened in every phone shape and language on the app's Linux build: layout errors, crashes, cut-off text, accessibility | Minutes, no emulator |
-| Emulator cells | The same screens on real Android versions, plus what only a platform has: the media library, permissions, a QR code read out of a photo, random input | Minutes per cell |
+| Emulator cells | The same screens on real Android versions, plus what only a platform has: permissions, a QR code read out of a photo, random input | Minutes per cell |
 | Release gates | Native libraries that will not load on 16 KB-page phones, a permission a plugin slipped in, test data bundled in a store build | Minutes, once per release |
 
 ## Tiers
@@ -59,7 +59,8 @@ A cell that did not run is listed as NOT RUN and is never counted as a pass.
 
 - **Flows** (`integration_test/`): `smoke` (the app starts),
   `sweep_core` / `sweep_all` (open every screen in the catalogue),
-  `trip_media` (pictures from the device library become trip points),
+  `trip_media` (picked pictures become trip points; the flow plays the
+  system's photo picker, see [Pictures](#pictures-for-points-from-pictures)),
   `scanner_live_qr` (the live scanner reads a QR label the emulator's camera
   shows), `ble_scan` (the BLE plugin hears the emulated radio's test
   beacons), `beacon_detect` (the app's own detection finds the fixture's
@@ -112,8 +113,8 @@ needs no emulator and can take any screen shape. It is given Roboto and the
 Android platform behaviour so it measures text and lays out widgets like a
 phone, and it runs in a private home layout under a virtual display, so it
 never touches the real `~/Documents`. Phone hardware — camera, Bluetooth,
-media library, location — has no Linux plugin, so screens that need it are
-skipped there with the reason and opened on an emulator instead.
+location — has no Linux plugin, so screens that need it are skipped there
+with the reason and opened on an emulator instead.
 
 Needs `clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev xvfb`.
 
@@ -128,8 +129,8 @@ Needs `clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev xvfb`.
 
 The matrix set brackets where Android changed under the app: 24 (minSdk,
 legacy storage), 30 (scoped storage, one-time permissions), 31 (Bluetooth
-permissions, approximate location), 33 (notification and media permissions),
-34 (partial photo access; also a tablet and an AOSP image without Google
+permissions, approximate location), 33 (the notification permission; the
+photo picker is built in), 34 (also a tablet and an AOSP image without Google
 services), 35 on a 16 KB page-size image (edge-to-edge enforced), and 36 on a
 foldable.
 
@@ -225,20 +226,32 @@ into every build, release included. The matrix refuses to build when an
 archive there is not marked invented or anonymized, and the release gates
 fail when anything but `.gitkeep` is bundled.
 
-## Pictures for the device's library
+## Pictures for points from pictures
 
-The points-from-pictures screen reads the device's own media library. The
-matrix generates invented photos and pushes them for the cells that need
-them. By hand:
+On Android the caver picks the pictures in the system's photo picker, which
+is another app's window that no flow can tap. In the `trip_media` flow the
+test plays the picker: the matrix generates invented photos, `run_cell.sh
+--media` puts them beside the app's data, and the flow hands them over as
+fresh copies in the cache, the way the picker does. Everything after the
+pick is real: the dates read from the files, the QR labels, the points.
+
+The pick itself is checked by hand, after a change to it or to the
+`image_picker` version. Put the pictures into an emulator's library, open
+**Pictures** on a trip, press **Choose pictures** and pick a few:
 
 ```bash
 dart run tool/android/generate_test_media.dart /tmp/media a1 a2
 tool/android/seed_test_media.sh /tmp/media
 ```
 
-Measured on an API 34 emulator: the capture time the app sees comes from
+Check that the phone's photo picker opens (not a file list), that no
+permission is asked for, and that the pictures come back with the times in
+their names. Measured on an API 34 emulator: the library dates a picture by
 the file's modification time, not its EXIF, and shell-triggered media scans
 do not complete — the script reboots the device when the cheap scan fails.
+
+There is no permission journey for photos: the app has no such permission to
+take away.
 
 ## Reviewing a run
 

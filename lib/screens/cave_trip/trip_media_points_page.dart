@@ -44,6 +44,7 @@ class TripMediaPointsPage extends ConsumerStatefulWidget {
 
 class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
   static final _dayFmt = DateFormat('yyyy/MM/dd');
+  static final _momentFmt = DateFormat('yyyy/MM/dd HH:mm');
 
   CaveTrip? _trip;
   Cave? _cave;
@@ -55,6 +56,10 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
 
   TripMediaResolution? _resolution;
   List<TripMediaItem> _items = [];
+
+  /// How many picked files were left out of [_items] because they were taken
+  /// on other days. Always 0 for the library, which is not picked from.
+  int _pickedOnOtherDays = 0;
   final Map<String, TripMediaAssignment> _assignments = {};
   final Map<String, Uint8List?> _thumbnails = {};
   final Map<String, File?> _files = {};
@@ -177,8 +182,12 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     final resolution = await _access.resolve();
     if (!mounted) return;
     setState(() => _resolution = resolution);
-    // With no library to read, the screen opens on the picker.
-    if (resolution.source.choosesItems) await resolution.source.chooseMore();
+    // Without the library access it asked for, the screen opens on the
+    // picker. Where picking is the only way, it first says which trip the
+    // pictures are for: the system picker has no room for that.
+    if (resolution.access == TripMediaAccess.picker) {
+      await resolution.source.chooseMore();
+    }
     if (!mounted) return;
     await _loadItems();
   }
@@ -215,8 +224,16 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
   Future<void> _addFiles() async {
     final source = _resolution?.source;
     if (source == null) return;
+    // The picker closes before the picked files are copied, which takes a
+    // while for videos.
+    setState(() => _loading = true);
     await source.chooseMore();
-    if (!mounted) return;
+    if (!mounted) {
+      // Left while the files were being copied, after dispose let go of the
+      // ones there were then.
+      unawaited(source.release());
+      return;
+    }
     await _loadItems();
   }
 
@@ -255,11 +272,13 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     final generation = ++_listGeneration;
     setState(() => _loading = true);
     List<TripMediaItem> items;
+    var otherDays = 0;
     try {
-      items = await resolution.source.list(
-        from: _range?.start,
-        to: _range?.end,
-      );
+      final source = resolution.source;
+      items = await source.list(from: _range?.start, to: _range?.end);
+      if (source.choosesItems) {
+        otherDays = (await source.list()).length - items.length;
+      }
     } catch (e, st) {
       log.warning('media listing failed', e, st);
       items = const [];
@@ -271,6 +290,7 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     if (!mounted || generation != _listGeneration) return;
     setState(() {
       _items = items;
+      _pickedOnOtherDays = otherDays;
       _loading = false;
       _thumbnails.clear();
       _files.clear();
@@ -424,19 +444,19 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     await _loadItems();
   }
 
+  /// Asks for the place, then for the time as well when neither the file nor
+  /// an earlier answer gives one.
   Future<void> _pickPlace(TripMediaItem item) async {
     final trip = _trip;
     if (trip == null) return;
     final place = await CavePlacePickerDialog.show(context, trip.caveUuid);
     if (place == null || !mounted) return;
     setState(() {
-      final existing = _assignments[item.id];
-      _assignments[item.id] = TripMediaAssignment(
-        place: place,
-        at: existing?.at ?? item.capturedAt,
-        selected: existing?.selected ?? true,
-      );
+      _assignments[item.id] =
+          _assignments[item.id]?.copyWith(place: place, fromQrCode: false) ??
+          TripMediaAssignment(place: place, at: item.capturedAt);
     });
+    if (_assignments[item.id]?.at == null) await _editTime(item);
   }
 
   Future<void> _editTime(TripMediaItem item) async {
@@ -445,7 +465,9 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     if (trip == null || assignment == null) return;
     final at = await TripPointTimeDialog.show(
       context,
-      initial: assignment.at,
+      initial:
+          assignment.at ??
+          DateTime.fromMillisecondsSinceEpoch(trip.tripStartedAt),
       tripStart: DateTime.fromMillisecondsSinceEpoch(trip.tripStartedAt),
       tripEnd: trip.tripEndedAt != null
           ? DateTime.fromMillisecondsSinceEpoch(trip.tripEndedAt!)
@@ -508,7 +530,7 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     DateTime? newEnd;
     final entranceTimes = [
       for (final a in _committed)
-        if (_entrancePlaceUuids.contains(a.place.uuid)) a.at,
+        if (_entrancePlaceUuids.contains(a.place.uuid)) ?a.at,
     ];
     if (entranceTimes.isNotEmpty) {
       final existing = await ref
@@ -561,15 +583,16 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     final commits = <TripMediaCommit>[];
     for (final id in selectedIds) {
       final assignment = _assignments[id];
+      final at = assignment?.at;
       final item = itemsById[id];
       // A reload between ticking and applying can drop an item; skipping it
       // is right, throwing on it is not.
-      if (assignment == null || item == null) continue;
+      if (assignment == null || at == null || item == null) continue;
       commits.add(
         TripMediaCommit(
           item: item,
           cavePlaceUuid: assignment.place.uuid,
-          at: assignment.at,
+          at: at,
           file: _importFiles
               ? (_files[id] ?? await resolution.source.file(item))
               : null,
@@ -772,7 +795,18 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
             ),
           ],
         ),
-        if (resolution != null) _buildSourceRow(resolution),
+        // With nothing picked yet the list area holds the way to pick.
+        if (resolution != null && !_nothingPicked) _buildSourceRow(resolution),
+        if (_pickedOnOtherDays > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              LocServ.inst.plural('trip_media_other_days', _pickedOnOtherDays, {
+                'n': _pickedOnOtherDays.toString(),
+              }),
+              style: const TextStyle(fontSize: 11, color: Colors.orange),
+            ),
+          ),
         if (_qrUnsupported)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
@@ -804,7 +838,9 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
   /// narrow phone instead of overflowing.
   Widget _buildSourceRow(TripMediaResolution resolution) {
     final granted = resolution.access;
-    final onPicker = _pickerChosen || granted == TripMediaAccess.picker;
+    final pickerOnly = granted == TripMediaAccess.pickerOnly;
+    final onPicker =
+        _pickerChosen || pickerOnly || granted == TripMediaAccess.picker;
     final String label;
     final bool caution;
     final actions = <Widget>[];
@@ -819,7 +855,7 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     );
 
     if (onPicker) {
-      caution = true;
+      caution = !pickerOnly;
       label = granted == TripMediaAccess.picker
           ? LocServ.inst.t('trip_media_picker_mode')
           : LocServ.inst.t('trip_media_source_picked');
@@ -831,7 +867,7 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
             () => unawaited(_openAccessSettings()),
           ),
         );
-      } else {
+      } else if (!pickerOnly) {
         actions.add(
           action('trip_media_use_library', () => unawaited(_useLibrary())),
         );
@@ -939,8 +975,52 @@ class _TripMediaPointsPageState extends ConsumerState<TripMediaPointsPage> {
     );
   }
 
+  /// True where the user has to pick the pictures and has not yet.
+  bool get _nothingPicked =>
+      _resolution?.access == TripMediaAccess.pickerOnly &&
+      _items.isEmpty &&
+      _pickedOnOtherDays == 0;
+
+  /// Says when the trip was, which is what the pictures are found by in the
+  /// system picker, and opens it.
+  Widget _buildPickInvitation() {
+    final trip = _trip;
+    if (trip == null) return const SizedBox.shrink();
+    String moment(int ms) =>
+        _momentFmt.format(DateTime.fromMillisecondsSinceEpoch(ms));
+    final ended = trip.tripEndedAt;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 88),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              ended == null
+                  ? LocServ.inst.t('trip_media_pick_running', {
+                      'start': moment(trip.tripStartedAt),
+                    })
+                  : LocServ.inst.t('trip_media_pick_ended', {
+                      'start': moment(trip.tripStartedAt),
+                      'end': moment(ended),
+                    }),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              label: Text(LocServ.inst.t('trip_media_pick')),
+              onPressed: () => unawaited(_addFiles()),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildList() {
     if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_nothingPicked) return _buildPickInvitation();
     if (_items.isEmpty) {
       return Center(
         child: Padding(

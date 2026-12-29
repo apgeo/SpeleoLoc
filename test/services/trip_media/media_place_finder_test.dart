@@ -74,7 +74,6 @@ void main() {
     id: 'asset-1',
     kind: TripMediaKind.photo,
     capturedAt: DateTime(2026, 10, 13, 10, 7),
-    capturedAtSource: MediaTimeSource.library,
   );
 
   setUp(() async {

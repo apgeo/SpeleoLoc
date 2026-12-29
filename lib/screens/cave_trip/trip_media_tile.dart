@@ -15,9 +15,9 @@ import 'package:speleoloc/utils/localization.dart';
 /// overflow menu. Four side-by-side controls did not fit a 360pt phone —
 /// the width has to go to the place title, which is the part that varies.
 ///
-/// The row is only selectable once a place is known — a track point without
-/// a place is not a thing this screen can create — so the checkbox stays
-/// disabled until then.
+/// The row is only selectable once a place and a time are known — a track
+/// point without either is not a thing this screen can create — so the
+/// checkbox stays disabled until then.
 class TripMediaTile extends StatelessWidget {
   const TripMediaTile({
     super.key,
@@ -50,6 +50,7 @@ class TripMediaTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = assignment;
+    final at = a?.at ?? item.capturedAt;
     final scheme = Theme.of(context).colorScheme;
 
     return ListTile(
@@ -75,23 +76,17 @@ class TripMediaTile extends StatelessWidget {
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
-                  _timeFmt.format(a?.at ?? item.capturedAt),
-                  maxLines: 1,
+                  at == null
+                      ? LocServ.inst.t('trip_media_no_date')
+                      : _timeFmt.format(at),
+                  maxLines: at == null ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11),
-                ),
-              ),
-              if (item.capturedAtSource == MediaTimeSource.fileModified) ...[
-                const SizedBox(width: 4),
-                Tooltip(
-                  message: LocServ.inst.t('trip_media_time_from_file_hint'),
-                  child: const Icon(
-                    Icons.help_outline,
-                    size: 12,
-                    color: Colors.orange,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: at == null ? Colors.orange : null,
                   ),
                 ),
-              ],
+              ),
             ],
           ),
           if (a?.fromQrCode == true)
@@ -118,7 +113,9 @@ class TripMediaTile extends StatelessWidget {
           Checkbox(
             value: a?.selected ?? false,
             visualDensity: VisualDensity.compact,
-            onChanged: a == null ? null : (v) => onToggleSelected(v ?? false),
+            onChanged: a?.at == null
+                ? null
+                : (v) => onToggleSelected(v ?? false),
           ),
         ],
       ),

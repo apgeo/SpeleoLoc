@@ -122,7 +122,10 @@ sincronizare și copia bazei de date — nu cer nicio permisiune: dialogurile
 de sistem pentru alegerea folderului și cele de **salvare ca** prin care
 treceți poartă cu ele accesul la locul pe care îl alegeți. Folderul ales
 pentru un import poate fi citit în întregime, indiferent dacă fișierele
-lui sunt sau nu fotografii. Nici **Alege locație…** nu cere nimic, iar pe
+lui sunt sau nu fotografii. La fel și
+[Puncte din poze](features/trips.md#points-from-pictures) pe Android:
+selectorul de fotografii predă doar pozele pe care le bifați, iar
+aplicația nu vede restul galeriei. Nici **Alege locație…** nu cere nimic, iar pe
 Android 10 și mai nou nici **Salvează în Imagini**.
 
 ### Dacă refuzați una
