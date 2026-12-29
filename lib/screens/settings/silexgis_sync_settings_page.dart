@@ -23,6 +23,8 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/uuid.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
+import 'package:speleoloc/widgets/protected_caves/silexgis_protected_caves_note.dart';
+import 'package:speleoloc/widgets/protected_caves/silexgis_protected_caves_question.dart';
 import 'package:speleoloc/widgets/silexgis_place_code_settings_warning.dart';
 import 'package:speleoloc/widgets/silexgis_server_text.dart';
 import 'package:speleoloc/widgets/silexgis_sync_report_card.dart';
@@ -185,8 +187,8 @@ class _SilexgisSyncSettingsPageState
 
   // ------------------------------------------------------------------ actions
 
-  /// Runs the default profile. The question about mobile data is asked from
-  /// here, and an answer the caver chose to remember shows in the settings
+  /// Runs the default profile. The questions about mobile data and about
+  /// protected caves are asked from here, and an answer the caver chose to remember shows in the settings
   /// once the run is over.
   Future<void> _sync({bool fromBeginning = false}) async {
     await ref
@@ -194,6 +196,9 @@ class _SilexgisSyncSettingsPageState
         .syncDefault(
           fromBeginning: fromBeginning,
           decider: SilexgisMobileDataDialogDecider(
+            () => mounted ? context : null,
+          ),
+          protectedCaves: SilexgisProtectedCavesDialogDecider(
             () => mounted ? context : null,
           ),
         );
@@ -546,6 +551,10 @@ class _ServerCard extends StatelessWidget {
               label: Text(LocServ.inst.t('silexgis_forget')),
             ),
           ],
+        ),
+        SilexgisProtectedCavesNote(
+          key: ValueKey((profile.profileUuid, profile.baseUrl)),
+          profile: profile,
         ),
         // The actions are withheld only while a sync runs.
         if (onSignIn == null) const SilexgisAfterSyncHint(),
