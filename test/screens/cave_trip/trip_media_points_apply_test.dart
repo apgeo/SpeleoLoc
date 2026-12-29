@@ -128,7 +128,6 @@ void main() {
         id: 'clip-1',
         kind: TripMediaKind.video,
         capturedAt: DateTime.now(),
-        capturedAtSource: MediaTimeSource.library,
         displayName: 'invented_clip.mp4',
       ),
     ]);
