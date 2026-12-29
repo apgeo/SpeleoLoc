@@ -138,7 +138,10 @@ What goes in, for each cave you chose:
 - its trips with their points,
 - the documents attached to any of these, 3D models included, with the
   stations linked to places and the choice of default model,
-- the users named as authors of those records, and no other user.
+- the users named as authors of those records, and no other user,
+- the club server's mark on what is
+  [protected](#when-protected-caves-are-in-it) among them, so the phone that
+  opens the archive warns too.
 
 What stays on your phone:
 
@@ -200,7 +203,9 @@ Nothing is taken out or blurred: what you do with the file is up to you.
 These exports ask when a protected cave is in them:
 
 - the archive, the raw database copy and the sync archive. They always hold
-  the whole database, so they ask about every protected cave on the phone;
+  the whole database, so they ask about every protected cave on the phone.
+  An archive of [selected caves](#exporting-selected-caves) asks only about
+  those;
 - GPX and KML files;
 - trip reports and trip maps;
 - QR sheets and images;

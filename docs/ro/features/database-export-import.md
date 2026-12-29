@@ -151,7 +151,10 @@ Ce intră, pentru fiecare peșteră aleasă:
 - turele ei, cu punctele lor,
 - documentele atașate oricăreia dintre acestea, inclusiv modelele 3D, cu
   stațiile legate de locuri și alegerea modelului implicit,
-- utilizatorii numiți ca autori ai acestor înregistrări și niciun altul.
+- utilizatorii numiți ca autori ai acestor înregistrări și niciun altul,
+- marcajul pus de serverul clubului pe ce este
+  [protejat](#când-conține-peșteri-protejate) dintre ele, ca și telefonul
+  care deschide arhiva să avertizeze.
 
 Ce rămâne pe telefonul dumneavoastră:
 
@@ -219,7 +222,8 @@ Aceste exporturi întreabă când conțin o peșteră protejată:
 
 - arhiva, copia brută a bazei de date și arhiva de sincronizare. Ele conțin
   mereu toată baza de date, așa că întreabă despre toate peșterile
-  protejate de pe telefon;
+  protejate de pe telefon. O arhivă cu
+  [peșteri alese](#exportarea-unor-peșteri-alese) întreabă doar despre ele;
 - fișierele GPX și KML;
 - rapoartele și hărțile de tură;
 - foile și imaginile cu coduri QR;

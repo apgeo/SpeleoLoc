@@ -297,6 +297,35 @@ void main() {
       picker.getDirectoryPathCalls +
       find.text(t('export_choose_location')).evaluate().length;
 
+  testWidgets('an archive of chosen caves asks about those only', (
+    tester,
+  ) async {
+    await seed(tester);
+    await tester.runAsync(() => markProtection(db, cave));
+    await pumpScreenWithToasts(
+      tester,
+      container,
+      const DataExportImportPage(testArchiveSource: ''),
+    );
+    await tapText(tester, t('export_scope_selected'));
+    await tapText(tester, t('export_choose_caves'));
+    await tapText(tester, 'Open cave');
+    await tapText(tester, t('done'));
+
+    await tapText(tester, t('export_full_archive'));
+    expect(find.text(t('protected_export_title')), findsNothing);
+    expect(asksWhere(), 1);
+
+    await tapText(tester, '1 cave chosen');
+    await tapText(tester, 'Invented cave');
+    await tapText(tester, t('done'));
+    await tapText(tester, t('export_full_archive'));
+    expect(find.text(t('protected_export_title')), findsOneWidget);
+    expect(asksWhere(), 1);
+    await tapText(tester, t('cancel'));
+    await leave(tester);
+  });
+
   for (final MapEntry(key: name, value: (open, start)) in ways.entries) {
     testWidgets('$name goes straight on without protected caves', (
       tester,
