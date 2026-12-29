@@ -173,6 +173,7 @@ void main() {
       linker: linker,
       ownLinker: SilexgisOwnDocumentLinker(
         db: db,
+        logger: logger,
         localState: localState,
         catalogue: catalogue,
         copies: copies,
@@ -623,7 +624,7 @@ void main() {
       );
     }
 
-    test('a fetched document\'s link goes, logged, and is not held '
+    test('a fetched document\'s link goes, unlogged, and is not held '
         'there any more', () async {
       await document(fetched: true);
       await db.into(db.caves).insert(Cave(uuid: caveId, title: 'Invented'));
@@ -631,7 +632,6 @@ void main() {
         page(links: <Map<String, Object?>>[link('link-1')]),
       ]);
       expect(await links(), hasLength(1));
-      final hung = (await links()).single.uuid;
 
       final report = await read(<Map<String, Object?>>[
         page(tombstones: <Map<String, Object?>>[tombstone('link-1')]),
@@ -641,15 +641,7 @@ void main() {
       expect(await links(), isEmpty);
       // Neither a link to send again nor a removal to send.
       expect(await serverLinks.readAll(profileUuid), isEmpty);
-      // Logged as the caver's own removal is, so the phones this one swaps
-      // archives with take it down too rather than handing it back.
-      final logged = await db.select(db.changeLog).get();
-      expect(
-        logged.map((e) => (e.entityTable, e.entityUuid, e.changeType)),
-        <(String, Uuid, int)>[
-          ('documentation_files_to_geofeatures', hung, ChangeType.delete),
-        ],
-      );
+      expect(await db.select(db.changeLog).get(), isEmpty);
     });
 
     test('the caver\'s own document follows a link taken down while the '
@@ -879,16 +871,8 @@ void main() {
         // Held there under its new identifier, so it is not sent again.
         final held = await serverLinks.readAll(profileUuid);
         expect(held[(documentId, caveId)]!.linkId, 'link-3');
-        // Archive partners followed the website's removal, and follow the
-        // link back up: the old link's deletion and the new one's insert.
-        final logged = await db.select(db.changeLog).get();
-        expect(<(int, Uuid)>{
-          for (final entry in logged) (entry.changeType, entry.entityUuid),
-        }, contains((ChangeType.insert, relinked.uuid)));
-        expect(
-          logged.where((e) => e.changeType == ChangeType.delete),
-          hasLength(1),
-        );
+        // Server-driven: nothing for other devices to replay.
+        expect(await db.select(db.changeLog).get(), isEmpty);
 
         // Once.
         expect((await read(<Map<String, Object?>>[page()])).linked, 0);

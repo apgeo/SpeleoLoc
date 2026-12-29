@@ -66,8 +66,7 @@ class SilexgisDocumentLinker {
   }
 
   /// Links [documentId] to each feature target of [links] this device holds.
-  /// Each link made is logged unless the caller suspends change logging.
-  /// Returns how many links it made.
+  /// The caller suspends change logging. Returns how many links it made.
   Future<int> linkDocument(
     Uuid documentId,
     Iterable<SilexgisDocumentLinkData> links,
@@ -110,12 +109,11 @@ class SilexgisDocumentLinker {
       if (held.containsKey(entry.key)) continue;
       final type = await _heldFeatureType(link.targetId);
       if (type == null) continue;
-      final linkUuid = Uuid.v7();
       await _db
           .into(_db.documentationFilesToGeofeatures)
           .insert(
             DocumentationFilesToGeofeaturesCompanion.insert(
-              uuid: linkUuid,
+              uuid: Uuid.v7(),
               geofeatureType: type.dbValue,
               documentationFileUuid: documentId,
               geofeatureUuid: Value(link.targetId),
@@ -123,13 +121,6 @@ class SilexgisDocumentLinker {
               updatedAt: Value(now),
             ),
           );
-      // A no-op while the caller suspends logging (fetched copies, which
-      // every device fetches for itself); logged for the caver's own file,
-      // whose removal archive partners already followed.
-      await _logger.logInsert(
-        _db.documentationFilesToGeofeatures.actualTableName,
-        linkUuid,
-      );
       await _serverLinks.record(_profileUuid, entry);
       linked++;
     }

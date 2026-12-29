@@ -85,14 +85,11 @@ class SilexgisApplyReport {
 
 /// Writes downloaded rows into the local database.
 ///
-/// **Rows are written with change logging suspended.** Applying downloaded
+/// **The whole of it runs with change logging suspended.** Applying downloaded
 /// rows is an import, not a user edit: logged, every one of them would look
 /// like local work, the FTP upload gate would see it, and the same rows would
 /// travel back out in the next archive — ping-pong between devices with no
 /// user action anywhere in the loop.
-///
-/// **Removals are logged**, as the caver's own delete is; see
-/// [_applyTombstones].
 ///
 /// One instance per sync run. It holds the rows whose container has not
 /// arrived yet, because a page can carry a child a whole page before its
@@ -161,7 +158,7 @@ class SilexgisDownloadApplier {
     required String setId,
   }) async {
     late SilexgisApplyReport report;
-    await _transaction(() async {
+    await _suspendedTransaction(() async {
       await _restoreDeferred(setId);
       // A row waiting since an earlier page is not placed once it has gone:
       // its tombstone here is the later change.
@@ -169,9 +166,7 @@ class SilexgisDownloadApplier {
         for (final tombstone in page.tombstones) tombstone.id,
       };
       _pending.removeWhere((mapped) => gone.contains(mapped.row.id));
-      report = await _logger.runSuspended(
-        () => _applyRows(page.features, settles: !page.hasMore),
-      );
+      report = await _applyRows(page.features, settles: !page.hasMore);
       final tombstones = await _applyTombstones(
         page.tombstones,
         settles: !page.hasMore,
@@ -245,13 +240,14 @@ class SilexgisDownloadApplier {
   /// are written, and leaves the stream's position alone.
   Future<SilexgisApplyReport> applyRows(List<SyncFeatureRow> rows) async {
     late SilexgisApplyReport report;
-    await _transaction(() async {
-      report = await _logger.runSuspended(
-        () => _applyRows(rows, settles: true),
-      );
+    await _suspendedTransaction(() async {
+      report = await _applyRows(rows, settles: true);
     });
     return report;
   }
+
+  Future<void> _suspendedTransaction(Future<void> Function() body) =>
+      _logger.runSuspended(() => _transaction(body));
 
   // A cave the page removes lets go of its maps' pictures, which have to
   // stay until the page has committed.
@@ -612,15 +608,9 @@ class SilexgisDownloadApplier {
   /// instead; see [SilexgisTombstoneGuard]. What is inside a row kept that way
   /// stays with it, under the row's one decision.
   ///
-  /// The repositories do the removal, because they also detach the map
-  /// bindings, trip points, document links and beacon registrations that hang
-  /// off a place — and they log it, as they log the caver's own delete. An
-  /// archive carries a deletion only through the change log: unlogged, a
-  /// phone that swaps archives with this one and has not heard of the removal
-  /// hands the row back, and this device's next upload sends it to the server
-  /// as new, re-creating what the club removed. The log never reaches the
-  /// server as a removal of this device's: the upload works removals out from
-  /// revisions, and the removed rows' revisions are forgotten here.
+  /// The repositories do the removal, inside the same suspended block, because
+  /// they also detach the map bindings, trip points, document links and beacon
+  /// registrations that hang off a place.
   ///
   /// The tombstones of a removed subtree come children first, and a page can
   /// end between a row's and its container's. So a row inside a container the

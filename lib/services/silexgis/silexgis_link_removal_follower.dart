@@ -30,13 +30,8 @@ import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart
 /// link of theirs taken down too early, with a document the installation then
 /// deleted, would stay down. A read cut short keeps those links.
 ///
-/// One instance per run. Unlike the links the catalogue hangs here, a link
-/// taken down is logged, as the caver's own removal is: an archive carries a
-/// deletion only through the change log, and unlogged, a phone that swaps
-/// archives with this one and has not heard of it hands the link back, and
-/// this device's next upload hangs it on the server again. It never goes to
-/// the server as a removal of this device's, because the record that the
-/// installation held the link goes with it.
+/// One instance per run. Server-driven, so it runs with change logging
+/// suspended, as the links the catalogue hangs here are made.
 class SilexgisLinkRemovalFollower {
   SilexgisLinkRemovalFollower({
     required AppDatabase db,
@@ -79,34 +74,36 @@ class SilexgisLinkRemovalFollower {
     final heldById = <String, SilexgisServerLinkEntry>{
       for (final entry in held.values) ?entry.linkId: entry,
     };
-    var gone = 0;
-    for (final id in tombstonedLinkIds) {
-      final catalogued = removed[id];
-      // A raster map's picture goes with its map, not as a document link.
-      if (catalogued?.role == SyncDocumentLink.roleMap2d) continue;
-      final link = catalogued != null
-          ? _Removed(
-              catalogued.documentId,
-              catalogued.targetKind,
-              catalogued.targetId,
-            )
-          : switch (heldById[id]) {
-              final entry? => _Removed(
-                entry.documentUuid,
-                entry.targetKind,
-                entry.targetId,
-              ),
-              null => null,
-            };
-      if (link == null) continue;
-      if (!await _fetched(link.document)) {
-        _ownWaiting.add(link);
-        continue;
+    return _logger.runSuspended(() async {
+      var gone = 0;
+      for (final id in tombstonedLinkIds) {
+        final catalogued = removed[id];
+        // A raster map's picture goes with its map, not as a document link.
+        if (catalogued?.role == SyncDocumentLink.roleMap2d) continue;
+        final link = catalogued != null
+            ? _Removed(
+                catalogued.documentId,
+                catalogued.targetKind,
+                catalogued.targetId,
+              )
+            : switch (heldById[id]) {
+                final entry? => _Removed(
+                  entry.documentUuid,
+                  entry.targetKind,
+                  entry.targetId,
+                ),
+                null => null,
+              };
+        if (link == null) continue;
+        if (!await _fetched(link.document)) {
+          _ownWaiting.add(link);
+          continue;
+        }
+        if (await _stillListed(link, held)) continue;
+        gone += await _takeDown(link);
       }
-      if (await _stillListed(link, held)) continue;
-      gone += await _takeDown(link);
-    }
-    return gone;
+      return gone;
+    });
   }
 
   /// Follows the caver's own links taken down during the read, once it has
@@ -117,15 +114,17 @@ class SilexgisLinkRemovalFollower {
     final waiting = List<_Removed>.of(_ownWaiting);
     _ownWaiting.clear();
     final held = await _serverLinks.readAll(_profileUuid);
-    var gone = 0;
-    for (final link in waiting) {
-      if (await _stillListed(link, held)) continue;
-      if (await _catalogue.document(_profileUuid, link.document) == null) {
-        continue;
+    return _logger.runSuspended(() async {
+      var gone = 0;
+      for (final link in waiting) {
+        if (await _stillListed(link, held)) continue;
+        if (await _catalogue.document(_profileUuid, link.document) == null) {
+          continue;
+        }
+        gone += await _takeDown(link);
       }
-      gone += await _takeDown(link);
-    }
-    return gone;
+      return gone;
+    });
   }
 
   /// Removes the local link of the pair with the record that the
@@ -174,9 +173,8 @@ class SilexgisLinkRemovalFollower {
   Future<bool> _fetched(Uuid document) async =>
       (await _copies.read(document))?.origin == SilexgisCopyOrigin.server;
 
-  /// Deletes the local link of the pair from the table its kind lives in,
-  /// logging each row as the caver's own removal logs it. Returns the
-  /// identifiers of the rows that went.
+  /// Deletes the local link of the pair from the table its kind lives in.
+  /// Returns the identifiers of the rows that went.
   Future<List<Uuid>> _removeLocal(_Removed link) async {
     switch (link.kind) {
       case SyncDocumentLink.targetFeature:
@@ -194,17 +192,6 @@ class SilexgisLinkRemovalFollower {
                   t.geofeatureUuid.equalsValue(link.target),
             ))
             .go();
-        for (final row in rows) {
-          await _logger.logDelete(
-            table.actualTableName,
-            row.uuid,
-            oldValues: <String, Object?>{
-              'documentation_file_uuid': row.documentationFileUuid,
-              'geofeature_uuid': row.geofeatureUuid,
-              'geofeature_type': row.geofeatureType,
-            },
-          );
-        }
         return <Uuid>[for (final row in rows) row.uuid];
       case SyncDocumentLink.targetTripRecording:
         final table = _db.documentationFilesToCaveTrips;
@@ -221,16 +208,6 @@ class SilexgisLinkRemovalFollower {
                   t.caveTripUuid.equalsValue(link.target),
             ))
             .go();
-        for (final row in rows) {
-          await _logger.logDelete(
-            table.actualTableName,
-            row.uuid,
-            oldValues: <String, Object?>{
-              'documentation_file_uuid': row.documentationFileUuid,
-              'cave_trip_uuid': row.caveTripUuid,
-            },
-          );
-        }
         return <Uuid>[for (final row in rows) row.uuid];
       case SyncDocumentLink.targetTripPoint:
         final table = _db.documentationFilesToCaveTripPoints;
@@ -247,16 +224,6 @@ class SilexgisLinkRemovalFollower {
                   t.caveTripPointUuid.equalsValue(link.target),
             ))
             .go();
-        for (final row in rows) {
-          await _logger.logDelete(
-            table.actualTableName,
-            row.uuid,
-            oldValues: <String, Object?>{
-              'documentation_file_uuid': row.documentationFileUuid,
-              'cave_trip_point_uuid': row.caveTripPointUuid,
-            },
-          );
-        }
         return <Uuid>[for (final row in rows) row.uuid];
     }
     return const <Uuid>[];
