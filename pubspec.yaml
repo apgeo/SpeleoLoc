@@ -212,5 +212,4 @@ flutter:
     - assets/terrain_viewer/1.1.2/licenses/
     - assets/terrain_viewer/1.1.2/cesium/Workers/
     - assets/terrain_viewer/1.1.2/cesium/Assets/
-    - assets/terrain_viewer/1.1.2/cesium/Assets/Images/
     - assets/terrain_viewer/1.1.2/cesium/Assets/IAU2006_XYS/

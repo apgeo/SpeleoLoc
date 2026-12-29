@@ -301,6 +301,8 @@ const checks = {
     await view.shot(`${name}-cave`);
     const credits = await view.page.evaluate(() => document.querySelector('.cesium-widget-credits')?.textContent);
     expect(credits?.includes('Invented ground <of no place>'), `credit shown as "${credits}"`);
+    const logos = await view.page.evaluate(() => document.querySelectorAll('.cesium-widget-credits img').length);
+    expect(logos === 0, 'a logo is shown beside the credits');
 
     // Tapped where it is drawn.
     const entrance = await view.page.evaluate(([longitude, latitude, height]) =>

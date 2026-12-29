@@ -44,8 +44,7 @@ for (const name of ['index.html', 'start.js']) files.set(`page/${name}`, readFil
 // moon and water pictures, icons and the widgets' styles, and the decoders for
 // compressed models and pictures, which this app writes none of. The page
 // check fails when the page asks for a file that is not there.
-const wanted = [/^Workers\/.*\.js$/, /^Assets\/approximateTerrainHeights\.json$/, /^Assets\/IAU2006_XYS\//,
-  /^Assets\/Images\/ion-credit\.png$/];
+const wanted = [/^Workers\/.*\.js$/, /^Assets\/approximateTerrainHeights\.json$/, /^Assets\/IAU2006_XYS\//];
 await Promise.all(walk(join(cesium, 'Build/Cesium')).filter((name) => wanted.some((w) => w.test(name))).map(async (name) => {
   let data = readFileSync(join(cesium, 'Build/Cesium', name));
   if (name.endsWith('.js')) {

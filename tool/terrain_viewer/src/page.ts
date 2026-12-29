@@ -1,4 +1,5 @@
 import './older_webviews.ts';
+import './no_ion_logo.ts';
 import './page.css';
 import { fail, PROTOCOL, tell, type Command } from './protocol.ts';
 import { TerrainScene } from './scene.ts';
