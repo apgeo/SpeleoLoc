@@ -86,8 +86,9 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   sunt retrimise la fiecare rulare; altitudinile pe care serverul nu le
   acceptă rămân pe telefon în loc să oprească toată trimiterea; resturile
   descărcărilor întrerupte de hărți și documente sunt curățate.
-  Ce s-a șters pe server se șterge și pe telefoanele cu care schimbați
-  arhive. Refuzurile serverului sunt explicate în limba dumneavoastră.
+  Ce s-a șters pe server nu mai este trimis acolo când îl readuce un telefon
+  cu care schimbați arhive; apare pe pagina de decizii și îl puteți trimite
+  ca nou. Refuzurile serverului sunt explicate în limba dumneavoastră.
   Pagina de decizii poate arăta versiunea dumneavoastră lângă cea a
   serverului. O tură primită de la alt speolog spune cine a făcut fiecare
   scanare, iar o fotografie a dumneavoastră legată din nou pe server este

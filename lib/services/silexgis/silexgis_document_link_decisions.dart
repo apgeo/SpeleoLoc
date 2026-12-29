@@ -7,6 +7,7 @@ import 'package:speleoloc/services/silexgis/silexgis_document_upload_planner.dar
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
+import 'package:speleoloc/services/silexgis/silexgis_removed_links.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_row_placer.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_version_reread.dart';
 
@@ -17,21 +18,29 @@ import 'package:speleoloc/services/silexgis/silexgis_server_version_reread.dart'
 /// one the installation does not hold as the device sent it — new, unless the
 /// answer was a conflict or handed over the server's link, either of which
 /// says the installation holds something of it. Its name is the document's.
-class SilexgisDocumentLinkDecisions implements SilexgisDecisionResolver {
+///
+/// One the installation took down and a sync archive brought back goes up
+/// again by forgetting that it was taken down: a link sent there is a new one
+/// in any case, so it needs no new identifier here.
+class SilexgisDocumentLinkDecisions
+    implements SilexgisDecisionResolver, SilexgisResendResolver {
   SilexgisDocumentLinkDecisions({
     required AppDatabase db,
     required ChangeLogger logger,
     required SilexgisServerVersionReread reread,
     required SilexgisServerRowPlacer placer,
+    required SilexgisHeldRowRepository heldRows,
   }) : _db = db,
        _logger = logger,
        _reread = reread,
-       _placer = placer;
+       _placer = placer,
+       _heldRows = heldRows;
 
   final AppDatabase _db;
   final ChangeLogger _logger;
   final SilexgisServerVersionReread _reread;
   final SilexgisServerRowPlacer _placer;
+  final SilexgisHeldRowRepository _heldRows;
 
   /// Each local link table, and the column naming what the document hangs
   /// on there.
@@ -74,6 +83,24 @@ class SilexgisDocumentLinkDecisions implements SilexgisDecisionResolver {
   }
 
   @override
+  bool canSendAgainAsNew(SilexgisHeldItem held) => held.isRemovedThere;
+
+  @override
+  Future<void> sendAgainAsNew(String profileUuid, SilexgisHeldItem held) async {
+    final link = await _link(held);
+    if (link == null) return;
+    final pair = (_documentOf(link), _targetOf(link));
+    final entries = await _heldRows.readSection(
+      profileUuid,
+      SyncUploadSection.documentLinks,
+    );
+    await _heldRows.clear(profileUuid, SyncUploadSection.documentLinks, <Uuid>[
+      for (final removed in SilexgisRemovedLinks.of(entries.values).all)
+        if (removed.key == pair) removed.entryUuid,
+    ]);
+  }
+
+  @override
   Future<void> delete(SilexgisProfile profile, SilexgisHeldItem held) async {
     final link = await _link(held);
     final target = _targetColumns[held.entityTable];
@@ -86,16 +113,20 @@ class SilexgisDocumentLinkDecisions implements SilexgisDecisionResolver {
       held.entityTable,
       held.entityUuid,
       oldValues: <String, Object?>{
-        'documentation_file_uuid': Uuid.fromBytes(
-          link.read<Uint8List>('document'),
-        ),
-        target: switch (link.read<Uint8List?>('target')) {
-          final bytes? => Uuid.fromBytes(bytes),
-          null => null,
-        },
+        'documentation_file_uuid': _documentOf(link),
+        target: _targetOf(link),
       },
     );
   }
+
+  static Uuid _documentOf(QueryRow link) =>
+      Uuid.fromBytes(link.read<Uint8List>('document'));
+
+  static Uuid? _targetOf(QueryRow link) =>
+      switch (link.read<Uint8List?>('target')) {
+        final bytes? => Uuid.fromBytes(bytes),
+        null => null,
+      };
 
   /// The link row with its document's title, or null when it is gone.
   Future<QueryRow?> _link(SilexgisHeldItem held) async {

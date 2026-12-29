@@ -79,8 +79,9 @@ Already in the app's source, not yet in a published APK:
   outside what the server accepts stay on the phone instead of failing the
   whole upload; leftovers of interrupted map and document downloads are
   cleaned up.
-  What was deleted on the server is also deleted on the phones you swap
-  archives with. The server's refusals are explained in your language. The
+  What was deleted on the server is not sent there again when a phone you
+  swap archives with brings it back; it is listed on the decisions page, and
+  you can send it as new. The server's refusals are explained in your language. The
   decisions page can show your version beside the server's. A trip received
   from another caver names who made each scan, and a photo of yours that is
   linked again on the server is linked on the phone too. You are warned when

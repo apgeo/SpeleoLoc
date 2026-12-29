@@ -25,7 +25,7 @@ class SilexgisResendAsNew {
   /// Sends [held] again as new. Returns the row's new identifier, or null
   /// when [held] is not a row removed there that this device still holds.
   Future<Uuid?> resend(String profileUuid, SilexgisHeldItem held) async {
-    if (!held.isDeletedOnServer || held.isDelete) return null;
+    if (!held.isGoneThere || held.isDelete) return null;
     final renamed = await _rekeyer.rekey(
       profileUuid,
       held.entityTable,
@@ -46,7 +46,9 @@ class SilexgisResendAsNew {
   }
 
   /// Sends again as new each kept row that the caver has edited since
-  /// keeping it, itself or anything inside it. Returns how many went.
+  /// keeping it, itself or anything inside it. Returns how many went. A row
+  /// a sync archive brought back is not among them: nobody was told that
+  /// editing it sends it.
   Future<int> resendEdited(String profileUuid) async {
     var resent = 0;
     final held = await _heldRows.readSection(

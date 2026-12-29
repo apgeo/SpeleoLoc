@@ -8,7 +8,8 @@ import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
 /// Something an installation did not write that only the caver can settle: a
 /// row a reviewer turned down or that failed when written, a row that met a
 /// later version on the server, a pin whose place another pin already marks,
-/// or a row the server removed while this device kept work in it.
+/// a row the server removed while this device kept work in it, or one it
+/// removed that a sync archive brought back.
 class SilexgisDecision {
   const SilexgisDecision({
     required this.held,
@@ -36,9 +37,14 @@ class SilexgisDecision {
   /// as a new one, with everything inside it, under new identifiers.
   final bool canSendAgainAsNew;
 
-  /// Removed on the server and already kept here: it no longer asks, and
-  /// stays listed only so that it can still be sent again or deleted.
-  bool get isKept => held.isKeptAfterRemoval;
+  /// Removed on the server and only here: kept by the caver, or brought back
+  /// by a sync archive. It does not ask, and is listed only so that it can
+  /// still be sent again or deleted.
+  bool get isKept => held.isKeptAfterRemoval || isReturned;
+
+  /// The installation removed it, it went from here too, and a sync archive
+  /// of a phone that still had it brought it back.
+  bool get isReturned => held.isRemovedThere;
 
   SyncUploadSection get section => held.section;
   bool get isConflict => held.isConflict;
@@ -51,9 +57,10 @@ class SilexgisDecision {
 
   bool get _isSecondOfPlace => isPinExists || isPlaceStationExists;
 
-  /// The installation removed the row while this device kept work in it that
-  /// the server never had. There is no server version to go back to.
-  bool get isDeletedOnServer => held.isDeletedOnServer;
+  /// The installation removed the row, and it is here: kept for work in it
+  /// that the server never had, or [isReturned]. There is no server version
+  /// to go back to.
+  bool get isDeletedOnServer => held.isGoneThere;
 
   /// Whether the server's version comes with it, so going back to it needs no
   /// further read.

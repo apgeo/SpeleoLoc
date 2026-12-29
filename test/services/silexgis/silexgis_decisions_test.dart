@@ -281,6 +281,114 @@ void main() {
 
   // ------------------------------------------------------------------- tests
 
+  test('deleting an area the server removed takes its places along, not the '
+      'cave\'s other ones', () async {
+    final areaId = Uuid.v7();
+    await db
+        .into(db.caveAreas)
+        .insert(
+          CaveAreasCompanion.insert(
+            uuid: areaId,
+            title: 'Lower series',
+            caveUuid: caveId,
+          ),
+        );
+    await db
+        .into(db.cavePlaces)
+        .insert(
+          CavePlacesCompanion.insert(
+            uuid: Uuid.v7(),
+            title: 'In the area',
+            caveUuid: caveId,
+            caveAreaUuid: Value(areaId),
+          ),
+        );
+    await heldRows.recordDeletedOnServer(
+      profile.profileUuid,
+      areaId,
+      entityTable: 'cave_areas',
+    );
+
+    await decisions.delete(profile, await single());
+
+    expect(await db.select(db.caveAreas).get(), isEmpty);
+    expect((await db.select(db.cavePlaces).get()).single.uuid, placeId);
+  });
+
+  test('deleting a surface area the server removed takes its caves '
+      'along', () async {
+    final surfaceId = Uuid.v7();
+    await db
+        .into(db.surfaceAreas)
+        .insert(
+          SurfaceAreasCompanion.insert(uuid: surfaceId, title: 'Plateau'),
+        );
+    await (db.update(db.caves)..where((t) => t.uuid.equalsValue(caveId))).write(
+      CavesCompanion(surfaceAreaUuid: Value(surfaceId)),
+    );
+    // The removal there named the cave and its place too.
+    await localState.forgetRevisions(profile.profileUuid, <Uuid>[
+      caveId,
+      placeId,
+    ]);
+    await heldRows.recordDeletedOnServer(
+      profile.profileUuid,
+      surfaceId,
+      entityTable: 'surface_areas',
+    );
+
+    await decisions.delete(profile, await single());
+
+    expect(await db.select(db.surfaceAreas).get(), isEmpty);
+    expect(await db.select(db.caves).get(), isEmpty);
+    expect(await db.select(db.cavePlaces).get(), isEmpty);
+  });
+
+  test('deleting an area the server removed leaves what the server still '
+      'has: a cave or place only moved into it here', () async {
+    final surfaceId = Uuid.v7();
+    final areaId = Uuid.v7();
+    await db
+        .into(db.surfaceAreas)
+        .insert(
+          SurfaceAreasCompanion.insert(uuid: surfaceId, title: 'Plateau'),
+        );
+    await db
+        .into(db.caveAreas)
+        .insert(
+          CaveAreasCompanion.insert(
+            uuid: areaId,
+            title: 'Lower series',
+            caveUuid: caveId,
+          ),
+        );
+    await (db.update(db.caves)..where((t) => t.uuid.equalsValue(caveId))).write(
+      CavesCompanion(surfaceAreaUuid: Value(surfaceId)),
+    );
+    await (db.update(db.cavePlaces)..where((t) => t.uuid.equalsValue(placeId)))
+        .write(CavePlacesCompanion(caveAreaUuid: Value(areaId)));
+    for (final (id, table) in <(Uuid, String)>[
+      (areaId, 'cave_areas'),
+      (surfaceId, 'surface_areas'),
+    ]) {
+      await heldRows.recordDeletedOnServer(
+        profile.profileUuid,
+        id,
+        entityTable: table,
+      );
+      await decisions.delete(profile, await single());
+    }
+
+    expect(await db.select(db.caveAreas).get(), isEmpty);
+    expect(await db.select(db.surfaceAreas).get(), isEmpty);
+    final cave = (await db.select(db.caves).get()).single;
+    expect(cave.uuid, caveId);
+    expect(cave.surfaceAreaUuid, isNull);
+    final place = (await db.select(db.cavePlaces).get()).single;
+    expect(place.uuid, placeId);
+    expect(place.caveAreaUuid, isNull);
+  });
+
   group('a cave removed on the server with a place never sent in it', () {
     // What the download leaves when the cave's tombstone meets a place
     // surveyed here: the cave kept, put to the caver, and its revision gone.

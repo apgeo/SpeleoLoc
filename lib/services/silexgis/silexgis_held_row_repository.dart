@@ -28,6 +28,7 @@ class SilexgisHeldItem {
     this.isDeletedOnServer = false,
     this.isRefused = false,
     this.isResentAsNew = false,
+    this.isRemovedThere = false,
   });
 
   final SyncUploadSection section;
@@ -82,10 +83,19 @@ class SilexgisHeldItem {
   /// it: the entry goes with the row's first answer.
   final bool isResentAsNew;
 
+  /// The installation removed the row, and it went from here too. Remembered
+  /// so that the row is not sent back when a sync archive of a phone that
+  /// still has it brings it in again. While the row is not here the entry
+  /// says nothing to anybody.
+  final bool isRemovedThere;
+
+  /// The installation removed the row, whatever became of it here.
+  bool get isGoneThere => isDeletedOnServer || isRemovedThere;
+
   bool get isWaiting =>
       outcome == null &&
       !isConflict &&
-      !isDeletedOnServer &&
+      !isGoneThere &&
       !isRefused &&
       !isResentAsNew;
 
@@ -106,6 +116,16 @@ class SilexgisHeldItem {
   /// would replace the decision with a new proposal. A row with no stamp
   /// counts as unchanged for the same reason.
   bool stillAsSent(int? localUpdatedAt) => sentLocalUpdatedAt == localUpdatedAt;
+
+  /// Whether a row that is here again after [isRemovedThere] carries a change
+  /// made since it went. An archive may just as well bring an older copy. A
+  /// row that was not here when its removal was read cannot be told, and
+  /// counts as changed.
+  bool changedSinceRemoval(int? localUpdatedAt) {
+    final wentWith = sentLocalUpdatedAt;
+    return localUpdatedAt != null &&
+        (wentWith == null || localUpdatedAt > wentWith);
+  }
 }
 
 /// What an upload answered `held`, ready to be recorded.
@@ -193,7 +213,8 @@ class SilexgisReviewCounts {
   /// Turned down, failed or in conflict, and waiting for the caver.
   final int toDecide;
 
-  /// Removed on the server and kept on this device only.
+  /// Removed on the server and on this device only: kept by the caver, or
+  /// brought back by a sync archive.
   final int keptAfterRemoval;
 
   bool get isEmpty => waiting == 0 && toDecide == 0 && keptAfterRemoval == 0;
@@ -225,6 +246,10 @@ class SilexgisHeldRowRepository {
   /// What `outcome` holds for a row the caver sent again as new. Not a
   /// reviewer's word either.
   static const String resentAsNewOutcome = 'resent';
+
+  /// What `outcome` holds for a row the installation removed and that went
+  /// from here too. Not a reviewer's word either.
+  static const String removedThereOutcome = 'removed';
 
   /// Every held row of one section, by row identifier. Read once per run.
   Future<Map<Uuid, SilexgisHeldItem>> readSection(
@@ -421,6 +446,36 @@ class SilexgisHeldRowRepository {
         );
   }
 
+  /// Remembers that the installation removed a row that is gone from here as
+  /// well; see [SilexgisHeldItem.isRemovedThere]. [localUpdatedAt] is the
+  /// stamp the row went with, when it was here, and [current] what the
+  /// installation held, for a row its identifier alone does not name.
+  Future<void> recordRemovedThere(
+    String profileUuid,
+    SyncUploadSection section,
+    Uuid entityUuid, {
+    required String entityTable,
+    int? localUpdatedAt,
+    Map<String, Object?>? current,
+  }) async {
+    await _db
+        .into(_db.silexgisHeldRow)
+        .insert(
+          SilexgisHeldRowCompanion.insert(
+            profileUuid: profileUuid,
+            section: section.wireName,
+            entityUuid: entityUuid,
+            entityTable: entityTable,
+            reviewId: '',
+            sentLocalUpdatedAt: Value(localUpdatedAt),
+            heldAt: Value(_clock.nowMs()),
+            outcome: const Value(removedThereOutcome),
+            currentJson: Value(current == null ? null : jsonEncode(current)),
+          ),
+          mode: InsertMode.insertOrReplace,
+        );
+  }
+
   /// Records a reviewer's decision against the row waiting under [reviewId].
   /// The last decision read for a review is the one that stands.
   Future<void> recordDecision(
@@ -478,10 +533,43 @@ class SilexgisHeldRowRepository {
         .go();
   }
 
-  Future<SilexgisReviewCounts> counts(String profileUuid) async {
+  /// Forgets the held entries of rows that are gone from this device, but not
+  /// that the installation removed one: an archive can still bring it back.
+  Future<void> clearGoneHere(
+    String profileUuid,
+    SyncUploadSection section,
+    Iterable<Uuid> entityUuids,
+  ) async {
+    if (entityUuids.isEmpty) return;
+    Expression<bool> named(SilexgisHeldRow t) =>
+        t.profileUuid.equals(profileUuid) &
+        t.section.equals(section.wireName) &
+        t.entityUuid.isIn(entityUuids.map((u) => u.bytes));
+    await (_db.update(
+      _db.silexgisHeldRow,
+    )..where((t) => named(t) & t.outcome.equals(deletedOnServerOutcome))).write(
+      const SilexgisHeldRowCompanion(
+        outcome: Value(removedThereOutcome),
+        keptAt: Value(null),
+      ),
+    );
+    await (_db.delete(_db.silexgisHeldRow)..where(
+          (t) =>
+              named(t) &
+              (t.outcome.isNull() | t.outcome.isNotValue(removedThereOutcome)),
+        ))
+        .go();
+  }
+
+  /// [returned] is how many rows the installation removed are here again;
+  /// see `SilexgisReturnedRows`.
+  Future<SilexgisReviewCounts> counts(
+    String profileUuid, {
+    int returned = 0,
+  }) async {
     var waiting = 0;
     var toDecide = 0;
-    var kept = 0;
+    var kept = returned;
     for (final row in await readAll(profileUuid)) {
       if (row.isWaiting) waiting++;
       if (row.awaitsCaver) toDecide++;
@@ -513,6 +601,7 @@ class SilexgisHeldRowRepository {
     final isDeletedOnServer = row.outcome == deletedOnServerOutcome;
     final isRefused = row.outcome == refusedOutcome;
     final isResentAsNew = row.outcome == resentAsNewOutcome;
+    final isRemovedThere = row.outcome == removedThereOutcome;
     return SilexgisHeldItem(
       section: section,
       entityUuid: row.entityUuid,
@@ -522,7 +611,12 @@ class SilexgisHeldRowRepository {
       isDelete: row.isDelete,
       sentLocalUpdatedAt: row.sentLocalUpdatedAt,
       heldAt: row.heldAt,
-      outcome: isConflict || isDeletedOnServer || isRefused || isResentAsNew
+      outcome:
+          isConflict ||
+              isDeletedOnServer ||
+              isRefused ||
+              isResentAsNew ||
+              isRemovedThere
           ? null
           : SyncReviewOutcome.tryParse(row.outcome),
       note: row.note,
@@ -536,6 +630,7 @@ class SilexgisHeldRowRepository {
       isDeletedOnServer: isDeletedOnServer,
       isRefused: isRefused,
       isResentAsNew: isResentAsNew,
+      isRemovedThere: isRemovedThere,
     );
   }
 }

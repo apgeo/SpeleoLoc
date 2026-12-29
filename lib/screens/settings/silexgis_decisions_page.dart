@@ -185,7 +185,9 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
   Future<void> _sendAgain(SilexgisDecision decision) async {
     if (!await _confirm(
       'silexgis_review_send_again_title',
-      'silexgis_review_send_again_body',
+      decision.section == SyncUploadSection.documentLinks
+          ? 'silexgis_review_send_again_link_body'
+          : 'silexgis_review_send_again_body',
       'silexgis_review_send_again',
     )) {
       return;
@@ -231,10 +233,13 @@ class _SilexgisDecisionsPageState extends ConsumerState<SilexgisDecisionsPage>
     final draft = decision.isDeletedOnServer
         ? 'silexgis_decision_deleted'
         : 'silexgis_review_delete';
-    // Only the record of the caver's own document goes, and the question must
-    // not promise more.
+    // Where a photo hangs goes alone; the photo stays. Of the caver's own
+    // document only the record goes. The question must not promise more.
     final body = pin
         ? '${remove}_body'
+        : decision.isReturned &&
+              decision.section == SyncUploadSection.documentLinks
+        ? 'silexgis_decision_returned_link_body'
         : decision.section == SyncUploadSection.documents &&
               !decision.isDeletedOnServer
         ? 'silexgis_review_delete_document_body'

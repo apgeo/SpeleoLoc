@@ -904,13 +904,8 @@ void main() {
         // The identifier stays the row's identity for ever, but its revision
         // here is gone: if the caver recreates it, it is new to this server.
         expect(await localState.readRevision(profile, placeId), isNull);
-        // Logged as the caver's own delete is, so the phones this one swaps
-        // archives with remove it too rather than handing it back.
-        final logged = await db.select(db.changeLog).get();
-        expect(
-          logged.map((e) => (e.entityTable, e.entityUuid, e.changeType)),
-          <(String, Uuid, int)>[('cave_places', placeId, ChangeType.delete)],
-        );
+        // Still an import: removing a row the club removed is not local work.
+        expect(await db.select(db.changeLog).get(), isEmpty);
       },
     );
 
@@ -1422,7 +1417,7 @@ void main() {
 
         expect(report.deleted, 1);
         expect(await holds(db.cavePlaces, placeId), isFalse);
-        expect(await heldRows.readAll(profile), isEmpty);
+        expect((await heldRows.counts(profile)).isEmpty, isTrue);
       },
     );
 
@@ -1469,7 +1464,7 @@ void main() {
     );
 
     test(
-      'removes every place of an area at once, each logged for the archives',
+      'removes every place of an area at once, none logged as the caver\'s',
       () async {
         final inArea = <Uuid>[Uuid.v7(), Uuid.v7(), Uuid.v7()];
         await applier.applyPage(
@@ -1508,14 +1503,7 @@ void main() {
           expect(await localState.readRevision(profile, id), isNull);
         }
         expect(await holds(db.cavePlaces, placeId), isTrue);
-        // Logged as deletes, and only once each, so phones that swap
-        // archives with this one follow the removal.
-        final logged = await db.select(db.changeLog).get();
-        expect(logged.map((e) => e.changeType).toSet(), {3});
-        expect(
-          logged.map((e) => e.entityUuid),
-          unorderedEquals(<Uuid>[areaId, ...inArea]),
-        );
+        expect(await db.select(db.changeLog).get(), isEmpty);
       },
     );
 
@@ -1572,7 +1560,8 @@ void main() {
         );
 
         // What the caver asked for has happened there too.
-        expect(await decisionFor(placeId), isNull);
+        expect((await decisionFor(placeId))!.isRemovedThere, isTrue);
+        expect((await heldRows.counts(profile)).isEmpty, isTrue);
         expect(await localState.readRevision(profile, placeId), isNull);
         expect(await builder().build(), isEmpty);
       },

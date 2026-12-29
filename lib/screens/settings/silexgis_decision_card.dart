@@ -143,6 +143,9 @@ class SilexgisDecisionCard extends StatelessWidget {
       return LocServ.inst.t('silexgis_decision_place_station_exists');
     }
     if (decision.isConflict) return LocServ.inst.t('silexgis_conflict');
+    if (decision.isReturned) {
+      return LocServ.inst.t('silexgis_decision_returned');
+    }
     if (decision.isDeletedOnServer) {
       return LocServ.inst.t('silexgis_decision_deleted_on_server');
     }
