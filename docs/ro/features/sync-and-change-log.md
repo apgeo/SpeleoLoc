@@ -329,19 +329,17 @@ alte două lucruri:
   sincronizare, nu se mai construiește și nu se mai trimite nicio arhivă
   (vezi [Sincronizare FTP](ftp-sync.md)).
 
-O [sincronizare cu serverul de club](silexgis-sync.md) lasă aici foarte
-puține urme. Peșterile și locurile pe care le aduce sunt scrise în baza
-voastră de date fără o intrare proprie. Cu ce înlătură e altfel: când o
-peșteră, o zonă de peșteră, un loc sau o arie de suprafață este ștearsă din
-registrul clubului, ori o fotografie sau un document este scos acolo de pe
-una dintre ele, ștergerea se face și aici cu o intrare **Șters**, ca și cum
-ați fi făcut-o voi, pe numele utilizatorului conectat pe acest dispozitiv.
-Această intrare duce ștergerea mai departe, într-o arhivă, către celelalte
-dispozitive ale voastre; fără ea, un telefon care nu aflase încă de
-ștergere v-ar da înregistrarea înapoi. Ce trimite sincronizarea cu
-serverul de club este dedus din înregistrările înseși, nu din acest
-istoric, așa că intrarea nu ajunge niciodată pe server ca o ștergere de-a
-voastră.
+O [sincronizare cu serverul de club](silexgis-sync.md) nu lasă nicio urmă
+aici. Peșterile și locurile pe care le aduce sunt scrise în baza voastră de
+date fără o intrare proprie, la fel și cele pe care le înlătură — așa că o
+peșteră ștearsă din registrul clubului dispare de pe acest dispozitiv, dar
+acea ștergere nu este dusă mai departe, într-o arhivă, către celelalte
+dispozitive ale voastre. Un dispozitiv care mai are peștera o poate readuce
+aici cu arhiva lui; ea nu ajunge atunci înapoi pe serverul care a șters-o
+până nu hotărâți altfel, vedeți [Ștergerile
+circulă](silexgis-sync.md#ștergerile-circulă-și-iau-lucruri-cu-ele). Ce
+trimite sincronizarea cu serverul de club este dedus din înregistrările
+înseși, nu din acest istoric.
 
 ### Cum se citește
 

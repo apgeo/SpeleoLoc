@@ -296,17 +296,16 @@ work:
   uploading — when nothing has changed locally since the last sync, no
   archive is built or sent at all (see [FTP sync](ftp-sync.md)).
 
-A [club server sync](silexgis-sync.md) leaves almost no mark here. The
+A [club server sync](silexgis-sync.md) leaves no mark here at all. The
 caves and places it brings down are written into your database without an
-entry of their own. What it removes is different: a cave, cave area, place
-or surface area deleted on the club's registry, or a photo or document
-taken off one there, is deleted here with a **Deleted** entry, as if you
-had deleted it, under the user signed in on this device. That entry is
-what carries the deletion on to your other devices in an archive; without
-it, a phone that had not heard of the deletion would hand the record back.
+entry of their own, and so are the ones it removes — so a cave deleted on
+the club's registry disappears from this device, but that deletion is not
+carried on to your other devices in an archive. A device that still has the
+cave can bring it back here with its own archive; it then stays off the
+server that deleted it until you say otherwise, see
+[Deletions travel](silexgis-sync.md#deletions-travel-and-they-take-things-with-them).
 What the club server sync sends is worked out from the records themselves
-rather than from this log, so the entry never goes back to the server as a
-deletion of yours.
+rather than from this log.
 
 ### Reading it
 
