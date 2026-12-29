@@ -10,9 +10,9 @@
 #
 # What exists differs by Android version, which is the reason the test
 # matrix spans several: Bluetooth scanning needed location until API 31 and
-# has its own permission since; photos moved from storage to media
-# permissions at 33 and gained "only the ones I pick" at 34; notifications
-# became a runtime permission at 33.
+# has its own permission since; notifications became a runtime permission at
+# 33. Photos and videos have no entry: the app never asks for them on
+# Android, the system's photo picker hands over the ones the user picks.
 #
 # Usage:
 #   tool/android/permissions.sh grant-all [serial]
@@ -33,8 +33,7 @@ ALL=(
   ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION
   BLUETOOTH_SCAN BLUETOOTH_CONNECT
   POST_NOTIFICATIONS
-  READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_VISUAL_USER_SELECTED
-  READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE
+  WRITE_EXTERNAL_STORAGE
 )
 
 grant() { adb_sh pm grant "$PKG" "$P.$1" >/dev/null 2>&1 || true; }
@@ -64,8 +63,6 @@ JOURNEYS=(
   "approximate_location|API 31+: only approximate location granted; beacon scanning needs precise"
   "no_bluetooth|API 31+: Bluetooth scanning refused"
   "no_notifications|API 33+: notifications refused; detection alerts cannot be shown"
-  "no_media|photos and videos refused; points-from-pictures falls back to the picker"
-  "partial_media|API 34+: only selected photos allowed"
   "no_microphone|the sound recorder with the microphone refused"
 )
 
@@ -86,13 +83,6 @@ journey() {
     no_notifications)
       [ "$api" -ge 33 ] || { echo "unsupported: notifications are not a runtime permission before API 33 (this is $api)"; return 0; }
       revoke POST_NOTIFICATIONS ;;
-    no_media)
-      revoke READ_MEDIA_IMAGES; revoke READ_MEDIA_VIDEO
-      revoke READ_MEDIA_VISUAL_USER_SELECTED; revoke READ_EXTERNAL_STORAGE ;;
-    partial_media)
-      [ "$api" -ge 34 ] || { echo "unsupported: selected-photos access needs API 34 (this is $api)"; return 0; }
-      revoke READ_MEDIA_IMAGES; revoke READ_MEDIA_VIDEO
-      grant READ_MEDIA_VISUAL_USER_SELECTED ;;
     *) die "no such journey: $name (see: $0 journeys)" ;;
   esac
   echo "applied: $name"

@@ -1,32 +1,37 @@
 import 'dart:async';
 
 import 'package:speleoloc/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/repositories/cave_trip_store.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_trip/trip_log_stale_banner.dart';
+import 'package:speleoloc/screens/cave_trip/trip_media_points_page.dart';
 import 'package:speleoloc/screens/cave_trip/trip_media_tile.dart';
 import 'package:speleoloc/screens/cave_trip/trip_point_pictures_sheet.dart';
 import 'package:speleoloc/services/service_locator.dart';
+import 'package:speleoloc/services/trip_media/picker_only_media_access.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/navigator_key.dart';
 
 import 'support/cell.dart';
 import 'support/flow.dart';
+import 'support/picked_pictures.dart';
 
-/// Drives the points-from-pictures screen against the invented fixture, on
-/// a device whose media library was seeded by
-/// `tool/android/seed_test_media.sh`.
+/// Drives the points-from-pictures screen against the invented fixture, with
+/// invented pictures picked from [PickedPictures] in place of the system's
+/// photo picker, whose window no flow can reach.
 ///
-/// This is the test for the two things no host-side test can reach: the
-/// device's own media library, read through the platform, and a QR label
-/// decoded out of a stored photograph. It asserts on invented names and so
-/// only runs when the device is known to hold the fixture.
+/// This is the test for what no host-side test can reach: a QR label
+/// decoded out of a stored photograph, and the way from there to the trip's
+/// points on a real device. That the system picker opens and hands its files
+/// over is checked by hand. It asserts on invented names and so only runs
+/// when the device is known to hold the fixture.
 void main() {
   flow(
     'trip_media',
-    needs: {Need.media},
+    needs: {Need.pictureCodes},
     inventedOnly: true,
     timeout: const Duration(minutes: 10),
     (driver) async {
@@ -50,26 +55,45 @@ void main() {
       // Straight to the screen under test. How a caver reaches it through the
       // menus is the trip screen's concern and would only make this brittle.
       unawaited(
-        navigatorKey.currentState!.pushNamed<bool>(
-          caveTripMediaPointsRoute,
-          arguments: trip.uuid,
+        navigatorKey.currentState!.push<bool>(
+          MaterialPageRoute(
+            builder: (_) => ProviderScope(
+              overrides: [
+                tripMediaAccessResolverProvider.overrideWithValue(
+                  PickerOnlyMediaAccess(PickedPictures()),
+                ),
+              ],
+              child: TripMediaPointsPage(tripUuid: trip.uuid),
+            ),
+          ),
         ),
       );
+      final choose = find.text(LocServ.inst.t('trip_media_pick'));
+      await driver.pumpUntil(
+        () => choose.evaluate().isNotEmpty,
+        reason: 'the screen to ask for the trip\'s pictures',
+      );
+      await driver.shoot('10_before_picking');
+      await tester.tap(choose);
 
       await driver.pumpUntil(
         () => find.byType(TripMediaTile).evaluate().isNotEmpty,
-        reason: 'the media library to list the seeded pictures',
+        reason: 'the picked pictures to be listed',
       );
       await driver.shoot('10_media_listed');
 
       // The screen opens on the trip's own day, so the fixture dated two days
-      // earlier must not be offered — even though it arrived on the device at
-      // the same moment as the rest, which is all the platform's own date
-      // filter looks at.
+      // earlier must not be offered but counted as left out — even though its
+      // copy was made at the same moment as the rest, which is all a file's
+      // own date says.
       expect(find.textContaining('2026/10/13'), findsWidgets);
       expect(find.textContaining('2026/10/11'), findsNothing);
+      expect(
+        find.text(LocServ.inst.plural('trip_media_other_days', 1, {'n': '1'})),
+        findsOneWidget,
+      );
 
-      // Listed in the order they were taken, not the order they arrived.
+      // Listed in the order they were taken, not the order they were picked.
       // Read off every row that is built, on screen or in the scroll cache
       // below it, so a short screen does not hide the last few.
       final times = find.textContaining(

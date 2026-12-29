@@ -340,7 +340,6 @@ final List<ScreenEntry> screenCatalogue = [
     (fx) => fx.endedTrip == null
         ? null
         : TripMediaPointsPage(tripUuid: fx.endedTrip!.uuid),
-    needs: {Need.media},
   ),
   ScreenEntry(
     'trip_report_templates',

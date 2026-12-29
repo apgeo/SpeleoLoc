@@ -17,7 +17,7 @@
 #                      language and settings above
 #   --journey NAME     a permission journey (see tool/android/permissions.sh)
 #   --state NAME       a platform state (see tool/android/platform_state.sh)
-#   --media DIR        photos to put in the device library first
+#   --media DIR        photos the trip_media flow picks, handed to the app
 #   --apk FILE         the test build (default: the debug APK in build/)
 #   --out DIR          where results go (default: build/matrix/manual/<serial>)
 #   --timeout SECONDS  hard limit for the drive (default: 2400)
@@ -100,8 +100,17 @@ tool/android/seed_app_data.sh "$ARCHIVE" "$SERIAL" >> "$OUT/setup.log" 2>&1 \
 ORIGIN="$(cat "$OUT/.data-origin")"
 
 if [ -n "$MEDIA" ]; then
-  tool/android/seed_test_media.sh "$MEDIA" "$SERIAL" >> "$OUT/setup.log" 2>&1 \
-    || setup_error "media seeding failed; see $OUT/setup.log"
+  # Beside the app's own data, not in the device's library: the app has no
+  # permission to look there, and no flow can tap the system's photo picker.
+  # The flow plays the picker and hands these over.
+  remote_media=/data/local/tmp/speleo_media
+  adb_sh rm -rf "$remote_media"
+  { adb_s push "$MEDIA" "$remote_media" \
+    && adb_sh chmod -R a+rX "$remote_media" \
+    && adb_s shell "run-as $PKG cp -r $remote_media app_flutter/matrix_media"
+  } >> "$OUT/setup.log" 2>&1 \
+    || setup_error "could not hand the pictures to the app; see $OUT/setup.log"
+  adb_sh rm -rf "$remote_media"
 fi
 if [ -n "$JOURNEY" ]; then
   tool/android/permissions.sh journey "$JOURNEY" "$SERIAL" >> "$OUT/setup.log" 2>&1
