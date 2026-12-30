@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Put invented photos into a running emulator's media library, so the
-# "points from pictures" screen has something to find.
+# system's photo picker has something to offer when "points from pictures"
+# is tried by hand.
 #
-# The screen reads the device's own media store — capture dates and all —
-# so an empty emulator shows an empty list and nothing can be exercised.
+# The matrix does not use this: no flow can tap the system's picker, so the
+# trip_media flow is handed its pictures directly (run_cell.sh --media).
 # This pushes generated JPEGs with chosen EXIF capture times, some of them
 # carrying a cave place's QR code, and makes the media scanner notice them.
 #

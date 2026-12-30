@@ -3,15 +3,6 @@
 /// decoder this app does not ship.
 enum TripMediaKind { photo, video }
 
-/// Where a [TripMediaItem.capturedAt] value came from.
-///
-/// Surfaced in the UI because the three are not equally trustworthy: the
-/// library's own date is the capture moment, EXIF is the camera's own record
-/// of it, and a filesystem timestamp — or, before Android 10, the library's
-/// record of when the file arrived — is frequently the moment the file was
-/// copied rather than taken.
-enum MediaTimeSource { library, exif, fileModified }
-
 /// One photo or video offered to the trip-media import, independent of which
 /// [TripMediaSource] produced it.
 class TripMediaItem {
@@ -19,7 +10,6 @@ class TripMediaItem {
     required this.id,
     required this.kind,
     required this.capturedAt,
-    required this.capturedAtSource,
     this.displayName,
   });
 
@@ -28,8 +18,11 @@ class TripMediaItem {
   final String id;
 
   final TripMediaKind kind;
-  final DateTime capturedAt;
-  final MediaTimeSource capturedAtSource;
+
+  /// When the camera took it, or null when the file does not say. A file's
+  /// own modification date is never offered instead: a picked file is a
+  /// copy, and that date is the moment of copying.
+  final DateTime? capturedAt;
 
   /// File name or album title, when the source knows one.
   final String? displayName;

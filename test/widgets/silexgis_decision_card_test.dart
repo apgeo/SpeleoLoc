@@ -272,4 +272,35 @@ void main() {
     await tester.tap(find.text('Delete'));
     expect(pressed, <String>['again', 'delete']);
   });
+
+  testWidgets('a place an archive brought back after the server deleted it '
+      'says so, and does not say that an edit sends it', (tester) async {
+    final pressed = await pump(
+      tester,
+      SilexgisDecision(
+        held: SilexgisHeldItem(
+          section: SyncUploadSection.rows,
+          entityUuid: Uuid.v7(),
+          entityTable: 'cave_places',
+          reviewId: '',
+          isRemovedThere: true,
+        ),
+        isNew: true,
+        title: 'Invented place',
+        canSendAgainAsNew: true,
+      ),
+    );
+
+    expect(
+      find.textContaining(
+        'Deleted on the server; a sync archive brought it back',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('If you edit it'), findsNothing);
+    expect(find.text('Keep mine, don\'t send'), findsNothing);
+    await tester.tap(find.text('Send again as new'));
+    await tester.tap(find.text('Delete'));
+    expect(pressed, <String>['again', 'delete']);
+  });
 }

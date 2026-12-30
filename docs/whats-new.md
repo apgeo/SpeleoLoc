@@ -79,8 +79,9 @@ Already in the app's source, not yet in a published APK:
   outside what the server accepts stay on the phone instead of failing the
   whole upload; leftovers of interrupted map and document downloads are
   cleaned up.
-  What was deleted on the server is also deleted on the phones you swap
-  archives with. The server's refusals are explained in your language. The
+  What was deleted on the server is not sent there again when a phone you
+  swap archives with brings it back; it is listed on the decisions page, and
+  you can send it as new. The server's refusals are explained in your language. The
   decisions page can show your version beside the server's. A trip received
   from another caver names who made each scan, and a photo of yours that is
   linked again on the server is linked on the phone too. You are warned when
@@ -102,6 +103,13 @@ Already in the app's source, not yet in a published APK:
 - **Trips**: importing pictures as trip points shows progress while the
   files are stored, not only while the points are added. See
   [Trips](features/trips.md).
+- **Points from pictures on Android** no longer asks for access to your
+  photos and videos. You choose the trip's pictures in the phone's own
+  photo picker; their times are still read from the files, now also from
+  HEIC photos and videos, and with the camera's time zone when it noted
+  one. A file that holds no date is listed without one and waits for you
+  to set the time, instead of taking the date it was copied. See
+  [Points from pictures](features/trips.md#points-from-pictures).
 - **Links**: `sp://` links also work written as `SP://`, and a link that
   is too long or holds an invisible control character is refused instead
   of searched for. See [Deep links](features/deep-links.md).

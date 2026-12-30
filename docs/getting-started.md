@@ -115,7 +115,10 @@ Bulk document import and the exports — the archive, the sync archive and
 the database copy — ask for no permission at all: the system folder and
 **save as** dialogs you go through carry their own access to the place you
 pick. The folder you choose for an import is readable in full, whether or
-not its files are photos. **Choose location…** likewise asks for nothing,
+not its files are photos. The same goes for a trip's
+[Points from pictures](features/trips.md#points-from-pictures) on Android:
+the photo picker hands over only the pictures you tick, and the app cannot
+see the rest of your library. **Choose location…** likewise asks for nothing,
 and on Android 10 and newer neither does **Save to Pictures**.
 
 ### If you refuse one

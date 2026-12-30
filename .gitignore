@@ -83,6 +83,12 @@ app.*.map.json
 .github/agents/
 test_data/pictures/
 
+# Database exports of a real cave register, and what
+# tool/generate_test_data.dart makes from them: they stay on the machine that
+# made them, never in this public repository.
+/test_data/db/binaries/
+/test_data/db/generated/
+
 # Live-integration FTP credentials (opt-in, never committed)
 test_data/ftp_test.json
 

@@ -71,13 +71,7 @@ class RuuviHistoryService {
       const RuuviDownloadProgress(RuuviDownloadPhase.connecting, 0),
     );
     try {
-      // License acknowledgment required by flutter_blue_plus 2.x for GATT
-      // connects: nonprofit/personal use covers this app; a commercial
-      // release would need their paid license.
-      await device.connect(
-        license: fbp.License.nonprofit,
-        timeout: _connectTimeout,
-      );
+      await device.connect(timeout: _connectTimeout);
       final services = await device.discoverServices();
       final nus = _requiredService(services, ruuviNusServiceUuid);
       final rx = _requiredCharacteristic(nus, ruuviNusRxCharacteristicUuid);

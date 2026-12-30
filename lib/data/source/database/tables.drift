@@ -691,6 +691,14 @@ CREATE TABLE IF NOT EXISTS silexgis_upload_attempt (
 -- or inside it, that the server never had is recorded with `outcome`
 -- `deleted` and an empty `review_id`. The row stays, is not sent, and nothing
 -- inside it is sent, until the caver deletes it here too or keeps it.
+--
+-- A feature row or a document link the installation removed and that is gone
+-- from here too is remembered with `outcome` `removed`, so that it is not sent
+-- when the sync archive of a phone that still has it brings it back.
+-- `sent_local_updated_at` is then the stamp the row went with. `entity_table`
+-- is empty where the removal does not say what the row was, and for a link,
+-- whose `current_json` names its document and target instead. It goes when the
+-- installation serves the row again.
 CREATE TABLE IF NOT EXISTS silexgis_held_row (
     profile_uuid          TEXT(36) NOT NULL,
     section               TEXT(32) NOT NULL,   -- the upload array the row went in

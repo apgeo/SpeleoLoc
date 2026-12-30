@@ -5,11 +5,11 @@ import 'package:speleoloc/services/trip_media/trip_media_item.dart';
 
 /// Where the trip-media import gets its candidate photos and videos.
 ///
-/// Two implementations exist because the device may not grant the same
-/// thing twice: the whole library can be enumerated and date-filtered when
-/// the user allows it, and the system picker is what remains usable when
-/// they do not. The screen is written against this interface so the
-/// difference stays out of it.
+/// Two implementations exist because not every device lets the app see the
+/// library: on iOS it can be enumerated and date-filtered when the user
+/// allows it, and the system picker is the way in everywhere else. The
+/// screen is written against this interface so the difference stays out of
+/// it.
 abstract class TripMediaSource {
   /// Stable identifier for logs and for telling the user which path they
   /// are on.
@@ -29,7 +29,9 @@ abstract class TripMediaSource {
   Future<int> chooseMore();
 
   /// The candidate items in the order they were taken, restricted to
-  /// [from]..[to] by capture time when this source [supportsDateRange].
+  /// [from]..[to] by capture time. An item with no capture time is listed
+  /// whatever the range, after the others: leaving out a picture somebody
+  /// picked would look like losing it.
   ///
   /// Oldest first because the list is a trip being reconstructed: the
   /// caver reads down it in the order they moved through the cave.
@@ -45,8 +47,8 @@ abstract class TripMediaSource {
   /// The item's bytes on disk, which may be a temporary copy the platform
   /// made. Null when the file cannot be materialised.
   ///
-  /// Only for what is actually being kept: on Android 10 and on iOS every
-  /// call copies the original into the plugin's cache.
+  /// Only for what is actually being kept: on iOS every call copies the
+  /// original into the plugin's cache.
   Future<File?> file(TripMediaItem item);
 
   /// Runs [use] on a still good enough to look for a QR label in and
@@ -54,9 +56,8 @@ abstract class TripMediaSource {
   ///
   /// The library hands over a reduced copy, not the original, deleted as
   /// soon as [use] returns. A sweep over a camera roll would otherwise
-  /// duplicate the roll in the cache on the platforms where an original is
-  /// itself a copy, and decode full-size frames to find a label that a
-  /// fraction of the pixels show just as well.
+  /// duplicate the roll in the cache, and decode full-size frames to find a
+  /// label that a fraction of the pixels show just as well.
   Future<R?> withScanImage<R>(
     TripMediaItem item,
     Future<R?> Function(File file) use,
@@ -67,8 +68,8 @@ abstract class TripMediaSource {
   /// the source cannot tell one picture from another.
   ///
   /// Not a hash of the file: hashing means reading every picture in full,
-  /// and on Android 10 and iOS the plugin first copies each original to do
-  /// so — the cost the reduced scan images exist to avoid.
+  /// and on iOS the plugin first copies each original to do so — the cost
+  /// the reduced scan images exist to avoid.
   Future<String?> scanKey(TripMediaItem item);
 
   /// Frees whatever this source materialised. Call when the screen that

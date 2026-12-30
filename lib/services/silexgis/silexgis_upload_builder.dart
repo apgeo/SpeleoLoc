@@ -57,6 +57,10 @@ class PendingUploadRow {
 /// as new, under a new identifier, it goes even as a new root: that was their
 /// explicit choice for this row.
 ///
+/// The same goes for a row the installation removed that went from here too
+/// and is here again, brought back by the sync archive of a phone that still
+/// had it: sent, it would undo what the club removed.
+///
 /// Live rows come in containment order — surface areas, caves, cave areas,
 /// then places — because a batch is applied in the order it is given and a
 /// container has to exist before the row that hangs under it.
@@ -111,7 +115,7 @@ class SilexgisUploadBuilder {
       return true;
     }
 
-    bool goneThere(Uuid? uuid) => held[uuid]?.isDeletedOnServer ?? false;
+    bool goneThere(Uuid? uuid) => held[uuid]?.isGoneThere ?? false;
     bool resentAsNew(Uuid uuid) => held[uuid]?.isResentAsNew ?? false;
     final pending = <PendingUploadRow>[];
 

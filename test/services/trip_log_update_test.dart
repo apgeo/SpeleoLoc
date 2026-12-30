@@ -250,7 +250,6 @@ void main() {
             id: id,
             kind: TripMediaKind.photo,
             capturedAt: at,
-            capturedAtSource: MediaTimeSource.library,
           ),
           cavePlaceUuid: place,
           at: at,

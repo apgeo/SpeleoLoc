@@ -8,7 +8,8 @@ import 'package:path_provider/path_provider.dart';
 /// skipped — visibly, with the reason — where that is missing, rather than
 /// failing for a reason that has nothing to do with the app.
 enum Need {
-  media,
+  /// Reading a QR code out of a stored picture.
+  pictureCodes,
   camera,
   bluetooth,
   location,

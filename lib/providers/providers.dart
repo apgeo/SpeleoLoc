@@ -52,6 +52,7 @@ import 'package:speleoloc/services/silexgis/auth/silexgis_secure_token_store.dar
 import 'package:speleoloc/services/silexgis/silexgis_conflict_override.dart';
 import 'package:speleoloc/services/silexgis/silexgis_feature_rekeyer.dart';
 import 'package:speleoloc/services/silexgis/silexgis_resend_as_new.dart';
+import 'package:speleoloc/services/silexgis/silexgis_returned_rows.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decision.dart';
 import 'package:speleoloc/services/silexgis/silexgis_decisions_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_discarded_document.dart';
@@ -100,7 +101,9 @@ import 'package:speleoloc/services/sync/archive_held_row_repository.dart';
 import 'package:speleoloc/services/sync/archive_sync_decisions_service.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/services/sync/sync_merge_engine.dart';
+import 'package:speleoloc/services/trip_media/android_photo_picker.dart';
 import 'package:speleoloc/services/trip_media/media_scan_cache.dart';
+import 'package:speleoloc/services/trip_media/picker_only_media_access.dart';
 import 'package:speleoloc/services/trip_media/trip_media_access.dart';
 import 'package:speleoloc/services/trip_media/trip_media_import_service.dart';
 import 'package:speleoloc/services/trip_report_export_service.dart';
@@ -370,6 +373,7 @@ final silexgisDocumentsServiceProvider = Provider<SilexgisDocumentsService>((
   final clock = ref.watch(clockProvider);
   final copies = ref.watch(silexgisFileCopyRepositoryProvider);
   final serverLinks = ref.watch(silexgisServerLinksProvider);
+  final heldRows = ref.watch(silexgisHeldRowsProvider);
   return SilexgisDocumentsService(
     profiles: ref.watch(silexgisProfileRepositoryProvider),
     catalogue: catalogue,
@@ -395,6 +399,7 @@ final silexgisDocumentsServiceProvider = Provider<SilexgisDocumentsService>((
           catalogue: catalogue,
           copies: copies,
           serverLinks: serverLinks,
+          heldRows: heldRows,
           profileUuid: profile.profileUuid,
           clock: clock,
         ),
@@ -469,9 +474,11 @@ final silexgisDecisionsServiceProvider = Provider<SilexgisDecisionsService>((
   return SilexgisDecisionsService(
     localState: localState,
     heldRows: heldRows,
+    returned: SilexgisReturnedRows(db: db, heldRows: heldRows),
     resolvers: <SilexgisDecisionResolver>[
       SilexgisFeatureDecisions(
         db: db,
+        localState: localState,
         reread: reread,
         placer: placer,
         override: SilexgisConflictOverride(
@@ -511,6 +518,7 @@ final silexgisDecisionsServiceProvider = Provider<SilexgisDecisionsService>((
         logger: logger,
         reread: reread,
         placer: placer,
+        heldRows: heldRows,
       ),
       SilexgisTripDecisions(
         db: db,
@@ -762,10 +770,13 @@ final mediaScanCacheProvider = Provider<MediaScanCache>(
   ),
 );
 
-/// Asks for photo-library access for the trip-media screen. A provider so a
-/// test can stand in for the platform plugin.
+/// How the trip-media screen gets at the caver's pictures: on Android they
+/// are picked in the system picker, elsewhere the photo library is asked
+/// for. A provider so a test can stand in for the platform plugin.
 final tripMediaAccessResolverProvider = Provider<TripMediaAccessResolver>(
-  (ref) => const TripMediaAccessResolver(),
+  (ref) => defaultTargetPlatform == TargetPlatform.android
+      ? PickerOnlyMediaAccess(AndroidPhotoPicker())
+      : const TripMediaAccessResolver(),
 );
 
 /// Applies the decisions made on the trip-media screen: track points at the

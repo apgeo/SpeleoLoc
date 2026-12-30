@@ -186,6 +186,7 @@ void main() {
             catalogue: catalogue,
             copies: copies,
             serverLinks: SilexgisServerLinkRepository(db),
+            heldRows: SilexgisHeldRowRepository(db),
             profileUuid: profile.profileUuid,
           ),
           profileUuid: profile.profileUuid,

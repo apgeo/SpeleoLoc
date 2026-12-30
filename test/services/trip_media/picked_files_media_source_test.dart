@@ -6,6 +6,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:speleoloc/services/trip_media/picked_files_media_source.dart';
 import 'package:speleoloc/services/trip_media/trip_media_item.dart';
 
+import '../../support/invented_iso_media.dart';
+
 /// Hands back whatever the test queued, one batch per pick.
 class _QueuedPicker extends ImagePicker {
   final List<List<XFile>> batches = [];
@@ -122,7 +124,71 @@ void main() {
       to: DateTime(2026, 10, 13, 23, 59, 59),
     );
     expect(listed.map((i) => i.displayName), ['early.jpg', 'late.jpg']);
-    expect(listed.first.capturedAtSource, MediaTimeSource.exif);
+  });
+
+  /// A file with no date inside, stamped by the copy at [copiedAt].
+  XFile undated(String name, DateTime copiedAt, {int seed = 0}) {
+    final image = img.Image(width: 4, height: 4)..setPixelRgb(0, 0, seed, 1, 2);
+    final file = File('${dir.path}/$name')
+      ..writeAsBytesSync(img.encodeJpg(image))
+      ..setLastModifiedSync(copiedAt);
+    return XFile(file.path);
+  }
+
+  test('a file with no date inside is listed last, without one', () async {
+    // The copy was made on the trip's day; that says nothing about when the
+    // picture was taken.
+    picker.batches.add([
+      undated('chat.jpg', DateTime(2026, 10, 13, 8)),
+      photo('a.jpg', DateTime(2026, 10, 13, 10)),
+    ]);
+    await source.chooseMore();
+
+    final onTheDay = await source.list(
+      from: DateTime(2026, 10, 13),
+      to: DateTime(2026, 10, 13, 23, 59, 59),
+    );
+    expect(onTheDay.map((i) => i.displayName), ['a.jpg', 'chat.jpg']);
+    expect(onTheDay.last.capturedAt, isNull);
+
+    final anotherDay = await source.list(
+      from: DateTime(2026, 9, 1),
+      to: DateTime(2026, 9, 2),
+    );
+    expect(anotherDay.map((i) => i.displayName), ['chat.jpg']);
+  });
+
+  test('a video is dated by its own header', () async {
+    final file = File('${dir.path}/clip.mp4')
+      ..writeAsBytesSync(inventedVideo(DateTime.utc(2026, 10, 13, 9, 30)))
+      ..setLastModifiedSync(DateTime(2026, 12, 1));
+    picker.batches.add([XFile(file.path)]);
+    await source.chooseMore();
+
+    final item = (await source.list()).single;
+    expect(item.kind, TripMediaKind.video);
+    expect(item.capturedAt, DateTime.utc(2026, 10, 13, 9, 30).toLocal());
+  });
+
+  test('leaving deletes the copies only where they are the app\'s', () async {
+    final theirs = photo('a.jpg', DateTime(2026, 10, 13, 10));
+    picker.batches.add([theirs]);
+    await source.chooseMore();
+    await source.release();
+    expect(File(theirs.path).existsSync(), isTrue);
+
+    final owning = PickedFilesMediaSource(picker: picker, ownsFiles: true);
+    final copy = photo('b.jpg', DateTime(2026, 10, 13, 10), seed: 3);
+    final again = photo('b.jpg', DateTime(2026, 10, 13, 10), seed: 3);
+    picker.batches
+      ..add([copy])
+      ..add([again]);
+    await owning.chooseMore();
+    await owning.chooseMore();
+    expect(File(again.path).existsSync(), isFalse, reason: 'never listed');
+    expect(File(copy.path).existsSync(), isTrue, reason: 'still in use');
+    await owning.release();
+    expect(File(copy.path).existsSync(), isFalse);
   });
 }
 

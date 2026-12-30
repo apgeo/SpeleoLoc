@@ -118,12 +118,7 @@ void main() {
     required DateTime at,
     File? file,
   }) => TripMediaCommit(
-    item: TripMediaItem(
-      id: id,
-      kind: TripMediaKind.photo,
-      capturedAt: at,
-      capturedAtSource: MediaTimeSource.library,
-    ),
+    item: TripMediaItem(id: id, kind: TripMediaKind.photo, capturedAt: at),
     cavePlaceUuid: place,
     at: at,
     file: file,

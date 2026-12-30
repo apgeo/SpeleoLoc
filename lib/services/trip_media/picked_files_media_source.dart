@@ -8,21 +8,24 @@ import 'package:speleoloc/services/trip_media/trip_media_source.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/documentation_file_helper.dart';
 
-/// Fallback source for devices where the library cannot be enumerated —
-/// the user denied access, or the platform only offers the system picker.
+/// The files the user picks in the system picker, for devices where the
+/// library cannot be enumerated: the app does not ask for it, or the user
+/// denied it.
 ///
-/// The picker needs no permission of its own, which is exactly why it is the
-/// fallback. What it costs is the library's own capture dates: the picked
-/// file is a copy in a cache directory, so a photo's time comes from its
-/// EXIF and a video's only from the copy's filesystem stamp, which is
-/// usually the moment of copying. [TripMediaItem.capturedAtSource] records
-/// which it was so the screen can say so rather than imply a precision it
-/// does not have.
+/// The picker needs no permission of its own. What it costs is the
+/// library's own capture dates: the picked file is a copy in a cache
+/// directory, stamped with the moment of copying, so the time comes from
+/// what the camera wrote inside the file, or is left open.
 class PickedFilesMediaSource implements TripMediaSource {
-  PickedFilesMediaSource({ImagePicker? picker})
-    : _picker = picker ?? ImagePicker();
+  /// Set [ownsFiles] only where every picked file is a copy made for this
+  /// app: [release] deletes them. A desktop picker hands over the user's
+  /// own files.
+  PickedFilesMediaSource({ImagePicker? picker, bool ownsFiles = false})
+    : _picker = picker ?? ImagePicker(),
+      _ownsFiles = ownsFiles;
 
   final ImagePicker _picker;
+  final bool _ownsFiles;
   final _log = AppLogger.of('PickedFilesMediaSource');
 
   /// Everything picked so far, so that picking again adds to the list and
@@ -73,9 +76,11 @@ class PickedFilesMediaSource implements TripMediaSource {
       final file = File(x.path);
       if (!await file.exists()) continue;
       final key = await _contentKey(file);
-      if (!_pickedKeys.add(key)) continue;
+      if (!_pickedKeys.add(key)) {
+        await _discard(file);
+        continue;
+      }
       final resolved = await _resolve(x);
-      if (resolved == null) continue;
       _picked.add(resolved);
       _keyByItem[resolved.id] = key;
       added++;
@@ -87,44 +92,40 @@ class PickedFilesMediaSource implements TripMediaSource {
   Future<List<TripMediaItem>> list({DateTime? from, DateTime? to}) async {
     // The picker has no date range of its own, so the caller's range is
     // applied here instead of being silently ignored.
-    final items = [
-      for (final item in _picked)
-        if ((from == null || !item.capturedAt.isBefore(from)) &&
-            (to == null || !item.capturedAt.isAfter(to)))
-          item,
-    ]..sort((a, b) => a.capturedAt.compareTo(b.capturedAt));
-    return items;
+    final dated = <(DateTime, TripMediaItem)>[];
+    final undated = <TripMediaItem>[];
+    for (final item in _picked) {
+      final at = item.capturedAt;
+      if (at == null) {
+        undated.add(item);
+      } else if ((from == null || !at.isBefore(from)) &&
+          (to == null || !at.isAfter(to))) {
+        dated.add((at, item));
+      }
+    }
+    dated.sort((a, b) => a.$1.compareTo(b.$1));
+    return [for (final (_, item) in dated) item, ...undated];
   }
 
-  Future<TripMediaItem?> _resolve(XFile x) async {
+  Future<TripMediaItem> _resolve(XFile x) async {
     final file = File(x.path);
-    if (!await file.exists()) return null;
     final isVideo = _looksLikeVideo(x);
-
-    DateTime? captured;
-    var source = MediaTimeSource.fileModified;
-    if (!isVideo) {
-      captured = await MediaCaptureTime.fromImageFile(file);
-      if (captured != null) source = MediaTimeSource.exif;
-    }
-    captured ??= await _modifiedAt(file);
-    if (captured == null) return null;
-
     return TripMediaItem(
       id: x.path,
       kind: isVideo ? TripMediaKind.video : TripMediaKind.photo,
-      capturedAt: captured,
-      capturedAtSource: source,
+      capturedAt: isVideo
+          ? await MediaCaptureTime.fromVideoFile(file)
+          : await MediaCaptureTime.fromImageFile(file),
       displayName: x.name,
     );
   }
 
-  Future<DateTime?> _modifiedAt(File file) async {
+  Future<void> _discard(File file) async {
+    if (!_ownsFiles) return;
     try {
-      return (await file.stat()).modified;
+      await file.delete();
     } catch (e, st) {
-      _log.fine('stat failed for ${file.path}', e, st);
-      return null;
+      _log.fine('could not remove the copy ${file.path}', e, st);
     }
   }
 
@@ -171,8 +172,15 @@ class PickedFilesMediaSource implements TripMediaSource {
     return key == null ? null : 'picked:$key';
   }
 
-  /// The picker's copies are left to the platform, which clears its cache
-  /// directory on its own; nothing here was copied by this source.
+  /// Deletes the copies, where they are this app's own: a trip's pictures and
+  /// videos can be gigabytes, and the platform clears its cache only once
+  /// the phone runs short of space. Safe once the import that needed them
+  /// has finished.
   @override
-  Future<void> release() async {}
+  Future<void> release() async {
+    for (final item in _picked) {
+      await _discard(File(item.id));
+    }
+    _picked.clear();
+  }
 }

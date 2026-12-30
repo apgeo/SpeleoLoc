@@ -43,6 +43,35 @@ void main() {
     });
   });
 
+  group('the camera names its zone', () {
+    test('the time is that zone\'s, whatever the phone\'s own', () {
+      expect(
+        MediaCaptureTime.parseExifDateTime(
+          '2026:10:13 14:32:05',
+          offset: '+05:45',
+        ),
+        DateTime.utc(2026, 10, 13, 8, 47, 5).toLocal(),
+      );
+      expect(
+        MediaCaptureTime.parseExifDateTime(
+          '2026:10:13 14:32:05',
+          offset: '-03:30',
+        ),
+        DateTime.utc(2026, 10, 13, 18, 2, 5).toLocal(),
+      );
+    });
+
+    test('a blank zone counts as none', () {
+      expect(
+        MediaCaptureTime.parseExifDateTime(
+          '2026:10:13 14:32:05',
+          offset: '   :  ',
+        ),
+        DateTime(2026, 10, 13, 14, 32, 5),
+      );
+    });
+  });
+
   group('fromImageBytes', () {
     /// A 2x2 JPEG carrying whatever EXIF the caller sets — invented data, so
     /// the round-trip is the real decoder on a real file.
@@ -60,6 +89,17 @@ void main() {
       expect(
         MediaCaptureTime.fromImageBytes(Uint8List.fromList(bytes)),
         DateTime(2026, 10, 13, 9, 15),
+      );
+    });
+
+    test('reads the zone written beside it', () {
+      final bytes = jpegWith((image) {
+        image.exif.exifIfd['DateTimeOriginal'] = '2026:10:13 09:15:00';
+        image.exif.exifIfd['OffsetTimeOriginal'] = '+05:45';
+      });
+      expect(
+        MediaCaptureTime.fromImageBytes(Uint8List.fromList(bytes)),
+        DateTime.utc(2026, 10, 13, 3, 30).toLocal(),
       );
     });
 

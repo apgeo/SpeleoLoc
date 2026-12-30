@@ -18,6 +18,10 @@ enum TripMediaAccess {
   /// permission, so the feature degrades to "choose some files" rather than
   /// failing.
   picker,
+
+  /// The app does not ask for the library on this platform: picking files
+  /// is the way in, not a lesser substitute, and there is nothing to grant.
+  pickerOnly,
 }
 
 /// Resolution of the access request: the granted level and the source that
@@ -46,8 +50,8 @@ class TripMediaAccessResolver {
       TripMediaResolution(granted, DeviceLibraryMediaSource());
 
   /// Lets the user change which photos a "selected photos" grant covers
-  /// (iOS 14+, Android 14+). On iOS 14 this returns before the user has
-  /// finished choosing; later versions wait for them.
+  /// (iOS 14+). On iOS 14 this returns before the user has finished
+  /// choosing; later versions wait for them.
   Future<void> chooseMorePhotos() async {
     try {
       await PhotoManager.presentLimited(type: RequestType.common);
