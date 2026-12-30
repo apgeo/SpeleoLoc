@@ -1,0 +1,1 @@
+import{f as o,sa as l,u as r,y as n}from"./chunk-XPNVKSB7.js";function t(e,a){return o(a)&&(e=l.unpack(e,a)),e._ellipsoid=r.clone(e._ellipsoid),e._rectangle=n.clone(e._rectangle),l.createGeometry(e)}var c=t;export{c as default};

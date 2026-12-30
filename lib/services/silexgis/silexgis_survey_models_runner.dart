@@ -36,6 +36,9 @@ class SilexgisSurveyModelsReport {
 /// - A mapping arrives only while its survey's file is here, so a run that
 ///   fetched a model's file for the first time reads the stream once more
 ///   from the beginning to bring that model's mappings.
+/// - The first run against a server that says how its models are placed reads
+///   from the beginning: the stored position is past models that carry a
+///   placement now, and an unchanged one never comes again by itself.
 class SilexgisSurveyModelsRunner {
   SilexgisSurveyModelsRunner({
     required SilexgisSyncApi api,
@@ -114,8 +117,11 @@ class SilexgisSurveyModelsRunner {
         : preferredPageSize;
     // A read from the beginning cut short is begun again rather than resumed:
     // only a whole one says which models the account may no longer hold.
+    final placements = capabilities.servesSurveyModelPlacement;
     final full =
         fromBeginning ||
+        (placements &&
+            !await _localState.modelPlacementsRead(_profileUuid, setId)) ||
         await cursors.read() == null ||
         await _localState.readFromBeginningPending(
           _profileUuid,
@@ -158,6 +164,9 @@ class SilexgisSurveyModelsRunner {
           if (!listed.contains(id)) id,
       ];
       applied = applied.plus(await _applier.removeModels(unlisted));
+      if (placements) {
+        await _localState.markModelPlacementsRead(_profileUuid, setId);
+      }
       await _localState.clearReadFromBeginning(
         _profileUuid,
         setId,

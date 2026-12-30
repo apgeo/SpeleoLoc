@@ -37,6 +37,8 @@ import 'package:speleoloc/services/network/network_kind_probe.dart';
 import 'package:speleoloc/services/pending_capture_memory.dart';
 import 'package:speleoloc/services/place_code/batch/place_code_batch_runner.dart';
 import 'package:speleoloc/services/place_code/place_code_service.dart';
+import 'package:speleoloc/services/protected_caves/cave_guard.dart';
+import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/services/qr_code_lookup_service.dart';
 import 'package:speleoloc/services/range_code_generator.dart';
 import 'package:speleoloc/services/raster_map_picture_files.dart';
@@ -77,6 +79,7 @@ import 'package:speleoloc/services/silexgis/silexgis_place_station_decisions.dar
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_raster_decisions.dart';
+import 'package:speleoloc/services/silexgis/silexgis_protected_caves_consent.dart';
 import 'package:speleoloc/services/silexgis/silexgis_raster_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_presence.dart';
@@ -96,6 +99,7 @@ import 'package:speleoloc/services/silexgis/silexgis_trip_version_comparer.dart'
 import 'package:speleoloc/services/silexgis/silexgis_version_comparison_service.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_host_key_store.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
+import 'package:speleoloc/services/sync/ftp/ftp_protected_caves_consent.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_sync_controller.dart';
 import 'package:speleoloc/services/sync/archive_held_row_repository.dart';
 import 'package:speleoloc/services/sync/archive_sync_decisions_service.dart';
@@ -245,6 +249,37 @@ final ftpProfileRepositoryProvider = Provider<FtpProfileRepository>(
     ref.watch(appDatabaseProvider),
     hostKeys: ref.watch(ftpHostKeyStoreProvider),
   ),
+);
+
+/// Whether protected caves may be sent to each FTP server, as the caver
+/// answered.
+final ftpProtectedCavesConsentProvider = Provider<FtpProtectedCavesConsent>(
+  (ref) => FtpProtectedCavesConsent(ref.watch(appDatabaseProvider)),
+);
+
+/// Whether caves another SilexGIS installation protects may be sent to each
+/// one, as the caver answered on this device.
+final silexgisProtectedCavesConsentProvider =
+    Provider<SilexgisProtectedCavesConsent>(
+      (ref) => SilexgisProtectedCavesConsent(ref.watch(appDatabaseProvider)),
+    );
+
+/// Says which protected caves something about to leave the phone holds.
+final protectedCavesServiceProvider = Provider<ProtectedCavesService>(
+  (ref) => ProtectedCavesService(ref.watch(appDatabaseProvider)),
+);
+
+/// Tells whether a place may be shown to a map or ground service.
+final caveGuardCheckProvider = Provider<CaveGuardCheck>(
+  (ref) => CaveGuardCheck(
+    caves: ref.watch(protectedCavesServiceProvider),
+    places: ref.watch(cavePlaceRepositoryProvider),
+  ),
+);
+
+/// Whether a cave's page shows it as protected, following each sync.
+final caveProtectedProvider = StreamProvider.autoDispose.family<bool, Uuid>(
+  (ref, cave) => ref.watch(protectedCavesServiceProvider).watchCave(cave),
 );
 
 /// Singleton orchestrator for one-tap FTP sync. Exposed as a ChangeNotifier

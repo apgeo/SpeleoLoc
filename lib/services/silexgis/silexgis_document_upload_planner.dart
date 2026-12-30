@@ -109,6 +109,7 @@ class SilexgisDocumentPlan {
 ///   only when it is the caver's own or the server's stored file: a copy
 ///   without location or a drawn picture is never offered upward as if it
 ///   were the original.
+/// - A new file that also hangs on something the caver keeps back stays.
 /// - A file the installation holds goes up when it was edited here since the
 ///   two sides last agreed. It brings bytes only when its content is not what
 ///   the installation holds — and never for such a copy, whose edit says only
@@ -206,6 +207,12 @@ class SilexgisDocumentUploadPlanner {
         if (mayHang(link)) link.documentId,
     };
 
+    // A survey or a photo of a cave that stays here says where it is.
+    final aboutKeptBack = <Uuid>{
+      for (final link in links)
+        if (context.keptBack.contains(link.targetId)) link.documentId,
+    };
+
     final documents = <SilexgisPlannedDocument>[];
     final going = <Uuid>{};
     final rows = await (_db.select(
@@ -230,6 +237,7 @@ class SilexgisDocumentUploadPlanner {
 
       if (stored == null) {
         if (!mayCarryBytes || !linkedToServer.contains(row.uuid)) continue;
+        if (aboutKeptBack.contains(row.uuid)) continue;
         // Here because an installation lists it as a survey model: the
         // server's file, which it deliberately files on no cave.
         if (serverModels.contains(row.uuid)) continue;

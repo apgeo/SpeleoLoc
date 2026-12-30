@@ -8,6 +8,7 @@ import 'flows/trip_lifecycle_test.dart' as trip_lifecycle;
 import 'flows/scanner_test.dart' as scanner;
 import 'flows/search_test.dart' as search;
 import 'flows/sweep_test.dart' as sweep;
+import 'flows/terrain_view_test.dart' as terrain_view;
 import 'support/cell.dart';
 import 'support/driver.dart';
 import 'support/recorder.dart';
@@ -29,6 +30,7 @@ void main() {
   search.main();
   cave_create.main();
   trip_lifecycle.main();
+  terrain_view.main();
 
   // The result has to outlive the test process. On a device it rides back
   // to the host with the driver's response; the desktop build shares a

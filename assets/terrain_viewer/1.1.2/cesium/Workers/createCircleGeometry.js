@@ -1,0 +1,1 @@
+import{P as r,f as o,k as t,u as s}from"./chunk-XPNVKSB7.js";function p(e,l){return o(l)&&(e=r.unpack(e,l)),e._ellipseGeometry._center=t.clone(e._ellipseGeometry._center),e._ellipseGeometry._ellipsoid=s.clone(e._ellipseGeometry._ellipsoid),r.createGeometry(e)}var a=p;export{a as default};

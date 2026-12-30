@@ -138,7 +138,10 @@ What goes in, for each cave you chose:
 - its trips with their points,
 - the documents attached to any of these, 3D models included, with the
   stations linked to places and the choice of default model,
-- the users named as authors of those records, and no other user.
+- the users named as authors of those records, and no other user,
+- the club server's mark on what is
+  [protected](#when-protected-caves-are-in-it) among them, so the phone that
+  opens the archive warns too.
 
 What stays on your phone:
 
@@ -188,6 +191,41 @@ Several screens export one thing rather than everything:
   [Trip reports](trip-reports.md).
 - Ruuvi history has its own **Export CSV** — see
   [Ruuvi sensors](ruuvi-sensors.md).
+
+### When protected caves are in it
+
+A club server (SilexGIS) can mark a cave as protected: its exact location
+is not for everyone. When one of the exports below holds such a cave, the
+app says how many there are before you choose where to save, and **Show the
+names** lists them. **Export anyway** goes on; **Cancel** saves nothing.
+Nothing is taken out or blurred: what you do with the file is up to you.
+
+These exports ask when a protected cave is in them:
+
+- the archive, the raw database copy and the sync archive. They always hold
+  the whole database, so they ask about every protected cave on the phone.
+  An archive of [selected caves](#exporting-selected-caves) asks only about
+  those;
+- GPX and KML files;
+- trip reports and trip maps;
+- QR sheets and images;
+- a copy of a document linked to the cave, to an area or place in it, or to
+  a trip there. A document that shows the cave but is not linked to it does
+  not ask.
+
+The app goes by the marks it got from the club server. It cannot ask about
+a cave the server
+[never told it about](silexgis-sync.md#what-the-app-does-not-warn-about).
+
+After an update an export may also say that it is not yet known which caves
+are protected. See
+[When it is not yet known](silexgis-sync.md#when-it-is-not-yet-known-which-caves-are-protected).
+
+Other exports do not ask. The Ruuvi sensor CSV names no cave. The copy
+offered [when the app cannot start](#when-the-app-cannot-start) cannot
+look inside the database. See
+[Protected caves](silexgis-sync.md#protected-caves) for where the mark
+comes from.
 
 ## Importing an archive
 

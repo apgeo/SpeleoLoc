@@ -82,6 +82,8 @@ whichever format is chosen in **Settings → Map** (see
 The card's three buttons are **Close**, **Open cave place** (the full
 cave-place page — coordinates or titles changed there are picked up when
 you come back) and **Set location** (re-position this place on the map).
+Builds that have the [3D terrain](3d-terrain.md) view add a fourth,
+**3D terrain**, which shows the place's cave inside the hill.
 No card appears at all while the map is being used as a coordinate
 picker — the placement bar has the bottom of the screen to itself.
 
@@ -100,6 +102,7 @@ scrolls sideways when the buttons do not all fit.
 | **All cave places** | Opens the list of every mapped place. |
 | **Entrances** | Opens the same list, filtered to entrances. |
 | **Measure distance** | Starts the measuring tool. Hidden while a point is being placed. |
+| **3D terrain** | Only in builds that have it. Opens the cave of the selected place in the [3D terrain](3d-terrain.md) view, or the ground in the middle of the map when no place is selected. Hidden while a point is being placed and in coordinate-picker mode. |
 | **Add point** | Opens the New cave / New entrance menu. Hidden while a point is being placed and in coordinate-picker mode. |
 
 The two visibility toggles combine, so hiding both leaves only the
@@ -337,6 +340,7 @@ folder**, for when you copied a file in from outside the app.
 ## See also
 
 - [Cave places](cave-places.md)
+- [3D terrain](3d-terrain.md)
 - [GPS and coordinates](gps-and-coordinates.md)
 - [Using offline MBTiles layers](../workflows/mbtiles-layers.md)
 - [Documenting a new cave](../workflows/documenting-a-new-cave.md)

@@ -1,3 +1,5 @@
+import 'package:speleoloc/services/sync/last_sync_time.dart';
+
 /// Whether the camera may be used for scanning.
 enum CameraReadiness {
   granted,
@@ -39,7 +41,7 @@ class TripReadiness {
   final CameraReadiness camera;
   final DetectionReadiness detection;
   final bool hasReportTemplate;
-  final DateTime? lastSync;
+  final LastSync? lastSync;
 
   /// Whether a one-tap FTP sync can run, or its settings have to be filled
   /// in first.

@@ -56,6 +56,14 @@ din nou pe modelul care l-a înlocuit.
 Un model atașat pe telefon pleacă spre SilexGIS ca date topografice; devine
 unul dintre modelele clubului doar când cineva îl face model în browser.
 
+### În terenul 3D
+
+În versiunile care au vederea **Teren 3D**, modelul se poate vedea și în
+interiorul dealului, sub relieful locului. O deschide butonul cu un munte din
+bara de sus a vizualizatorului. Un model din SilexGIS își poate aduce pentru
+asta poziția topografiată; oricare altul atârnă de o intrare pusă la stația
+ei. Vedeți [Teren 3D](3d-terrain.md#unde-este-desenată-peștera).
+
 ## Privitul
 
 - Un deget rotește modelul, două măresc și deplasează.

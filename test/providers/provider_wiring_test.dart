@@ -6,10 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/active_trip_reconciler_provider.dart';
+import 'package:speleoloc/providers/cave_geometry_providers.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
+import 'package:speleoloc/providers/device_storage_providers.dart';
 import 'package:speleoloc/providers/document_format_providers.dart';
 import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/providers/terrain_area_providers.dart';
+import 'package:speleoloc/providers/terrain_view_providers.dart';
 import 'package:speleoloc/state/app_notifiers.dart';
 import 'package:speleoloc/providers/trip_readiness_providers.dart';
 import 'package:speleoloc/state/coordinate_format_notifier.dart';
@@ -26,8 +30,10 @@ const _notReadHere = <String, String>{
   'silexgisServerDocumentsProvider': 'family: needs a feature uuid',
   'silexgisCaverChoiceProvider': 'family: needs a user uuid',
   'caveModelsProvider': 'family: needs a cave uuid',
+  'caveProtectedProvider': 'family: needs a cave uuid',
   'caveServerModelsProvider': 'family: needs a cave uuid',
   'tileDiskCacheProvider': 'opens the platform cache folder',
+  'terrainAreasProvider': 'reads the folder the platform names',
   'appDatabaseProvider': 'overridden here',
   'clockProvider': 'overridden here',
 };
@@ -72,6 +78,11 @@ void main() {
     'archiveSyncDecisionsServiceProvider': archiveSyncDecisionsServiceProvider,
     'ftpHostKeyStoreProvider': ftpHostKeyStoreProvider,
     'ftpProfileRepositoryProvider': ftpProfileRepositoryProvider,
+    'ftpProtectedCavesConsentProvider': ftpProtectedCavesConsentProvider,
+    'silexgisProtectedCavesConsentProvider':
+        silexgisProtectedCavesConsentProvider,
+    'protectedCavesServiceProvider': protectedCavesServiceProvider,
+    'caveGuardCheckProvider': caveGuardCheckProvider,
     'ftpSyncControllerProvider': ftpSyncControllerProvider,
     'silexgisTokenStoreProvider': silexgisTokenStoreProvider,
     'silexgisAuthRegistryProvider': silexgisAuthRegistryProvider,
@@ -136,9 +147,28 @@ void main() {
     'networkKindProbeProvider': networkKindProbeProvider,
     'locationServiceProvider': locationServiceProvider,
     'activeTripSyncReconcilerProvider': activeTripSyncReconcilerProvider,
+    'caveGeometryDirectoryProvider': caveGeometryDirectoryProvider,
+    'caveGeometryCacheProvider': caveGeometryCacheProvider,
+    'caveGeometrySweeperProvider': caveGeometrySweeperProvider,
+    'caveGeometrySyncSweepProvider': caveGeometrySyncSweepProvider,
+    'entrancePlacementRepositoryProvider': entrancePlacementRepositoryProvider,
+    'deviceStorageProvider': deviceStorageProvider,
+    'terrainAreaStoreProvider': terrainAreaStoreProvider,
+    'terrainNetworkGateProvider': terrainNetworkGateProvider,
+    'silexgisTerrainGroundsProvider': silexgisTerrainGroundsProvider,
+    'offeredGroundsProvider': offeredGroundsProvider,
+    'serverGroundDownloaderProvider': serverGroundDownloaderProvider,
+    'terrainAreaDownloadsProvider': terrainAreaDownloadsProvider,
     'liveDatabaseSwapProvider': liveDatabaseSwapProvider,
     'databaseFileRestoreProvider': databaseFileRestoreProvider,
+    'webViewCrashGuardProvider': webViewCrashGuardProvider,
     'modelViewerBuilderProvider': modelViewerBuilderProvider,
+    'terrainViewBuilderProvider': terrainViewBuilderProvider,
+    'terrainViewOfferedProvider': terrainViewOfferedProvider,
+    'terrainCaveLoaderProvider': terrainCaveLoaderProvider,
+    'terrainMapClientProvider': terrainMapClientProvider,
+    'otherEntrancesProvider': otherEntrancesProvider,
+    'bundledAssetLoaderProvider': bundledAssetLoaderProvider,
     'modelViewerLoadTimeoutProvider': modelViewerLoadTimeoutProvider,
     'modelViewerAssetServerFactoryProvider':
         modelViewerAssetServerFactoryProvider,
@@ -233,6 +263,9 @@ void main() {
       'lib/providers/document_format_providers.dart',
       'lib/providers/active_trip_reconciler_provider.dart',
       'lib/providers/trip_readiness_providers.dart',
+      'lib/providers/cave_geometry_providers.dart',
+      'lib/providers/device_storage_providers.dart',
+      'lib/providers/terrain_area_providers.dart',
     ]) {
       for (final m in RegExp(
         r'^final (\w+Provider)\b',

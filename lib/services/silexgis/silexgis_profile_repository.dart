@@ -87,6 +87,9 @@ class SilexgisProfileRepository {
         previous != null &&
         !moved &&
         previous.isAnotherAccount(profile.accountEmail);
+    if (moved || switched) {
+      await _localState.noteMissingMarks(profile.profileUuid);
+    }
     if (moved) await _unbind(profile.profileUuid);
     if (switched) await _localState.forgetProfile(profile.profileUuid);
     final stored = moved
@@ -130,6 +133,7 @@ class SilexgisProfileRepository {
   /// store the successor of a refresh it had started — is retired after the
   /// token is deleted, and what it stored goes with a second delete.
   Future<void> delete(String profileUuid) async {
+    await _localState.noteMissingMarks(profileUuid);
     final updated = <SilexgisProfile>[
       for (final existing in await list())
         if (existing.profileUuid != profileUuid) existing,

@@ -40,6 +40,7 @@ class SilexgisContract {
   static const String setsPath = '/api/v1/sync/sets';
   static const String peoplePath = '/api/v1/sync/people';
   static const String fileLinksPath = '/api/v1/sync/files/links';
+  static const String terrainPath = '/api/v1/sync/terrain';
 
   /// The installation's ordinary resumable transfer routes, which a phone uses
   /// to stage a file's bytes ahead of the upload that names them.
@@ -99,6 +100,15 @@ class SilexgisContract {
   /// The survey-models stream, with its places at stations, and the upload's
   /// `placeStations` section.
   static const String featureSurveyModels = 'surveyModels';
+
+  /// The models of that stream say how their file is placed in the world. A
+  /// device that read the stream before holds a cursor past them, so on first
+  /// seeing the name it reads the stream once from the beginning.
+  static const String featureSurveyModelPlacement = 'surveyModelPlacement';
+
+  /// The installation has ground of its own for a 3D view, whose tiles a phone
+  /// may copy. Named only while there is some.
+  static const String featureTerrainGround = 'terrainGround';
 
   // ----- client features -----
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:speleoloc/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,16 +8,21 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:speleoloc/app.dart';
 import 'package:speleoloc/app_bootstrap.dart';
 import 'package:speleoloc/providers/active_trip_reconciler_provider.dart';
+import 'package:speleoloc/providers/cave_geometry_providers.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/ftp_sync_attendance_provider.dart';
+import 'package:speleoloc/providers/model_viewer_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/providers/terrain_area_providers.dart';
 import 'package:speleoloc/services/archive/stale_part_file_sweeper.dart';
+import 'package:speleoloc/services/cave_geometry/earlier_cave_geometry.dart';
 import 'package:speleoloc/services/database_swap/live_database_swap.dart';
 import 'package:speleoloc/services/database_swap/set_aside_database_pruner.dart';
 import 'package:speleoloc/services/service_locator.dart';
 import 'package:speleoloc/services/startup/startup_recovery.dart';
 import 'package:speleoloc/services/startup/startup_sequence.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_seed.dart';
+import 'package:speleoloc/services/terrain_scene/terrain_licences.dart';
 import 'package:speleoloc/state/theme_mode_notifier.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/app_start_counter.dart';
@@ -60,6 +67,7 @@ Future<void> _runApp() async {
   // (e.g. [CaveTripService]) via [rootContainer] from service_locator.dart.
   final container = ProviderContainer();
   initRootContainer(container);
+  registerTerrainLicences(() => container.read(bundledAssetLoaderProvider));
 
   final beaconScreens = BeaconDetectionScreenHost(
     navigator: navigatorKey,
@@ -165,6 +173,11 @@ Future<void> _startDatabaseServices(ProviderContainer container) async {
   await container.read(caveTripServiceProvider).initActiveTrip();
   container.read(activeTripSyncReconcilerProvider);
   container.read(ftpSyncAttendanceProvider);
+  container.read(caveGeometrySyncSweepProvider);
+  // Not waited for: it may have files to hash, and nothing needs it done.
+  unawaited(container.read(caveGeometrySweeperProvider).sweep());
+  unawaited(removeEarlierCaveGeometry(getApplicationSupportDirectory));
+  unawaited(container.read(terrainAreaStoreProvider).sweep());
 
   // Builds that bake in a shared sync endpoint install it here; a build
   // without one does nothing. Failure must not block startup — the user can

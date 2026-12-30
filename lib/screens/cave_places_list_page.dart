@@ -8,6 +8,8 @@ import 'package:speleoloc/screens/cave_beacons_page.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_page.dart';
 import 'package:speleoloc/screens/cave_places/past_trips_button.dart';
 import 'package:speleoloc/screens/raster_map_place_selector.dart';
+import 'package:speleoloc/screens/terrain/terrain_view_button.dart';
+import 'package:speleoloc/screens/terrain/terrain_view_page.dart';
 import 'package:speleoloc/screens/cave_place_page.dart';
 import 'package:speleoloc/screens/generated_qr_code_viewer.dart';
 import 'package:speleoloc/screens/geofeature_documents_page.dart';
@@ -23,6 +25,7 @@ import 'package:speleoloc/widgets/icon_action_button.dart';
 import 'package:speleoloc/widgets/place_status_indicators.dart';
 import 'package:speleoloc/widgets/index_range_dialog.dart';
 import 'package:speleoloc/widgets/place_code_batch_ui.dart';
+import 'package:speleoloc/widgets/protected_caves/protected_cave_mark.dart';
 import 'package:speleoloc/widgets/range_qr_launcher.dart';
 import 'package:speleoloc/services/place_code/batch/place_code_batch_runner.dart';
 import 'package:speleoloc/widgets/filterable_list.dart';
@@ -905,12 +908,18 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(_cave?.title ?? LocServ.inst.t('loading')),
-            if (_cave?.surfaceAreaUuid != null &&
-                _surfaceAreaTitles[_cave!.surfaceAreaUuid] != null)
-              Text(
-                _surfaceAreaTitles[_cave!.surfaceAreaUuid]!,
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
-              ),
+            // One line for both: the bar has no room for a third.
+            ProtectedCaveMark(
+              caveUuid: widget.caveUuid,
+              beside: switch (_surfaceAreaTitles[_cave?.surfaceAreaUuid]) {
+                final area? => Text(
+                  area,
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                null => null,
+              },
+            ),
           ],
         ),
         actions: [
@@ -1063,6 +1072,12 @@ class _CavePlacesListPageState extends ConsumerState<CavePlacesListPage>
                 onPressed: _openCaveMap,
                 icon: Icons.travel_explore,
                 tooltip: LocServ.inst.t('open_cave_map'),
+              ),
+              TerrainViewButton(
+                page: () => TerrainViewPage(
+                  title: _cave?.title,
+                  caveUuid: widget.caveUuid,
+                ),
               ),
               const SizedBox(width: TOOLBAR_BUTTON_SPACING),
               IconActionButton(

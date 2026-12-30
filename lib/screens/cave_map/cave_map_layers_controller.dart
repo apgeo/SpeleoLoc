@@ -91,7 +91,12 @@ class CaveMapLayersController extends ChangeNotifier {
     if (_tilesNoticeDismissed && _tileFailures.quiet) _resetTilesNotice();
     if (!_tileFailures.record() || _tilesUnavailable) return;
     _tilesUnavailable = true;
-    notifyListeners();
+    // Not at once: a tile that failed on an earlier visit reports it again
+    // from inside the build that asks for it, and nothing may ask for
+    // another build from there.
+    scheduleMicrotask(() {
+      if (!_disposed) notifyListeners();
+    });
   }
 
   void _resetTilesNotice() {

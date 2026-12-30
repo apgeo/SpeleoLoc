@@ -13,6 +13,7 @@ import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/cave_model/cave_model_viewer_page.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_command.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_event.dart';
+import 'package:speleoloc/services/web_view_crash_guard.dart';
 import 'package:speleoloc/services/cave_place_repository.dart';
 import 'package:speleoloc/services/cave_repository.dart';
 import 'package:speleoloc/services/change_logger.dart';
@@ -84,6 +85,7 @@ void main() {
             return CaveViewWebView(
               pageUri: pageUri,
               controller: controller,
+              crashGuard: const NoWebViewCrashGuard(),
               onEvent: (e) {
                 events.add(e);
                 onEvent(e);

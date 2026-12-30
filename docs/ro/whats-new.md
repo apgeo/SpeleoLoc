@@ -20,6 +20,11 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   formatat și text simplu, fără conexiune. Un PDF se deschide la pagina
   găsită. Paginile scanate nu pot fi căutate. Vedeți
   [Căutare](features/search.md).
+- **Teren 3D** (în versiunile care îl au): versantul cu peștera în el, văzut
+  din orice parte și fără conexiune. Relieful se descarcă o singură dată, de
+  la un serviciu deschis sau de la serverul dumneavoastră SilexGIS. Pe el se
+  pot așeza relieful umbrit, fișierele MBTiles proprii sau o hartă online.
+  Vedeți [Teren 3D](features/3d-terrain.md).
 - **Cititorul PDF**: PDF-urile sunt afișate de o altă componentă, care
   poate citi și textul unei pagini.
 - **Temă întunecată**: Setări → General → **Tema aplicației** oferă tema
@@ -59,6 +64,14 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   diferențial. **Exportă baza de date** pune ora în numele fiecărei copii,
   așa că pe iOS nu o mai înlocuiește pe cea anterioară. Vedeți
   [Export, import și copie de siguranță a bazei de date](features/database-export-import.md).
+- **Peșteri protejate**: aplicația păstrează marcajul pus de serverul
+  clubului pe peșterile a căror locație exactă este protejată, îl arată pe
+  pagina peșterii și avertizează înainte ca o astfel de peșteră să plece de
+  pe telefon într-un export, într-o sincronizare FTP sau într-o sincronizare
+  cu alt server de club. După actualizare,
+  sincronizați o dată cu serverul clubului, ca să se completeze marcajele;
+  până atunci aplicația spune că încă nu le știe.
+  Vedeți [Server de club](features/silexgis-sync.md#peșteri-protejate).
 - **Exportul unor peșteri alese**: **Export / Import Date** poate exporta
   câteva peșteri în locul întregii baze de date, ca să le dați altui club.
   Arhiva nu conține nimic din celelalte peșteri ale dumneavoastră, iar

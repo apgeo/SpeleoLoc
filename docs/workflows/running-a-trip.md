@@ -100,7 +100,9 @@ From the cave:
    - **Last sync:** *today 08:14*, *yesterday 18:02* or a date, or
      **Never synced**, with **Sync**: it starts the FTP/SFTP sync and
      shows its progress, or opens the FTP/SFTP settings when no server is
-     set up yet. A sync older than a week is marked for a look.
+     set up yet. A sync older than a week is marked for a look. When the
+     last FTP sync only received, the line reads **Last received:** …
+     **Changes made here were not sent.**
 
    When you come back from a fix, the lines are read again. None of
    them stops you: **Start trip** always starts the trip.

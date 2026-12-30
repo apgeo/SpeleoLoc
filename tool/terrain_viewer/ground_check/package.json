@@ -1,0 +1,7 @@
+{
+  "name": "speleoloc-ground-check",
+  "private": true,
+  "type": "module",
+  "scripts": { "check": "node check.mjs" },
+  "dependencies": { "cesium": "1.148.1" }
+}

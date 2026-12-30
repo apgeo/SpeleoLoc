@@ -43,6 +43,7 @@ import 'package:speleoloc/services/silexgis/silexgis_place_stations_upload_part.
 import 'package:speleoloc/services/silexgis/silexgis_profile.dart';
 import 'package:speleoloc/services/silexgis/silexgis_profile_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_resend_as_new.dart';
+import 'package:speleoloc/services/silexgis/silexgis_protected_caves_gate.dart';
 import 'package:speleoloc/services/silexgis/silexgis_raster_applier.dart';
 import 'package:speleoloc/services/silexgis/silexgis_raster_maps_upload_part.dart';
 import 'package:speleoloc/services/silexgis/silexgis_raster_picture_fetcher.dart';
@@ -193,9 +194,12 @@ class SilexgisSyncController extends ChangeNotifier {
   ///
   /// [decider] is asked, at most once, whether files may go over mobile data
   /// when the profile keeps them for Wi-Fi. Without one they wait.
+  /// [protectedCaves] is asked whether caves that another installation
+  /// protects may go to this one, once for each; without it they stay.
   Future<void> syncDefault({
     bool fromBeginning = false,
     SilexgisMobileDataDecider? decider,
+    SilexgisProtectedCavesDecider? protectedCaves,
   }) async {
     if (isRunning) return _inFlight?.future;
     final profile = await _profiles.getDefaultProfile();
@@ -205,13 +209,19 @@ class SilexgisSyncController extends ChangeNotifier {
       _emit(const SilexgisSyncProgress.idle());
       return;
     }
-    return sync(profile, fromBeginning: fromBeginning, decider: decider);
+    return sync(
+      profile,
+      fromBeginning: fromBeginning,
+      decider: decider,
+      protectedCaves: protectedCaves,
+    );
   }
 
   Future<void> sync(
     SilexgisProfile profile, {
     bool fromBeginning = false,
     SilexgisMobileDataDecider? decider,
+    SilexgisProtectedCavesDecider? protectedCaves,
   }) async {
     if (isRunning) return _inFlight?.future;
     final setId = profile.syncSetId;
@@ -233,6 +243,7 @@ class SilexgisSyncController extends ChangeNotifier {
         setId,
         fromBeginning: fromBeginning,
         decider: decider,
+        protectedCaves: protectedCaves,
       );
     } on SilexgisException catch (e) {
       _fail(e.message, action: e.action, code: _codeOf(e));
@@ -253,6 +264,7 @@ class SilexgisSyncController extends ChangeNotifier {
     String setId, {
     required bool fromBeginning,
     SilexgisMobileDataDecider? decider,
+    SilexgisProtectedCavesDecider? protectedCaves,
   }) async {
     // Nothing of the previous run carries over: its counts, reports and
     // failure belong to it, and a copy would add to them or report them as
@@ -349,6 +361,11 @@ class SilexgisSyncController extends ChangeNotifier {
         ),
         heldRows: _heldRows,
       ).resendEdited(profile.profileUuid);
+      final protectedCavesGate = SilexgisProtectedCavesGate(
+        db: _db,
+        profile: profile,
+        decider: protectedCaves,
+      );
       final SilexgisUploadReport report;
       try {
         report = await SilexgisUploadRunner(
@@ -363,6 +380,7 @@ class SilexgisSyncController extends ChangeNotifier {
           localState: _localState,
           heldRows: _heldRows,
           profileUuid: profile.profileUuid,
+          keepBack: protectedCavesGate.keptBack,
           // Built in this order: a document goes when it hangs on a
           // recording this run sends, and the people part describes the
           // authors every other part names.
@@ -418,6 +436,7 @@ class SilexgisSyncController extends ChangeNotifier {
         _progress.copyWith(
           rowsSent: report.written,
           upload: report,
+          protectedUndecided: protectedCavesGate.undecided,
           files: rasterParts == null
               ? documents.files
               : documents.files.plus(rasterParts.maps.files),

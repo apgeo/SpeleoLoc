@@ -18,6 +18,7 @@ import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/uuid.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/load_error_view.dart';
+import 'package:speleoloc/widgets/protected_caves/ftp_protected_caves_note.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// Lists configured FTP/SFTP endpoints, lets the user add/edit/delete them,
@@ -39,6 +40,12 @@ class _FtpSyncSettingsPageState extends ConsumerState<FtpSyncSettingsPage>
   String? _defaultUuid;
   bool _loading = true;
   bool _loadFailed = false;
+
+  /// The profile saved last, whose server is asked about at once when this
+  /// phone holds protected caves, and how many were saved, so that saving
+  /// one again asks again.
+  String? _lastSaved;
+  int _saves = 0;
 
   @override
   void initState() {
@@ -82,7 +89,7 @@ class _FtpSyncSettingsPageState extends ConsumerState<FtpSyncSettingsPage>
   Future<void> _edit({FtpProfile? existing}) async {
     final repo = ref.read(ftpProfileRepositoryProvider);
     final hostKeys = ref.read(ftpHostKeyStoreProvider);
-    final result = await Navigator.push<bool>(
+    final saved = await Navigator.push<FtpProfile>(
       context,
       MaterialPageRoute(
         builder: (_) => _FtpProfileEditPage(
@@ -92,7 +99,9 @@ class _FtpSyncSettingsPageState extends ConsumerState<FtpSyncSettingsPage>
         ),
       ),
     );
-    if (result == true) {
+    if (saved != null) {
+      _lastSaved = saved.profileUuid;
+      _saves++;
       await _reload();
     }
   }
@@ -169,54 +178,68 @@ class _FtpSyncSettingsPageState extends ConsumerState<FtpSyncSettingsPage>
                     horizontal: 12,
                     vertical: 4,
                   ),
-                  child: ListTile(
-                    leading: Icon(_iconFor(p.protocol)),
-                    title: Text(p.displayName),
-                    subtitle: Text(
-                      '${p.protocol.name.toUpperCase()} · '
-                      '${p.username}@${p.host}:${p.effectivePort}'
-                      '${p.remoteFolder}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: PopupMenuButton<String>(
-                      onSelected: (v) {
-                        switch (v) {
-                          case 'default':
-                            _setDefault(p);
-                            break;
-                          case 'edit':
-                            _edit(existing: p);
-                            break;
-                          case 'delete':
-                            _delete(p);
-                            break;
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        if (!isDefault)
-                          PopupMenuItem(
-                            value: 'default',
-                            child: Text(LocServ.inst.t('ftp_use_this_profile')),
-                          ),
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Text(LocServ.inst.t('edit')),
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: Icon(_iconFor(p.protocol)),
+                        title: Text(p.displayName),
+                        subtitle: Text(
+                          '${p.protocol.name.toUpperCase()} · '
+                          '${p.username}@${p.host}:${p.effectivePort}'
+                          '${p.remoteFolder}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Text(LocServ.inst.t('delete')),
+                        trailing: PopupMenuButton<String>(
+                          onSelected: (v) {
+                            switch (v) {
+                              case 'default':
+                                _setDefault(p);
+                                break;
+                              case 'edit':
+                                _edit(existing: p);
+                                break;
+                              case 'delete':
+                                _delete(p);
+                                break;
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            if (!isDefault)
+                              PopupMenuItem(
+                                value: 'default',
+                                child: Text(
+                                  LocServ.inst.t('ftp_use_this_profile'),
+                                ),
+                              ),
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Text(LocServ.inst.t('edit')),
+                            ),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text(LocServ.inst.t('delete')),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    onTap: () => _edit(existing: p),
-                    selected: isDefault,
-                    selectedTileColor: Theme.of(
-                      context,
-                    ).colorScheme.primaryContainer.withValues(alpha: 0.3),
-                    subtitleTextStyle: isDefault
-                        ? const TextStyle(fontWeight: FontWeight.w500)
-                        : null,
+                        onTap: () => _edit(existing: p),
+                        selected: isDefault,
+                        selectedTileColor: Theme.of(
+                          context,
+                        ).colorScheme.primaryContainer.withValues(alpha: 0.3),
+                        subtitleTextStyle: isDefault
+                            ? const TextStyle(fontWeight: FontWeight.w500)
+                            : null,
+                      ),
+                      FtpProtectedCavesNote(
+                        key: ValueKey((
+                          p.profileUuid,
+                          p.profileUuid == _lastSaved ? _saves : 0,
+                        )),
+                        profile: p,
+                        askNow: p.profileUuid == _lastSaved,
+                      ),
+                    ],
                   ),
                 );
               },
@@ -588,10 +611,11 @@ class _FtpProfileEditPageState extends State<_FtpProfileEditPage> {
     }
     setState(() => _saving = true);
     try {
-      await widget.repository.save(_currentProfile(), password: _typedPassword);
+      final profile = _currentProfile();
+      await widget.repository.save(profile, password: _typedPassword);
       _saved = true;
       if (!mounted) return;
-      Navigator.pop(context, true);
+      Navigator.pop(context, profile);
     } catch (e, st) {
       AppLogger.of(
         'FtpSyncSettings',

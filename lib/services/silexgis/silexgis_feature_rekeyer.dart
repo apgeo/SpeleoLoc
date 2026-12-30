@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/services/change_logger.dart';
+import 'package:speleoloc/services/protected_caves/location_protection_repository.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
@@ -154,6 +155,7 @@ class SilexgisFeatureRekeyer {
           );
         }
       }
+      final protection = LocationProtectionRepository(_db);
       for (final row in rows) {
         final fresh = renamed[row.uuid]!;
         await _db.customStatement(
@@ -167,6 +169,9 @@ class SilexgisFeatureRekeyer {
           oldValues: <String, Object?>{'title': titles[row.uuid]},
         );
         await _logger.logInsert(row.table, fresh);
+        // The record is where it was, so it stays marked until the
+        // installation says something of the new row.
+        await protection.move(row.uuid, fresh);
       }
 
       final old = renamed.keys.toList(growable: false);

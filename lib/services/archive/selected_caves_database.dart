@@ -56,6 +56,8 @@ class SelectedCavesContent {
 ///   device, as in every archive.
 /// - Of the users, those a record going in names as its author; of the
 ///   surface areas, those the caves lie in.
+/// - What a server says of the guarded position of a cave, area or place goes
+///   with it, so that the phone receiving it warns as well.
 /// - Nothing else: no settings or profiles, and no change history. A history
 ///   entry keeps old values, which can name another cave, and a deletion in
 ///   it would delete on the phone that imports the archive.
@@ -291,6 +293,14 @@ class SelectedCavesDatabaseWriter {
     await copy(
       'cave_default_survey_models',
       '$ofDocument AND r.cave_uuid IN (SELECT uuid FROM main.caves)',
+    );
+
+    await copy(
+      'location_protection',
+      'r.entity_uuid IN (SELECT uuid FROM main.surface_areas '
+          'UNION SELECT uuid FROM main.caves '
+          'UNION SELECT uuid FROM main.cave_areas '
+          'UNION SELECT uuid FROM main.cave_places)',
     );
 
     await copy(

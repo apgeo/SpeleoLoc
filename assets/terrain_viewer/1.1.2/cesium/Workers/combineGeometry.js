@@ -1,0 +1,1 @@
+import{a as e}from"./chunk-EWYKXBW5.js";import{a}from"./chunk-YOZ22G4X.js";import"./chunk-XPNVKSB7.js";function i(r,m){let o=e.unpackCombineGeometryParameters(r),t=e.combineGeometry(o);return e.packCombineGeometryResults(t,m)}var n=a(i);export{n as default};

@@ -45,6 +45,10 @@ class SilexgisCapabilities {
   bool get servesPeople => features.contains(SilexgisContract.featurePeople);
   bool get servesSurveyModels =>
       features.contains(SilexgisContract.featureSurveyModels);
+  bool get servesSurveyModelPlacement =>
+      features.contains(SilexgisContract.featureSurveyModelPlacement);
+  bool get servesTerrainGround =>
+      features.contains(SilexgisContract.featureTerrainGround);
 
   /// True when this build's pinned version and the server's agree. A mismatch
   /// is refused rather than interpreted generously, so it is worth answering

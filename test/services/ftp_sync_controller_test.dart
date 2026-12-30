@@ -1923,7 +1923,7 @@ void main() {
 
       unawaited(controller.startDefault());
       await waitForQuestion(controller);
-      controller.leavePendingDeletionsUnanswered();
+      controller.leaveQuestionUnanswered();
 
       await expectLeftAside(h, await _waitForTerminal(controller), service);
     });

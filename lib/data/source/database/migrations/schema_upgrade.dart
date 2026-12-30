@@ -23,7 +23,7 @@ import 'package:speleoloc/data/source/database/migrations/schema_migration.dart'
 /// anything is written, so drift does not stamp it down.
 ///
 /// Drift does not call it for a file already stamped [to]; the app calls it
-/// then too, for the one such file that still needs steps, and nothing is
+/// then too, for the few such files that still need steps, and nothing is
 /// written for any other.
 Future<void> upgradeSchema(
   AppDatabase db,
@@ -47,19 +47,25 @@ Future<void> upgradeSchema(
   });
 }
 
-/// Development builds stamped 37 for a few hours before the steps from 35 to
-/// 38 were folded into the one step to 37, so a file can carry 37 without
-/// the table of archive rows held for a decision, which only the last of
-/// those steps made, and without other parts of the folded step. Such a file
-/// is upgraded as one at 36: the folded step does nothing a second time, so
-/// running it again completes the file.
+/// Development builds stamped 37, and then 38, for a few hours before the
+/// steps from 35 to 38 were folded into the one step to 37. So a file can
+/// carry 37 without the table of archive rows held for a decision, which only
+/// the last of those steps made, and without other parts of the folded step;
+/// or carry 38 without the table the present step to 38 makes. Such a file is
+/// upgraded as one at 36: the steps from there do nothing a second time, so
+/// running them again completes the file.
 Future<int> _versionToUpgradeFrom(AppDatabase db, int stamped) async {
-  if (stamped != 37) return stamped;
-  final heldRows = await db
+  final madeByStep = switch (stamped) {
+    37 => 'archive_held_row',
+    38 => 'cave_model_placement',
+    _ => null,
+  };
+  if (madeByStep == null) return stamped;
+  final found = await db
       .customSelect(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' "
-        "AND name = 'archive_held_row'",
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        variables: [Variable.withString(madeByStep)],
       )
       .get();
-  return heldRows.isEmpty ? 36 : stamped;
+  return found.isEmpty ? 36 : stamped;
 }

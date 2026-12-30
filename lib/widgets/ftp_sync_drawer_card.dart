@@ -117,7 +117,7 @@ class _FtpSyncDrawerCardState extends ConsumerState<FtpSyncDrawerCard> {
     final phaseLabel =
         progress.phase == FtpSyncPhase.idle && _defaultProfile != null
         ? LocServ.inst.t('ftp_sync_now')
-        : LocServ.inst.t('ftp_phase_${progress.phase.name}');
+        : LocServ.inst.t(progress.phaseKey);
     final profileName =
         progress.profileName ?? _defaultProfile?.displayName ?? '';
 
@@ -131,9 +131,10 @@ class _FtpSyncDrawerCardState extends ConsumerState<FtpSyncDrawerCard> {
         leadingColor = theme.colorScheme.primary;
         break;
       case FtpSyncPhase.completed:
-        background = Colors.green.withValues(alpha: 0.10);
-        leadingIcon = Icons.cloud_done;
-        leadingColor = Colors.green;
+        final unsent = progress.finishedUnsent;
+        leadingIcon = unsent ? Icons.cloud_download : Icons.cloud_done;
+        leadingColor = unsent ? Colors.orange : Colors.green;
+        background = leadingColor.withValues(alpha: 0.10);
         break;
       case FtpSyncPhase.failed:
         background = Colors.red.withValues(alpha: 0.10);
@@ -267,6 +268,16 @@ class _FtpSyncDrawerCardState extends ConsumerState<FtpSyncDrawerCard> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+              if (progress.pendingProtectedCaves case final question?)
+                _orangeLine(
+                  LocServ.inst.t(
+                    question.titles.isEmpty
+                        ? 'ftp_protection_unknown_waiting'
+                        : 'ftp_protected_waiting',
+                  ),
+                ),
+              if (progress.unsentKey case final key?)
+                _orangeLine(LocServ.inst.t(key)),
               if (isRunning) ...[
                 const SizedBox(height: 4),
                 LinearProgressIndicator(
@@ -312,6 +323,16 @@ class _FtpSyncDrawerCardState extends ConsumerState<FtpSyncDrawerCard> {
       ),
     );
   }
+
+  Widget _orangeLine(String text) => Padding(
+    padding: const EdgeInsets.only(top: 2),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 10, color: Colors.orange),
+      maxLines: 3,
+      overflow: TextOverflow.ellipsis,
+    ),
+  );
 
   String _subLabel(FtpSyncProgress p) {
     final pieces = <String>[];

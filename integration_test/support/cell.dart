@@ -16,6 +16,10 @@ enum Need {
   microphone,
   network,
 
+  /// A web view new enough to draw the 3D terrain. The emulator images up to
+  /// Android 11 come with an older one.
+  terrainView,
+
   /// Someone to answer a system dialog the screen opens on arrival, such as
   /// a folder picker. No automated run has that, on any platform: the
   /// dialog belongs to another process and stays over the app.
@@ -148,7 +152,10 @@ class MatrixCell {
   /// screens there: they have to cope with a phone that cannot scan.
   Set<Need> get capabilities {
     if (Platform.isAndroid || Platform.isIOS) {
-      return Need.values.toSet()..remove(Need.person);
+      final api = this.api;
+      return Need.values.toSet()
+        ..remove(Need.person)
+        ..removeAll([if (api != null && api < 31) Need.terrainView]);
     }
     return {Need.network};
   }

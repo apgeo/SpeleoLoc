@@ -1,5 +1,7 @@
 import 'package:speleoloc/material.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_place_item.dart';
+import 'package:speleoloc/screens/terrain/terrain_view_button.dart';
+import 'package:speleoloc/screens/terrain/terrain_view_page.dart';
 import 'package:speleoloc/utils/coordinate_formats.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/app_colors.dart';
@@ -14,6 +16,7 @@ class CaveMapPlaceInfoCard extends StatelessWidget {
     required this.onClose,
     this.onOpenPlace,
     this.onSetLocation,
+    this.terrainPage,
     this.coordinateFormat = CoordinateDisplayFormat.decimal,
   });
 
@@ -24,6 +27,9 @@ class CaveMapPlaceInfoCard extends StatelessWidget {
   /// Re-positions this place by placing a new point (tap / GPS). Null while
   /// the map is an external coordinate picker.
   final VoidCallback? onSetLocation;
+
+  /// The 3D terrain with this place's cave. Null hides the button.
+  final TerrainViewPage Function()? terrainPage;
 
   final CoordinateDisplayFormat coordinateFormat;
 
@@ -78,6 +84,7 @@ class CaveMapPlaceInfoCard extends StatelessWidget {
               ),
             ),
             Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
                   icon: const Icon(Icons.close, size: 20),
@@ -98,6 +105,12 @@ class CaveMapPlaceInfoCard extends StatelessWidget {
                     tooltip: loc.t('map_set_location'),
                     visualDensity: VisualDensity.compact,
                     onPressed: onSetLocation,
+                  ),
+                if (terrainPage case final page?)
+                  TerrainViewButton(
+                    page: page,
+                    iconSize: 20,
+                    visualDensity: VisualDensity.compact,
                   ),
               ],
             ),

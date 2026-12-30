@@ -66,6 +66,13 @@ jobs:
           disable-animations: true
           script: tool/android/run_cell.sh --serial emulator-5554 --flows smoke,sweep_core,trip_media --media build/media --out build/matrix/ci-api${{ matrix.api }}
 
+      # Needs the Gradle wrapper that the build above creates. They do not
+      # depend on the Android version, so one runner is enough.
+      - name: JVM unit tests of the Android code
+        if: ${{ !cancelled() && matrix.api == 34 }}
+        working-directory: android
+        run: ./gradlew app:testDebugUnitTest
+
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v4

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speleoloc/providers/providers.dart';
 
 /// Tells the FTP sync whether the app is in front of someone, so that a run
-/// never waits on a question about deletions nobody can see. Read once at
+/// never waits on a question nobody can see. Read once at
 /// start to keep it listening.
 final ftpSyncAttendanceProvider = Provider<void>((ref) {
   void attended(bool value) =>

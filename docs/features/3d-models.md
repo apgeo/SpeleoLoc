@@ -55,6 +55,14 @@ A model you attach on the phone goes up to SilexGIS filed as survey data;
 it becomes one of the club's models only when someone makes it one in the
 browser.
 
+### In the 3D terrain
+
+In builds that have the **3D terrain** view, the model can also be seen inside
+the hill, under the ground of the place. The mountain button in the viewer's
+top bar opens it. A model from SilexGIS can bring its surveyed position for
+this; any other hangs on an entrance put at its station. See
+[3D terrain](3d-terrain.md#where-the-cave-is-drawn).
+
 ## Looking around
 
 - One finger turns the model, two fingers zoom and pan.

@@ -22,6 +22,7 @@ void main() {
     'rasters',
     'people',
     'surveyModels',
+    'surveyModelPlacement',
   ];
 
   bool Function(SilexgisCapabilities) getterFor(String name) => switch (name) {
@@ -34,6 +35,7 @@ void main() {
     'rasters' => (c) => c.servesRasters,
     'people' => (c) => c.servesPeople,
     'surveyModels' => (c) => c.servesSurveyModels,
+    'surveyModelPlacement' => (c) => c.servesSurveyModelPlacement,
     _ => throw ArgumentError(name),
   };
 

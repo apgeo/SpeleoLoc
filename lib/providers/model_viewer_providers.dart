@@ -13,21 +13,31 @@ import 'package:speleoloc/services/cave_model/model_viewer_asset_server.dart';
 import 'package:speleoloc/services/cave_model/model_viewer_engine.dart';
 import 'package:speleoloc/services/cave_model/place_station_mapping_repository.dart';
 import 'package:speleoloc/services/cave_model/survey_model_format.dart';
+import 'package:speleoloc/services/loopback_site.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
 import 'package:speleoloc/services/silexgis/silexgis_session.dart';
 import 'package:speleoloc/services/silexgis/silexgis_survey_model_download_service.dart';
+import 'package:speleoloc/services/web_view_crash_guard.dart';
 import 'package:speleoloc/widgets/model_viewer/caveview_web_view.dart';
 import 'package:speleoloc/widgets/model_viewer/model_viewer_builder.dart';
+
+final webViewCrashGuardProvider = Provider<WebViewCrashGuard>(
+  (ref) => !kIsWeb && Platform.isAndroid
+      ? AndroidWebViewCrashGuard()
+      : const NoWebViewCrashGuard(),
+);
 
 /// Builds the platform's 3D viewer, or null where it has no WebView (the
 /// Linux desktop build).
 final modelViewerBuilderProvider = Provider<ModelViewerBuilder?>((ref) {
   if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return null;
+  final crashGuard = ref.watch(webViewCrashGuardProvider);
   return ({required pageUri, required controller, required onEvent}) =>
       CaveViewWebView(
         pageUri: pageUri,
         controller: controller,
         onEvent: onEvent,
+        crashGuard: crashGuard,
       );
 });
 
@@ -45,16 +55,20 @@ typedef ModelViewerAssetServerFactory =
       ModelViewerEngine engine,
     );
 
+/// Reads what the viewers' pages are made of.
+final bundledAssetLoaderProvider = Provider<AssetBytesLoader>((ref) {
+  // rootBundle.load throws an Error for a key it does not bundle, which the
+  // servers must not catch; the manifest says beforehand.
+  final manifest = AssetManifest.loadFromAssetBundle(rootBundle);
+  return (key) async {
+    if (!(await manifest).listAssets().contains(key)) return null;
+    return rootBundle.load(key);
+  };
+});
+
 final modelViewerAssetServerFactoryProvider =
     Provider<ModelViewerAssetServerFactory>((ref) {
-      // rootBundle.load throws an Error for a key it does not bundle, which
-      // the server must not catch; the manifest says beforehand.
-      final manifest = AssetManifest.loadFromAssetBundle(rootBundle);
-      Future<ByteData?> load(String key) async {
-        if (!(await manifest).listAssets().contains(key)) return null;
-        return rootBundle.load(key);
-      }
-
+      final load = ref.watch(bundledAssetLoaderProvider);
       return (modelFile, format, engine) => ModelViewerAssetServer(
         loadAsset: load,
         modelFile: modelFile,

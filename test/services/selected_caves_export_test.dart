@@ -12,6 +12,7 @@ import 'package:speleoloc/services/archive/selected_caves_database.dart';
 import 'package:speleoloc/services/data_archive_service.dart';
 import 'package:speleoloc/services/data_export_import_repository.dart';
 import 'package:speleoloc/services/database_swap/database_file_validator.dart';
+import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/services/silexgis/auth/silexgis_auth_service.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/sync/ftp/ftp_profile_repository.dart';
@@ -21,6 +22,7 @@ import 'package:speleoloc/utils/contained_path.dart';
 import 'package:sqlite3/sqlite3.dart' show Database, sqlite3;
 
 import '../support/populated_cave.dart';
+import '../support/protection_marks.dart';
 import '../support/pump_app.dart';
 import '../support/sync_assertions.dart';
 import '../support/sync_device.dart';
@@ -532,6 +534,32 @@ void main() {
       expect(
         sent['documentation_files'],
         containsAll(got['documentation_files']!),
+      );
+    });
+
+    test('brings the marks of guarded positions, and none of another '
+        'cave', () async {
+      final a = await phone('a');
+      final chosen = await PopulatedCave.build(a, title: 'Alpha Cave');
+      final other = await PopulatedCave.build(a, title: 'Beta Cave');
+      final place = chosen.rows['cave_places']!.first;
+      final going = {chosen.cave, chosen.surfaceArea, place};
+      for (final id in {...going, other.cave, other.surfaceArea}) {
+        await markProtection(a.db, id);
+      }
+
+      final zip = (await export(a, {chosen.cave})).path;
+      final b = await phone('b');
+      await merge(b, zip);
+
+      final marks = await b.db.select(b.db.locationProtection).get();
+      expect(marks.map((m) => m.entityUuid).toSet(), going);
+      expect(marks.every((m) => m.isProtected), isTrue);
+      expect(
+        (await ProtectedCavesService(
+          b.db,
+        ).protectedCavesIn(const LeavingEverything())).map((c) => c.uuid),
+        [chosen.cave],
       );
     });
 

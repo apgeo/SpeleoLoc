@@ -1,0 +1,52 @@
+encoding utf-8
+# Invented survey for tests: no real cave, every value made up. The large
+# coordinates only have the size of projected ones; no grid is named.
+
+survey test_surface -title "Test Cave under a surface (invented)"
+
+  survey shaft -title "Entrance shaft"
+    centreline
+      units length meters
+      units compass clino degrees
+      fix 0 400000 5000000 800
+      station 0 "Upper entrance" entrance
+      data normal from to length compass clino left right up down
+      0 1 12.40  75 -62  1.4 1.1 2.0 0.8
+      1 2  9.30 110 -18  0.9 1.6 3.2 0.5
+      2 3 14.70 165  -7  2.2 1.8 4.5 0.7
+      data normal from to length compass clino
+      flags duplicate
+      3 2 14.65 345   7
+      flags not duplicate
+      flags splay
+      2 - 2.40  20  10
+      2 - 1.90 200  -5
+      3 - 3.60 250  30
+      flags not splay
+    endcentreline
+  endsurvey
+
+  survey approach -title "Path above ground"
+    centreline
+      units length meters
+      units compass clino degrees
+      flags surface
+      data normal from to length compass clino
+      0 1 22.00 280   4
+      1 2 31.50 300   9
+      flags not surface
+    endcentreline
+  endsurvey
+
+  equate 0@shaft 0@approach
+
+  surface
+    grid 399940 4999940 30 30 5 5
+    812 815 818 816 811
+    808 811 813 810 806
+    802 805 806 804 800
+    796 799 801 798 793
+    790 792 795 791 787
+  endsurface
+
+endsurvey

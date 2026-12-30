@@ -11,8 +11,10 @@ import 'package:speleoloc/services/geo_transfer/geo_waypoint.dart';
 import 'package:speleoloc/services/geo_transfer/geo_waypoint_reader.dart';
 import 'package:speleoloc/services/geo_transfer/gpx_writer.dart';
 import 'package:speleoloc/services/geo_transfer/kml_writer.dart';
+import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/localization.dart';
+import 'package:speleoloc/widgets/protected_caves/confirm_protected_export.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/utils/name_order.dart';
 
@@ -57,6 +59,19 @@ Future<void> exportPlacesFlow(
     ),
   );
   if (format == null || !context.mounted) return;
+
+  final places = await ref
+      .read(placeTransferServiceProvider)
+      .exportedPlaces(caveUuids: caveUuids);
+  if (!context.mounted) return;
+  if (!await confirmProtectedExport(
+    context,
+    ref.read(protectedCavesServiceProvider),
+    LeavingPlaces(places),
+  )) {
+    return;
+  }
+  if (!context.mounted) return;
 
   final text = format == 'gpx' ? writeGpx(waypoints) : writeKml(waypoints);
   final bytes = utf8.encode(text);

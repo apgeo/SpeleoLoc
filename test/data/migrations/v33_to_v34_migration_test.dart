@@ -11,6 +11,8 @@ void main() {
   setUp(() async {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     // forTesting opens at the current schema; take the database back to v33.
+    // The table added later goes first, since it refers to one of the two.
+    await db.customStatement('DROP TABLE cave_model_placement');
     await db.customStatement('DROP TABLE cave_place_model_stations');
     await db.customStatement('DROP TABLE cave_default_survey_models');
   });

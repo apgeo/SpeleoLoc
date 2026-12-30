@@ -27,6 +27,8 @@ import 'package:speleoloc/screens/cave_map/cave_map_tiles_notice.dart';
 import 'package:speleoloc/screens/cave_map/cave_map_toolbar.dart';
 import 'package:speleoloc/screens/cave_place_page.dart';
 import 'package:speleoloc/screens/settings/settings_map_page.dart';
+import 'package:speleoloc/screens/terrain/terrain_view_page.dart';
+import 'package:speleoloc/services/cave_geometry/cave_placement.dart';
 import 'package:speleoloc/services/location/gps_averaging_session.dart';
 import 'package:speleoloc/services/location/location_service.dart';
 import 'package:speleoloc/services/map/place_label_resolver.dart';
@@ -754,6 +756,10 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
                   onAdd: (_isExternalPicker || _placement != null)
                       ? null
                       : () => unawaited(_openAddMenu()),
+                  terrainPage:
+                      (!_loaded || _isExternalPicker || _placement != null)
+                      ? null
+                      : () => _terrainPage(_map.selectedItem),
                 ),
                 if (_layers.tilesNoticeVisible)
                   CaveMapTilesNotice(
@@ -782,6 +788,16 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
             ),
         ],
       ),
+    );
+  }
+
+  /// The 3D terrain with the cave of [item], or where the map looks.
+  TerrainViewPage _terrainPage(CaveMapPlaceItem? item) {
+    final at = item?.point ?? _mapController.camera.center;
+    return TerrainViewPage(
+      title: item?.caveTitle,
+      caveUuid: item?.place.caveUuid,
+      spot: WorldPoint(longitude: at.longitude, latitude: at.latitude),
     );
   }
 
@@ -857,6 +873,7 @@ class _CaveMapPageState extends ConsumerState<CaveMapPage> {
         onSetLocation: _isExternalPicker
             ? null
             : () => _startMovePlace(selected),
+        terrainPage: _isExternalPicker ? null : () => _terrainPage(selected),
         coordinateFormat: _coordinateFormat,
       );
     }

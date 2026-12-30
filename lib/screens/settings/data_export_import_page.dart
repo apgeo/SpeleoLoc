@@ -6,6 +6,7 @@ import 'package:speleoloc/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:speleoloc/data/source/database/app_database.dart' show Cave;
+import 'package:speleoloc/providers/cave_geometry_providers.dart';
 import 'package:speleoloc/providers/database_swap_providers.dart';
 import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/dialogs/confirm_dialog.dart';
@@ -14,6 +15,7 @@ import 'package:speleoloc/screens/settings/archive_progress_dialog.dart';
 import 'package:speleoloc/screens/settings/database_file_error_text.dart';
 import 'package:speleoloc/screens/settings/export_caves_choice.dart';
 import 'package:speleoloc/services/data_archive_service.dart';
+import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/services/storage/saf_storage_service.dart';
 import 'package:speleoloc/services/sync/sync_archive_service.dart';
 import 'package:speleoloc/services/test_archive_import_service.dart';
@@ -24,6 +26,7 @@ import 'package:speleoloc/services/database_restore_helper.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/widgets/app_global_menu.dart';
 import 'package:speleoloc/widgets/product_tour.dart';
+import 'package:speleoloc/widgets/protected_caves/confirm_protected_export.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 import 'package:speleoloc/widgets/sync_conflict_dialog.dart';
 
@@ -209,6 +212,16 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
     final caves = fullCopy
         ? null
         : _exportCaves?.map((cave) => cave.uuid).toSet();
+    // Without a choice the database goes whole whatever the settings, so all
+    // protected caves here are in it.
+    if (!await confirmProtectedExport(
+      context,
+      ref.read(protectedCavesServiceProvider),
+      caves == null ? const LeavingEverything() : LeavingCaves(caves),
+    )) {
+      return;
+    }
+    if (!context.mounted) return;
     String outputDir;
     if (Platform.isAndroid) {
       // Scoped storage: build the archive in the app cache first, then let
@@ -546,9 +559,10 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       final service = DataArchiveService(
         ref.read(dataExportImportRepositoryProvider),
       );
-      // Read before the merge: the trip still needs reconciling when the
-      // page has closed by the time the merge ends, and ref is gone then.
+      // Read before the merge: what follows it is still needed when the page
+      // has closed by the time the merge ends, and ref is gone then.
       final trips = ref.read(caveTripServiceProvider);
+      final cachedGeometry = ref.read(caveGeometrySweeperProvider);
       final importResult = await service.importArchiveMerge(
         zipPath: zipPath,
         merger: ref.read(syncArchiveServiceProvider),
@@ -557,6 +571,8 @@ class _DataExportImportPageState extends ConsumerState<DataExportImportPage>
       );
       // The archive can delete or end the trip running here.
       await trips.reconcileActiveTrip();
+      // It can delete survey models as well.
+      unawaited(cachedGeometry.sweep());
 
       if (context.mounted) {
         Navigator.pop(context); // close progress

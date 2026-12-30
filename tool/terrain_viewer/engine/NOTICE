@@ -1,0 +1,14 @@
+SilexGIS 3D engine
+Copyright (c) 2014-2026 Silex Brașov speleo club and SilexGIS contributors
+
+The files under src/ are part of SilexGIS (https://github.com/apgeo/silexgis) and are licensed under
+the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later). See LICENSE.
+
+CesiumJS
+--------
+The files import CesiumJS and contain none of it. Whoever builds them into a page redistributes
+CesiumJS with that page, and owes its licence and notices there.
+
+  Source:    https://github.com/CesiumGS/cesium
+  License:   Apache-2.0, Copyright 2011-2026 CesiumJS Contributors. The LICENSE.md of the cesium npm
+             package holds the text and lists the third-party works CesiumJS itself contains.

@@ -4,24 +4,28 @@ import 'package:file_picker/file_picker.dart';
 import 'package:speleoloc/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
+import 'package:speleoloc/providers/providers.dart';
 import 'package:speleoloc/screens/settings/settings_helper.dart';
+import 'package:speleoloc/services/protected_caves/protected_caves_service.dart';
 import 'package:speleoloc/utils/app_logger.dart';
 import 'package:speleoloc/utils/cave_place_qr_generator.dart';
 import 'package:speleoloc/utils/constants.dart';
 import 'package:speleoloc/utils/qr_label_payload.dart';
 import 'package:speleoloc/utils/localization.dart';
 import 'package:speleoloc/utils/qr_generation_defaults.dart';
+import 'package:speleoloc/widgets/protected_caves/confirm_protected_export.dart';
 import 'package:speleoloc/widgets/snack_bar_service.dart';
 
 /// Full-featured QR code preview dialog for a [CavePlace].
 ///
 /// Renders the QR image using [QrImageRenderer] with the current generation
 /// settings and displays it in a properly sized, zoomable dialog.
-class CavePlaceQrPreviewDialog extends StatefulWidget {
+class CavePlaceQrPreviewDialog extends ConsumerStatefulWidget {
   final CavePlace cavePlace;
 
   /// When set, overrides [cavePlace.placeCodeIdentifier] for the preview.
@@ -35,7 +39,7 @@ class CavePlaceQrPreviewDialog extends StatefulWidget {
   });
 
   @override
-  State<CavePlaceQrPreviewDialog> createState() =>
+  ConsumerState<CavePlaceQrPreviewDialog> createState() =>
       _CavePlaceQrPreviewDialogState();
 
   /// Show the QR preview dialog for [cavePlace].
@@ -59,7 +63,8 @@ class CavePlaceQrPreviewDialog extends StatefulWidget {
   }
 }
 
-class _CavePlaceQrPreviewDialogState extends State<CavePlaceQrPreviewDialog> {
+class _CavePlaceQrPreviewDialogState
+    extends ConsumerState<CavePlaceQrPreviewDialog> {
   GenerationPreferences? _prefs;
   bool _loading = true;
   String? _error;
@@ -351,8 +356,17 @@ class _CavePlaceQrPreviewDialogState extends State<CavePlaceQrPreviewDialog> {
     if (effectiveId == null ||
         effectiveId.isEmpty ||
         _prefs == null ||
-        _exporting)
+        _exporting) {
       return;
+    }
+    if (!await confirmProtectedExport(
+      context,
+      ref.read(protectedCavesServiceProvider),
+      LeavingPlaces({widget.cavePlace.uuid}),
+    )) {
+      return;
+    }
+    if (!context.mounted || _exporting) return;
 
     // Capture the live rendered widget — this is correct by definition since
     // it is exactly what the user sees, and avoids the off-screen canvas

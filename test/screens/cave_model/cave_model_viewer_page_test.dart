@@ -575,6 +575,22 @@ void main() {
       expect(find.byKey(const Key('fake-viewer-1')), findsOneWidget);
     });
 
+    testWidgets('a viewer lost after the model is shown offers a retry', (
+      tester,
+    ) async {
+      await open(tester, fixture);
+      viewer.report!(const ModelViewerLoaded(stations: 11));
+      await tester.pump();
+
+      viewer.report!(const ModelViewerFailed(code: 'renderer', message: 'x'));
+      await tester.pump();
+
+      expect(find.text('model_viewer_cannot_show'), findsOneWidget);
+      expect(find.text('retry'), findsOneWidget);
+      expect(find.byKey(const Key('fake-viewer-1')), findsNothing);
+      expect(find.byTooltip('model_viewer_views'), findsNothing);
+    });
+
     testWidgets('retry opens a fresh page', (tester) async {
       await open(tester, fixture);
       final first = viewer.pageUri;

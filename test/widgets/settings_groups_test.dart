@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speleoloc/data/source/database/app_database.dart';
 import 'package:speleoloc/providers/providers.dart';
+import 'package:speleoloc/providers/terrain_view_providers.dart';
 import 'package:speleoloc/screens/settings/settings_database_page.dart';
 import 'package:speleoloc/screens/settings/settings_main_page.dart';
 import 'package:speleoloc/services/service_locator.dart';
@@ -30,13 +31,17 @@ void main() {
     await db.close();
   });
 
-  Future<void> open(WidgetTester tester, Widget page) async {
+  Future<void> open(
+    WidgetTester tester,
+    Widget page, {
+    ProviderContainer? on,
+  }) async {
     tester.view.physicalSize = const Size(800, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       UncontrolledProviderScope(
-        container: container,
+        container: on ?? container,
         child: MaterialApp(home: page),
       ),
     );
@@ -79,6 +84,23 @@ void main() {
         tops[i],
         greaterThan(tops[i - 1]),
         reason: '${order[i]} should come after ${order[i - 1]}',
+      );
+    }
+  });
+
+  testWidgets('terrain areas are listed only where the 3D terrain can be '
+      'opened', (tester) async {
+    for (final offered in [false, true]) {
+      final device = ProviderContainer(
+        parent: container,
+        overrides: [terrainViewOfferedProvider.overrideWith((_) => offered)],
+      );
+      addTearDown(device.dispose);
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, const SettingsMainPage(), on: device);
+      expect(
+        find.text(t('settings_terrain_areas')),
+        offered ? findsOneWidget : findsNothing,
       );
     }
   });

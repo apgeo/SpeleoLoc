@@ -12520,6 +12520,565 @@ class CaveDefaultSurveyModelsCompanion
   }
 }
 
+class CaveModelPlacement extends Table
+    with TableInfo<CaveModelPlacement, CaveModelPlacementData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  CaveModelPlacement(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumnWithTypeConverter<Uuid, Uint8List>
+  documentationFileUuid = GeneratedColumn<Uint8List>(
+    'documentation_file_uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  ).withConverter<Uuid>(CaveModelPlacement.$converterdocumentationFileUuid);
+  late final GeneratedColumnWithTypeConverter<Uuid, Uint8List> cavePlaceUuid =
+      GeneratedColumn<Uint8List>(
+        'cave_place_uuid',
+        aliasedName,
+        false,
+        type: DriftSqlType.blob,
+        requiredDuringInsert: true,
+        $customConstraints: 'NOT NULL',
+      ).withConverter<Uuid>(CaveModelPlacement.$convertercavePlaceUuid);
+  static const VerificationMeta _turnDegreesMeta = const VerificationMeta(
+    'turnDegrees',
+  );
+  late final GeneratedColumn<double> turnDegrees = GeneratedColumn<double>(
+    'turn_degrees',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _shiftEastMeta = const VerificationMeta(
+    'shiftEast',
+  );
+  late final GeneratedColumn<double> shiftEast = GeneratedColumn<double>(
+    'shift_east',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _shiftNorthMeta = const VerificationMeta(
+    'shiftNorth',
+  );
+  late final GeneratedColumn<double> shiftNorth = GeneratedColumn<double>(
+    'shift_north',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _shiftUpMeta = const VerificationMeta(
+    'shiftUp',
+  );
+  late final GeneratedColumn<double> shiftUp = GeneratedColumn<double>(
+    'shift_up',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _entranceCheckMeta = const VerificationMeta(
+    'entranceCheck',
+  );
+  late final GeneratedColumn<int> entranceCheck = GeneratedColumn<int>(
+    'entrance_check',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    documentationFileUuid,
+    cavePlaceUuid,
+    turnDegrees,
+    shiftEast,
+    shiftNorth,
+    shiftUp,
+    entranceCheck,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cave_model_placement';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CaveModelPlacementData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('turn_degrees')) {
+      context.handle(
+        _turnDegreesMeta,
+        turnDegrees.isAcceptableOrUnknown(
+          data['turn_degrees']!,
+          _turnDegreesMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_turnDegreesMeta);
+    }
+    if (data.containsKey('shift_east')) {
+      context.handle(
+        _shiftEastMeta,
+        shiftEast.isAcceptableOrUnknown(data['shift_east']!, _shiftEastMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_shiftEastMeta);
+    }
+    if (data.containsKey('shift_north')) {
+      context.handle(
+        _shiftNorthMeta,
+        shiftNorth.isAcceptableOrUnknown(data['shift_north']!, _shiftNorthMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_shiftNorthMeta);
+    }
+    if (data.containsKey('shift_up')) {
+      context.handle(
+        _shiftUpMeta,
+        shiftUp.isAcceptableOrUnknown(data['shift_up']!, _shiftUpMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_shiftUpMeta);
+    }
+    if (data.containsKey('entrance_check')) {
+      context.handle(
+        _entranceCheckMeta,
+        entranceCheck.isAcceptableOrUnknown(
+          data['entrance_check']!,
+          _entranceCheckMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_entranceCheckMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {
+    documentationFileUuid,
+    cavePlaceUuid,
+  };
+  @override
+  CaveModelPlacementData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CaveModelPlacementData(
+      documentationFileUuid: CaveModelPlacement.$converterdocumentationFileUuid
+          .fromSql(
+            attachedDatabase.typeMapping.read(
+              DriftSqlType.blob,
+              data['${effectivePrefix}documentation_file_uuid'],
+            )!,
+          ),
+      cavePlaceUuid: CaveModelPlacement.$convertercavePlaceUuid.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.blob,
+          data['${effectivePrefix}cave_place_uuid'],
+        )!,
+      ),
+      turnDegrees: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}turn_degrees'],
+      )!,
+      shiftEast: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}shift_east'],
+      )!,
+      shiftNorth: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}shift_north'],
+      )!,
+      shiftUp: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}shift_up'],
+      )!,
+      entranceCheck: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}entrance_check'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  CaveModelPlacement createAlias(String alias) {
+    return CaveModelPlacement(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Uuid, Uint8List> $converterdocumentationFileUuid =
+      const UuidConverter();
+  static TypeConverter<Uuid, Uint8List> $convertercavePlaceUuid =
+      const UuidConverter();
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(documentation_file_uuid, cave_place_uuid)',
+    'FOREIGN KEY(documentation_file_uuid, cave_place_uuid)REFERENCES cave_place_model_stations(documentation_file_uuid, cave_place_uuid)ON UPDATE CASCADE ON DELETE CASCADE',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class CaveModelPlacementData extends DataClass
+    implements Insertable<CaveModelPlacementData> {
+  final Uuid documentationFileUuid;
+  final Uuid cavePlaceUuid;
+  final double turnDegrees;
+
+  /// clockwise seen from above
+  final double shiftEast;
+
+  /// metres
+  final double shiftNorth;
+  final double shiftUp;
+  final int entranceCheck;
+  final int updatedAt;
+  const CaveModelPlacementData({
+    required this.documentationFileUuid,
+    required this.cavePlaceUuid,
+    required this.turnDegrees,
+    required this.shiftEast,
+    required this.shiftNorth,
+    required this.shiftUp,
+    required this.entranceCheck,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    {
+      map['documentation_file_uuid'] = Variable<Uint8List>(
+        CaveModelPlacement.$converterdocumentationFileUuid.toSql(
+          documentationFileUuid,
+        ),
+      );
+    }
+    {
+      map['cave_place_uuid'] = Variable<Uint8List>(
+        CaveModelPlacement.$convertercavePlaceUuid.toSql(cavePlaceUuid),
+      );
+    }
+    map['turn_degrees'] = Variable<double>(turnDegrees);
+    map['shift_east'] = Variable<double>(shiftEast);
+    map['shift_north'] = Variable<double>(shiftNorth);
+    map['shift_up'] = Variable<double>(shiftUp);
+    map['entrance_check'] = Variable<int>(entranceCheck);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  CaveModelPlacementCompanion toCompanion(bool nullToAbsent) {
+    return CaveModelPlacementCompanion(
+      documentationFileUuid: Value(documentationFileUuid),
+      cavePlaceUuid: Value(cavePlaceUuid),
+      turnDegrees: Value(turnDegrees),
+      shiftEast: Value(shiftEast),
+      shiftNorth: Value(shiftNorth),
+      shiftUp: Value(shiftUp),
+      entranceCheck: Value(entranceCheck),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory CaveModelPlacementData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CaveModelPlacementData(
+      documentationFileUuid: serializer.fromJson<Uuid>(
+        json['documentation_file_uuid'],
+      ),
+      cavePlaceUuid: serializer.fromJson<Uuid>(json['cave_place_uuid']),
+      turnDegrees: serializer.fromJson<double>(json['turn_degrees']),
+      shiftEast: serializer.fromJson<double>(json['shift_east']),
+      shiftNorth: serializer.fromJson<double>(json['shift_north']),
+      shiftUp: serializer.fromJson<double>(json['shift_up']),
+      entranceCheck: serializer.fromJson<int>(json['entrance_check']),
+      updatedAt: serializer.fromJson<int>(json['updated_at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'documentation_file_uuid': serializer.toJson<Uuid>(documentationFileUuid),
+      'cave_place_uuid': serializer.toJson<Uuid>(cavePlaceUuid),
+      'turn_degrees': serializer.toJson<double>(turnDegrees),
+      'shift_east': serializer.toJson<double>(shiftEast),
+      'shift_north': serializer.toJson<double>(shiftNorth),
+      'shift_up': serializer.toJson<double>(shiftUp),
+      'entrance_check': serializer.toJson<int>(entranceCheck),
+      'updated_at': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  CaveModelPlacementData copyWith({
+    Uuid? documentationFileUuid,
+    Uuid? cavePlaceUuid,
+    double? turnDegrees,
+    double? shiftEast,
+    double? shiftNorth,
+    double? shiftUp,
+    int? entranceCheck,
+    int? updatedAt,
+  }) => CaveModelPlacementData(
+    documentationFileUuid: documentationFileUuid ?? this.documentationFileUuid,
+    cavePlaceUuid: cavePlaceUuid ?? this.cavePlaceUuid,
+    turnDegrees: turnDegrees ?? this.turnDegrees,
+    shiftEast: shiftEast ?? this.shiftEast,
+    shiftNorth: shiftNorth ?? this.shiftNorth,
+    shiftUp: shiftUp ?? this.shiftUp,
+    entranceCheck: entranceCheck ?? this.entranceCheck,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  CaveModelPlacementData copyWithCompanion(CaveModelPlacementCompanion data) {
+    return CaveModelPlacementData(
+      documentationFileUuid: data.documentationFileUuid.present
+          ? data.documentationFileUuid.value
+          : this.documentationFileUuid,
+      cavePlaceUuid: data.cavePlaceUuid.present
+          ? data.cavePlaceUuid.value
+          : this.cavePlaceUuid,
+      turnDegrees: data.turnDegrees.present
+          ? data.turnDegrees.value
+          : this.turnDegrees,
+      shiftEast: data.shiftEast.present ? data.shiftEast.value : this.shiftEast,
+      shiftNorth: data.shiftNorth.present
+          ? data.shiftNorth.value
+          : this.shiftNorth,
+      shiftUp: data.shiftUp.present ? data.shiftUp.value : this.shiftUp,
+      entranceCheck: data.entranceCheck.present
+          ? data.entranceCheck.value
+          : this.entranceCheck,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CaveModelPlacementData(')
+          ..write('documentationFileUuid: $documentationFileUuid, ')
+          ..write('cavePlaceUuid: $cavePlaceUuid, ')
+          ..write('turnDegrees: $turnDegrees, ')
+          ..write('shiftEast: $shiftEast, ')
+          ..write('shiftNorth: $shiftNorth, ')
+          ..write('shiftUp: $shiftUp, ')
+          ..write('entranceCheck: $entranceCheck, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    documentationFileUuid,
+    cavePlaceUuid,
+    turnDegrees,
+    shiftEast,
+    shiftNorth,
+    shiftUp,
+    entranceCheck,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CaveModelPlacementData &&
+          other.documentationFileUuid == this.documentationFileUuid &&
+          other.cavePlaceUuid == this.cavePlaceUuid &&
+          other.turnDegrees == this.turnDegrees &&
+          other.shiftEast == this.shiftEast &&
+          other.shiftNorth == this.shiftNorth &&
+          other.shiftUp == this.shiftUp &&
+          other.entranceCheck == this.entranceCheck &&
+          other.updatedAt == this.updatedAt);
+}
+
+class CaveModelPlacementCompanion
+    extends UpdateCompanion<CaveModelPlacementData> {
+  final Value<Uuid> documentationFileUuid;
+  final Value<Uuid> cavePlaceUuid;
+  final Value<double> turnDegrees;
+  final Value<double> shiftEast;
+  final Value<double> shiftNorth;
+  final Value<double> shiftUp;
+  final Value<int> entranceCheck;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const CaveModelPlacementCompanion({
+    this.documentationFileUuid = const Value.absent(),
+    this.cavePlaceUuid = const Value.absent(),
+    this.turnDegrees = const Value.absent(),
+    this.shiftEast = const Value.absent(),
+    this.shiftNorth = const Value.absent(),
+    this.shiftUp = const Value.absent(),
+    this.entranceCheck = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CaveModelPlacementCompanion.insert({
+    required Uuid documentationFileUuid,
+    required Uuid cavePlaceUuid,
+    required double turnDegrees,
+    required double shiftEast,
+    required double shiftNorth,
+    required double shiftUp,
+    required int entranceCheck,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : documentationFileUuid = Value(documentationFileUuid),
+       cavePlaceUuid = Value(cavePlaceUuid),
+       turnDegrees = Value(turnDegrees),
+       shiftEast = Value(shiftEast),
+       shiftNorth = Value(shiftNorth),
+       shiftUp = Value(shiftUp),
+       entranceCheck = Value(entranceCheck),
+       updatedAt = Value(updatedAt);
+  static Insertable<CaveModelPlacementData> custom({
+    Expression<Uint8List>? documentationFileUuid,
+    Expression<Uint8List>? cavePlaceUuid,
+    Expression<double>? turnDegrees,
+    Expression<double>? shiftEast,
+    Expression<double>? shiftNorth,
+    Expression<double>? shiftUp,
+    Expression<int>? entranceCheck,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (documentationFileUuid != null)
+        'documentation_file_uuid': documentationFileUuid,
+      if (cavePlaceUuid != null) 'cave_place_uuid': cavePlaceUuid,
+      if (turnDegrees != null) 'turn_degrees': turnDegrees,
+      if (shiftEast != null) 'shift_east': shiftEast,
+      if (shiftNorth != null) 'shift_north': shiftNorth,
+      if (shiftUp != null) 'shift_up': shiftUp,
+      if (entranceCheck != null) 'entrance_check': entranceCheck,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CaveModelPlacementCompanion copyWith({
+    Value<Uuid>? documentationFileUuid,
+    Value<Uuid>? cavePlaceUuid,
+    Value<double>? turnDegrees,
+    Value<double>? shiftEast,
+    Value<double>? shiftNorth,
+    Value<double>? shiftUp,
+    Value<int>? entranceCheck,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return CaveModelPlacementCompanion(
+      documentationFileUuid:
+          documentationFileUuid ?? this.documentationFileUuid,
+      cavePlaceUuid: cavePlaceUuid ?? this.cavePlaceUuid,
+      turnDegrees: turnDegrees ?? this.turnDegrees,
+      shiftEast: shiftEast ?? this.shiftEast,
+      shiftNorth: shiftNorth ?? this.shiftNorth,
+      shiftUp: shiftUp ?? this.shiftUp,
+      entranceCheck: entranceCheck ?? this.entranceCheck,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (documentationFileUuid.present) {
+      map['documentation_file_uuid'] = Variable<Uint8List>(
+        CaveModelPlacement.$converterdocumentationFileUuid.toSql(
+          documentationFileUuid.value,
+        ),
+      );
+    }
+    if (cavePlaceUuid.present) {
+      map['cave_place_uuid'] = Variable<Uint8List>(
+        CaveModelPlacement.$convertercavePlaceUuid.toSql(cavePlaceUuid.value),
+      );
+    }
+    if (turnDegrees.present) {
+      map['turn_degrees'] = Variable<double>(turnDegrees.value);
+    }
+    if (shiftEast.present) {
+      map['shift_east'] = Variable<double>(shiftEast.value);
+    }
+    if (shiftNorth.present) {
+      map['shift_north'] = Variable<double>(shiftNorth.value);
+    }
+    if (shiftUp.present) {
+      map['shift_up'] = Variable<double>(shiftUp.value);
+    }
+    if (entranceCheck.present) {
+      map['entrance_check'] = Variable<int>(entranceCheck.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CaveModelPlacementCompanion(')
+          ..write('documentationFileUuid: $documentationFileUuid, ')
+          ..write('cavePlaceUuid: $cavePlaceUuid, ')
+          ..write('turnDegrees: $turnDegrees, ')
+          ..write('shiftEast: $shiftEast, ')
+          ..write('shiftNorth: $shiftNorth, ')
+          ..write('shiftUp: $shiftUp, ')
+          ..write('entranceCheck: $entranceCheck, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class MediaQrScanCache extends Table
     with TableInfo<MediaQrScanCache, MediaQrScanCacheData> {
   @override
@@ -17494,6 +18053,348 @@ class SilexgisRowRevisionCompanion
           ..write('revision: $revision, ')
           ..write('localUpdatedAt: $localUpdatedAt, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class LocationProtection extends Table
+    with TableInfo<LocationProtection, LocationProtectionData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  LocationProtection(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumnWithTypeConverter<Uuid, Uint8List> entityUuid =
+      GeneratedColumn<Uint8List>(
+        'entity_uuid',
+        aliasedName,
+        false,
+        type: DriftSqlType.blob,
+        requiredDuringInsert: true,
+        $customConstraints: 'NOT NULL',
+      ).withConverter<Uuid>(LocationProtection.$converterentityUuid);
+  static const VerificationMeta _serverKeyMeta = const VerificationMeta(
+    'serverKey',
+  );
+  late final GeneratedColumn<String> serverKey = GeneratedColumn<String>(
+    'server_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _isProtectedMeta = const VerificationMeta(
+    'isProtected',
+  );
+  late final GeneratedColumn<bool> isProtected = GeneratedColumn<bool>(
+    'is_protected',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _serverUpdatedAtMeta = const VerificationMeta(
+    'serverUpdatedAt',
+  );
+  late final GeneratedColumn<int> serverUpdatedAt = GeneratedColumn<int>(
+    'server_updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    entityUuid,
+    serverKey,
+    isProtected,
+    serverUpdatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'location_protection';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocationProtectionData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('server_key')) {
+      context.handle(
+        _serverKeyMeta,
+        serverKey.isAcceptableOrUnknown(data['server_key']!, _serverKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_serverKeyMeta);
+    }
+    if (data.containsKey('is_protected')) {
+      context.handle(
+        _isProtectedMeta,
+        isProtected.isAcceptableOrUnknown(
+          data['is_protected']!,
+          _isProtectedMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_isProtectedMeta);
+    }
+    if (data.containsKey('server_updated_at')) {
+      context.handle(
+        _serverUpdatedAtMeta,
+        serverUpdatedAt.isAcceptableOrUnknown(
+          data['server_updated_at']!,
+          _serverUpdatedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_serverUpdatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {entityUuid, serverKey};
+  @override
+  LocationProtectionData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocationProtectionData(
+      entityUuid: LocationProtection.$converterentityUuid.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.blob,
+          data['${effectivePrefix}entity_uuid'],
+        )!,
+      ),
+      serverKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}server_key'],
+      )!,
+      isProtected: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_protected'],
+      )!,
+      serverUpdatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}server_updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  LocationProtection createAlias(String alias) {
+    return LocationProtection(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Uuid, Uint8List> $converterentityUuid =
+      const UuidConverter();
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(entity_uuid, server_key)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class LocationProtectionData extends DataClass
+    implements Insertable<LocationProtectionData> {
+  final Uuid entityUuid;
+  final String serverKey;
+  final bool isProtected;
+  final int serverUpdatedAt;
+  const LocationProtectionData({
+    required this.entityUuid,
+    required this.serverKey,
+    required this.isProtected,
+    required this.serverUpdatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    {
+      map['entity_uuid'] = Variable<Uint8List>(
+        LocationProtection.$converterentityUuid.toSql(entityUuid),
+      );
+    }
+    map['server_key'] = Variable<String>(serverKey);
+    map['is_protected'] = Variable<bool>(isProtected);
+    map['server_updated_at'] = Variable<int>(serverUpdatedAt);
+    return map;
+  }
+
+  LocationProtectionCompanion toCompanion(bool nullToAbsent) {
+    return LocationProtectionCompanion(
+      entityUuid: Value(entityUuid),
+      serverKey: Value(serverKey),
+      isProtected: Value(isProtected),
+      serverUpdatedAt: Value(serverUpdatedAt),
+    );
+  }
+
+  factory LocationProtectionData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocationProtectionData(
+      entityUuid: serializer.fromJson<Uuid>(json['entity_uuid']),
+      serverKey: serializer.fromJson<String>(json['server_key']),
+      isProtected: serializer.fromJson<bool>(json['is_protected']),
+      serverUpdatedAt: serializer.fromJson<int>(json['server_updated_at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'entity_uuid': serializer.toJson<Uuid>(entityUuid),
+      'server_key': serializer.toJson<String>(serverKey),
+      'is_protected': serializer.toJson<bool>(isProtected),
+      'server_updated_at': serializer.toJson<int>(serverUpdatedAt),
+    };
+  }
+
+  LocationProtectionData copyWith({
+    Uuid? entityUuid,
+    String? serverKey,
+    bool? isProtected,
+    int? serverUpdatedAt,
+  }) => LocationProtectionData(
+    entityUuid: entityUuid ?? this.entityUuid,
+    serverKey: serverKey ?? this.serverKey,
+    isProtected: isProtected ?? this.isProtected,
+    serverUpdatedAt: serverUpdatedAt ?? this.serverUpdatedAt,
+  );
+  LocationProtectionData copyWithCompanion(LocationProtectionCompanion data) {
+    return LocationProtectionData(
+      entityUuid: data.entityUuid.present
+          ? data.entityUuid.value
+          : this.entityUuid,
+      serverKey: data.serverKey.present ? data.serverKey.value : this.serverKey,
+      isProtected: data.isProtected.present
+          ? data.isProtected.value
+          : this.isProtected,
+      serverUpdatedAt: data.serverUpdatedAt.present
+          ? data.serverUpdatedAt.value
+          : this.serverUpdatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocationProtectionData(')
+          ..write('entityUuid: $entityUuid, ')
+          ..write('serverKey: $serverKey, ')
+          ..write('isProtected: $isProtected, ')
+          ..write('serverUpdatedAt: $serverUpdatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(entityUuid, serverKey, isProtected, serverUpdatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocationProtectionData &&
+          other.entityUuid == this.entityUuid &&
+          other.serverKey == this.serverKey &&
+          other.isProtected == this.isProtected &&
+          other.serverUpdatedAt == this.serverUpdatedAt);
+}
+
+class LocationProtectionCompanion
+    extends UpdateCompanion<LocationProtectionData> {
+  final Value<Uuid> entityUuid;
+  final Value<String> serverKey;
+  final Value<bool> isProtected;
+  final Value<int> serverUpdatedAt;
+  final Value<int> rowid;
+  const LocationProtectionCompanion({
+    this.entityUuid = const Value.absent(),
+    this.serverKey = const Value.absent(),
+    this.isProtected = const Value.absent(),
+    this.serverUpdatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocationProtectionCompanion.insert({
+    required Uuid entityUuid,
+    required String serverKey,
+    required bool isProtected,
+    required int serverUpdatedAt,
+    this.rowid = const Value.absent(),
+  }) : entityUuid = Value(entityUuid),
+       serverKey = Value(serverKey),
+       isProtected = Value(isProtected),
+       serverUpdatedAt = Value(serverUpdatedAt);
+  static Insertable<LocationProtectionData> custom({
+    Expression<Uint8List>? entityUuid,
+    Expression<String>? serverKey,
+    Expression<bool>? isProtected,
+    Expression<int>? serverUpdatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (entityUuid != null) 'entity_uuid': entityUuid,
+      if (serverKey != null) 'server_key': serverKey,
+      if (isProtected != null) 'is_protected': isProtected,
+      if (serverUpdatedAt != null) 'server_updated_at': serverUpdatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocationProtectionCompanion copyWith({
+    Value<Uuid>? entityUuid,
+    Value<String>? serverKey,
+    Value<bool>? isProtected,
+    Value<int>? serverUpdatedAt,
+    Value<int>? rowid,
+  }) {
+    return LocationProtectionCompanion(
+      entityUuid: entityUuid ?? this.entityUuid,
+      serverKey: serverKey ?? this.serverKey,
+      isProtected: isProtected ?? this.isProtected,
+      serverUpdatedAt: serverUpdatedAt ?? this.serverUpdatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (entityUuid.present) {
+      map['entity_uuid'] = Variable<Uint8List>(
+        LocationProtection.$converterentityUuid.toSql(entityUuid.value),
+      );
+    }
+    if (serverKey.present) {
+      map['server_key'] = Variable<String>(serverKey.value);
+    }
+    if (isProtected.present) {
+      map['is_protected'] = Variable<bool>(isProtected.value);
+    }
+    if (serverUpdatedAt.present) {
+      map['server_updated_at'] = Variable<int>(serverUpdatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocationProtectionCompanion(')
+          ..write('entityUuid: $entityUuid, ')
+          ..write('serverKey: $serverKey, ')
+          ..write('isProtected: $isProtected, ')
+          ..write('serverUpdatedAt: $serverUpdatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -25198,6 +26099,95 @@ class SilexgisSurveyModel extends Table
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _placementOriginXMeta = const VerificationMeta(
+    'placementOriginX',
+  );
+  late final GeneratedColumn<double> placementOriginX = GeneratedColumn<double>(
+    'placement_origin_x',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _placementOriginYMeta = const VerificationMeta(
+    'placementOriginY',
+  );
+  late final GeneratedColumn<double> placementOriginY = GeneratedColumn<double>(
+    'placement_origin_y',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _placementOriginZMeta = const VerificationMeta(
+    'placementOriginZ',
+  );
+  late final GeneratedColumn<double> placementOriginZ = GeneratedColumn<double>(
+    'placement_origin_z',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _placementLongitudeMeta =
+      const VerificationMeta('placementLongitude');
+  late final GeneratedColumn<double> placementLongitude =
+      GeneratedColumn<double>(
+        'placement_longitude',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      );
+  static const VerificationMeta _placementLatitudeMeta = const VerificationMeta(
+    'placementLatitude',
+  );
+  late final GeneratedColumn<double> placementLatitude =
+      GeneratedColumn<double>(
+        'placement_latitude',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      );
+  static const VerificationMeta _placementAltitudeMMeta =
+      const VerificationMeta('placementAltitudeM');
+  late final GeneratedColumn<double> placementAltitudeM =
+      GeneratedColumn<double>(
+        'placement_altitude_m',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      );
+  static const VerificationMeta _placementTurnDegMeta = const VerificationMeta(
+    'placementTurnDeg',
+  );
+  late final GeneratedColumn<double> placementTurnDeg = GeneratedColumn<double>(
+    'placement_turn_deg',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _placementHorizontalScaleMeta =
+      const VerificationMeta('placementHorizontalScale');
+  late final GeneratedColumn<double> placementHorizontalScale =
+      GeneratedColumn<double>(
+        'placement_horizontal_scale',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      );
   @override
   List<GeneratedColumn> get $columns => [
     profileUuid,
@@ -25212,6 +26202,14 @@ class SilexgisSurveyModel extends Table
     sha256,
     revision,
     fetchedVersionId,
+    placementOriginX,
+    placementOriginY,
+    placementOriginZ,
+    placementLongitude,
+    placementLatitude,
+    placementAltitudeM,
+    placementTurnDeg,
+    placementHorizontalScale,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -25289,6 +26287,78 @@ class SilexgisSurveyModel extends Table
         ),
       );
     }
+    if (data.containsKey('placement_origin_x')) {
+      context.handle(
+        _placementOriginXMeta,
+        placementOriginX.isAcceptableOrUnknown(
+          data['placement_origin_x']!,
+          _placementOriginXMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placement_origin_y')) {
+      context.handle(
+        _placementOriginYMeta,
+        placementOriginY.isAcceptableOrUnknown(
+          data['placement_origin_y']!,
+          _placementOriginYMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placement_origin_z')) {
+      context.handle(
+        _placementOriginZMeta,
+        placementOriginZ.isAcceptableOrUnknown(
+          data['placement_origin_z']!,
+          _placementOriginZMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placement_longitude')) {
+      context.handle(
+        _placementLongitudeMeta,
+        placementLongitude.isAcceptableOrUnknown(
+          data['placement_longitude']!,
+          _placementLongitudeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placement_latitude')) {
+      context.handle(
+        _placementLatitudeMeta,
+        placementLatitude.isAcceptableOrUnknown(
+          data['placement_latitude']!,
+          _placementLatitudeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placement_altitude_m')) {
+      context.handle(
+        _placementAltitudeMMeta,
+        placementAltitudeM.isAcceptableOrUnknown(
+          data['placement_altitude_m']!,
+          _placementAltitudeMMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placement_turn_deg')) {
+      context.handle(
+        _placementTurnDegMeta,
+        placementTurnDeg.isAcceptableOrUnknown(
+          data['placement_turn_deg']!,
+          _placementTurnDegMeta,
+        ),
+      );
+    }
+    if (data.containsKey('placement_horizontal_scale')) {
+      context.handle(
+        _placementHorizontalScaleMeta,
+        placementHorizontalScale.isAcceptableOrUnknown(
+          data['placement_horizontal_scale']!,
+          _placementHorizontalScaleMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -25355,6 +26425,38 @@ class SilexgisSurveyModel extends Table
         DriftSqlType.string,
         data['${effectivePrefix}fetched_version_id'],
       ),
+      placementOriginX: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_origin_x'],
+      ),
+      placementOriginY: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_origin_y'],
+      ),
+      placementOriginZ: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_origin_z'],
+      ),
+      placementLongitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_longitude'],
+      ),
+      placementLatitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_latitude'],
+      ),
+      placementAltitudeM: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_altitude_m'],
+      ),
+      placementTurnDeg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_turn_deg'],
+      ),
+      placementHorizontalScale: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}placement_horizontal_scale'],
+      ),
     );
   }
 
@@ -25391,6 +26493,14 @@ class SilexgisSurveyModelData extends DataClass
   final String? sha256;
   final String? revision;
   final String? fetchedVersionId;
+  final double? placementOriginX;
+  final double? placementOriginY;
+  final double? placementOriginZ;
+  final double? placementLongitude;
+  final double? placementLatitude;
+  final double? placementAltitudeM;
+  final double? placementTurnDeg;
+  final double? placementHorizontalScale;
   const SilexgisSurveyModelData({
     required this.profileUuid,
     required this.modelId,
@@ -25404,6 +26514,14 @@ class SilexgisSurveyModelData extends DataClass
     this.sha256,
     this.revision,
     this.fetchedVersionId,
+    this.placementOriginX,
+    this.placementOriginY,
+    this.placementOriginZ,
+    this.placementLongitude,
+    this.placementLatitude,
+    this.placementAltitudeM,
+    this.placementTurnDeg,
+    this.placementHorizontalScale,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -25444,6 +26562,32 @@ class SilexgisSurveyModelData extends DataClass
     if (!nullToAbsent || fetchedVersionId != null) {
       map['fetched_version_id'] = Variable<String>(fetchedVersionId);
     }
+    if (!nullToAbsent || placementOriginX != null) {
+      map['placement_origin_x'] = Variable<double>(placementOriginX);
+    }
+    if (!nullToAbsent || placementOriginY != null) {
+      map['placement_origin_y'] = Variable<double>(placementOriginY);
+    }
+    if (!nullToAbsent || placementOriginZ != null) {
+      map['placement_origin_z'] = Variable<double>(placementOriginZ);
+    }
+    if (!nullToAbsent || placementLongitude != null) {
+      map['placement_longitude'] = Variable<double>(placementLongitude);
+    }
+    if (!nullToAbsent || placementLatitude != null) {
+      map['placement_latitude'] = Variable<double>(placementLatitude);
+    }
+    if (!nullToAbsent || placementAltitudeM != null) {
+      map['placement_altitude_m'] = Variable<double>(placementAltitudeM);
+    }
+    if (!nullToAbsent || placementTurnDeg != null) {
+      map['placement_turn_deg'] = Variable<double>(placementTurnDeg);
+    }
+    if (!nullToAbsent || placementHorizontalScale != null) {
+      map['placement_horizontal_scale'] = Variable<double>(
+        placementHorizontalScale,
+      );
+    }
     return map;
   }
 
@@ -25471,6 +26615,30 @@ class SilexgisSurveyModelData extends DataClass
       fetchedVersionId: fetchedVersionId == null && nullToAbsent
           ? const Value.absent()
           : Value(fetchedVersionId),
+      placementOriginX: placementOriginX == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementOriginX),
+      placementOriginY: placementOriginY == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementOriginY),
+      placementOriginZ: placementOriginZ == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementOriginZ),
+      placementLongitude: placementLongitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementLongitude),
+      placementLatitude: placementLatitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementLatitude),
+      placementAltitudeM: placementAltitudeM == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementAltitudeM),
+      placementTurnDeg: placementTurnDeg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementTurnDeg),
+      placementHorizontalScale: placementHorizontalScale == null && nullToAbsent
+          ? const Value.absent()
+          : Value(placementHorizontalScale),
     );
   }
 
@@ -25494,6 +26662,30 @@ class SilexgisSurveyModelData extends DataClass
       fetchedVersionId: serializer.fromJson<String?>(
         json['fetched_version_id'],
       ),
+      placementOriginX: serializer.fromJson<double?>(
+        json['placement_origin_x'],
+      ),
+      placementOriginY: serializer.fromJson<double?>(
+        json['placement_origin_y'],
+      ),
+      placementOriginZ: serializer.fromJson<double?>(
+        json['placement_origin_z'],
+      ),
+      placementLongitude: serializer.fromJson<double?>(
+        json['placement_longitude'],
+      ),
+      placementLatitude: serializer.fromJson<double?>(
+        json['placement_latitude'],
+      ),
+      placementAltitudeM: serializer.fromJson<double?>(
+        json['placement_altitude_m'],
+      ),
+      placementTurnDeg: serializer.fromJson<double?>(
+        json['placement_turn_deg'],
+      ),
+      placementHorizontalScale: serializer.fromJson<double?>(
+        json['placement_horizontal_scale'],
+      ),
     );
   }
   @override
@@ -25512,6 +26704,16 @@ class SilexgisSurveyModelData extends DataClass
       'sha256': serializer.toJson<String?>(sha256),
       'revision': serializer.toJson<String?>(revision),
       'fetched_version_id': serializer.toJson<String?>(fetchedVersionId),
+      'placement_origin_x': serializer.toJson<double?>(placementOriginX),
+      'placement_origin_y': serializer.toJson<double?>(placementOriginY),
+      'placement_origin_z': serializer.toJson<double?>(placementOriginZ),
+      'placement_longitude': serializer.toJson<double?>(placementLongitude),
+      'placement_latitude': serializer.toJson<double?>(placementLatitude),
+      'placement_altitude_m': serializer.toJson<double?>(placementAltitudeM),
+      'placement_turn_deg': serializer.toJson<double?>(placementTurnDeg),
+      'placement_horizontal_scale': serializer.toJson<double?>(
+        placementHorizontalScale,
+      ),
     };
   }
 
@@ -25528,6 +26730,14 @@ class SilexgisSurveyModelData extends DataClass
     Value<String?> sha256 = const Value.absent(),
     Value<String?> revision = const Value.absent(),
     Value<String?> fetchedVersionId = const Value.absent(),
+    Value<double?> placementOriginX = const Value.absent(),
+    Value<double?> placementOriginY = const Value.absent(),
+    Value<double?> placementOriginZ = const Value.absent(),
+    Value<double?> placementLongitude = const Value.absent(),
+    Value<double?> placementLatitude = const Value.absent(),
+    Value<double?> placementAltitudeM = const Value.absent(),
+    Value<double?> placementTurnDeg = const Value.absent(),
+    Value<double?> placementHorizontalScale = const Value.absent(),
   }) => SilexgisSurveyModelData(
     profileUuid: profileUuid ?? this.profileUuid,
     modelId: modelId ?? this.modelId,
@@ -25543,6 +26753,30 @@ class SilexgisSurveyModelData extends DataClass
     fetchedVersionId: fetchedVersionId.present
         ? fetchedVersionId.value
         : this.fetchedVersionId,
+    placementOriginX: placementOriginX.present
+        ? placementOriginX.value
+        : this.placementOriginX,
+    placementOriginY: placementOriginY.present
+        ? placementOriginY.value
+        : this.placementOriginY,
+    placementOriginZ: placementOriginZ.present
+        ? placementOriginZ.value
+        : this.placementOriginZ,
+    placementLongitude: placementLongitude.present
+        ? placementLongitude.value
+        : this.placementLongitude,
+    placementLatitude: placementLatitude.present
+        ? placementLatitude.value
+        : this.placementLatitude,
+    placementAltitudeM: placementAltitudeM.present
+        ? placementAltitudeM.value
+        : this.placementAltitudeM,
+    placementTurnDeg: placementTurnDeg.present
+        ? placementTurnDeg.value
+        : this.placementTurnDeg,
+    placementHorizontalScale: placementHorizontalScale.present
+        ? placementHorizontalScale.value
+        : this.placementHorizontalScale,
   );
   SilexgisSurveyModelData copyWithCompanion(SilexgisSurveyModelCompanion data) {
     return SilexgisSurveyModelData(
@@ -25564,6 +26798,30 @@ class SilexgisSurveyModelData extends DataClass
       fetchedVersionId: data.fetchedVersionId.present
           ? data.fetchedVersionId.value
           : this.fetchedVersionId,
+      placementOriginX: data.placementOriginX.present
+          ? data.placementOriginX.value
+          : this.placementOriginX,
+      placementOriginY: data.placementOriginY.present
+          ? data.placementOriginY.value
+          : this.placementOriginY,
+      placementOriginZ: data.placementOriginZ.present
+          ? data.placementOriginZ.value
+          : this.placementOriginZ,
+      placementLongitude: data.placementLongitude.present
+          ? data.placementLongitude.value
+          : this.placementLongitude,
+      placementLatitude: data.placementLatitude.present
+          ? data.placementLatitude.value
+          : this.placementLatitude,
+      placementAltitudeM: data.placementAltitudeM.present
+          ? data.placementAltitudeM.value
+          : this.placementAltitudeM,
+      placementTurnDeg: data.placementTurnDeg.present
+          ? data.placementTurnDeg.value
+          : this.placementTurnDeg,
+      placementHorizontalScale: data.placementHorizontalScale.present
+          ? data.placementHorizontalScale.value
+          : this.placementHorizontalScale,
     );
   }
 
@@ -25581,7 +26839,15 @@ class SilexgisSurveyModelData extends DataClass
           ..write('sizeBytes: $sizeBytes, ')
           ..write('sha256: $sha256, ')
           ..write('revision: $revision, ')
-          ..write('fetchedVersionId: $fetchedVersionId')
+          ..write('fetchedVersionId: $fetchedVersionId, ')
+          ..write('placementOriginX: $placementOriginX, ')
+          ..write('placementOriginY: $placementOriginY, ')
+          ..write('placementOriginZ: $placementOriginZ, ')
+          ..write('placementLongitude: $placementLongitude, ')
+          ..write('placementLatitude: $placementLatitude, ')
+          ..write('placementAltitudeM: $placementAltitudeM, ')
+          ..write('placementTurnDeg: $placementTurnDeg, ')
+          ..write('placementHorizontalScale: $placementHorizontalScale')
           ..write(')'))
         .toString();
   }
@@ -25600,6 +26866,14 @@ class SilexgisSurveyModelData extends DataClass
     sha256,
     revision,
     fetchedVersionId,
+    placementOriginX,
+    placementOriginY,
+    placementOriginZ,
+    placementLongitude,
+    placementLatitude,
+    placementAltitudeM,
+    placementTurnDeg,
+    placementHorizontalScale,
   );
   @override
   bool operator ==(Object other) =>
@@ -25616,7 +26890,15 @@ class SilexgisSurveyModelData extends DataClass
           other.sizeBytes == this.sizeBytes &&
           other.sha256 == this.sha256 &&
           other.revision == this.revision &&
-          other.fetchedVersionId == this.fetchedVersionId);
+          other.fetchedVersionId == this.fetchedVersionId &&
+          other.placementOriginX == this.placementOriginX &&
+          other.placementOriginY == this.placementOriginY &&
+          other.placementOriginZ == this.placementOriginZ &&
+          other.placementLongitude == this.placementLongitude &&
+          other.placementLatitude == this.placementLatitude &&
+          other.placementAltitudeM == this.placementAltitudeM &&
+          other.placementTurnDeg == this.placementTurnDeg &&
+          other.placementHorizontalScale == this.placementHorizontalScale);
 }
 
 class SilexgisSurveyModelCompanion
@@ -25633,6 +26915,14 @@ class SilexgisSurveyModelCompanion
   final Value<String?> sha256;
   final Value<String?> revision;
   final Value<String?> fetchedVersionId;
+  final Value<double?> placementOriginX;
+  final Value<double?> placementOriginY;
+  final Value<double?> placementOriginZ;
+  final Value<double?> placementLongitude;
+  final Value<double?> placementLatitude;
+  final Value<double?> placementAltitudeM;
+  final Value<double?> placementTurnDeg;
+  final Value<double?> placementHorizontalScale;
   final Value<int> rowid;
   const SilexgisSurveyModelCompanion({
     this.profileUuid = const Value.absent(),
@@ -25647,6 +26937,14 @@ class SilexgisSurveyModelCompanion
     this.sha256 = const Value.absent(),
     this.revision = const Value.absent(),
     this.fetchedVersionId = const Value.absent(),
+    this.placementOriginX = const Value.absent(),
+    this.placementOriginY = const Value.absent(),
+    this.placementOriginZ = const Value.absent(),
+    this.placementLongitude = const Value.absent(),
+    this.placementLatitude = const Value.absent(),
+    this.placementAltitudeM = const Value.absent(),
+    this.placementTurnDeg = const Value.absent(),
+    this.placementHorizontalScale = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SilexgisSurveyModelCompanion.insert({
@@ -25662,6 +26960,14 @@ class SilexgisSurveyModelCompanion
     this.sha256 = const Value.absent(),
     this.revision = const Value.absent(),
     this.fetchedVersionId = const Value.absent(),
+    this.placementOriginX = const Value.absent(),
+    this.placementOriginY = const Value.absent(),
+    this.placementOriginZ = const Value.absent(),
+    this.placementLongitude = const Value.absent(),
+    this.placementLatitude = const Value.absent(),
+    this.placementAltitudeM = const Value.absent(),
+    this.placementTurnDeg = const Value.absent(),
+    this.placementHorizontalScale = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : profileUuid = Value(profileUuid),
        modelId = Value(modelId),
@@ -25681,6 +26987,14 @@ class SilexgisSurveyModelCompanion
     Expression<String>? sha256,
     Expression<String>? revision,
     Expression<String>? fetchedVersionId,
+    Expression<double>? placementOriginX,
+    Expression<double>? placementOriginY,
+    Expression<double>? placementOriginZ,
+    Expression<double>? placementLongitude,
+    Expression<double>? placementLatitude,
+    Expression<double>? placementAltitudeM,
+    Expression<double>? placementTurnDeg,
+    Expression<double>? placementHorizontalScale,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -25696,6 +27010,16 @@ class SilexgisSurveyModelCompanion
       if (sha256 != null) 'sha256': sha256,
       if (revision != null) 'revision': revision,
       if (fetchedVersionId != null) 'fetched_version_id': fetchedVersionId,
+      if (placementOriginX != null) 'placement_origin_x': placementOriginX,
+      if (placementOriginY != null) 'placement_origin_y': placementOriginY,
+      if (placementOriginZ != null) 'placement_origin_z': placementOriginZ,
+      if (placementLongitude != null) 'placement_longitude': placementLongitude,
+      if (placementLatitude != null) 'placement_latitude': placementLatitude,
+      if (placementAltitudeM != null)
+        'placement_altitude_m': placementAltitudeM,
+      if (placementTurnDeg != null) 'placement_turn_deg': placementTurnDeg,
+      if (placementHorizontalScale != null)
+        'placement_horizontal_scale': placementHorizontalScale,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -25713,6 +27037,14 @@ class SilexgisSurveyModelCompanion
     Value<String?>? sha256,
     Value<String?>? revision,
     Value<String?>? fetchedVersionId,
+    Value<double?>? placementOriginX,
+    Value<double?>? placementOriginY,
+    Value<double?>? placementOriginZ,
+    Value<double?>? placementLongitude,
+    Value<double?>? placementLatitude,
+    Value<double?>? placementAltitudeM,
+    Value<double?>? placementTurnDeg,
+    Value<double?>? placementHorizontalScale,
     Value<int>? rowid,
   }) {
     return SilexgisSurveyModelCompanion(
@@ -25728,6 +27060,15 @@ class SilexgisSurveyModelCompanion
       sha256: sha256 ?? this.sha256,
       revision: revision ?? this.revision,
       fetchedVersionId: fetchedVersionId ?? this.fetchedVersionId,
+      placementOriginX: placementOriginX ?? this.placementOriginX,
+      placementOriginY: placementOriginY ?? this.placementOriginY,
+      placementOriginZ: placementOriginZ ?? this.placementOriginZ,
+      placementLongitude: placementLongitude ?? this.placementLongitude,
+      placementLatitude: placementLatitude ?? this.placementLatitude,
+      placementAltitudeM: placementAltitudeM ?? this.placementAltitudeM,
+      placementTurnDeg: placementTurnDeg ?? this.placementTurnDeg,
+      placementHorizontalScale:
+          placementHorizontalScale ?? this.placementHorizontalScale,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -25777,6 +27118,32 @@ class SilexgisSurveyModelCompanion
     if (fetchedVersionId.present) {
       map['fetched_version_id'] = Variable<String>(fetchedVersionId.value);
     }
+    if (placementOriginX.present) {
+      map['placement_origin_x'] = Variable<double>(placementOriginX.value);
+    }
+    if (placementOriginY.present) {
+      map['placement_origin_y'] = Variable<double>(placementOriginY.value);
+    }
+    if (placementOriginZ.present) {
+      map['placement_origin_z'] = Variable<double>(placementOriginZ.value);
+    }
+    if (placementLongitude.present) {
+      map['placement_longitude'] = Variable<double>(placementLongitude.value);
+    }
+    if (placementLatitude.present) {
+      map['placement_latitude'] = Variable<double>(placementLatitude.value);
+    }
+    if (placementAltitudeM.present) {
+      map['placement_altitude_m'] = Variable<double>(placementAltitudeM.value);
+    }
+    if (placementTurnDeg.present) {
+      map['placement_turn_deg'] = Variable<double>(placementTurnDeg.value);
+    }
+    if (placementHorizontalScale.present) {
+      map['placement_horizontal_scale'] = Variable<double>(
+        placementHorizontalScale.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -25798,6 +27165,14 @@ class SilexgisSurveyModelCompanion
           ..write('sha256: $sha256, ')
           ..write('revision: $revision, ')
           ..write('fetchedVersionId: $fetchedVersionId, ')
+          ..write('placementOriginX: $placementOriginX, ')
+          ..write('placementOriginY: $placementOriginY, ')
+          ..write('placementOriginZ: $placementOriginZ, ')
+          ..write('placementLongitude: $placementLongitude, ')
+          ..write('placementLatitude: $placementLatitude, ')
+          ..write('placementAltitudeM: $placementAltitudeM, ')
+          ..write('placementTurnDeg: $placementTurnDeg, ')
+          ..write('placementHorizontalScale: $placementHorizontalScale, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -25859,6 +27234,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       CavePlaceModelStations(this);
   late final CaveDefaultSurveyModels caveDefaultSurveyModels =
       CaveDefaultSurveyModels(this);
+  late final CaveModelPlacement caveModelPlacement = CaveModelPlacement(this);
   late final MediaQrScanCache mediaQrScanCache = MediaQrScanCache(this);
   late final CavePlaceBeacons cavePlaceBeacons = CavePlaceBeacons(this);
   late final Index idxCavePlaceBeaconsIbeacon = Index(
@@ -25908,6 +27284,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_silexgis_row_revision_table',
     'CREATE INDEX IF NOT EXISTS idx_silexgis_row_revision_table ON silexgis_row_revision (profile_uuid, entity_table)',
   );
+  late final LocationProtection locationProtection = LocationProtection(this);
   late final SilexgisStreamCursor silexgisStreamCursor = SilexgisStreamCursor(
     this,
   );
@@ -25989,6 +27366,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxDocFilesToTripPointsPoint,
     cavePlaceModelStations,
     caveDefaultSurveyModels,
+    caveModelPlacement,
     mediaQrScanCache,
     cavePlaceBeacons,
     idxCavePlaceBeaconsIbeacon,
@@ -26007,6 +27385,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     silexgisSyncState,
     silexgisRowRevision,
     idxSilexgisRowRevisionTable,
+    locationProtection,
     silexgisStreamCursor,
     silexgisDeferredRow,
     silexgisUploadAttempt,
@@ -26030,6 +27409,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'cave_place_model_stations',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('cave_model_placement', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'cave_place_model_stations',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('cave_model_placement', kind: UpdateKind.update)],
+    ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'change_log',
@@ -39859,6 +41252,285 @@ typedef $CaveDefaultSurveyModelsProcessedTableManager =
         bool lastModifiedByUserUuid,
       })
     >;
+typedef $CaveModelPlacementCreateCompanionBuilder =
+    CaveModelPlacementCompanion Function({
+      required Uuid documentationFileUuid,
+      required Uuid cavePlaceUuid,
+      required double turnDegrees,
+      required double shiftEast,
+      required double shiftNorth,
+      required double shiftUp,
+      required int entranceCheck,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $CaveModelPlacementUpdateCompanionBuilder =
+    CaveModelPlacementCompanion Function({
+      Value<Uuid> documentationFileUuid,
+      Value<Uuid> cavePlaceUuid,
+      Value<double> turnDegrees,
+      Value<double> shiftEast,
+      Value<double> shiftNorth,
+      Value<double> shiftUp,
+      Value<int> entranceCheck,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+class $CaveModelPlacementFilterComposer
+    extends Composer<_$AppDatabase, CaveModelPlacement> {
+  $CaveModelPlacementFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<Uuid, Uuid, Uint8List>
+  get documentationFileUuid => $composableBuilder(
+    column: $table.documentationFileUuid,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Uuid, Uuid, Uint8List> get cavePlaceUuid =>
+      $composableBuilder(
+        column: $table.cavePlaceUuid,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<double> get turnDegrees => $composableBuilder(
+    column: $table.turnDegrees,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get shiftEast => $composableBuilder(
+    column: $table.shiftEast,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get shiftNorth => $composableBuilder(
+    column: $table.shiftNorth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get shiftUp => $composableBuilder(
+    column: $table.shiftUp,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get entranceCheck => $composableBuilder(
+    column: $table.entranceCheck,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $CaveModelPlacementOrderingComposer
+    extends Composer<_$AppDatabase, CaveModelPlacement> {
+  $CaveModelPlacementOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<Uint8List> get documentationFileUuid => $composableBuilder(
+    column: $table.documentationFileUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get cavePlaceUuid => $composableBuilder(
+    column: $table.cavePlaceUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get turnDegrees => $composableBuilder(
+    column: $table.turnDegrees,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get shiftEast => $composableBuilder(
+    column: $table.shiftEast,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get shiftNorth => $composableBuilder(
+    column: $table.shiftNorth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get shiftUp => $composableBuilder(
+    column: $table.shiftUp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get entranceCheck => $composableBuilder(
+    column: $table.entranceCheck,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $CaveModelPlacementAnnotationComposer
+    extends Composer<_$AppDatabase, CaveModelPlacement> {
+  $CaveModelPlacementAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<Uuid, Uint8List> get documentationFileUuid =>
+      $composableBuilder(
+        column: $table.documentationFileUuid,
+        builder: (column) => column,
+      );
+
+  GeneratedColumnWithTypeConverter<Uuid, Uint8List> get cavePlaceUuid =>
+      $composableBuilder(
+        column: $table.cavePlaceUuid,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<double> get turnDegrees => $composableBuilder(
+    column: $table.turnDegrees,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get shiftEast =>
+      $composableBuilder(column: $table.shiftEast, builder: (column) => column);
+
+  GeneratedColumn<double> get shiftNorth => $composableBuilder(
+    column: $table.shiftNorth,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get shiftUp =>
+      $composableBuilder(column: $table.shiftUp, builder: (column) => column);
+
+  GeneratedColumn<int> get entranceCheck => $composableBuilder(
+    column: $table.entranceCheck,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $CaveModelPlacementTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          CaveModelPlacement,
+          CaveModelPlacementData,
+          $CaveModelPlacementFilterComposer,
+          $CaveModelPlacementOrderingComposer,
+          $CaveModelPlacementAnnotationComposer,
+          $CaveModelPlacementCreateCompanionBuilder,
+          $CaveModelPlacementUpdateCompanionBuilder,
+          (
+            CaveModelPlacementData,
+            BaseReferences<
+              _$AppDatabase,
+              CaveModelPlacement,
+              CaveModelPlacementData
+            >,
+          ),
+          CaveModelPlacementData,
+          PrefetchHooks Function()
+        > {
+  $CaveModelPlacementTableManager(_$AppDatabase db, CaveModelPlacement table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $CaveModelPlacementFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $CaveModelPlacementOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $CaveModelPlacementAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<Uuid> documentationFileUuid = const Value.absent(),
+                Value<Uuid> cavePlaceUuid = const Value.absent(),
+                Value<double> turnDegrees = const Value.absent(),
+                Value<double> shiftEast = const Value.absent(),
+                Value<double> shiftNorth = const Value.absent(),
+                Value<double> shiftUp = const Value.absent(),
+                Value<int> entranceCheck = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CaveModelPlacementCompanion(
+                documentationFileUuid: documentationFileUuid,
+                cavePlaceUuid: cavePlaceUuid,
+                turnDegrees: turnDegrees,
+                shiftEast: shiftEast,
+                shiftNorth: shiftNorth,
+                shiftUp: shiftUp,
+                entranceCheck: entranceCheck,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required Uuid documentationFileUuid,
+                required Uuid cavePlaceUuid,
+                required double turnDegrees,
+                required double shiftEast,
+                required double shiftNorth,
+                required double shiftUp,
+                required int entranceCheck,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CaveModelPlacementCompanion.insert(
+                documentationFileUuid: documentationFileUuid,
+                cavePlaceUuid: cavePlaceUuid,
+                turnDegrees: turnDegrees,
+                shiftEast: shiftEast,
+                shiftNorth: shiftNorth,
+                shiftUp: shiftUp,
+                entranceCheck: entranceCheck,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $CaveModelPlacementProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      CaveModelPlacement,
+      CaveModelPlacementData,
+      $CaveModelPlacementFilterComposer,
+      $CaveModelPlacementOrderingComposer,
+      $CaveModelPlacementAnnotationComposer,
+      $CaveModelPlacementCreateCompanionBuilder,
+      $CaveModelPlacementUpdateCompanionBuilder,
+      (
+        CaveModelPlacementData,
+        BaseReferences<
+          _$AppDatabase,
+          CaveModelPlacement,
+          CaveModelPlacementData
+        >,
+      ),
+      CaveModelPlacementData,
+      PrefetchHooks Function()
+    >;
 typedef $MediaQrScanCacheCreateCompanionBuilder =
     MediaQrScanCacheCompanion Function({
       required String mediaKey,
@@ -43217,6 +44889,203 @@ typedef $SilexgisRowRevisionProcessedTableManager =
         >,
       ),
       SilexgisRowRevisionData,
+      PrefetchHooks Function()
+    >;
+typedef $LocationProtectionCreateCompanionBuilder =
+    LocationProtectionCompanion Function({
+      required Uuid entityUuid,
+      required String serverKey,
+      required bool isProtected,
+      required int serverUpdatedAt,
+      Value<int> rowid,
+    });
+typedef $LocationProtectionUpdateCompanionBuilder =
+    LocationProtectionCompanion Function({
+      Value<Uuid> entityUuid,
+      Value<String> serverKey,
+      Value<bool> isProtected,
+      Value<int> serverUpdatedAt,
+      Value<int> rowid,
+    });
+
+class $LocationProtectionFilterComposer
+    extends Composer<_$AppDatabase, LocationProtection> {
+  $LocationProtectionFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnWithTypeConverterFilters<Uuid, Uuid, Uint8List> get entityUuid =>
+      $composableBuilder(
+        column: $table.entityUuid,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get serverKey => $composableBuilder(
+    column: $table.serverKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isProtected => $composableBuilder(
+    column: $table.isProtected,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get serverUpdatedAt => $composableBuilder(
+    column: $table.serverUpdatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $LocationProtectionOrderingComposer
+    extends Composer<_$AppDatabase, LocationProtection> {
+  $LocationProtectionOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<Uint8List> get entityUuid => $composableBuilder(
+    column: $table.entityUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get serverKey => $composableBuilder(
+    column: $table.serverKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isProtected => $composableBuilder(
+    column: $table.isProtected,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get serverUpdatedAt => $composableBuilder(
+    column: $table.serverUpdatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $LocationProtectionAnnotationComposer
+    extends Composer<_$AppDatabase, LocationProtection> {
+  $LocationProtectionAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumnWithTypeConverter<Uuid, Uint8List> get entityUuid =>
+      $composableBuilder(
+        column: $table.entityUuid,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<String> get serverKey =>
+      $composableBuilder(column: $table.serverKey, builder: (column) => column);
+
+  GeneratedColumn<bool> get isProtected => $composableBuilder(
+    column: $table.isProtected,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get serverUpdatedAt => $composableBuilder(
+    column: $table.serverUpdatedAt,
+    builder: (column) => column,
+  );
+}
+
+class $LocationProtectionTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          LocationProtection,
+          LocationProtectionData,
+          $LocationProtectionFilterComposer,
+          $LocationProtectionOrderingComposer,
+          $LocationProtectionAnnotationComposer,
+          $LocationProtectionCreateCompanionBuilder,
+          $LocationProtectionUpdateCompanionBuilder,
+          (
+            LocationProtectionData,
+            BaseReferences<
+              _$AppDatabase,
+              LocationProtection,
+              LocationProtectionData
+            >,
+          ),
+          LocationProtectionData,
+          PrefetchHooks Function()
+        > {
+  $LocationProtectionTableManager(_$AppDatabase db, LocationProtection table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $LocationProtectionFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $LocationProtectionOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $LocationProtectionAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<Uuid> entityUuid = const Value.absent(),
+                Value<String> serverKey = const Value.absent(),
+                Value<bool> isProtected = const Value.absent(),
+                Value<int> serverUpdatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocationProtectionCompanion(
+                entityUuid: entityUuid,
+                serverKey: serverKey,
+                isProtected: isProtected,
+                serverUpdatedAt: serverUpdatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required Uuid entityUuid,
+                required String serverKey,
+                required bool isProtected,
+                required int serverUpdatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocationProtectionCompanion.insert(
+                entityUuid: entityUuid,
+                serverKey: serverKey,
+                isProtected: isProtected,
+                serverUpdatedAt: serverUpdatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $LocationProtectionProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      LocationProtection,
+      LocationProtectionData,
+      $LocationProtectionFilterComposer,
+      $LocationProtectionOrderingComposer,
+      $LocationProtectionAnnotationComposer,
+      $LocationProtectionCreateCompanionBuilder,
+      $LocationProtectionUpdateCompanionBuilder,
+      (
+        LocationProtectionData,
+        BaseReferences<
+          _$AppDatabase,
+          LocationProtection,
+          LocationProtectionData
+        >,
+      ),
+      LocationProtectionData,
       PrefetchHooks Function()
     >;
 typedef $SilexgisStreamCursorCreateCompanionBuilder =
@@ -46977,6 +48846,14 @@ typedef $SilexgisSurveyModelCreateCompanionBuilder =
       Value<String?> sha256,
       Value<String?> revision,
       Value<String?> fetchedVersionId,
+      Value<double?> placementOriginX,
+      Value<double?> placementOriginY,
+      Value<double?> placementOriginZ,
+      Value<double?> placementLongitude,
+      Value<double?> placementLatitude,
+      Value<double?> placementAltitudeM,
+      Value<double?> placementTurnDeg,
+      Value<double?> placementHorizontalScale,
       Value<int> rowid,
     });
 typedef $SilexgisSurveyModelUpdateCompanionBuilder =
@@ -46993,6 +48870,14 @@ typedef $SilexgisSurveyModelUpdateCompanionBuilder =
       Value<String?> sha256,
       Value<String?> revision,
       Value<String?> fetchedVersionId,
+      Value<double?> placementOriginX,
+      Value<double?> placementOriginY,
+      Value<double?> placementOriginZ,
+      Value<double?> placementLongitude,
+      Value<double?> placementLatitude,
+      Value<double?> placementAltitudeM,
+      Value<double?> placementTurnDeg,
+      Value<double?> placementHorizontalScale,
       Value<int> rowid,
     });
 
@@ -47067,6 +48952,46 @@ class $SilexgisSurveyModelFilterComposer
     column: $table.fetchedVersionId,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<double> get placementOriginX => $composableBuilder(
+    column: $table.placementOriginX,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get placementOriginY => $composableBuilder(
+    column: $table.placementOriginY,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get placementOriginZ => $composableBuilder(
+    column: $table.placementOriginZ,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get placementLongitude => $composableBuilder(
+    column: $table.placementLongitude,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get placementLatitude => $composableBuilder(
+    column: $table.placementLatitude,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get placementAltitudeM => $composableBuilder(
+    column: $table.placementAltitudeM,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get placementTurnDeg => $composableBuilder(
+    column: $table.placementTurnDeg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get placementHorizontalScale => $composableBuilder(
+    column: $table.placementHorizontalScale,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $SilexgisSurveyModelOrderingComposer
@@ -47137,6 +49062,46 @@ class $SilexgisSurveyModelOrderingComposer
     column: $table.fetchedVersionId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<double> get placementOriginX => $composableBuilder(
+    column: $table.placementOriginX,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get placementOriginY => $composableBuilder(
+    column: $table.placementOriginY,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get placementOriginZ => $composableBuilder(
+    column: $table.placementOriginZ,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get placementLongitude => $composableBuilder(
+    column: $table.placementLongitude,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get placementLatitude => $composableBuilder(
+    column: $table.placementLatitude,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get placementAltitudeM => $composableBuilder(
+    column: $table.placementAltitudeM,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get placementTurnDeg => $composableBuilder(
+    column: $table.placementTurnDeg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get placementHorizontalScale => $composableBuilder(
+    column: $table.placementHorizontalScale,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $SilexgisSurveyModelAnnotationComposer
@@ -47190,6 +49155,46 @@ class $SilexgisSurveyModelAnnotationComposer
     column: $table.fetchedVersionId,
     builder: (column) => column,
   );
+
+  GeneratedColumn<double> get placementOriginX => $composableBuilder(
+    column: $table.placementOriginX,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get placementOriginY => $composableBuilder(
+    column: $table.placementOriginY,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get placementOriginZ => $composableBuilder(
+    column: $table.placementOriginZ,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get placementLongitude => $composableBuilder(
+    column: $table.placementLongitude,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get placementLatitude => $composableBuilder(
+    column: $table.placementLatitude,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get placementAltitudeM => $composableBuilder(
+    column: $table.placementAltitudeM,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get placementTurnDeg => $composableBuilder(
+    column: $table.placementTurnDeg,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get placementHorizontalScale => $composableBuilder(
+    column: $table.placementHorizontalScale,
+    builder: (column) => column,
+  );
 }
 
 class $SilexgisSurveyModelTableManager
@@ -47239,6 +49244,14 @@ class $SilexgisSurveyModelTableManager
                 Value<String?> sha256 = const Value.absent(),
                 Value<String?> revision = const Value.absent(),
                 Value<String?> fetchedVersionId = const Value.absent(),
+                Value<double?> placementOriginX = const Value.absent(),
+                Value<double?> placementOriginY = const Value.absent(),
+                Value<double?> placementOriginZ = const Value.absent(),
+                Value<double?> placementLongitude = const Value.absent(),
+                Value<double?> placementLatitude = const Value.absent(),
+                Value<double?> placementAltitudeM = const Value.absent(),
+                Value<double?> placementTurnDeg = const Value.absent(),
+                Value<double?> placementHorizontalScale = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SilexgisSurveyModelCompanion(
                 profileUuid: profileUuid,
@@ -47253,6 +49266,14 @@ class $SilexgisSurveyModelTableManager
                 sha256: sha256,
                 revision: revision,
                 fetchedVersionId: fetchedVersionId,
+                placementOriginX: placementOriginX,
+                placementOriginY: placementOriginY,
+                placementOriginZ: placementOriginZ,
+                placementLongitude: placementLongitude,
+                placementLatitude: placementLatitude,
+                placementAltitudeM: placementAltitudeM,
+                placementTurnDeg: placementTurnDeg,
+                placementHorizontalScale: placementHorizontalScale,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -47269,6 +49290,14 @@ class $SilexgisSurveyModelTableManager
                 Value<String?> sha256 = const Value.absent(),
                 Value<String?> revision = const Value.absent(),
                 Value<String?> fetchedVersionId = const Value.absent(),
+                Value<double?> placementOriginX = const Value.absent(),
+                Value<double?> placementOriginY = const Value.absent(),
+                Value<double?> placementOriginZ = const Value.absent(),
+                Value<double?> placementLongitude = const Value.absent(),
+                Value<double?> placementLatitude = const Value.absent(),
+                Value<double?> placementAltitudeM = const Value.absent(),
+                Value<double?> placementTurnDeg = const Value.absent(),
+                Value<double?> placementHorizontalScale = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SilexgisSurveyModelCompanion.insert(
                 profileUuid: profileUuid,
@@ -47283,6 +49312,14 @@ class $SilexgisSurveyModelTableManager
                 sha256: sha256,
                 revision: revision,
                 fetchedVersionId: fetchedVersionId,
+                placementOriginX: placementOriginX,
+                placementOriginY: placementOriginY,
+                placementOriginZ: placementOriginZ,
+                placementLongitude: placementLongitude,
+                placementLatitude: placementLatitude,
+                placementAltitudeM: placementAltitudeM,
+                placementTurnDeg: placementTurnDeg,
+                placementHorizontalScale: placementHorizontalScale,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -47368,6 +49405,8 @@ class $AppDatabaseManager {
       $CavePlaceModelStationsTableManager(_db, _db.cavePlaceModelStations);
   $CaveDefaultSurveyModelsTableManager get caveDefaultSurveyModels =>
       $CaveDefaultSurveyModelsTableManager(_db, _db.caveDefaultSurveyModels);
+  $CaveModelPlacementTableManager get caveModelPlacement =>
+      $CaveModelPlacementTableManager(_db, _db.caveModelPlacement);
   $MediaQrScanCacheTableManager get mediaQrScanCache =>
       $MediaQrScanCacheTableManager(_db, _db.mediaQrScanCache);
   $CavePlaceBeaconsTableManager get cavePlaceBeacons =>
@@ -47386,6 +49425,8 @@ class $AppDatabaseManager {
       $SilexgisSyncStateTableManager(_db, _db.silexgisSyncState);
   $SilexgisRowRevisionTableManager get silexgisRowRevision =>
       $SilexgisRowRevisionTableManager(_db, _db.silexgisRowRevision);
+  $LocationProtectionTableManager get locationProtection =>
+      $LocationProtectionTableManager(_db, _db.locationProtection);
   $SilexgisStreamCursorTableManager get silexgisStreamCursor =>
       $SilexgisStreamCursorTableManager(_db, _db.silexgisStreamCursor);
   $SilexgisDeferredRowTableManager get silexgisDeferredRow =>

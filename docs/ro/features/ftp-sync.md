@@ -186,8 +186,8 @@ Ce se întâmplă apoi:
    din totalul lui, **Viteză** și **Rămas** — toate pentru acel singur
    fișier, nu pentru rulare. Viteza este netezită peste ultimele momente,
    așa că se așază după o secundă-două în loc să sară de colo-colo.
-4. Când se termină, antetul scrie **Sincronizare reușită**,
-   **Sincronizare eșuată**, **Sincronizare anulată** sau **Sincronizare
+4. Când se termină, antetul scrie **Sincronizare reușită**, **Doar
+   primire, modificări netrimise**, **Sincronizare eșuată**, **Sincronizare anulată** sau **Sincronizare
    în pauză**. Aici nu există un rezumat pe pași — ce a făcut de fapt
    rularea se află în fila **Jurnal**.
 
@@ -322,8 +322,10 @@ acele înregistrări dacă e nevoie.
 
 ## Cum se încheie o rulare
 
-Orice s-ar fi întâmplat, antetul unei rulări reușite scrie **Sincronizare
-reușită**. Ultima linie din fila **Jurnal** este mai precisă și spune una
+Antetul unei rulări reușite scrie **Sincronizare reușită**. Când rularea
+v-a reținut modificările din cauza
+[peșterilor protejate](#peșterile-protejate-sunt-întrebate), scrie în
+schimb **Doar primire, modificări netrimise**, cu portocaliu. Ultima linie din fila **Jurnal** este mai precisă și spune una
 dintre:
 
 - *already in sync, no transfer needed* — nimic nou pe server și nimic nou
@@ -454,6 +456,38 @@ timp ce cealaltă întreabă. Dacă nu sunteți sigur, vorbiți întâi cu
 coechipierul: după ce o lăsați să treacă, puteți vedea ce s-a șters în
 [istoricul modificărilor](sync-and-change-log.md#change-log), dar nu
 puteți recupera înregistrările de acolo.
+
+## Peșterile protejate sunt întrebate
+
+O sincronizare trimite tot ce este pe telefon, iar oricine poate citi
+dosarul poate citi și asta. Când un server de club a marcat peșteri de pe
+acest telefon ca [protejate](silexgis-sync.md#peșteri-protejate),
+aplicația întreabă o dată pentru fiecare server înainte să le trimită:
+când salvați profilul sau când o sincronizare întâlnește prima dată una.
+
+- **Trimite oricum**: această sincronizare și următoarele trimit ca de
+  obicei.
+- **Doar primește**: arhivele celorlalți vin în continuare, dar de pe acest
+  telefon nu se trimite nimic cât timp conține peșteri protejate. Așteaptă
+  și celelalte modificări, deoarece o arhivă conține mereu toată baza de
+  date. Arhivele trimise mai demult de pe acest telefon rămân pe server;
+  aplicația nu le șterge.
+
+O sincronizare care așteaptă arată întrebarea pe pagina de progres. Dacă
+părăsiți pagina sau aplicația, nu se trimite nimic, rularea se încheie, iar
+următoarea întreabă din nou.
+
+După o actualizare se poate ca
+[încă să nu se știe](silexgis-sync.md#când-încă-nu-se-știe-care-peșteri-sunt-protejate)
+care peșteri sunt protejate. Atunci fiecare sincronizare întreabă înainte
+să trimită, cu **Trimite oricum** și **Nu acum**, iar răspunsul este doar
+pentru acea sincronizare. O sincronizare cu serverul clubului încheie
+această stare.
+
+Răspunsul este valabil pentru acel server și acel dosar, pe acest telefon.
+Îl vedeți sub profil, în **Sincronizare FTP / SFTP**, unde **Schimbă** vă
+lasă să alegeți din nou. Dacă îndreptați profilul spre alt server sau alt
+dosar, aplicația întreabă iar.
 
 ## Întreținerea pe server
 

@@ -23,26 +23,34 @@ class PlaceTransferService {
   /// Waypoint names use the list label (`<place> - <cave>`) so they stay
   /// unambiguous in external tools.
   Future<List<GeoWaypoint>> collectWaypoints({Set<Uuid>? caveUuids}) async {
-    if (caveUuids != null && caveUuids.isEmpty) return const [];
-    final (places, caves) = await (
-      _places.getCavePlacesWithCoordinates(),
-      _caves.getCaves(),
-    ).wait;
+    final (places, caves) = await (_located(caveUuids), _caves.getCaves()).wait;
     final caveTitles = {for (final cave in caves) cave.uuid: cave.title};
 
     return [
       for (final place in places)
-        if (caveUuids == null || caveUuids.contains(place.caveUuid))
-          GeoWaypoint(
-            name: resolveListLabel(
-              caveTitle: caveTitles[place.caveUuid] ?? '',
-              placeTitle: place.title,
-            ),
-            latitude: place.latitude!,
-            longitude: place.longitude!,
-            altitude: place.altitude,
-            description: place.description,
+        GeoWaypoint(
+          name: resolveListLabel(
+            caveTitle: caveTitles[place.caveUuid] ?? '',
+            placeTitle: place.title,
           ),
+          latitude: place.latitude!,
+          longitude: place.longitude!,
+          altitude: place.altitude,
+          description: place.description,
+        ),
+    ];
+  }
+
+  /// The places [collectWaypoints] takes for the same [caveUuids].
+  Future<Set<Uuid>> exportedPlaces({Set<Uuid>? caveUuids}) async => {
+    for (final place in await _located(caveUuids)) place.uuid,
+  };
+
+  Future<List<CavePlace>> _located(Set<Uuid>? caveUuids) async {
+    if (caveUuids != null && caveUuids.isEmpty) return const [];
+    return [
+      for (final place in await _places.getCavePlacesWithCoordinates())
+        if (caveUuids == null || caveUuids.contains(place.caveUuid)) place,
     ];
   }
 

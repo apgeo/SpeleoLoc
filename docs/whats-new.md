@@ -19,6 +19,11 @@ Already in the app's source, not yet in a published APK:
   documents, including the text inside PDF, rich-text and plain-text
   documents, without a connection. A PDF opens on the page that matched.
   Scanned pages cannot be searched. See [Search](features/search.md).
+- **3D terrain** (in builds that have it): the hillside with the cave
+  inside it, seen from any side and without a connection. You download the
+  ground once, from an open service or from your SilexGIS server. Shaded
+  relief, your MBTiles files or an online map can lie on it. See
+  [3D terrain](features/3d-terrain.md).
 - **PDF reader**: PDFs are shown by a different component, which can also
   read the text of a page.
 - **Dark theme**: Settings → General → **App theme** offers light, dark,
@@ -53,6 +58,12 @@ Already in the app's source, not yet in a published APK:
   longer moves the "changes only" baseline. **Export database** names
   each copy with its time, so on iOS it no longer replaces the last one.
   See [Database export, import and backup](features/database-export-import.md).
+- **Protected caves**: the app keeps the club server's mark on caves whose
+  exact location is protected, shows it on the cave's page, and warns
+  before such a cave leaves the phone in an export, an FTP sync or a sync
+  with another club server. Sync
+  once with the club server after updating, so that the marks are filled
+  in; until then the app says that it does not know them yet. See [Club server](features/silexgis-sync.md#protected-caves).
 - **Exporting selected caves**: **Data Export / Import** can export some
   caves instead of the whole database, to hand them to another club. The
   archive holds nothing of your other caves, and the phone that opens it

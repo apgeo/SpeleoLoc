@@ -1,0 +1,2 @@
+SilexGIS 3D engine 1.1.2
+CesiumJS 1.148.1 (@cesium/engine 26.7.0)

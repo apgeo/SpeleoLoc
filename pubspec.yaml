@@ -114,6 +114,13 @@ dependencies:
   # never constructed. Chosen over flutter_inappwebview, whose stable line has
   # been frozen since 2024 and defaults to hybrid composition.
   webview_flutter: ^4.14.1
+  # The Android half of webview_flutter, named here because the app reaches
+  # past the common interface: it reads a view's identifier, and its native
+  # code puts a client of its own around the plugin's, so that a dead renderer
+  # does not end the app (WebViewCrashGuard.kt). Pinned exactly because that
+  # rests on when the plugin sets its client: check
+  # integration_test/model_viewer_crash_test.dart before moving it.
+  webview_flutter_android: 4.14.1
 
 dev_dependencies:
   flutter_test:
@@ -208,3 +215,11 @@ flutter:
     - assets/lochviewer/v2.5.28-slx.14/
     - assets/lochviewer/v2.5.28-slx.14/assets/
     - assets/lochviewer/v2.5.28-slx.14/licenses/
+    # The 3D terrain view: our page built with the SilexGIS 3D engine
+    # (AGPL-3.0-or-later) and CesiumJS (Apache-2.0), their licences beside it.
+    # Written by tool/terrain_viewer/build.mjs, one engine release at a time.
+    - assets/terrain_viewer/1.1.2/page/
+    - assets/terrain_viewer/1.1.2/licenses/
+    - assets/terrain_viewer/1.1.2/cesium/Workers/
+    - assets/terrain_viewer/1.1.2/cesium/Assets/
+    - assets/terrain_viewer/1.1.2/cesium/Assets/IAU2006_XYS/

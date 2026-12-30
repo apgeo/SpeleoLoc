@@ -14,8 +14,10 @@
 -- not synced across devices. Local-only means: absent from the sync-archive
 -- table registry and from the archive import/export configs, so no exporter
 -- has to remember to skip it. The other local-only tables are
--- `ruuvi_sensor_history`, `media_qr_scan_cache`, `archive_held_row` and the
--- `silexgis_*` tables at the end of this file.
+-- `ruuvi_sensor_history`, `media_qr_scan_cache`, `cave_model_placement`,
+-- `archive_held_row` and the `silexgis_*` tables at the end of this file.
+-- `location_protection` is neither: it travels in an archive, but beside the
+-- merged tables rather than as one of them.
 --
 -- `place_code_identifier` (PCI) and `qr_code_resource_identifier` (QCRI)
 -- are user-facing alphanumeric identifiers on cave_places. PCI is the
@@ -367,6 +369,40 @@ CREATE TABLE IF NOT EXISTS cave_default_survey_models (
     UNIQUE(cave_uuid) ON CONFLICT ROLLBACK
 );
 
+-- Table: cave_model_placement (local only, NOT synced)
+-- How a caver moved and turned a survey model that stands in the world by
+-- one of its mapped entrances. Holds the correction alone, relative to the
+-- entrance, and never a position. The entrance corrected last is the one the
+-- model is placed by.
+--
+-- A row belongs to one mapping of cave_place_model_stations and goes, or
+-- takes new identifiers, with it, whoever writes that table: nothing that
+-- deletes a place, a cave, a document or a mapping has to know of this one.
+-- It is keyed like the mapping, so a mapping that moves in a merge can never
+-- meet another row here.
+--
+-- It has no `uuid` column, which keeps it out of the sync merge: there a
+-- correction newer than a peer's deletion would bring the cave back.
+--
+-- entrance_check is a 16-bit check value over what the mapping, the
+-- entrance's coordinates and the model's file were when the correction was
+-- saved: enough to see that they changed, too little to work a position out
+-- of.
+CREATE TABLE IF NOT EXISTS cave_model_placement (
+    documentation_file_uuid     BLOB NOT NULL MAPPED BY `const UuidConverter()`,
+    cave_place_uuid             BLOB NOT NULL MAPPED BY `const UuidConverter()`,
+    turn_degrees                REAL NOT NULL, -- clockwise seen from above
+    shift_east                  REAL NOT NULL, -- metres
+    shift_north                 REAL NOT NULL,
+    shift_up                    REAL NOT NULL,
+    entrance_check              INTEGER NOT NULL,
+    updated_at                  INTEGER NOT NULL,
+    PRIMARY KEY (documentation_file_uuid, cave_place_uuid),
+    FOREIGN KEY (documentation_file_uuid, cave_place_uuid)
+        REFERENCES cave_place_model_stations(documentation_file_uuid, cave_place_uuid)
+        ON UPDATE CASCADE ON DELETE CASCADE
+);
+
 -- Table: media_qr_scan_cache (local only, NOT synced)
 -- What reading each device picture for a QR label found, so that opening
 -- the points-from-pictures screen again does not decode the same pictures
@@ -589,6 +625,36 @@ CREATE TABLE IF NOT EXISTS silexgis_row_revision (
 
 CREATE INDEX IF NOT EXISTS idx_silexgis_row_revision_table
     ON silexgis_row_revision(profile_uuid, entity_table);
+
+-- Table: location_protection
+-- What a SilexGIS installation says about the position of a cave, or of a
+-- place, area or surface area: whether it is guarded there, by the row itself
+-- or by anything containing it. The app warns before such a position leaves
+-- the phone, and withholds nothing.
+--
+-- Kept apart from the row it is about. The mark is the installation's word
+-- and not the caver's: as a column it would be compared, logged and sent back
+-- like an edit, and a new column of an archived table would have older apps
+-- refuse every archive of this one.
+--
+-- One entry per installation, since two may hold the same cave and disagree;
+-- one that says guarded is enough. `server_key` stands for the installation's
+-- address and is the same on every phone, unlike a profile's identifier, so
+-- an installation that lifts a protection reaches the entry it once made on
+-- any phone. It is a digest, because archives reach people who need not learn
+-- which server the club runs.
+--
+-- Entries travel in archives: a phone that receives the cave warns too.
+-- `server_updated_at` is the row's own stamp on the installation, which moves
+-- when its protection does, so the newer of two entries is told without any
+-- phone's clock.
+CREATE TABLE IF NOT EXISTS location_protection (
+    entity_uuid        BLOB NOT NULL MAPPED BY `const UuidConverter()`,
+    server_key         TEXT(64) NOT NULL,
+    is_protected       BOOLEAN NOT NULL,
+    server_updated_at  INTEGER NOT NULL,  -- microseconds since the epoch
+    PRIMARY KEY (entity_uuid, server_key)
+);
 
 -- Table: silexgis_stream_cursor
 -- LOCAL ONLY, for the same reason as `silexgis_sync_state`: a cursor that
@@ -972,6 +1038,15 @@ CREATE INDEX IF NOT EXISTS idx_silexgis_raster_entry_map
 --
 -- `is_current` marks the model the browser represents the cave by; it is one
 -- of the hints that choose which model opens, after the phone's own default.
+--
+-- The `placement_*` columns say where the listed file stands in the world, as
+-- the installation sent it: the point of the file, the world point it is at,
+-- the turn from the file's north to true north counted anticlockwise, and
+-- ground metres per metre of the file in plan. All but the altitude are null
+-- together, while the installation has not read that file; the altitude alone
+-- when the file's heights only count from each other. They are the numbers of
+-- the file `sha256` is of, and of no other. They give the cave's position as
+-- the file does, so they go with the row.
 CREATE TABLE IF NOT EXISTS silexgis_survey_model (
     profile_uuid        TEXT(36) NOT NULL,
     model_id            BLOB NOT NULL MAPPED BY `const UuidConverter()`,
@@ -985,6 +1060,14 @@ CREATE TABLE IF NOT EXISTS silexgis_survey_model (
     sha256              TEXT(64),
     revision            TEXT,
     fetched_version_id  TEXT(36),
+    placement_origin_x          REAL,
+    placement_origin_y          REAL,
+    placement_origin_z          REAL,
+    placement_longitude         REAL,
+    placement_latitude          REAL,
+    placement_altitude_m        REAL,
+    placement_turn_deg          REAL,
+    placement_horizontal_scale  REAL,
     PRIMARY KEY (profile_uuid, model_id)
 );
 

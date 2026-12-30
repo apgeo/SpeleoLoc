@@ -64,6 +64,7 @@ class SilexgisSyncProgress {
     this.trips,
     this.rasters,
     this.surveyModels,
+    this.protectedUndecided = 0,
   });
 
   const SilexgisSyncProgress.idle() : this(phase: SilexgisSyncPhase.idle);
@@ -113,6 +114,10 @@ class SilexgisSyncProgress {
   /// What reading the survey models did, once it has finished.
   final SilexgisSurveyModelsApplied? surveyModels;
 
+  /// Protected caves that stayed on this device because the caver has not
+  /// decided whether they may go to this installation.
+  final int protectedUndecided;
+
   bool get isRunning =>
       phase != SilexgisSyncPhase.idle &&
       phase != SilexgisSyncPhase.completed &&
@@ -126,8 +131,8 @@ class SilexgisSyncProgress {
   /// was refused, a conflict needs merging, something was carried and not
   /// stored, rows wait on a reviewer or on the caver's choice, files wait, a
   /// recording or map read could not be stored beside one of the same name,
-  /// a map's picture could not be fetched, or places put on a model here went
-  /// with it before they were sent.
+  /// a map's picture could not be fetched, places put on a model here went
+  /// with it before they were sent, or protected caves wait for an answer.
   bool get needsAttention =>
       refusals.isNotEmpty ||
       (download?.unresolved.isNotEmpty ?? false) ||
@@ -137,7 +142,8 @@ class SilexgisSyncProgress {
       (trips?.collisions.isNotEmpty ?? false) ||
       (rasters?.applied.collisions.isNotEmpty ?? false) ||
       (rasters?.pictures.notFetched ?? 0) > 0 ||
-      (surveyModels?.unsentMappingsDropped ?? 0) > 0;
+      (surveyModels?.unsentMappingsDropped ?? 0) > 0 ||
+      protectedUndecided > 0;
 
   SilexgisSyncProgress copyWith({
     SilexgisSyncPhase? phase,
@@ -156,6 +162,7 @@ class SilexgisSyncProgress {
     SilexgisTripsApplied? trips,
     SilexgisRastersReport? rasters,
     SilexgisSurveyModelsApplied? surveyModels,
+    int? protectedUndecided,
   }) => SilexgisSyncProgress(
     phase: phase ?? this.phase,
     message: message ?? this.message,
@@ -173,5 +180,6 @@ class SilexgisSyncProgress {
     trips: trips ?? this.trips,
     rasters: rasters ?? this.rasters,
     surveyModels: surveyModels ?? this.surveyModels,
+    protectedUndecided: protectedUndecided ?? this.protectedUndecided,
   );
 }
