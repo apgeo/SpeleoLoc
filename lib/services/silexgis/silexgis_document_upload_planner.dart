@@ -6,6 +6,7 @@ import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_document_updater.dart';
 import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
+import 'package:speleoloc/services/silexgis/silexgis_removed_links.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_staged_upload_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_survey_model_repository.dart';
@@ -118,6 +119,8 @@ class SilexgisDocumentPlan {
 /// - A link goes up when its document goes or is held there and its target
 ///   is such a target; a link the installation holds and this device no
 ///   longer has goes up as a removal.
+/// - A link the installation took down and a sync archive brought back does
+///   not go up, and brings no document up either.
 ///
 /// Rows held for a reviewer are not sent again until the caver edits them.
 class SilexgisDocumentUploadPlanner {
@@ -193,13 +196,15 @@ class SilexgisDocumentUploadPlanner {
     final serverLinks = await _serverLinks.readAll(_profileUuid);
 
     final links = await _localLinks();
-    bool targetIsThere(_CandidateLink link) =>
-        link.targetKind == SyncDocumentLink.targetFeature
-        ? features.contains(link.targetId)
-        : trips.contains(link.targetId);
+    final removedLinks = SilexgisRemovedLinks.of(heldLinks.values);
+    bool mayHang(_CandidateLink link) =>
+        (link.targetKind == SyncDocumentLink.targetFeature
+            ? features.contains(link.targetId)
+            : trips.contains(link.targetId)) &&
+        !removedLinks.covers((link.documentId, link.targetId), link.createdAt);
     final linkedToServer = <Uuid>{
       for (final link in links)
-        if (targetIsThere(link)) link.documentId,
+        if (mayHang(link)) link.documentId,
     };
 
     // A survey or a photo of a cave that stays here says where it is.
@@ -286,7 +291,7 @@ class SilexgisDocumentUploadPlanner {
       live.add(key);
       if (serverLinks.containsKey(key)) continue;
       if (!going.contains(link.documentId)) continue;
-      if (!targetIsThere(link)) continue;
+      if (!mayHang(link)) continue;
       final local = link.local;
       if (heldLinks[local.uuid]?.stillAsSent(local.updatedAt) ?? false) {
         continue;
@@ -374,6 +379,7 @@ class SilexgisDocumentUploadPlanner {
               table: linkTable,
               updatedAt: link.updatedAt,
             ),
+            createdAt: link.createdAt,
           ),
       for (final link in onRecordings)
         _CandidateLink(
@@ -385,6 +391,7 @@ class SilexgisDocumentUploadPlanner {
             table: recordingLinkTable,
             updatedAt: link.createdAt,
           ),
+          createdAt: link.createdAt,
         ),
       for (final link in onScans)
         _CandidateLink(
@@ -396,6 +403,7 @@ class SilexgisDocumentUploadPlanner {
             table: scanLinkTable,
             updatedAt: link.createdAt,
           ),
+          createdAt: link.createdAt,
         ),
     ];
   }
@@ -408,10 +416,12 @@ class _CandidateLink {
     required this.targetKind,
     required this.targetId,
     required this.local,
+    required this.createdAt,
   });
 
   final Uuid documentId;
   final String targetKind;
   final Uuid targetId;
   final SilexgisLocalLink local;
+  final int? createdAt;
 }

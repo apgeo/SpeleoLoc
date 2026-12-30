@@ -15,7 +15,7 @@
 # The matrix set brackets what the app supports and where Android changed
 # under it: minSdk 24 and legacy storage; 30 scoped storage and one-time
 # permissions; 31 the Bluetooth permission split and approximate location;
-# 33 notification and media permissions; 34 partial photo access; 35 forced
+# 33 the notification permission and the photo picker built in; 34; 35 forced
 # edge-to-edge on a 16 KB page-size image; 36 the adaptive-layout rules on a
 # foldable. One AOSP image without Google services stands in for the phones
 # that ship without them, and one tablet covers a large screen.

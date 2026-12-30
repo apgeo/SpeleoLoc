@@ -6,6 +6,7 @@ import 'package:speleoloc/services/protected_caves/location_protection_repositor
 import 'package:speleoloc/services/protected_caves/protection_marks_coverage.dart';
 import 'package:speleoloc/services/raster_map_picture_files.dart';
 import 'package:speleoloc/services/repository_interfaces.dart';
+import 'package:speleoloc/services/silexgis/model/silexgis_problem.dart';
 import 'package:speleoloc/services/silexgis/model/sync_download_page.dart';
 import 'package:speleoloc/services/silexgis/model/sync_feature_row.dart';
 import 'package:speleoloc/services/silexgis/model/sync_upload_section.dart';
@@ -87,14 +88,11 @@ class SilexgisApplyReport {
 
 /// Writes downloaded rows into the local database.
 ///
-/// **Rows are written with change logging suspended.** Applying downloaded
+/// **The whole of it runs with change logging suspended.** Applying downloaded
 /// rows is an import, not a user edit: logged, every one of them would look
 /// like local work, the FTP upload gate would see it, and the same rows would
 /// travel back out in the next archive — ping-pong between devices with no
 /// user action anywhere in the loop.
-///
-/// **Removals are logged**, as the caver's own delete is; see
-/// [_applyTombstones].
 ///
 /// One instance per sync run. It holds the rows whose container has not
 /// arrived yet, because a page can carry a child a whole page before its
@@ -153,6 +151,10 @@ class SilexgisDownloadApplier {
   /// This installation's key among the protection marks, read with [_agreed].
   String _serverKey = '';
 
+  /// Rows this installation removed, whether kept here or gone, read with
+  /// [_agreed]. One it serves live again was put back there.
+  Map<Uuid, SilexgisHeldItem> _goneThere = const <Uuid, SilexgisHeldItem>{};
+
   /// Tombstones of rows inside a container that holds the caver's unsent
   /// work, waiting for the container's own tombstone or for the end of the
   /// read; see [_applyTombstones]. Stored with each page's cursor, which is
@@ -168,7 +170,7 @@ class SilexgisDownloadApplier {
     required String setId,
   }) async {
     late SilexgisApplyReport report;
-    await _transaction(() async {
+    await _suspendedTransaction(() async {
       await _restoreDeferred(setId);
       // A row waiting since an earlier page is not placed once it has gone:
       // its tombstone here is the later change.
@@ -176,9 +178,7 @@ class SilexgisDownloadApplier {
         for (final tombstone in page.tombstones) tombstone.id,
       };
       _pending.removeWhere((mapped) => gone.contains(mapped.row.id));
-      report = await _logger.runSuspended(
-        () => _applyRows(page.features, settles: !page.hasMore),
-      );
+      report = await _applyRows(page.features, settles: !page.hasMore);
       final tombstones = await _applyTombstones(
         page.tombstones,
         settles: !page.hasMore,
@@ -253,13 +253,14 @@ class SilexgisDownloadApplier {
   /// are written, and leaves the stream's position alone.
   Future<SilexgisApplyReport> applyRows(List<SyncFeatureRow> rows) async {
     late SilexgisApplyReport report;
-    await _transaction(() async {
-      report = await _logger.runSuspended(
-        () => _applyRows(rows, settles: true),
-      );
+    await _suspendedTransaction(() async {
+      report = await _applyRows(rows, settles: true);
     });
     return report;
   }
+
+  Future<void> _suspendedTransaction(Future<void> Function() body) =>
+      _logger.runSuspended(() => _transaction(body));
 
   // A cave the page removes lets go of its maps' pictures, which have to
   // stay until the page has committed.
@@ -271,10 +272,18 @@ class SilexgisDownloadApplier {
         // edge at commit.
         await _db.customStatement('PRAGMA defer_foreign_keys = ON');
         _agreed = await _localState.readRevisions(_profileUuid);
-        _held = (await _heldRows.readSection(
+        final held = await _heldRows.readSection(
           _profileUuid,
           SyncUploadSection.rows,
-        )).keys.toSet();
+        );
+        _held = <Uuid>{
+          for (final item in held.values)
+            if (!item.isGoneThere) item.entityUuid,
+        };
+        _goneThere = <Uuid, SilexgisHeldItem>{
+          for (final item in held.values)
+            if (item.isGoneThere) item.entityUuid: item,
+        };
         _serverKey = await _protection.serverKeyOf(_profileUuid);
         await body();
       }),
@@ -416,6 +425,16 @@ class SilexgisDownloadApplier {
         return _Outcome.collided;
     }
 
+    if (_goneThere[uuid] case final removal?
+        when outcome != _Outcome.deferred) {
+      await _putBackThere(
+        mapped.row,
+        removal,
+        table: table,
+        revisions: revisions,
+        editedHere: outcome == _Outcome.heldBack,
+      );
+    }
     if (outcome == _Outcome.inserted || outcome == _Outcome.updated) {
       // Stored only once the row itself is: a revision for a row that is not
       // here would make the next upload send an edit against a base the device
@@ -436,6 +455,45 @@ class SilexgisDownloadApplier {
       );
     }
     return outcome;
+  }
+
+  /// The installation serves a row again that it had removed: what was
+  /// recorded of the removal no longer stands, and the row syncs like any
+  /// other. One changed here since is not written over. It becomes a
+  /// conflict, because nothing else would put the two versions to the caver:
+  /// sent without a revision, it would be answered as already there.
+  Future<void> _putBackThere(
+    SyncFeatureRow row,
+    SilexgisHeldItem removal, {
+    required String table,
+    required List<SilexgisRevisionEntry> revisions,
+    required bool editedHere,
+  }) async {
+    final uuid = removal.entityUuid;
+    if (!editedHere) {
+      await _heldRows.clear(_profileUuid, SyncUploadSection.rows, <Uuid>[uuid]);
+      return;
+    }
+    revisions.add(
+      SilexgisRevisionEntry(
+        entityUuid: uuid,
+        entityTable: table,
+        wireKind: row.kind,
+        localUpdatedAt: _epoch(row.updatedAt),
+        revision: row.updatedAt,
+      ),
+    );
+    await _heldRows.recordConflicts(_profileUuid, <SilexgisConflictEntry>[
+      SilexgisConflictEntry(
+        section: SyncUploadSection.rows,
+        entityUuid: uuid,
+        entityTable: table,
+        wireKind: row.kind,
+        code: SilexgisCodes.conflict,
+        sentLocalUpdatedAt: await _stampOf(table, uuid),
+        current: row.toJson(),
+      ),
+    ]);
   }
 
   Future<_Outcome> _writeSurfaceArea(
@@ -637,21 +695,21 @@ class SilexgisDownloadApplier {
   /// instead; see [SilexgisTombstoneGuard]. What is inside a row kept that way
   /// stays with it, under the row's one decision.
   ///
-  /// The repositories do the removal, because they also detach the map
-  /// bindings, trip points, document links and beacon registrations that hang
-  /// off a place — and they log it, as they log the caver's own delete. An
-  /// archive carries a deletion only through the change log: unlogged, a
-  /// phone that swaps archives with this one and has not heard of the removal
-  /// hands the row back, and this device's next upload sends it to the server
-  /// as new, re-creating what the club removed. The log never reaches the
-  /// server as a removal of this device's: the upload works removals out from
-  /// revisions, and the removed rows' revisions are forgotten here.
+  /// The repositories do the removal, inside the same suspended block, because
+  /// they also detach the map bindings, trip points, document links and beacon
+  /// registrations that hang off a place.
   ///
   /// The tombstones of a removed subtree come children first, and a page can
   /// end between a row's and its container's. So a row inside a container the
   /// same rule would keep waits until that container's tombstone comes, or
   /// until the read [settles] without it — the server then removed the row
   /// alone.
+  ///
+  /// Every removal is remembered, also of a row this device does not hold: a
+  /// phone it shares archives with may still have it and hand it back, and
+  /// the upload must not send it then. One that is here again that way stays
+  /// until the caver decides about it; a full read, which hands its tombstone
+  /// over again, does not remove it a second time.
   Future<({int deleted, int kept})> _applyTombstones(
     List<SyncTombstone> pageTombstones, {
     required bool settles,
@@ -665,13 +723,21 @@ class SilexgisDownloadApplier {
     final guard = SilexgisTombstoneGuard(
       _db,
       agreed: agreed,
-      held: <Uuid>{for (final item in held) item.entityUuid},
+      held: <Uuid>{
+        for (final item in held)
+          if (!item.isRemovedThere) item.entityUuid,
+      },
+      removedBefore: <Uuid, SilexgisHeldItem>{
+        for (final item in held)
+          if (item.isRemovedThere) item.entityUuid: item,
+      },
     );
-    // A full read hands over tombstones again; one already put to the caver
-    // is left as they left it, kept or still to decide.
-    final alreadyAsked = <Uuid>{
+    // A full read hands over tombstones again. A row already put to the caver
+    // is left as they left it, kept or still to decide, and so is one a sync
+    // archive brought back.
+    final alreadyKnown = <Uuid>{
       for (final item in held)
-        if (item.isDeletedOnServer) item.entityUuid,
+        if (item.isGoneThere) item.entityUuid,
     };
     final onThisPage = <Uuid>{
       for (final tombstone in tombstones) ?Uuid.tryParse(tombstone.id),
@@ -691,7 +757,7 @@ class SilexgisDownloadApplier {
         table,
         uuid,
       )) {
-        if (alreadyAsked.contains(container)) return true;
+        if (alreadyKnown.contains(container)) return true;
         if (onThisPage.contains(container) &&
             await keptByRule(containerTable, container)) {
           return true;
@@ -718,10 +784,6 @@ class SilexgisDownloadApplier {
     for (final tombstone in tombstones) {
       final uuid = Uuid.tryParse(tombstone.id);
       if (uuid == null) continue;
-      if (alreadyAsked.contains(uuid)) {
-        kept++;
-        continue;
-      }
       final table = await _tableHolding(uuid);
       if (table == null) {
         // Either never sent here — the withholding of a position applies to
@@ -729,6 +791,11 @@ class SilexgisDownloadApplier {
         // permanent — or removed here already, and that removal, sent or
         // still to send, has now happened there as well.
         await _forget(<Uuid>[uuid]);
+        if (!alreadyKnown.contains(uuid)) await _rememberRemoval(uuid);
+        continue;
+      }
+      if (alreadyKnown.contains(uuid)) {
+        kept++;
         continue;
       }
       final scan = await guard.scan(table, uuid);
@@ -748,6 +815,7 @@ class SilexgisDownloadApplier {
         _waitingRemovals.add(tombstone);
         continue;
       }
+      final stamp = await _stampOf(table, uuid);
       try {
         await _remove(table, uuid);
       } on Exception catch (e) {
@@ -759,6 +827,9 @@ class SilexgisDownloadApplier {
       // as a removal of the caver's still to send, and if the caver recreates
       // one it is new there.
       await _forget(scan.rows);
+      // Only the row the tombstone names: what was inside it and is gone
+      // there too has a tombstone of its own.
+      await _rememberRemoval(uuid, table: table, localUpdatedAt: stamp);
       deleted++;
     }
     return (deleted: deleted, kept: kept);
@@ -826,27 +897,46 @@ class SilexgisDownloadApplier {
     Uuid uuid, {
     String? wireKind,
   }) async {
-    final stamp = await _db
-        .customSelect(
-          'SELECT updated_at FROM $table WHERE uuid = ?',
-          variables: <Variable<Object>>[Variable<Uint8List>(uuid.bytes)],
-        )
-        .getSingle();
     await _heldRows.recordDeletedOnServer(
       _profileUuid,
       uuid,
       entityTable: table,
       wireKind: wireKind,
-      localUpdatedAt: stamp.readNullable<int>('updated_at'),
+      localUpdatedAt: await _stampOf(table, uuid),
     );
     await _localState.forgetRevisions(_profileUuid, <Uuid>[uuid]);
   }
 
-  /// Forgets what this installation knew of rows that are gone from it.
+  Future<int?> _stampOf(String table, Uuid uuid) async {
+    final row = await _db
+        .customSelect(
+          'SELECT updated_at FROM $table WHERE uuid = ?',
+          variables: <Variable<Object>>[Variable<Uint8List>(uuid.bytes)],
+        )
+        .getSingle();
+    return row.readNullable<int>('updated_at');
+  }
+
+  /// [table] is empty for a row this device did not hold: its tombstone does
+  /// not say what it was.
+  Future<void> _rememberRemoval(
+    Uuid uuid, {
+    String table = '',
+    int? localUpdatedAt,
+  }) => _heldRows.recordRemovedThere(
+    _profileUuid,
+    SyncUploadSection.rows,
+    uuid,
+    entityTable: table,
+    localUpdatedAt: localUpdatedAt,
+  );
+
+  /// Forgets what this device knew of rows that are gone from the
+  /// installation, except that they are.
   Future<void> _forget(List<Uuid> uuids) async {
     await _localState.forgetRevisions(_profileUuid, uuids);
     await _protection.forget(_serverKey, uuids);
-    await _heldRows.clear(_profileUuid, SyncUploadSection.rows, uuids);
+    await _heldRows.clearGoneHere(_profileUuid, SyncUploadSection.rows, uuids);
   }
 
   // ---------------------------------------------------------------- plumbing
@@ -934,9 +1024,14 @@ class SilexgisDownloadApplier {
   /// A row this device has never exchanged has no agreement to break, so it is
   /// written: the download is where it first arrives. One that was exchanged
   /// and has moved since is left alone — overwriting it would lose the caver's
-  /// work silently, where sending it produces an answer they can act on.
+  /// work silently, where sending it produces an answer they can act on. So
+  /// is one the installation had removed, unless it is no later than then.
   bool _hasUnsentEdit(Uuid uuid, int? localUpdatedAt) {
     if (_held.contains(uuid)) return true;
+    if (_goneThere[uuid] case final removal?) {
+      return removal.isDeletedOnServer ||
+          removal.changedSinceRemoval(localUpdatedAt);
+    }
     final agreed = _agreed[uuid];
     return agreed != null && !agreed.agreesWith(localUpdatedAt);
   }

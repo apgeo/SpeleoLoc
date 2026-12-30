@@ -99,8 +99,9 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
   sunt retrimise la fiecare rulare; altitudinile pe care serverul nu le
   acceptă rămân pe telefon în loc să oprească toată trimiterea; resturile
   descărcărilor întrerupte de hărți și documente sunt curățate.
-  Ce s-a șters pe server se șterge și pe telefoanele cu care schimbați
-  arhive. Refuzurile serverului sunt explicate în limba dumneavoastră.
+  Ce s-a șters pe server nu mai este trimis acolo când îl readuce un telefon
+  cu care schimbați arhive; apare pe pagina de decizii și îl puteți trimite
+  ca nou. Refuzurile serverului sunt explicate în limba dumneavoastră.
   Pagina de decizii poate arăta versiunea dumneavoastră lângă cea a
   serverului. O tură primită de la alt speolog spune cine a făcut fiecare
   scanare, iar o fotografie a dumneavoastră legată din nou pe server este
@@ -123,6 +124,14 @@ Deja în sursele aplicației, dar încă nu într-un APK publicat:
 - **Ture**: importul de imagini ca puncte ale turei arată progresul cât
   timp fișierele sunt stocate, nu doar cât sunt adăugate punctele.
   Vedeți [Ture](features/trips.md).
+- **Puncte din poze pe Android** nu mai cere acces la fotografiile și
+  filmările dumneavoastră. Alegeți pozele turei în selectorul de
+  fotografii al telefonului; orele lor sunt citite în continuare din
+  fișiere, acum și din fotografii HEIC și din filmări, și cu fusul orar al
+  aparatului când acesta l-a notat. Un fișier care nu conține nicio dată
+  este listat fără ea și așteaptă să îi dați ora, în loc să ia data la care
+  a fost copiat. Vedeți
+  [Puncte din poze](features/trips.md#points-from-pictures).
 - **Linkuri**: linkurile `sp://` funcționează și scrise `SP://`, iar un
   link prea lung sau care conține un caracter de control invizibil este
   refuzat în loc să fie căutat. Vedeți

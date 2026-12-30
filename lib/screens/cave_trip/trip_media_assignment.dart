@@ -11,21 +11,27 @@ class TripMediaAssignment {
     required this.place,
     required this.at,
     this.fromQrCode = false,
-    this.selected = true,
-  });
+    bool selected = true,
+  }) : _ticked = selected;
 
   final CavePlace place;
 
   /// The time to record, which starts as the item's capture time and can be
-  /// corrected by hand.
-  final DateTime at;
+  /// corrected by hand. Null while neither the file nor the user has given
+  /// one.
+  final DateTime? at;
 
   /// True when the place was read off a QR label in the picture rather than
   /// chosen by hand. Shown so the user can tell an automatic guess from
   /// their own decision before committing it.
   final bool fromQrCode;
 
-  final bool selected;
+  final bool _ticked;
+
+  /// Whether this takes part in the import. Never without a time: a point
+  /// has to be recorded at some moment, and guessing one would be worse
+  /// than leaving the picture out.
+  bool get selected => _ticked && at != null;
 
   TripMediaAssignment copyWith({
     CavePlace? place,
@@ -37,7 +43,7 @@ class TripMediaAssignment {
       place: place ?? this.place,
       at: at ?? this.at,
       fromQrCode: fromQrCode ?? this.fromQrCode,
-      selected: selected ?? this.selected,
+      selected: selected ?? _ticked,
     );
   }
 }

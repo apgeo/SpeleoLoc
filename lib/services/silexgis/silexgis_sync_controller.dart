@@ -51,6 +51,7 @@ import 'package:speleoloc/services/silexgis/silexgis_raster_pins_upload_part.dar
 import 'package:speleoloc/services/silexgis/silexgis_raster_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_raster_upload_answers.dart';
 import 'package:speleoloc/services/silexgis/silexgis_rasters_runner.dart';
+import 'package:speleoloc/services/silexgis/silexgis_returned_rows.dart';
 import 'package:speleoloc/services/silexgis/silexgis_review_runner.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_server_place_code_settings_repository.dart';
@@ -497,6 +498,7 @@ class SilexgisSyncController extends ChangeNotifier {
           catalogue: _catalogue,
           copies: _copies,
           serverLinks: _serverLinks,
+          heldRows: _heldRows,
           profileUuid: profile.profileUuid,
         );
         await SilexgisDocumentsRunner(
@@ -513,6 +515,7 @@ class SilexgisSyncController extends ChangeNotifier {
           linker: linker,
           ownLinker: SilexgisOwnDocumentLinker(
             db: _db,
+            logger: _logger,
             localState: _localState,
             catalogue: _catalogue,
             copies: _copies,
@@ -687,7 +690,13 @@ class SilexgisSyncController extends ChangeNotifier {
       });
     }
 
-    final reviews = await _heldRows.counts(profile.profileUuid);
+    final reviews = await _heldRows.counts(
+      profile.profileUuid,
+      returned: (await SilexgisReturnedRows(
+        db: _db,
+        heldRows: _heldRows,
+      ).read(profile.profileUuid)).length,
+    );
     _emit(
       _progress.copyWith(
         phase: SilexgisSyncPhase.completed,

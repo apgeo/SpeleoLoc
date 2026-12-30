@@ -209,8 +209,7 @@
             "no_camera",
             "no_location",
             "no_bluetooth",
-            "no_notifications",
-            "no_media"
+            "no_notifications"
           ],
           "sample": "cross"
         },
@@ -385,8 +384,6 @@
             "approximate_location",
             "no_bluetooth",
             "no_notifications",
-            "no_media",
-            "partial_media",
             "no_microphone"
           ],
           "sample": "cross"

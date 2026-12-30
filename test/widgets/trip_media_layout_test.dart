@@ -29,25 +29,24 @@ void main() {
 
   TripMediaItem item({
     TripMediaKind kind = TripMediaKind.photo,
-    MediaTimeSource source = MediaTimeSource.library,
+    bool dated = true,
   }) => TripMediaItem(
     id: 'asset-1',
     kind: kind,
-    capturedAt: DateTime(2026, 10, 13, 11, 42, 7),
-    capturedAtSource: source,
+    capturedAt: dated ? DateTime(2026, 10, 13, 11, 42, 7) : null,
     displayName: 'IMG_20261013_114207.jpg',
   );
 
   Widget tile({
     TripMediaAssignment? assignment,
     TripMediaKind kind = TripMediaKind.photo,
-    MediaTimeSource source = MediaTimeSource.library,
+    bool dated = true,
   }) {
     return Scaffold(
       body: ListView(
         children: [
           TripMediaTile(
-            item: item(kind: kind, source: source),
+            item: item(kind: kind, dated: dated),
             assignment: assignment,
             thumbnail: null,
             localFile: null,
@@ -76,8 +75,8 @@ void main() {
   );
 
   testLaysOutEverywhere(
-    'a video row whose time came from the file stamp',
-    () => tile(kind: TripMediaKind.video, source: MediaTimeSource.fileModified),
+    'a video row that does not say when it was taken',
+    () => tile(kind: TripMediaKind.video, dated: false),
   );
 
   testLaysOutEverywhere(

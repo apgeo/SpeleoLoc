@@ -7,6 +7,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speleoloc/services/beacon/beacon_scan_helper.dart';
 import 'package:speleoloc/utils/app_logger.dart';
+import 'package:speleoloc/utils/build_config.dart';
 import 'package:speleoloc/utils/localization.dart';
 
 /// The platform calls [BeaconDetectionService] makes while starting,
@@ -38,7 +39,8 @@ abstract interface class BeaconDetectionPlatform {
   Future<bool> isServiceRunning();
 
   /// Starts the background-scanning foreground service; false when the
-  /// platform refused it, which it does while one already runs.
+  /// platform refused it, which it does while one already runs. A build may
+  /// leave the location type out whatever [withLocation] says.
   Future<bool> startForegroundService({required bool withLocation});
 
   Future<void> stopForegroundService();
@@ -98,7 +100,8 @@ class PluginBeaconDetectionPlatform implements BeaconDetectionPlatform {
       serviceId: 7001,
       serviceTypes: [
         ForegroundServiceTypes.connectedDevice,
-        if (withLocation) ForegroundServiceTypes.location,
+        if (withLocation && BuildConfig.beaconServiceUsesLocation)
+          ForegroundServiceTypes.location,
       ],
       notificationTitle: LocServ.inst.t('beacon_background_notif_title'),
       notificationText: LocServ.inst.t('beacon_background_notif_text'),

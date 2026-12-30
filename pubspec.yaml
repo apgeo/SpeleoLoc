@@ -14,12 +14,17 @@ dependencies:
   mobile_scanner: ^7.1.4
   permission_handler: ^12.0.1
   image_picker: ^1.0.4
-  # Device media library for the "trip points from pictures" screen: reads
-  # MediaStore / PHPhotoLibrary directly, which is the only way to page a
-  # 200+ item library, filter it by capture date and get a trustworthy
-  # capture time for videos (image_picker copies the file to a cache dir and
-  # only a JPEG's own EXIF survives). image_picker stays as the fallback for
-  # users who grant selected-photos access instead of the whole library.
+  # Parts of image_picker, named here because the points-from-pictures
+  # screen turns on Android's own photo picker, a switch only the Android
+  # part has. Drop both once image_picker uses that picker by default.
+  image_picker_android: ^0.8.13
+  image_picker_platform_interface: ^2.11.1
+  # Photo library for the "trip points from pictures" screen on iOS: reads
+  # PHPhotoLibrary directly, which is the only way to page a 200+ item
+  # library and filter it by capture date. Unused on Android, where the app
+  # holds no permission to read the library and image_picker opens the
+  # system picker; image_picker is also the fallback on iOS when library
+  # access is refused.
   photo_manager: ^3.12.0
   path: ^1.9.1
   drift: ^2.30.1
@@ -84,10 +89,14 @@ dependencies:
   # broken android/build.gradle (kotlin{} block without the kotlin-android
   # plugin applied) that fails the Android build. Re-check on newer releases.
   dchs_flutter_beacon: 0.6.8
-  # 2.x requires a License acknowledgment on GATT connect; this app uses
-  # License.nonprofit (see ruuvi_history_service.dart) — a commercial release
-  # would need the paid flutter_blue_plus license.
-  flutter_blue_plus: ^2.3.10
+  # Pinned to the last BSD-3-Clause release. From 2.0.0 the plugin and its
+  # platform parts carry the "FlutterBluePlus License" instead: no
+  # relicensing, which this AGPL-3.0 app cannot accept, paid for commercial
+  # use, a `License.nonprofit` declaration on every GATT connect, and since
+  # 2.3.5 a build-time ping that sends the app's name and id. 1.36.8 pins its
+  # parts exactly, so they cannot move without it. Read the LICENSE of the
+  # plugin and of every part before raising this.
+  flutter_blue_plus: 1.36.8
   fl_chart: ^1.0.0
   flutter_foreground_task: ^9.2.2
   flutter_local_notifications: ^22.0.1
@@ -168,6 +177,7 @@ flutter:
     # legacy TestDatabaseLoader path). Commented out so they are NOT bundled
     # into the release binary. Un-comment both lines if you need to re-enable
     # the legacy in-binary test data load (useLegacyTestDataLoad = true).
+    # test_data/db/binaries/ is git-ignored: put a local export there first.
     # - test_data/maps/
     # - test_data/db/binaries/
     #

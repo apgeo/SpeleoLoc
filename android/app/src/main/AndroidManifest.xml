@@ -35,25 +35,19 @@
          with autoRunOnBoot or autoRunOnMyPackageReplaced (never set), stays
          removed below. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Legacy shared-storage read/write, maxSdkVersion-capped: runtime
-         permissions on Android 6-9, requested only by the QR export-to-
-         Pictures flow. Everything else (bulk document import, all exports)
-         goes through SAF pickers on every version, which carry their own
-         access grant — no broad storage or media permission. -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Legacy shared-storage write, maxSdkVersion-capped: a runtime
+         permission on Android 6-9, requested only by the QR export-to-
+         Pictures flow. Everything else (bulk document import, all exports,
+         the pictures a trip's points are made from) goes through system
+         pickers on every version, which carry their own access grant — no
+         broad storage or media permission. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
-    <!-- Media library read (Android 13+), for building trip track points from
-         the capture times of the caver's own photos and videos. This is the
-         one flow that needs to enumerate and date-filter the whole library,
-         which a SAF picker cannot do; granting only "selected photos" is
-         supported and falls back to the system picker. -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-    <!-- Android 14+: lets "select photos" be a real, lasting grant the app
-         is told about and can offer to widen. Without it the system falls
-         back to a temporary grant the app cannot tell from full access,
-         and the selection is gone on the next start. -->
-    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <!-- photo_manager declares this for reading the photo library, which
+         only the iOS app does: Play allows library access on Android only
+         to apps whose main purpose is the library. Nothing else reads
+         shared storage directly; on Android 6-9 the write permission above
+         covers the QR export on its own. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
     <!-- flutter_sound library-manifest bug: the Java constant name was
          pasted instead of a permission string. Inert, but it would show up
          in the store's declared-permissions list. -->

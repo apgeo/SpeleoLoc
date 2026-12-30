@@ -23,6 +23,7 @@ import 'package:speleoloc/services/silexgis/silexgis_server_link_repository.dart
 import 'package:speleoloc/services/silexgis/silexgis_file_copy_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_file_fetcher.dart';
 import 'package:speleoloc/services/silexgis/silexgis_http.dart';
+import 'package:speleoloc/services/silexgis/silexgis_held_row_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_local_state_repository.dart';
 import 'package:speleoloc/services/silexgis/silexgis_partial_file_locks.dart';
 import 'package:speleoloc/services/silexgis/silexgis_sync_api.dart';
@@ -168,6 +169,7 @@ void main() {
       catalogue: catalogue,
       copies: copies,
       serverLinks: SilexgisServerLinkRepository(db),
+      heldRows: SilexgisHeldRowRepository(db),
       profileUuid: profileUuid,
       clock: clock,
     ),

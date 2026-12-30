@@ -1,6 +1,7 @@
 // Run with: dart run tool/generate_test_data.dart
 //
-// Reads the existing test SQLite database and:
+// Reads a local database export (git-ignored: it holds real records, and so
+// does everything written here) and:
 //   1. Exports schema-only, data-only, and schema+data SQL scripts
 //   2. Generates additional randomised test data (Romanian language)
 //      and appends it to a combined data script

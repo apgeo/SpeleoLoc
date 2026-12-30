@@ -5,18 +5,17 @@
 # pre-configured sync account, a stale plugin registrant, or debug signing.
 #
 # Two define files: build_settings.store.json is the closed-testing build
-# (sample data offered as a download, crash reporting, features testers
-# cannot use hidden); build_settings.store.production.json is the public
-# release, which ships without crash reporting and without sample data.
+# (sample data offered as a download, features testers cannot use hidden);
+# build_settings.store.production.json is the public release, without sample
+# data. Neither reports crashes.
 #
 # Usage:
 #   tool/build_store_release.sh [--production] [--apk [--split-per-abi]]
-#                               [--allow-empty-sentry-dsn] [--dry-run]
+#                               [--dry-run]
 #
 #   --production              use build_settings.store.production.json
 #   --apk                     also build a release-signed APK (universal)
 #   --split-per-abi           with --apk: one smaller APK per CPU architecture
-#   --allow-empty-sentry-dsn  build the closed-testing bundle without crash reporting
 #   --dry-run                 run every check and print the flutter commands;
 #                             build nothing and do not need the upload key
 #   --define-file FILE        check and build with another define file (the
@@ -34,13 +33,12 @@ script="$(realpath "$0")"
 die() { echo "ERROR: $*" >&2; exit 1; }
 warn() { echo "WARNING: $*" >&2; }
 
-PRODUCTION=0 APK=0 SPLIT=0 ALLOW_NO_DSN=0 DRY=0 DEFINE_FILE=""
+PRODUCTION=0 APK=0 SPLIT=0 DRY=0 DEFINE_FILE=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --production) PRODUCTION=1 ;;
     --apk) APK=1 ;;
     --split-per-abi) SPLIT=1 ;;
-    --allow-empty-sentry-dsn) ALLOW_NO_DSN=1 ;;
     --dry-run) DRY=1 ;;
     --define-file) [ "$#" -ge 2 ] || die "--define-file needs a path"; DEFINE_FILE="$2"; shift ;;
     -h|--help) sed -n '2,/^set -euo/p' "$script" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -100,6 +98,12 @@ fi
 # Google's terms do not allow the way these map layers are loaded.
 [ "$(define FEATURE_GOOGLE_LAYERS)" = false ] \
   || die "FEATURE_GOOGLE_LAYERS must be 'false' in $DEFINE_FILE."
+# A location-typed service needs its own declaration in the Play Console.
+[ "$(define BEACON_SERVICE_LOCATION)" = false ] \
+  || die "BEACON_SERVICE_LOCATION must be 'false' in $DEFINE_FILE."
+# A crash report would carry error texts and log lines, which hold cave data.
+[ -z "$(define SENTRY_DSN)" ] \
+  || die "SENTRY_DSN is set in $DEFINE_FILE - store builds ship without crash reporting."
 
 archive_url="$(define test_archive_url)"
 if [ -n "$archive_url" ]; then
@@ -118,14 +122,6 @@ fi
 seed_keys="$(jq -r 'keys[] | select(startswith("ftp_seed_"))' "$DEFINE_FILE" | paste -sd, - | sed 's/,/, /g')"
 [ -z "$seed_keys" ] \
   || die "$DEFINE_FILE sets $seed_keys - a store build must not ship a pre-configured sync account."
-
-if [ "$PRODUCTION" = 0 ] && [ -z "$(define SENTRY_DSN)" ]; then
-  if [ "$ALLOW_NO_DSN" = 1 ]; then
-    warn "SENTRY_DSN is empty in $DEFINE_FILE - this build ships without crash reporting."
-  else
-    die "SENTRY_DSN is empty in $DEFINE_FILE - the release ships without crash reporting. Set it, or pass --allow-empty-sentry-dsn to build anyway."
-  fi
-fi
 
 # 3. A plugin registrant left behind by a test build registers the test-only
 #    integration_test plugin, which a release build cannot compile. Refuse

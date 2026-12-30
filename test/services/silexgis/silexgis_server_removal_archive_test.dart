@@ -17,8 +17,9 @@ import 'package:speleoloc/services/silexgis/silexgis_upload_builder.dart';
 
 import '../../support/sync_device.dart';
 
-/// What the club removes on its server reaches the phones this one shares
-/// archives with, and never goes back to the server from here.
+/// What the club removes on its server is removed on this phone and stays
+/// between the two: nothing of it is recorded as the caver's own deletion, so
+/// the phones this one shares archives with keep their copy.
 ///
 /// Phone A syncs with the club server; phone B only swaps archives with A and
 /// has not heard of the removal. Every row is invented.
@@ -169,14 +170,16 @@ void main() {
   );
 
   group('a feature the server removed', () {
-    test('is logged here as a deletion, and the partner deletes it', () async {
+    test('is not logged as the caver\'s deletion, and the partner keeps its '
+        'copy', () async {
       await downloadAndShare();
 
       await applier.applyPage(page(removed: <Uuid>[placeId]), setId: setId);
 
-      expect(await deletionsLogged(a), contains(('cave_places', placeId)));
+      expect(await a.uuidsOf('cave_places'), <Uuid>{areaPlaceId});
+      expect(await deletionsLogged(a), isEmpty);
       await a.sendTo(b, dir, 'a_after');
-      expect(await b.uuidsOf('cave_places'), <Uuid>{areaPlaceId});
+      expect(await b.uuidsOf('cave_places'), <Uuid>{placeId, areaPlaceId});
     });
 
     test('is not sent to the server as a removal of this phone', () async {
@@ -187,21 +190,9 @@ void main() {
       expect(await builder().build(), isEmpty);
     });
 
-    test('is not brought back by the archive of a partner that has not heard '
-        'of it, so it is not sent to the server as new', () async {
+    test('a cave goes here with its area and places, and stays whole on the '
+        'partner', () async {
       await downloadAndShare();
-      final staleFromB = await b.export(dir, 'b_before');
-
-      await applier.applyPage(page(removed: <Uuid>[placeId]), setId: setId);
-      await a.sync.importFromZip(staleFromB.path);
-
-      expect(await a.uuidsOf('cave_places'), <Uuid>{areaPlaceId});
-      expect(await builder().build(), isEmpty);
-    });
-
-    test('a cave goes on the partner with its area and places', () async {
-      await downloadAndShare();
-      final staleFromB = await b.export(dir, 'b_before');
 
       // Children first, as the server sends a removed subtree.
       await applier.applyPage(
@@ -209,35 +200,12 @@ void main() {
         setId: setId,
       );
 
-      expect(
-        await deletionsLogged(a),
-        containsAll(<(String, Uuid)>[
-          ('caves', caveId),
-          ('cave_areas', areaId),
-          ('cave_places', placeId),
-          ('cave_places', areaPlaceId),
-        ]),
-      );
-      await a.sync.importFromZip(staleFromB.path);
       expect(await a.uuidsOf('caves'), isEmpty);
-      expect(await builder().build(), isEmpty);
+      expect(await deletionsLogged(a), isEmpty);
       await a.sendTo(b, dir, 'a_after');
-      expect(await b.uuidsOf('caves'), isEmpty);
-      expect(await b.uuidsOf('cave_areas'), isEmpty);
-      expect(await b.uuidsOf('cave_places'), isEmpty);
-    });
-
-    test('an area goes on the partner, its places with it', () async {
-      await downloadAndShare();
-
-      await applier.applyPage(
-        page(removed: <Uuid>[areaPlaceId, areaId]),
-        setId: setId,
-      );
-
-      await a.sendTo(b, dir, 'a_after');
-      expect(await b.uuidsOf('cave_areas'), isEmpty);
-      expect(await b.uuidsOf('cave_places'), <Uuid>{placeId});
+      expect(await b.uuidsOf('caves'), <Uuid>{caveId});
+      expect(await b.uuidsOf('cave_areas'), <Uuid>{areaId});
+      expect(await b.uuidsOf('cave_places'), <Uuid>{placeId, areaPlaceId});
     });
 
     test('one kept here for the caver to decide is not logged', () async {
@@ -360,35 +328,20 @@ void main() {
       },
     );
 
-    test(
-      'is logged here as a deletion, and the partner takes it down',
-      () async {
-        final linkUuid = await hungAndShared();
+    test('is not logged as the caver\'s removal, and the partner keeps '
+        'it', () async {
+      final linkUuid = await hungAndShared();
 
-        expect(await takenDown(), 1);
-
-        expect(
-          await deletionsLogged(a),
-          contains(('documentation_files_to_geofeatures', linkUuid)),
-        );
-        await a.sendTo(b, dir, 'a_after');
-        expect(await b.uuidsOf('documentation_files_to_geofeatures'), isEmpty);
-        // The document itself was not removed, only its link.
-        expect(await b.uuidsOf('documentation_files'), <Uuid>{documentId});
-      },
-    );
-
-    test('is not brought back by the archive of a partner that has not heard '
-        'of it', () async {
-      await hungAndShared();
-      final staleFromB = await b.export(dir, 'b_before');
-
-      await takenDown();
-      await a.sync.importFromZip(staleFromB.path);
+      expect(await takenDown(), 1);
 
       expect(await a.uuidsOf('documentation_files_to_geofeatures'), isEmpty);
-      // Nothing is left that would read as a link to send or a removal to send.
+      expect(await deletionsLogged(a), isEmpty);
+      // Nothing is left that would read as a removal to send.
       expect(await serverLinks.readAll(profile), isEmpty);
+      await a.sendTo(b, dir, 'a_after');
+      expect(await b.uuidsOf('documentation_files_to_geofeatures'), <Uuid>{
+        linkUuid,
+      });
     });
   });
 }
