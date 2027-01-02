@@ -58,10 +58,10 @@ abstract final class BuildConfig {
     defaultValue: true,
   );
 
-  /// The 3D terrain view and the ground areas it needs. Off until it has
-  /// been tried on phones; switch it on with
-  /// `--dart-define=FEATURE_TERRAIN_3D=true`. Areas already downloaded stay
-  /// and are still swept when it is off.
+  /// The 3D terrain view and the ground areas it needs. Off unless the build
+  /// asks for it with `--dart-define=FEATURE_TERRAIN_3D=true`, as the store
+  /// builds do. Areas already downloaded stay and are still swept when it is
+  /// off.
   static const bool terrain3dEnabled = bool.fromEnvironment(
     'FEATURE_TERRAIN_3D',
   );

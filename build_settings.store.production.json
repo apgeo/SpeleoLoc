@@ -2,6 +2,7 @@
   "DEV_TOOLS": "false",
   "DEFAULT_LOCALE": "en",
   "FEATURE_MODEL_3D": "true",
+  "FEATURE_TERRAIN_3D": "true",
   "FEATURE_GOOGLE_LAYERS": "false",
   "BEACON_SERVICE_LOCATION": "false"
 }
