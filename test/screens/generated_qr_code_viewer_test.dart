@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -140,6 +141,9 @@ void main() {
   testWidgets('while the sheet is built the toolbar waits and a message '
       'says why', (tester) async {
     await seed(tester);
+    // A fast machine would have the sheet ready before the first look.
+    container.read(cavePlaceRepositoryProvider);
+    final held = places.held = Completer<void>();
     await pumpScreenWithToasts(
       tester,
       container,
@@ -149,7 +153,11 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(refreshEnabled(tester), isFalse);
     expect(export(), findsNothing);
+
+    held.complete();
     await settleWithRealTime(tester, rounds: 30);
+    expect(find.text(t('generating_pdf')), findsNothing);
+    expect(export(), findsOneWidget);
   });
 
   testWidgets('a built sheet offers export and a regenerate button', (
@@ -357,10 +365,14 @@ class _FlakyPlaces extends CavePlaceRepository {
   bool failReads = false;
   int reads = 0;
 
+  /// Holds every read back until it completes.
+  Completer<void>? held;
+
   @override
   Future<List<CavePlace>> getCavePlaces(Uuid caveUuid) async {
     reads++;
     if (failReads) throw StateError('invented failure');
+    await held?.future;
     return super.getCavePlaces(caveUuid);
   }
 }
