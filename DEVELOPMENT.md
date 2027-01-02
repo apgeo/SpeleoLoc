@@ -214,7 +214,7 @@ so a build that turns a feature back on loses nothing.
 | `FEATURE_SILEXGIS` | `true` | The club-server settings and every SilexGIS entry point. |
 | `FEATURE_BEACONS` | `true` | Beacon settings, the drawer's detection toggle, per-place and per-cave beacon screens, background detection. Detection never starts when off. |
 | `FEATURE_MODEL_3D` | `true` | "3D model" / "View in 3D" buttons and the viewer's settings page. |
-| `FEATURE_TERRAIN_3D` | `false` | The 3D terrain view (buttons on the surface map, the 3D model and the cave's places) and Settings -> Terrain areas, its downloaded ground. In development. |
+| `FEATURE_TERRAIN_3D` | `false` | The 3D terrain view (buttons on the surface map, the 3D model and the cave's places) and Settings -> Terrain areas, its downloaded ground. Store builds and the test matrix pass `true`. |
 | `FEATURE_GOOGLE_LAYERS` | `true` | Google Streets, Satellite and Hybrid as base layers of the surface map. Must be `false` in a store build: Google's terms do not allow loading them this way. |
 | `BEACON_SERVICE_LOCATION` | `true` | The background beacon service counts as using location, which Android wants before it delivers scan results off screen. Must be `false` in a store build (Google Play wants a declaration for it): the release manifest then leaves out the service type and its permission, and background detection is weaker. |
 | `DEFAULT_LOCALE` | `ro` | Language until the user picks one; a language already saved on the device wins. |
